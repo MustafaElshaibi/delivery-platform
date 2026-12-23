@@ -417,6 +417,8 @@ export class MerchantSummaryDto {
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty() storeCount!: number;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ description: 'Added by its owner through "Add your store"' })
+  fromApplication!: boolean;
 }
 
 export class MerchantDetailDto extends MerchantSummaryDto {

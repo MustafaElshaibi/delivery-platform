@@ -15,6 +15,7 @@ import '../../features/cart/cart_screen.dart';
 import '../../features/checkout/checkout_screen.dart';
 import '../../features/courier_application/courier_application_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/merchant_application/merchant_application_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
@@ -94,6 +95,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const NominationsScreen(),
       ),
       GoRoute(path: Routes.account, builder: (_, _) => const AccountScreen()),
+      GoRoute(
+        path: Routes.merchantApplication,
+        builder: (_, _) => const MerchantApplicationScreen(),
+      ),
       GoRoute(
         path: Routes.courierApplication,
         builder: (_, _) => const CourierApplicationScreen(),

@@ -10,6 +10,7 @@ import {
 } from '../../identity/identity.public.js';
 import { cleanText, type MerchantStatusValue } from '../domain/merchant-rules.js';
 import { merchantNotFound } from './membership-access.js';
+import { MerchantApplicationService } from './merchant-application.service.js';
 import {
   MembershipService,
   type MemberView,
@@ -25,6 +26,8 @@ export interface MerchantSummary {
   marketId: string;
   storeCount: number;
   createdAt: Date;
+  /** The merchant was added by its owner through "Add your store". */
+  fromApplication: boolean;
 }
 
 export interface MerchantDetail extends MerchantSummary {
@@ -60,6 +63,7 @@ export class MerchantAdminService {
     private readonly stores: StoreService,
     private readonly memberships: MembershipService,
     private readonly audit: AuditLogService,
+    private readonly applications: MerchantApplicationService,
   ) {}
 
   async list(status?: MerchantStatusValue): Promise<MerchantSummary[]> {
@@ -69,6 +73,7 @@ export class MerchantAdminService {
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
+    const applied = await this.applications.fromApplications(rows.map((m) => m.id));
     return rows.map((m) => ({
       id: m.id,
       name: m.name,
@@ -77,6 +82,7 @@ export class MerchantAdminService {
       marketId: m.marketId,
       storeCount: m._count.stores,
       createdAt: m.createdAt,
+      fromApplication: applied.has(m.id),
     }));
   }
 
@@ -86,6 +92,7 @@ export class MerchantAdminService {
       include: { _count: { select: { stores: true } } },
     });
     if (!m) throw merchantNotFound();
+    const applied = await this.applications.fromApplications([merchantId]);
     const [stores, members, pendingInvitations] = await Promise.all([
       this.stores.listForMerchant(merchantId),
       this.memberships.members(merchantId),
@@ -99,6 +106,7 @@ export class MerchantAdminService {
       marketId: m.marketId,
       storeCount: m._count.stores,
       createdAt: m.createdAt,
+      fromApplication: applied.has(m.id),
       contactEmail: m.contactEmail,
       contactPhone: m.contactPhone,
       statusReason: m.statusReason,
@@ -170,6 +178,7 @@ export class MerchantAdminService {
           `A ${current.status} merchant cannot become ${status}.`,
         );
       }
+      await this.applications.recordDecision(tx, merchantId, status, why, actor);
       await this.audit.record(
         {
           actorType: 'USER',

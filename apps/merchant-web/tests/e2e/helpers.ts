@@ -712,3 +712,64 @@ export async function courierStep(
     'Idempotency-Key': randomUUID(),
   });
 }
+
+/**
+ * A person who added their store from the customer app (T-MERCHANT-009), of a new kind that
+ * requires a commercial registration, and then added an email to sign in here. Returns the kind's
+ * id so the journey can retire it.
+ */
+export async function pendingApplicant(seededMerchantId: string) {
+  const admin = await adminToken();
+  const { marketId } = await api<{ marketId: string }>(
+    'GET',
+    `/admin/merchants/${seededMerchantId}`,
+    undefined,
+    admin,
+  );
+  const code = `E2E_PAPERS_${randomInt(0, 1e9)}`;
+  const type = await api<{ id: string }>(
+    'POST',
+    '/admin/store-types',
+    {
+      code,
+      name: 'Papers (e2e)',
+      nameAr: 'بأوراق',
+      icon: 'grocery',
+      status: 'ACTIVE',
+      defaultInventoryMode: 'AVAILABILITY_ONLY',
+      requiredDocuments: ['COMMERCIAL_REGISTRATION'],
+    },
+    admin,
+  );
+  await api('PUT', `/admin/store-types/${type.id}/markets/${marketId}`, { enabled: true }, admin);
+  const person = await verifiedPerson('Applicant Amal');
+  const options = await api<{ markets: { marketId: string; cities: { id: string }[] }[] }>(
+    'GET',
+    '/me/merchant-application/options',
+    undefined,
+    person.token,
+  );
+  const cityId = options.markets.find((m) => m.marketId === marketId)!.cities[0]!.id;
+  const name = `Applied ${code}`;
+  await api(
+    'POST',
+    '/me/merchant-application',
+    {
+      marketId,
+      cityId,
+      storeType: code,
+      name,
+      addressText: 'Queen Arwa Street',
+      location: CRATER,
+    },
+    person.token,
+    { 'idempotency-key': randomUUID() },
+  );
+  const email = `applicant-${randomInt(0, 1e9)}@example.test`;
+  await withDb((db) =>
+    db.query('UPDATE users SET email = $1 WHERE id = $2', [email, person.userId]),
+  );
+  const retireKind = () =>
+    withDb((db) => db.query("UPDATE store_types SET status = 'INACTIVE' WHERE id = $1", [type.id]));
+  return { name, email, password: 'harbour e2e passphrase', retireKind };
+}

@@ -29,6 +29,8 @@ export const NotificationType = {
   courierApplicationRejected: 'COURIER_APPLICATION_REJECTED',
   courierSuspended: 'COURIER_SUSPENDED',
   courierReinstated: 'COURIER_REINSTATED',
+  merchantApplicationApproved: 'MERCHANT_APPLICATION_APPROVED',
+  merchantApplicationRejected: 'MERCHANT_APPLICATION_REJECTED',
   accountContactChanged: 'ACCOUNT_CONTACT_CHANGED',
   accountMfaReset: 'ACCOUNT_MFA_RESET',
   accountMfaEnabled: 'ACCOUNT_MFA_ENABLED',
@@ -57,6 +59,8 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'support.ticket_status_changed',
   // Operations decided a courier application or suspension (D-022).
   'courier.decided',
+  // Staff approved or rejected a store application (T-MERCHANT-009).
+  'merchant.application_decided',
   // How an account signs in was changed (D-061b, D-061c).
   'identity.account_security_changed',
 ] as const;
@@ -120,6 +124,12 @@ const COURIER_DECISIONS: Record<string, NotificationTypeValue> = {
   reinstate: NotificationType.courierReinstated,
 };
 
+/** Told to the applicant in the customer app; the reason stays out of the event. */
+const APPLICATION_DECISIONS: Record<string, NotificationTypeValue> = {
+  APPROVED: NotificationType.merchantApplicationApproved,
+  REJECTED: NotificationType.merchantApplicationRejected,
+};
+
 const SECURITY_TYPES = [
   NotificationType.accountContactChanged,
   NotificationType.accountMfaReset,
@@ -179,6 +189,13 @@ export function plan(
     const type = COURIER_DECISIONS[text(payload, 'decision') ?? ''];
     if (!courierId || !type) return [];
     return [{ userId: courierId, app: 'CUSTOMER_APP', type, data: {} }];
+  }
+
+  if (eventType === 'merchant.application_decided') {
+    const applicantId = text(payload, 'applicantId');
+    const type = APPLICATION_DECISIONS[text(payload, 'decision') ?? ''];
+    if (!applicantId || !type) return [];
+    return [{ userId: applicantId, app: 'CUSTOMER_APP', type, data: {} }];
   }
 
   const orderType = ORDER_EVENTS[eventType];

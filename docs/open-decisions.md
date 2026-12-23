@@ -523,6 +523,8 @@ D-061a to D-061c were approved on 2026-12-23 and are built as far as their rows 
 | **D-066** Photo picker in the courier app | Attaching a photo to an incident needs a camera or file picker package in the app | **APPROVED (owner, 2026-12-22):** `image_picker` | Photo upload in the courier app (T-DELIVERY-014) |
 | **D-067** Map tiles for the launch | Which source for the map picture: a paid provider (account, key, monthly cost, sees every viewed area) or our own files made from OpenStreetMap data? | **DECIDED (2026-12-22):** the owner asked to start the recommended option, our own files for Aden ([ADR-0045](adr/0045-self-hosted-map-tiles.md)). To confirm before launch: attribution text, terms of the free data builds, names and boundary lines shown ([maps.md](maps.md)) | Nothing |
 
+**Open (T-MERCHANT-009):** an applicant has a phone account, and the merchant console signs in with email and password (D-002). The app therefore asks them to add and confirm an email first. Should the console also accept a verified phone number?
+
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
 | ID | Decision |

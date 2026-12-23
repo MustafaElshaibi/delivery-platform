@@ -79,6 +79,24 @@ export class MerchantDocumentService {
     }
   }
 
+  /** Nobody judges their own merchant's papers, whatever platform role they also hold. */
+  private async refuseOwnReview(
+    tx: Pick<PrismaService, 'merchantMember'>,
+    merchantId: string,
+    userId: string,
+  ): Promise<void> {
+    const own = await tx.merchantMember.count({
+      where: { merchantId, userId, status: 'ACTIVE' },
+    });
+    if (own) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'MERCHANT_DOCUMENT_SELF_REVIEW',
+        "You cannot review your own merchant's documents.",
+      );
+    }
+  }
+
   async list(merchantId: string, actor: DocumentActor): Promise<MerchantDocumentView[]> {
     await this.authorize(merchantId, actor, false);
     const rows = await this.prisma.merchantDocument.findMany({
@@ -164,6 +182,7 @@ export class MerchantDocumentService {
   ): Promise<MerchantDocumentView> {
     const reason = cleanText(input.reason, 'reason', 3, 500);
     const row = await this.prisma.$transaction(async (tx) => {
+      await this.refuseOwnReview(tx, merchantId, actor.principal.userId);
       const { count } = await tx.merchantDocument.updateMany({
         where: { id: documentId, merchantId, status: 'SUBMITTED' },
         data: {
@@ -215,6 +234,7 @@ export class MerchantDocumentService {
     const { row, paused } = await this.prisma.$transaction(async (tx) => {
       // Serialises with opening a branch (StoreService) and with another withdrawal.
       await tx.$queryRaw`SELECT 1 FROM merchants WHERE id = ${merchantId}::uuid FOR NO KEY UPDATE`;
+      await this.refuseOwnReview(tx, merchantId, actor.principal.userId);
       const { count } = await tx.merchantDocument.updateMany({
         where: { id: documentId, merchantId, status: 'ACCEPTED' },
         data: {

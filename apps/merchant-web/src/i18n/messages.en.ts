@@ -200,6 +200,8 @@ export const en = {
     signingIn: 'Signing in…',
     forgot: 'Forgot your password?',
     haveInvitation: 'Have an invitation code? Join a merchant',
+    addStore:
+      'New store? In the customer app open your account, choose “Add your store”, then sign in here with the email you added there.',
   },
 
   mfa: {
@@ -281,6 +283,22 @@ export const en = {
     myBranches: 'My branches',
   },
 
+  application: {
+    state: {
+      PENDING_REVIEW: 'Waiting for review',
+      APPROVED: 'Approved',
+      REJECTED: 'Not approved',
+      CLOSED: 'Application closed',
+    } as Record<string, string>,
+    waiting:
+      'The platform team is reviewing your store. You can prepare the branch and its products meanwhile. Pictures of the store and its products can be added after approval.',
+    needed: 'Upload these documents:',
+    nothingMissing: 'No document is missing.',
+    reason: 'Reason:',
+    applyAgain: 'You can send a new application from the customer app.',
+    limit: 'No new application can be sent for now.',
+  },
+
   home: {
     loadFailed: 'Could not load your merchants. Try again.',
     noMerchant: 'You are not a member of any merchant.',
@@ -349,6 +367,7 @@ export const en = {
     branchStatus: 'Branch status:',
     managedByPlatform: (status: string) => `This branch is ${status} by the platform.`,
     openBranch: 'Open branch',
+    opensAfterApproval: 'The branch can be opened after the store is approved.',
     pauseBranch: 'Pause branch',
     busyTitle: 'Busy mode',
     busyUntil: (time: string, zone: string) => `No new orders until ${time} (${zone}).`,
@@ -397,6 +416,7 @@ export const en = {
     title: 'Logo and cover',
     intro: 'Customers see these in the list of stores and on your store page.',
     none: 'No picture',
+    afterApproval: 'Pictures can be added after the store is approved.',
     upload: 'Upload picture',
     replace: 'Replace picture',
     remove: 'Remove picture',

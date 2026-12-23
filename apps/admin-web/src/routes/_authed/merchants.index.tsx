@@ -92,6 +92,11 @@ function MerchantsPage() {
                         {m.nameAr}
                       </bdi>
                     )}
+                    {m.fromApplication && (
+                      <span className="ms-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
+                        {t.applications.fromApplication}
+                      </span>
+                    )}
                   </td>
                   <td className="font-mono">{marketCode(m.marketId)}</td>
                   <td>{m.storeCount}</td>
