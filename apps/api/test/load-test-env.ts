@@ -18,4 +18,13 @@ export function loadTestEnv(target: NodeJS.ProcessEnv = process.env): void {
     }
   }
   target.NODE_ENV = 'test';
+  target.REALTIME_CHANNEL_PREFIX ||= testChannelPrefix(target.DATABASE_URL);
+}
+
+/**
+ * Socket.IO channels ignore the Redis database number: one prefix per test database keeps
+ * parallel runs on one Redis server apart.
+ */
+function testChannelPrefix(databaseUrl: string | undefined): string | undefined {
+  return databaseUrl && `socket.io.${new URL(databaseUrl).pathname.slice(1)}`;
 }

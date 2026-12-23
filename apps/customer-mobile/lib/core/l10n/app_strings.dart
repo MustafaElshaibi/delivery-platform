@@ -166,6 +166,13 @@ class AppStrings {
   String get keepAddress => _t(_K.keepAddress);
   String get emptyCart => _t(_K.emptyCart);
   String get cancel => _t(_K.cancel);
+  String get cancelOrder => _t(_K.cancelOrder);
+  String get cancelOrderTitle => _t(_K.cancelOrderTitle);
+  String get cancelOrderNoFee => _t(_K.cancelOrderNoFee);
+  String get cancelOrderConfirm => _t(_K.cancelOrderConfirm);
+  String get keepOrder => _t(_K.keepOrder);
+  String get cancelAccepted => _t(_K.cancelAccepted);
+  String get cancelChanged => _t(_K.cancelChanged);
   String get addedToCart => _t(_K.addedToCart);
   String get cartTitle => _t(_K.cartTitle);
   String get cartEmpty => _t(_K.cartEmpty);
@@ -521,6 +528,13 @@ enum _K {
   errAddressOtherMarket,
   errMarketUnavailable,
   cancel,
+  cancelOrder,
+  cancelOrderTitle,
+  cancelOrderNoFee,
+  cancelOrderConfirm,
+  keepOrder,
+  cancelAccepted,
+  cancelChanged,
   addedToCart,
   cartTitle,
   cartEmpty,
@@ -775,6 +789,13 @@ const _ar = <_K, String>{
   _K.errAddressOtherMarket: 'هذا المتجر خارج منطقة خدمة عنوانك.',
   _K.errMarketUnavailable: 'منطقة الخدمة المختارة لا توصل إلى هذا العنوان. اختر منطقة أو عنوانًا آخر.',
   _K.cancel: 'إلغاء',
+  _K.cancelOrder: 'إلغاء الطلب',
+  _K.cancelOrderTitle: 'إلغاء هذا الطلب؟',
+  _K.cancelOrderNoFee: 'لا توجد أي رسوم على الإلغاء.',
+  _K.cancelOrderConfirm: 'نعم، ألغِ الطلب',
+  _K.keepOrder: 'الإبقاء على الطلب',
+  _K.cancelAccepted: 'قبل المتجر طلبك، فلا يمكن إلغاؤه من هنا. تواصل مع الدعم إذا احتجت إلى المساعدة.',
+  _K.cancelChanged: 'تغيّرت حالة الطلب ولم يتم الإلغاء. راجع الحالة، وتواصل مع الدعم إذا احتجت إلى المساعدة.',
   _K.addedToCart: 'أُضيف إلى السلة',
   _K.cartTitle: 'السلة',
   _K.cartEmpty: 'سلتك فارغة.',
@@ -1040,6 +1061,13 @@ const _en = <_K, String>{
       'This store is outside the service area of your address.',
   _K.errMarketUnavailable: 'The chosen service area does not deliver to this address. Choose another area or address.',
   _K.cancel: 'Cancel',
+  _K.cancelOrder: 'Cancel order',
+  _K.cancelOrderTitle: 'Cancel this order?',
+  _K.cancelOrderNoFee: 'There is no fee for cancelling.',
+  _K.cancelOrderConfirm: 'Yes, cancel it',
+  _K.keepOrder: 'Keep order',
+  _K.cancelAccepted: 'The store has already accepted your order, so it can no longer be cancelled here. Contact support if you need help.',
+  _K.cancelChanged: 'The order changed and was not cancelled. Check its status, and contact support if you need help.',
   _K.addedToCart: 'Added to your cart',
   _K.cartTitle: 'Your cart',
   _K.cartEmpty: 'Your cart is empty.',

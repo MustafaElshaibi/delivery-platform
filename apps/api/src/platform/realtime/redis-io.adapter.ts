@@ -41,6 +41,7 @@ export class RedisIoAdapter extends IoAdapter {
     app: INestApplicationContext,
     redisUrl: string,
     private readonly corsOrigins: string[],
+    private readonly channelPrefix: string,
   ) {
     super(app);
     this.pub = new Redis(redisUrl, { maxRetriesPerRequest: null });
@@ -85,7 +86,7 @@ export class RedisIoAdapter extends IoAdapter {
       pingInterval: 25_000,
       pingTimeout: 20_000,
     } as ServerOptions) as Server;
-    server.adapter(createAdapter(this.pub, this.sub));
+    server.adapter(createAdapter(this.pub, this.sub, { key: this.channelPrefix }));
     return server;
   }
 
