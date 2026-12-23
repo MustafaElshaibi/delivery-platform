@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): mobile integration journeys and disk-full drill (T-E2E-001)
+
+- `REALTIME_CHANNEL_PREFIX` (default `socket.io`, unchanged in production) names the Redis channels of realtime events, for installations that share one Redis.
+- Apps: no uncaught error when the server ends the live connection or the session; after an offline start, Retry also reloads addresses and the cart.
+- `pnpm mobile:integration` and `pnpm disk-full:drill` (`docs/testing.md`).
+
 ### Fixed (2026-12-22): consoles report no Content-Security-Policy violation
 
 - Both consoles tell Zod not to compile schemas in the browser. The policy blocked the attempt, and the browser reported a violation on each page of the production build. Browser tests on the VPS now run against the production builds (`E2E_WEB_BUILT`, `docs/testing.md`).
