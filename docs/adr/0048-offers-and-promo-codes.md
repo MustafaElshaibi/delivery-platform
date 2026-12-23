@@ -36,6 +36,9 @@ Quotes, orders, revisions and the ledger rules already carry a merchant discount
 
 - Store offers: a merchant capability of owners and managers, own stores only, within the policy `promotions.limits` (highest percentage, longest period) of the market. Not configured means no offers.
 - Platform codes: new permission `promotions.manage` (OPS_ADMIN, SUPER_ADMIN) to draft, pause and end; activating or raising a budget needs `promotions.approve` (FINANCE, SUPER_ADMIN), a recent sign-in proof and a reason. Up to the policy's own-approval amount one person may do both; above it, two people. The policy also sets the highest budget of one code. Not configured means no code can be activated.
+- A raise whose new budget is above the own-approval amount is refused in every state (422 `PROMOTION_RAISE_NEEDS_NEW_CODE`), so that nobody takes a code beyond that amount alone after it was drafted or approved. A larger campaign is a new code that two people approve.
+- Staff with `promotions.manage` can stop a store offer: pause it or end it, with a reason. They never activate, resume or raise one. A merchant cannot resume an offer staff paused (409 `PROMOTION_PAUSED_BY_STAFF`) but can end it. Lifting the pause (`release`) leaves the offer paused; the store resumes it when it chooses.
+- A branch holds at most 30 unfinished (draft, active or paused, not past their end) offers, because every quote reads them.
 - Everything is audited. No amount, budget or percentage is in the code.
 
 ### Refunds
@@ -44,6 +47,8 @@ A refund after completion of a discounted line proposes the line's share: the cu
 
 ## Consequences
 
-- Statements and finance reports show the store's own offers and the platform's discount expense as separate figures.
+- A store offer has no ledger entry (it only lowers the commission base), so statements, which are built from the ledger, do not show it. The merchant sees it on each order and, with the screens slice, as a total per offer (reserved and spent). The finance report shows the platform's discount expense.
 - Not in this version: free delivery, offers paid by both sides, "buy one get one", automatic platform discounts without a code, points. A customer wallet stays excluded.
 - Several accounts of one person can each use a code. A verified phone is required to order; the budget is the hard limit.
+- With its own courier and cash, a store with invented customers could collect the platform's discount. The limits are the budget, the limit per customer and the uses and amounts per store on the code's detail, which staff watch.
+- One person holding both permissions can make several codes each under the own-approval amount. Every one is audited.

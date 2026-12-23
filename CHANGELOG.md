@@ -8,7 +8,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Store offers (`/merchant/stores/:storeId/offers`) and platform promo codes (`/admin/promo-codes`), market policy `promotions.limits` (nothing runs until it is set), permissions `promotions.read`, `promotions.manage`, `promotions.approve`, branch capability `offers.manage`.
 - Quotes take `promoCode` and, with orders, show the discount and each line's share; merchant and staff order views show it too; the refund view proposes each discounted line's allocation.
-- Migration `20270129100000_promotions`. No screens yet.
+- Staff can pause, release and end store offers (`/admin/store-offers`). A code's budget is raised only up to the own-approval amount. A branch holds at most 30 unfinished offers. A code's detail shows uses and amounts per store.
+- Migrations `20270129100000_promotions` and `20270129100100_promotion_review`. No screens yet.
 
 ### Added (2026-12-23): products that need a prescription cannot be ordered (T-CATALOG-005, D-069)
 

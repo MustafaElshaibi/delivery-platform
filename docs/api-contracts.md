@@ -486,14 +486,23 @@ Platform codes:
 |---|---|---|---|
 | GET | `/admin/promo-codes` | `promotions.read` | `?marketId&status`, paged |
 | POST | `/admin/promo-codes` | `promotions.manage` | Draft with code, market, budget, end and per-customer limit; 409 `PROMO_CODE_IN_USE` |
-| GET | `/admin/promo-codes/:codeId` | `promotions.read` | |
+| GET | `/admin/promo-codes/:codeId` | `promotions.read` | Adds `stores`: the 20 stores with the largest amounts, each `{storeId, storeName, uses, reservedMinor, spentMinor}` |
 | POST | `/admin/promo-codes/:codeId/activate` | `promotions.approve` | Step-up, `{expectedVersion, reason}`; 403 `FOUR_EYES_REQUIRED` above the own-approval budget |
 | POST | `/admin/promo-codes/:codeId/resume` | `promotions.approve` | As activate |
-| POST | `/admin/promo-codes/:codeId/budget` | `promotions.approve` | As activate, with `budgetMinor` |
+| POST | `/admin/promo-codes/:codeId/budget` | `promotions.approve` | As activate, with `budgetMinor`; only up to the own-approval budget |
 | POST | `/admin/promo-codes/:codeId/pause` | `promotions.manage` | `{expectedVersion, reason}` |
 | POST | `/admin/promo-codes/:codeId/end` | `promotions.manage` | `{expectedVersion, reason}` |
 
-Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION_STATE_CONFLICT`; 400 `PROMOTION_INVALID`, `PROMOTION_PRODUCTS_INVALID`, `PROMOTION_STORES_INVALID`; 422 `PROMOTION_LIMITS_NOT_CONFIGURED`, `PROMOTION_OVER_LIMIT`, `PROMOTION_BUDGET_NOT_RAISED`. A draft cannot be edited: end it and make another. Every write is audited.
+Store offers for staff (they can only stop one):
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/store-offers` | `promotions.read` | `?marketId&storeId&status`, paged |
+| POST | `/admin/store-offers/:offerId/pause` | `promotions.manage` | `{expectedVersion, reason}`; the store cannot resume it (also takes over the store's own pause) |
+| POST | `/admin/store-offers/:offerId/release` | `promotions.manage` | Same body; lifts the staff pause, the offer stays paused |
+| POST | `/admin/store-offers/:offerId/end` | `promotions.manage` | Same body |
+
+Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION_STATE_CONFLICT`; 400 `PROMOTION_INVALID`, `PROMOTION_PRODUCTS_INVALID`, `PROMOTION_STORES_INVALID`; 422 `PROMOTION_LIMITS_NOT_CONFIGURED`, `PROMOTION_OVER_LIMIT`, `PROMOTION_BUDGET_NOT_RAISED`, `PROMOTION_RAISE_NEEDS_NEW_CODE` (a code's budget raised above the own-approval amount, in any state), `PROMOTION_STORE_LIMIT` (30 unfinished offers on the branch); 409 `PROMOTION_PAUSED_BY_STAFF` (merchant resume). A draft cannot be edited: end it and make another. Every write is audited.
 
 ## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
 

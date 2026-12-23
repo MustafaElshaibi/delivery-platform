@@ -337,4 +337,6 @@ Migration `20270114100000_capture_fee_followup` (payment-lifecycle §4.7): `paym
 | `promotion_products` | promotions | Chosen products of a store offer; written only while the parent is a draft, never changed |
 | `promotion_redemptions` | promotions | One per order (UNIQUE `order_id`); RESERVED → SPENT or RELEASED; the amount only falls; a trigger keeps the promotion's counters |
 
+Migration `20270129100100_promotion_review` adds `promotions.paused_by` and `paused_by_staff` (only on a paused store offer; a trigger refuses going from a staff pause back to ACTIVE), `promotion_redemptions.store_id` (must be the order's store) and `price_quotes.promo_notice`.
+
 `price_quotes`, `orders`, `order_revisions` and `order_amendments` gain `promotion_id` (RESTRICT; `price_quotes` also `promo_code`), and `order_items` gains `discount_share_minor` (0 to the line total; the shares of an order sum to its discount at commit). CHECKs: at most one funding per row, and a discount only with a promotion. Existing rows are valid (no discount, share 0).
