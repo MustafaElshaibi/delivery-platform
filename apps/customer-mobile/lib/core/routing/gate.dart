@@ -34,6 +34,9 @@ abstract final class Routes {
       orderId == null ? '$support/new' : '$support/new?orderId=$orderId';
 
   static String store(String storeId) => '/stores/$storeId';
+
+  /// The stores of one kind (T-MOBILE-010).
+  static String kind(String code) => '/kinds/${Uri.encodeComponent(code)}';
   static String order(String orderId) => '/orders/$orderId';
 
   /// Reachable while signed out.

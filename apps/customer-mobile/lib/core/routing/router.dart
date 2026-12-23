@@ -18,6 +18,7 @@ import '../../features/home/home_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
+import '../../features/stores/kind_stores_screen.dart';
 import '../../features/stores/store_screen.dart';
 import '../../features/support/support_pages.dart';
 import '../../shared/widgets/splash_screen.dart';
@@ -71,6 +72,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/stores/:storeId',
         builder: (_, state) =>
             StoreScreen(storeId: state.pathParameters['storeId']!),
+      ),
+      GoRoute(
+        path: '/kinds/:kind',
+        builder: (_, state) =>
+            KindStoresScreen(kind: state.pathParameters['kind']!),
       ),
       GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen()),
       GoRoute(path: Routes.checkout, builder: (_, _) => const CheckoutScreen()),

@@ -136,7 +136,10 @@ class _CartLine extends StatelessWidget {
     final details = [
       if (item.variantName != null) item.variantName!,
       ...item.options.map((o) => o.name),
-      if (!item.available) s.itemUnavailable,
+      if (!item.available)
+        item.unavailableReason == 'PRESCRIPTION_REQUIRED'
+            ? s.prescriptionNotSold
+            : s.itemUnavailable,
       if (item.available && unit != null && store != null)
         formatMoney(
           unit,

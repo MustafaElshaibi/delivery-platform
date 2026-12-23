@@ -68,7 +68,7 @@ Nothing is deleted: cities and areas are deactivated.
 | `store_hours`, `store_closures` | merchants | Minutes from local midnight, overnight when closes ≤ opens; closure ends after start |
 | `merchant_members`, `merchant_member_stores`, `merchant_invitations` | merchants | UNIQUE (merchant, user); OWNER ⇒ all branches (CHECK); invitation token stored as SHA-256 only |
 | `merchant_documents` | merchants | Verification documents (T-MERCHANT-005): merchant, file (UNIQUE), type, SUBMITTED → ACCEPTED / REJECTED with reviewer and reason (CHECK); reviewed once, except that an acceptance may be withdrawn (ACCEPTED → REJECTED), and facts fixed (trigger); the runtime role cannot DELETE |
-| `categories`, `products`, `product_variants`, `product_option_groups`, `product_options` | catalog | Composite FKs keep a product's category in its branch and a variant on its product; prices 0–10^15; selection rules CHECK; products soft-deleted |
+| `categories`, `products`, `product_variants`, `product_option_groups`, `product_options` | catalog | Composite FKs keep a product's category in its branch and a variant on its product; prices 0–10^15; selection rules CHECK; products soft-deleted; `products.requires_prescription` (D-069) marks a product that is listed but never ordered |
 | `inventory_items` | inventory | One per sellable unit (partial unique indexes); CHECK `0 ≤ reserved ≤ on_hand` |
 | `inventory_movements` | inventory | Append-only (REVOKE + trigger) |
 | `inventory_reservations` | inventory | UNIQUE (order, item); quantity > 0; `expires_at` only while awaiting payment; status edges guarded by trigger, rows never deleted |
@@ -297,6 +297,7 @@ Cash collection is recorded on `payments`; there is no separate cash-collection 
 | Provider references and provider event IDs are unique | UNIQUE `(provider_config_id, provider_payment_ref)` and `(provider_config_id, provider_event_id)` | T-PAYMENT-003 |
 | Ledger transactions balance | Deferred constraint triggers: at least 2 entries, Σ debit = Σ credit per currency | T-LEDGER-001 |
 | Ledger rows are immutable | REVOKE UPDATE/DELETE/TRUNCATE from the runtime role, plus triggers for every role (bypassable only by owner DDL, i.e. migrations); entries cannot be appended to a committed transaction | T-LEDGER-001 |
+| No order line for a product that needs a prescription | Catalog check under `FOR SHARE` on the product rows; `order_items_prescription_guard` trigger on insert as a backstop | T-CATALOG-005 |
 | Product changes never change orders | `order_items.product_id` is a plain snapshot reference with no foreign key; names and prices are copied; products are soft-deleted | T-ORDER-002 |
 
 ## Seeds

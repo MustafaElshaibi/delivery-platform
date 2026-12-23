@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
+import '../../features/shop_providers.dart';
 
 /// Shown while stored credentials and the profile load. A failed profile load (offline, server
 /// error) offers a retry instead of redirecting again.
@@ -32,7 +33,11 @@ class SplashScreen extends ConsumerWidget {
                     Text(failureMessage(error, s), textAlign: TextAlign.center),
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: () => ref.invalidate(profileProvider),
+                      // What else loaded while the server was away failed with it.
+                      onPressed: () => ref
+                        ..invalidate(profileProvider)
+                        ..invalidate(addressesProvider)
+                        ..invalidate(cartProvider),
                       child: Text(s.retry),
                     ),
                     TextButton(

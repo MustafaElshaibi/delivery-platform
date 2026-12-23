@@ -213,7 +213,9 @@ class JobController extends AsyncNotifier<JobState> {
           _ticksSinceRefresh = 0;
           state = AsyncData(next);
         } on SessionEnded {
-          rethrow;
+          // Polls, live events and the countdown call this without listening. The session
+          // change already sends the app to sign-in.
+          return;
         } catch (_) {
           _resync = true;
         }

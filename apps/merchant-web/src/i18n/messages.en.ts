@@ -174,6 +174,7 @@ export const en = {
     CATEGORY_NAME_TAKEN: 'Another category in this branch already has that name.',
     CATEGORY_NOT_FOUND: 'This category no longer exists.',
     PRODUCT_NOT_FOUND: 'This product no longer exists.',
+    PRESCRIPTION_CLEAR_STAFF_ONLY: 'Only support can remove the prescription mark.',
     INVALID_OPTION_RULES:
       'Check the choice limits: the minimum cannot exceed the maximum or the number of choices.',
     INVENTORY_ITEM_NOT_FOUND: 'This stock item no longer exists.',
@@ -443,6 +444,12 @@ export const en = {
     extraPrice: (currency: string) => `Extra price (${currency})`,
     addChoice: 'Add choice',
     addChoiceGroup: 'Add choice group',
+    needsPrescription: 'Needs a prescription',
+    prescriptionHint:
+      'Customers see it, but it cannot be ordered in the app. Only support can remove this mark.',
+    prescriptionLocked: 'Ask support to change it.',
+    confirmPrescription: (name: string) =>
+      `Mark ${name} as needing a prescription? It can no longer be ordered, and only support can undo this.`,
     productAdded: 'Product added.',
     addProduct: 'Add product',
   },

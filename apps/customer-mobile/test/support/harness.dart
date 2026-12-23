@@ -118,6 +118,13 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await settle(tester);
 }
 
+/// Signs out the way a customer does: the account screen, its last item, the confirmation.
+Future<void> signOut(WidgetTester tester) async {
+  await tapKey(tester, 'open-account');
+  await tapKey(tester, 'account-sign-out');
+  await tapKey(tester, 'sign-out-confirm');
+}
+
 Map<String, Object?> body(RequestOptions r) =>
     jsonDecode(r.data as String) as Map<String, Object?>;
 

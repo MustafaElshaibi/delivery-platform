@@ -26,6 +26,16 @@ export class PagedResponseMetaDto extends ResponseMetaDto {
   nextCursor!: string | null;
 }
 
+export class OpaquePagedResponseMetaDto extends ResponseMetaDto {
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Pass as `cursor` to read the next page; null when there is none, absent on an unpaged answer',
+  })
+  nextCursor?: string | null;
+}
+
 export class ErrorDetailDto {
   @ApiPropertyOptional({ example: 'items[0].quantity' })
   field?: string;
@@ -67,11 +77,16 @@ export function ApiEnvelopedResponse<T extends Type<unknown>>(
     description?: string;
     isArray?: boolean;
     nullable?: boolean;
-    /** The handler returns `Paged`: `meta` carries `nextCursor`. */
-    paged?: boolean;
+    /** The handler returns `Paged`: `meta` carries `nextCursor` (`opaque`: not a row id). */
+    paged?: boolean | 'opaque';
   } = {},
 ) {
-  const meta = options.paged ? PagedResponseMetaDto : ResponseMetaDto;
+  const meta =
+    options.paged === 'opaque'
+      ? OpaquePagedResponseMetaDto
+      : options.paged
+        ? PagedResponseMetaDto
+        : ResponseMetaDto;
   const data = options.isArray
     ? { type: 'array', items: { $ref: getSchemaPath(model) } }
     : options.nullable

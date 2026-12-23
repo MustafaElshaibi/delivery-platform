@@ -1,0 +1,195 @@
+import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/dp_mobile_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/errors/failure_message.dart';
+import '../../core/l10n/app_strings.dart';
+import '../shop_providers.dart';
+import 'order_screens.dart';
+
+/// The statuses the server lets a customer cancel (D-007). The order says nothing about allowed
+/// actions, so this only decides whether to offer the button; the server decides the rest.
+OrderActionDtoExpectedStatus? _cancellable(OrderDtoStatus status) =>
+    switch (status) {
+      OrderDtoStatus.awaitingPayment =>
+        OrderActionDtoExpectedStatus.awaitingPayment,
+      OrderDtoStatus.placed => OrderActionDtoExpectedStatus.placed,
+      _ => null,
+    };
+
+/// One Idempotency-Key per order and shown status (the whole request), kept while the app runs:
+/// trying again after a lost answer, even from a reopened sheet, replays the first result.
+final _cancelKeysProvider = Provider<Map<(String, Object), String>>(
+  (ref) => {},
+);
+
+/// Orders whose cancellation the server refused because they had moved on.
+class RefusedCancellations extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void add(String orderId) => state = {...state, orderId};
+}
+
+final refusedCancellationsProvider =
+    NotifierProvider<RefusedCancellations, Set<String>>(
+      RefusedCancellations.new,
+    );
+
+/// "Cancel order" while it is possible, and why it did not happen when the server refused.
+class OrderCancelSection extends ConsumerWidget {
+  const OrderCancelSection({super.key, required this.order});
+
+  final OrderDto order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    final expected = _cancellable(order.status);
+    final refused = ref.watch(refusedCancellationsProvider).contains(order.id);
+    final String? notice = !refused
+        ? null
+        : switch (order.status) {
+            OrderDtoStatus.accepted ||
+            OrderDtoStatus.preparing ||
+            OrderDtoStatus.ready => s.cancelAccepted,
+            OrderDtoStatus.cancelled => null,
+            _ => s.cancelChanged,
+          };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (notice != null) ...[
+          const SizedBox(height: 16),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              notice,
+              key: const Key('cancel-refused'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+        if (expected != null) ...[
+          const SizedBox(height: 16),
+          OutlinedButton(
+            key: const Key('cancel-order'),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              // Closed only by its buttons: an attempt in flight must be seen to its end.
+              isDismissible: false,
+              enableDrag: false,
+              isScrollControlled: true,
+              builder: (_) =>
+                  _CancelSheet(orderId: order.id, expected: expected),
+            ),
+            child: Text(s.cancelOrder),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CancelSheet extends ConsumerStatefulWidget {
+  const _CancelSheet({required this.orderId, required this.expected});
+
+  final String orderId;
+  final OrderActionDtoExpectedStatus expected;
+
+  @override
+  ConsumerState<_CancelSheet> createState() => _CancelSheetState();
+}
+
+class _CancelSheetState extends ConsumerState<_CancelSheet> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _confirm() async {
+    if (_busy) return;
+    final s = AppStrings.of(context);
+    final key = ref.read(_cancelKeysProvider).putIfAbsent((
+      widget.orderId,
+      widget.expected,
+    ), newRequestId);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(orderRepositoryProvider)
+          .cancel(
+            orderId: widget.orderId,
+            expectedStatus: widget.expected,
+            idempotencyKey: key,
+          );
+    } catch (error) {
+      if (!mounted) return;
+      final failure = toApiFailure(error);
+      // The order moved on (the store accepted it, or it ended). Anything else can be retried.
+      final moved =
+          failure is ServerRejection &&
+          (failure.code == 'ORDER_STATE_CONFLICT' ||
+              failure.code == 'ORDER_ACTION_NOT_ALLOWED');
+      if (!moved) {
+        setState(() {
+          _busy = false;
+          _error = failureMessage(error, s);
+        });
+        return;
+      }
+      ref.read(refusedCancellationsProvider.notifier).add(widget.orderId);
+    }
+    if (!mounted) return;
+    // What the order is now comes from the server, after success and after a refusal alike.
+    ref
+      ..invalidate(orderProvider(widget.orderId))
+      ..invalidate(ordersProvider);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final theme = Theme.of(context);
+    return PopScope(
+      canPop: !_busy,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(s.cancelOrderTitle, style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(s.cancelOrderNoFee),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                key: const Key('cancel-confirm'),
+                onPressed: _busy ? null : _confirm,
+                child: _busy
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(s.cancelOrderConfirm),
+              ),
+              TextButton(
+                key: const Key('cancel-keep'),
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                child: Text(s.keepOrder),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

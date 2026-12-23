@@ -131,6 +131,9 @@ export const ar: Messages = {
   },
 
   errors: {
+    PRESCRIPTION_NOT_MARKED: 'لم تعد على هذا المنتج علامة.',
+    PRESCRIPTION_ALREADY_MARKED: 'على هذا المنتج علامة من قبل.',
+    PRODUCT_NOT_FOUND: 'هذا المنتج لم يعد موجودًا.',
     STORE_TYPE_CODE_TAKEN: 'يوجد نوع متجر بهذا الرمز.',
     STORE_TYPE_VERSION_CONFLICT: 'عدّل شخص آخر هذا النوع. راجعه وحاول مرة أخرى.',
     STORE_TYPE_NOT_FOUND: 'نوع المتجر غير موجود.',
@@ -539,6 +542,28 @@ export const ar: Messages = {
     createMerchant: 'إنشاء التاجر',
   },
 
+  products: {
+    open: 'المنتجات',
+    title: 'المنتجات',
+    explain:
+      'كل ما يعرضه هذا الفرع، مفتوحًا كان أو لا. المنتج الذي يحتاج إلى وصفة طبية لا يمكن طلبه، ولا يستطيع المتجر إزالة هذه العلامة.',
+    search: 'ابحث بالاسم',
+    find: 'بحث',
+    onlyMarked: 'التي عليها علامة فقط',
+    none: 'لا توجد منتجات في هذا الفرع بعد.',
+    noMatch: 'لا يوجد منتج مطابق.',
+    loadFailed: 'تعذّر تحميل المنتجات. حاول مرة أخرى.',
+    more: 'عرض المزيد',
+    marked: 'يحتاج إلى وصفة طبية',
+    inactive: 'غير مفعّل',
+    noPicture: 'بلا صورة',
+    mark: 'وضع العلامة',
+    clear: 'إزالة العلامة',
+    reason: 'السبب (يُحفظ في سجل التدقيق)',
+    confirm: 'تأكيد',
+    cancel: 'إلغاء',
+    saved: 'تم الحفظ.',
+  },
   coverage: {
     edit: 'نطاق التوصيل',
     title: 'نطاق التوصيل',

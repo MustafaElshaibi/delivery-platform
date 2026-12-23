@@ -46,6 +46,8 @@ export interface PublicProduct {
   priceMinor: string;
   /** Public URL of the picture, or null. */
   imageUrl: string | null;
+  /** Listed, but not sold in the app (D-069). */
+  requiresPrescription: boolean;
   variants: {
     id: string;
     name: string;
@@ -82,6 +84,15 @@ const unavailable = (productId: string, issue: string) =>
     { field: productId, issue },
   ]);
 
+/** D-069: names the refused line (the product id and its name). */
+const prescriptionRequired = (productId: string, name: string) =>
+  new DomainError(
+    'RULE_VIOLATION',
+    'PRESCRIPTION_REQUIRED',
+    `${name} needs a prescription and is not sold in the app.`,
+    [{ field: productId, issue: name }],
+  );
+
 const invalidSelection = (productId: string, issue: string) =>
   new DomainError('RULE_VIOLATION', 'INVALID_SELECTION', 'The selected options are not valid.', [
     { field: productId, issue },
@@ -108,6 +119,15 @@ export class CatalogQueries {
       rows.flatMap((r) => (r.imageFileId ? [r.imageFileId] : [])),
     );
     return new Map([...found].map(([id, f]) => [id, f.url]));
+  }
+
+  /** Refuses a product that needs a prescription (changing a line already in a cart). */
+  async assertNoPrescription(productId: string): Promise<void> {
+    const p = await this.prisma.product.findUnique({
+      where: { id: productId },
+      select: { name: true, requiresPrescription: true },
+    });
+    if (p?.requiresPrescription) throw prescriptionRequired(productId, p.name);
   }
 
   async publicCategories(storeId: string): Promise<PublicCategory[]> {
@@ -170,16 +190,27 @@ export class CatalogQueries {
 
   /**
    * Checks every selection against the live catalog of `storeId` and returns current prices.
-   * Throws ITEM_UNAVAILABLE (removed, inactive, hidden, sold out, or another branch's item) or
+   * Throws PRESCRIPTION_REQUIRED (D-069), ITEM_UNAVAILABLE (removed, inactive, hidden, sold out, or another branch's item) or
    * INVALID_SELECTION (variant missing or not allowed, unknown or duplicate options, choice
    * limits). Runs in the caller's transaction so order creation prices what it reserves.
+   *
+   * `lockProducts` is for order creation only: the product rows are share-locked until the
+   * transaction ends, so a mark (or any other product change) either committed before and is
+   * seen here, or waits for the order. Cart and quote reads take no lock.
    */
   async priceLines(
     db: TransactionClient,
     storeId: string,
     selections: readonly LineSelection[],
+    options: { lockProducts?: boolean } = {},
   ): Promise<CatalogLine[]> {
     const ids = [...new Set(selections.map((s) => s.productId))];
+    if (options.lockProducts) {
+      await db.$queryRaw`
+        SELECT id FROM products
+         WHERE id = ANY(${ids}::uuid[]) AND store_id = ${storeId}::uuid
+         ORDER BY id FOR SHARE`;
+    }
     const products = await db.product.findMany({
       where: { id: { in: ids }, storeId },
       include: productInclude,
@@ -188,6 +219,7 @@ export class CatalogQueries {
     return selections.map((sel) => {
       const p = byId.get(sel.productId);
       if (!p || p.deletedAt) throw unavailable(sel.productId, 'not on this menu');
+      if (p.requiresPrescription) throw prescriptionRequired(p.id, p.name);
       if (!p.isActive || !p.category.isActive) throw unavailable(p.id, 'not offered');
       if (!p.isAvailable) throw unavailable(p.id, 'sold out');
 
@@ -250,6 +282,7 @@ function toPublic(
     description: string | null;
     priceMinor: bigint;
     imageFileId: string | null;
+    requiresPrescription: boolean;
     variants: {
       id: string;
       name: string;
@@ -282,6 +315,7 @@ function toPublic(
     description: p.description,
     priceMinor: p.priceMinor.toString(),
     imageUrl: p.imageFileId ? (images.get(p.imageFileId) ?? null) : null,
+    requiresPrescription: p.requiresPrescription,
     variants: p.variants.map((v) => ({
       id: v.id,
       name: v.name,

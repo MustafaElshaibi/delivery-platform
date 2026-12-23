@@ -75,7 +75,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         _adopt(quote, changed: false);
       });
     } catch (error) {
-      if (mounted) setState(() => _loadError = error);
+      if (!mounted) return;
+      _reloadCartIfRefused(error);
+      setState(() => _loadError = error);
+    }
+  }
+
+  /// A line can be marked after it was put in the cart: the cart then shows which one.
+  void _reloadCartIfRefused(Object error) {
+    if (error is ServerRejection && error.code == 'PRESCRIPTION_REQUIRED') {
+      ref.invalidate(cartProvider);
     }
   }
 
@@ -156,7 +165,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ref.invalidate(cartProvider);
         if (mounted) context.go(Routes.orders);
       default:
-        if (mounted) setState(() => _error = failureMessage(e, s));
+        if (!mounted) return;
+        _reloadCartIfRefused(e);
+        setState(() => _error = failureMessage(e, s));
     }
   }
 
