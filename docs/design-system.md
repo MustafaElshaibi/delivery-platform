@@ -57,7 +57,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 
 | Feature                                                                       | Wassel today                                                           | Proposal                                                  |
 | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
-| Search and filters                                                            | Customer app: stores by name, products inside a store (T-DESIGN-006) | Dishes across stores (needs an endpoint), then cuisine tags and filters                 |
+| Search and filters                                                            | Customer app: stores and dishes across stores, products inside a store (T-DESIGN-006, T-CATALOG-005) | Cuisine tags and filters                 |
 | Bottom bar                                                                    | Actions in the top bar                                                 | Home, Search, Orders, Account                             |
 | Store logo and cover                                                          | Product photos only                                                    | Two store images                                          |
 | Reorder, favourites                                                           | None                                                                   | Reorder re-checks price and stock                         |

@@ -191,6 +191,7 @@ Scopes: `STORE > MERCHANT > ZONE_PAIR (delivery fee only) > SERVICE_AREA > CITY 
 | GET | `/coverage?lat&lng` | public | `{covered, ambiguous, markets: [{marketId, marketCode, marketName, currencyCode}]}`: the active markets delivering to the point (session 16) |
 | GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended, or the merchant or its market is not active. No delivery point, so `minimumOrderMinor` carries the city or market floor, not a zone's |
 | GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable`; `imageUrl` (public picture or null, session 29) |
+| GET | `/products/search?lat&lng&q&marketId` | public | **T-CATALOG-005.** Products of the branches `GET /stores` would list for the point (same 409 `MARKET_AMBIGUOUS`, same `[]`), without its limit of 100. `q` (2–80): every word must be in the name or description, any order; Arabic spelling differences and a leading "ال" do not matter. `[{store, matchCount, products}]`: at most 30 branches, open ones first, then those with a match in a name; at most 3 products each, `matchCount` counts all |
 | GET | `/products/:productId` | public | Includes option groups; 404 `PRODUCT_NOT_FOUND` when hidden |
 | GET | `/categories?storeId` | public | Active categories only |
 

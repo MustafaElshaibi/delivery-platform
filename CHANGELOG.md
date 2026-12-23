@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): dish search across stores (T-CATALOG-005)
+
+- `GET /products/search` finds products in all branches that deliver to a point; the customer app's Search tab shows them under each store.
+- Migration `20270124100000_product_search` adds two generated columns to `products`. It rewrites that table once and locks it meanwhile, so run it at a quiet time. Deploy the migration and API before the app: on an older API the app's dish results show an error with a retry.
+
 ### Added (2026-12-23): search in the customer app (T-DESIGN-006)
 
 - A Search tab and a shortcut on home find stores by name; a store's menu can be searched too. Common Arabic spelling differences do not matter. No API change.
