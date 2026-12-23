@@ -1,7 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseEnv } from 'node:util';
 import pg from 'pg';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
@@ -13,7 +12,6 @@ import { ordering } from '../helpers/ordering.js';
 import { offerStoreTypes } from '../helpers/store-types.js';
 
 const apiRoot = resolve(import.meta.dirname, '../..');
-const env = parseEnv(readFileSync(resolve(apiRoot, '../../.env.test'), 'utf8'));
 const migration = (name: string) =>
   readFileSync(resolve(apiRoot, 'prisma/migrations', name, 'migration.sql'), 'utf8');
 
@@ -32,9 +30,7 @@ interface TypeView {
  */
 describe('Store types migration on existing data (real PostgreSQL)', () => {
   it('keeps kinds, rules, uniqueness and immutability; enables both kinds in every market', async () => {
-    const db = new pg.Client({
-      connectionString: process.env.MIGRATION_DATABASE_URL ?? env.MIGRATION_DATABASE_URL,
-    });
+    const db = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
     await db.connect();
     const refused = async (sql: string) => {
       await db.query('SAVEPOINT s');
