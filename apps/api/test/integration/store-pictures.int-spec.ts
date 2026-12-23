@@ -6,6 +6,7 @@ import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { setupStorage } from '../../src/platform/storage/storage-setup.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { runFileRemovals } from '../helpers/file-removal.js';
 import { type Auth, CRATER, marketplace, PASSWORD, rand } from '../helpers/marketplace.js';
 import { offerStoreTypes } from '../helpers/store-types.js';
 
@@ -281,6 +282,7 @@ describe('Store logo and cover (real API + PostgreSQL + storage)', () => {
     const done = await takeDown(ops, shop.storeId, 'logo', body).expect(200);
     expect(done.body.data).toMatchObject({ logoFileId: null, logoUrl: null });
     expect((await publicStore(shop.storeId)).logoUrl).toBeNull();
+    await runFileRemovals(app, logo.fileId);
     expect((await fetch(url)).status).toBe(404);
     // Deleted: it cannot come back.
     const again = await patch(shop.owner, shop.storeId, { logoFileId: logo.fileId }).expect(400);

@@ -45,7 +45,7 @@
    | `MERCHANT_DOCUMENT` (session 33) | Private | PNG, JPEG or PDF, up to 10 MiB | The merchant OWNER or `merchants.manage` | Only through the merchant document routes; the uploader has no right of their own |
 
 6. **Reading:** a public file has a permanent URL; a private file gets a presigned GET that lives 5 minutes.
-7. **Deleting:** by the owner (branding: `branding.manage`) sets DELETED and removes the bytes. The row stays.
+7. **Deleting:** by the owner (branding: `branding.manage`) sets DELETED and writes `files.file_deleted` in the same transaction; the worker removes the bytes and retries until the store accepts it (amended 2026-12-23, T-MERCHANT-008). The row stays.
 8. **Database guards:**
    - CHECKs per status;
    - a trigger keeps a file's facts (key, type, size, owner, purpose) and final states fixed;

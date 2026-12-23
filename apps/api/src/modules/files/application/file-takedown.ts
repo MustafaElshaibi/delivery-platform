@@ -1,48 +1,45 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { DomainError } from '../../../common/errors/domain-error.js';
+import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
-import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
+import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import type { FilePurposeValue } from '../domain/file-rules.js';
+import { FILE_DELETED_EVENT } from './file-events.js';
 
 /**
- * Takes a public file down for a module that moderates it (a picture that breaks the rules). The
- * CALLER authorizes and audits. Two steps, so no storage call happens inside the transaction:
- * `markDeleted` in the caller's transaction, then `removeBytes` after it committed.
+ * Deletes files. The row becomes DELETED and an event is written in the CALLER's transaction; the
+ * worker then removes the bytes and retries until storage accepts it, so a storage error never
+ * leaves a deleted file readable for good. The caller authorizes and audits.
  */
 @Injectable()
 export class FileTakedown {
-  constructor(@Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage) {}
+  constructor(private readonly outbox: OutboxWriter) {}
 
-  requireStorage(): void {
-    if (!this.storage.configured) {
-      throw new DomainError(
-        'UNAVAILABLE',
-        'STORAGE_NOT_CONFIGURED',
-        'File storage is not configured on this server.',
-      );
-    }
-  }
-
-  /** The object key to remove, or null when there is no READY public file of that purpose. */
+  /** A public file a module moderates (a picture that breaks the rules), if it is still READY. */
   async markDeleted(
     tx: TransactionClient,
     purpose: FilePurposeValue,
     fileId: string,
     byUserId: string,
-  ): Promise<string | null> {
+  ): Promise<boolean> {
     const f = await tx.storedFile.findFirst({
-      where: { id: fileId, purpose, isPublic: true, status: 'READY' },
-      select: { objectKey: true },
+      where: { id: fileId, purpose, isPublic: true },
+      select: { id: true },
     });
-    if (!f) return null;
+    return f !== null && (await this.deleteReady(tx, fileId, byUserId));
+  }
+
+  /** Any READY file; false when it is not READY (any more). */
+  async deleteReady(tx: TransactionClient, fileId: string, byUserId: string): Promise<boolean> {
     const done = await tx.storedFile.updateMany({
       where: { id: fileId, status: 'READY' },
       data: { status: 'DELETED', deletedAt: new Date(), deletedById: byUserId },
     });
-    return done.count === 1 ? f.objectKey : null;
-  }
-
-  async removeBytes(objectKey: string): Promise<void> {
-    await this.storage.delete('public', objectKey);
+    if (done.count !== 1) return false;
+    await this.outbox.append(tx, {
+      eventType: FILE_DELETED_EVENT,
+      aggregateType: 'stored_file',
+      aggregateId: fileId,
+      payload: { fileId },
+    });
+    return true;
   }
 }

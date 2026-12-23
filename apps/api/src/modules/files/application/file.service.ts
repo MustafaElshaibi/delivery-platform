@@ -6,6 +6,7 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
 import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
 import { FileRemovalRules } from './file-removal-rules.js';
+import { FileTakedown } from './file-takedown.js';
 import {
   type AllowedType,
   cleanFileName,
@@ -108,6 +109,7 @@ export class FileService {
     private readonly audit: AuditLogService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly removal: FileRemovalRules,
+    private readonly takedown: FileTakedown,
   ) {}
 
   private requireStorage(): void {
@@ -394,12 +396,11 @@ export class FileService {
             (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
               (await this.removal.allows(f.purpose, f.id, principal))));
     if (!allowed) throw accessRefusal(notFound());
-    const done = await this.prisma.storedFile.updateMany({
-      where: { id: f.id, status: 'READY' },
-      data: { status: 'DELETED', deletedAt: new Date(), deletedById: principal.userId },
-    });
-    if (done.count !== 1) throw notFound();
-    await this.storage.delete(f.isPublic ? 'public' : 'private', f.objectKey);
+    // The worker removes the bytes and retries, so a storage error cannot leave them behind.
+    const done = await this.prisma.$transaction((tx) =>
+      this.takedown.deleteReady(tx, f.id, principal.userId),
+    );
+    if (!done) throw notFound();
     await this.audit.record({
       actorType: 'USER',
       actorId: principal.userId,

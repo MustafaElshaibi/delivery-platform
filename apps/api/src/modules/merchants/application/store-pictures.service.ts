@@ -20,7 +20,7 @@ const SLOTS = {
  *  - a picture in use belongs to the branch, not to its uploader: removing the file needs
  *    `store.settings` in every branch that shows it (as product pictures, T-SEC-001);
  *  - platform staff take down a picture that breaks the rules, with a reason. The file is deleted,
- *    so it cannot be shown or attached again. Nobody is told yet.
+ *    so it cannot be shown or attached again; the worker removes its bytes. Nobody is told yet.
  */
 @Injectable()
 export class StorePictures implements OnModuleInit {
@@ -69,10 +69,9 @@ export class StorePictures implements OnModuleInit {
     input: { fileId: string; reason: string },
     actor: Actor,
   ): Promise<StoreView> {
-    this.takedown.requireStorage();
     const reason = cleanText(input.reason, 'reason', 3, 300);
     const { purpose, column } = SLOTS[slot];
-    const objectKey = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM stores WHERE id = ${storeId}::uuid FOR NO KEY UPDATE`;
       const store = await tx.store.findUnique({
         where: { id: storeId },
@@ -93,12 +92,7 @@ export class StorePictures implements OnModuleInit {
           'The picture changed. Look at it again.',
         );
       }
-      const key = await this.takedown.markDeleted(
-        tx,
-        purpose,
-        input.fileId,
-        actor.principal.userId,
-      );
+      await this.takedown.markDeleted(tx, purpose, input.fileId, actor.principal.userId);
       // The same file may be on other branches of the uploader: it goes from all of them.
       const using = await tx.store.findMany({
         where: { [column]: input.fileId },
@@ -123,9 +117,7 @@ export class StorePictures implements OnModuleInit {
           tx,
         );
       }
-      return key;
     });
-    if (objectKey) await this.takedown.removeBytes(objectKey);
     return this.stores.view(storeId);
   }
 }
