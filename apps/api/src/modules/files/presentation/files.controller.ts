@@ -10,7 +10,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
 import {
@@ -74,6 +74,13 @@ export class FileDto {
   })
   url!: string | null;
   @ApiProperty({ type: Date, nullable: true }) urlExpiresAt!: Date | null;
+}
+
+export class TakeDownPictureDto {
+  @ApiProperty({ minLength: 3, maxLength: 500, description: 'Why (audited)' })
+  @IsString()
+  @MaxLength(1000)
+  reason!: string;
 }
 
 export class StorageStatusDto {
@@ -152,6 +159,23 @@ export class FilesController {
     @ReqContext() ctx: RequestContext,
   ) {
     await this.files.remove(principal, fileId, ctx);
+    return { status: 'ok' };
+  }
+
+  @Post('admin/files/:fileId/take-down')
+  @HttpCode(200)
+  @RequirePermissions(Permission.MERCHANTS_MANAGE)
+  @ApiOperation({
+    summary: 'Remove an unsuitable product or branch picture everywhere (audited, permanent)',
+  })
+  @ApiEnvelopedResponse(OkDto)
+  async takeDown(
+    @CurrentPrincipal() principal: Principal,
+    @Param('fileId', new ParseUUIDPipe()) fileId: string,
+    @Body() body: TakeDownPictureDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.files.takeDown(principal, fileId, body.reason, ctx);
     return { status: 'ok' };
   }
 

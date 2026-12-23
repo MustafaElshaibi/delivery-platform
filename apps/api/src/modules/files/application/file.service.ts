@@ -405,4 +405,48 @@ export class FileService {
       metadata: { purpose: f.purpose },
     });
   }
+
+  /**
+   * Platform staff take down an unsuitable picture of a product or branch (T-MERCHANT-010). It
+   * disappears wherever it is used, and cannot be attached again because it is no longer READY.
+   * The caller's permission is checked by the route; other purposes are not found here.
+   */
+  async takeDown(
+    principal: Principal,
+    fileId: string,
+    input: string,
+    ctx: RequestContext,
+  ): Promise<void> {
+    const reason = input.trim();
+    if (reason.length < 3 || reason.length > 500) {
+      throw new DomainError('INVALID_INPUT', 'REASON_REQUIRED', 'Give a reason.', [
+        { field: 'reason', issue: '3 to 500 characters' },
+      ]);
+    }
+    this.requireStorage();
+    const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
+    if (!f || f.status !== 'READY' || !MERCHANT_PICTURES.has(f.purpose)) throw notFound();
+    // The bytes go first: if the database step fails, the picture is already offline and the
+    // request can be repeated. The other way round it could stay public with nothing to retry.
+    await this.storage.delete('public', f.objectKey);
+    await this.prisma.$transaction(async (tx) => {
+      const done = await tx.storedFile.updateMany({
+        where: { id: f.id, status: 'READY' },
+        data: { status: 'DELETED', deletedAt: new Date(), deletedById: principal.userId },
+      });
+      if (done.count !== 1) throw notFound(); // someone else was first
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: principal.userId,
+          action: 'file.taken_down',
+          resourceType: 'stored_file',
+          resourceId: f.id,
+          requestId: ctx.requestId ?? null,
+          metadata: { purpose: f.purpose, ownerId: f.ownerId, reason },
+        },
+        tx,
+      );
+    });
+  }
 }

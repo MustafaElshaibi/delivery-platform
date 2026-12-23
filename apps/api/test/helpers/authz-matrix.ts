@@ -495,6 +495,8 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/merchants/:merchantId/stores
     PATCH /admin/stores/:storeId/admin-settings
     PATCH /admin/stores/:storeId/inventory-mode
+    GET /admin/stores/:storeId/product-pictures
+    POST /admin/files/:fileId/take-down
     GET /admin/stores/:storeId/coverage
     PUT /admin/stores/:storeId/coverage
     POST /admin/stores/:storeId/suspension
@@ -646,6 +648,9 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /realtime/tickets': no('a single-use ticket for the same session'),
   'POST /files/uploads': no('a private upload; using the file is checked where it is attached'),
   'POST /files/:fileId/complete': no('own upload'),
+  'POST /admin/files/:fileId/take-down': no(
+    'Open: deletes an unsuitable picture for good; audited',
+  ),
   'DELETE /files/:fileId': no('own upload or picture; documents and evidence cannot be removed'),
   'POST /me/addresses': no(OWN),
   'PATCH /me/addresses/:addressId': no(OWN),

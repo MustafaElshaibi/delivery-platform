@@ -54,6 +54,14 @@ export interface UpdateProductInput {
   imageFileId?: string | null;
 }
 
+export interface ProductPictureView {
+  productId: string;
+  name: string;
+  nameAr: string | null;
+  fileId: string;
+  url: string;
+}
+
 export interface ProductView {
   id: string;
   categoryId: string;
@@ -151,6 +159,24 @@ export class CatalogService {
     private readonly audit: AuditLogService,
     private readonly files: FileQueries,
   ) {}
+
+  /** The pictures on a branch's products, for platform staff who check them (T-MERCHANT-010). */
+  async productPictures(storeId: string): Promise<ProductPictureView[]> {
+    await this.stores.view(storeId); // 404 for an unknown branch
+    const products = await this.prisma.product.findMany({
+      where: { storeId, deletedAt: null, imageFileId: { not: null } },
+      select: { id: true, name: true, nameAr: true, imageFileId: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+    const images = await this.files.publicFiles(
+      'PRODUCT_IMAGE',
+      products.flatMap((p) => p.imageFileId ?? []),
+    );
+    return products.flatMap(({ id, name, nameAr, imageFileId }) => {
+      const url = imageFileId ? images.get(imageFileId)?.url : undefined;
+      return imageFileId && url ? [{ productId: id, name, nameAr, fileId: imageFileId, url }] : [];
+    });
+  }
 
   async view(storeId: string): Promise<CategoryView[]> {
     const categories = await this.prisma.category.findMany({

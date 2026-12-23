@@ -19,6 +19,7 @@ const PNG = Buffer.from(
 describe('Store logo and cover (real API + PostgreSQL + storage)', () => {
   let app: INestApplication;
   let world: ReturnType<typeof marketplace>;
+  let ops: Auth;
   let shop: { storeId: string; owner: Auth };
   let other: { storeId: string; owner: Auth };
   const http = () => world.http();
@@ -60,7 +61,7 @@ describe('Store logo and cover (real API + PostgreSQL + storage)', () => {
     if (keys.length) await redis.client.del(...keys);
     await setupStorage(app.get<AppEnv>(APP_ENV));
     world = marketplace(app);
-    const ops = await world.staff('OPS_ADMIN');
+    ops = await world.staff('OPS_ADMIN');
     const geo = await world.geography(ops);
     shop = await world.merchantWithStore(ops, geo);
     other = await world.merchantWithStore(ops, geo);
@@ -129,5 +130,98 @@ describe('Store logo and cover (real API + PostgreSQL + storage)', () => {
     await http().delete(`/api/v1/files/${logo.fileId}`).set(other.owner).expect(404);
     await http().delete(`/api/v1/files/${logo.fileId}`).set(shop.owner).expect(200);
     expect((await seen()).logoUrl).toBeNull();
+  });
+
+  describe('Operations take down an unsuitable picture (T-MERCHANT-010)', () => {
+    const takeDown = (auth: Auth, fileId: string, reason = 'Shows another brand') =>
+      http().post(`/api/v1/admin/files/${fileId}/take-down`).set(auth).send({ reason });
+
+    it('a cover is gone for customers, from storage and for good; the reason is audited', async () => {
+      const cover = await upload(shop.owner);
+      await settings(shop.owner, shop.storeId, { coverFileId: cover.fileId }).expect(200);
+      expect((await seen()).coverUrl).toBe(cover.url);
+
+      await takeDown(ops, cover.fileId, '  Shows another brand  ').expect(200);
+      expect((await seen()).coverUrl).toBeNull();
+      expect((await fetch(cover.url)).status).toBe(404);
+      const again = await settings(shop.owner, shop.storeId, { coverFileId: cover.fileId });
+      expect(again.body.error.code).toBe('IMAGE_NOT_USABLE');
+      await takeDown(ops, cover.fileId).expect(404); // already gone
+
+      const audits = await world.prisma.auditLog.findMany({
+        where: { action: 'file.taken_down', resourceId: cover.fileId },
+      });
+      expect(audits).toHaveLength(1);
+      expect(audits[0]!.metadata).toMatchObject({
+        purpose: 'STORE_IMAGE',
+        reason: 'Shows another brand',
+      });
+    });
+
+    it("a product's picture is listed for staff, then gone from the menu", async () => {
+      const list = () => http().get(`/api/v1/admin/stores/${shop.storeId}/product-pictures`);
+      const picture = await upload(shop.owner, 'PRODUCT_IMAGE');
+      const branch = `/api/v1/merchant/stores/${shop.storeId}`;
+      const category = await http()
+        .post(`${branch}/categories`)
+        .set(shop.owner)
+        .send({ name: 'Mains' })
+        .expect(201);
+      const create = async (name: string) =>
+        (
+          await http()
+            .post(`${branch}/products`)
+            .set(shop.owner)
+            .send({ categoryId: category.body.data.id, name, priceMinor: '1000' })
+            .expect(201)
+        ).body.data.id as string;
+      const productId = await create('Zurbian');
+      await create('Plain rice');
+      await http()
+        .patch(`${branch}/products/${productId}`)
+        .set(shop.owner)
+        .send({ imageFileId: picture.fileId })
+        .expect(200);
+
+      expect((await list().set(ops).expect(200)).body.data).toEqual([
+        { productId, name: 'Zurbian', nameAr: null, fileId: picture.fileId, url: picture.url },
+      ]);
+      await takeDown(ops, picture.fileId).expect(200);
+      expect((await list().set(ops).expect(200)).body.data).toEqual([]);
+      const menu = await http().get(`/api/v1/stores/${shop.storeId}/products`).expect(200);
+      const product = (menu.body.data as { id: string; imageUrl: string | null }[]).find(
+        (p) => p.id === productId,
+      );
+      expect(product).toMatchObject({ imageUrl: null });
+      await list().set(shop.owner).expect(403);
+      await http()
+        .get('/api/v1/admin/stores/0190f0e2-1111-7000-8000-000000000001/product-pictures')
+        .set(ops)
+        .expect(404);
+    });
+
+    it('needs merchants.manage and a reason, and reaches no other kind of file', async () => {
+      const logo = await upload(shop.owner);
+      await takeDown(shop.owner, logo.fileId).expect(403);
+      await takeDown(await world.staff('SUPPORT'), logo.fileId).expect(403);
+      await takeDown(ops, logo.fileId, '  x ').expect(400);
+      expect((await fetch(logo.url)).status).toBe(200);
+
+      const admin = await world.staff('SUPER_ADMIN');
+      const branding = await upload(admin, 'BRANDING_ASSET');
+      await takeDown(admin, branding.fileId).expect(404);
+      expect((await fetch(branding.url)).status).toBe(200);
+    });
+
+    it('two staff at once: one take-down, one audit entry', async () => {
+      const logo = await upload(shop.owner);
+      const answers = await Promise.all([takeDown(ops, logo.fileId), takeDown(ops, logo.fileId)]);
+      expect(answers.map((a) => a.status).sort()).toEqual([200, 404]);
+      expect(
+        await world.prisma.auditLog.count({
+          where: { action: 'file.taken_down', resourceId: logo.fileId },
+        }),
+      ).toBe(1);
+    });
   });
 });

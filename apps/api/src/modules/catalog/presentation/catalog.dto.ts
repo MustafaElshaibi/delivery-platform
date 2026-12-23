@@ -183,6 +183,14 @@ export class OptionGroupDto {
   @ApiProperty({ type: [OptionDto] }) options!: OptionDto[];
 }
 
+export class ProductPictureDto {
+  @ApiProperty({ format: 'uuid' }) productId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
+  @ApiProperty({ format: 'uuid' }) fileId!: string;
+  @ApiProperty({ description: 'Public URL of the picture' }) url!: string;
+}
+
 export class ProductDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) categoryId!: string;
