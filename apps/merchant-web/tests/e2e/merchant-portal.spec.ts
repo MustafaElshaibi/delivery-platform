@@ -25,6 +25,9 @@ import { ENGLISH } from './env';
  */
 test.describe.configure({ mode: 'serial' });
 
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
 let seeded: SeededMerchant;
 const OWNER_PASSWORD = 'willow e2e passphrase 1';
 const STAFF_PASSWORD = 'birch e2e passphrase 1';
@@ -204,10 +207,7 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await banana.getByLabel('Upload picture: Banana').setInputFiles({
       name: 'banana.png',
       mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-        'base64',
-      ),
+      buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
     });
     const image = banana.getByTestId('product-picture-image');
     await expect(image).toBeVisible({ timeout: 15_000 });
@@ -216,6 +216,32 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     expect((await page.request.get(src!)).status()).toBe(200); // public, like the menu
     await banana.getByRole('button', { name: 'Remove picture' }).click();
     await expect(banana.getByTestId('product-picture-image')).toHaveCount(0);
+  });
+
+  await test.step('sets the logo and cover, then removes the cover (T-MERCHANT-008)', async () => {
+    const menu = page.url();
+    await page.goto(menu.replace(/\/catalog$/, ''));
+    for (const [slot, label] of [
+      ['logo', 'Logo'],
+      ['cover', 'Cover picture'],
+    ] as const) {
+      await page.getByLabel(`Upload picture: ${label}`).setInputFiles({
+        name: `${slot}.png`,
+        mimeType: 'image/png',
+        buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+      });
+      const image = page.getByTestId(`store-${slot}`).getByRole('img', { name: label });
+      await expect(image).toHaveAttribute('src', new RegExp(`/store-${slot}s/`), {
+        timeout: 15_000,
+      });
+      const src = await image.getAttribute('src');
+      expect((await page.request.get(src!)).status()).toBe(200); // public, like the store page
+    }
+    await page.getByRole('button', { name: 'Remove picture: Cover picture' }).click();
+    await expect(page.getByTestId('store-cover').getByRole('img')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('store-logo').getByRole('img', { name: 'Logo' })).toBeVisible();
+    await page.goto(menu);
   });
 
   await test.step('counts stock; a TRACKED branch has one row per sellable unit', async () => {

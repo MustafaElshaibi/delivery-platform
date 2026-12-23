@@ -3,6 +3,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { FileQueries } from './application/file-queries.js';
 import { FileRemovalRules } from './application/file-removal-rules.js';
 import { FileService } from './application/file.service.js';
+import { FileTakedown } from './application/file-takedown.js';
 import { FilesController } from './presentation/files.controller.js';
 
 /**
@@ -12,7 +13,7 @@ import { FilesController } from './presentation/files.controller.js';
 @Module({
   imports: [IdentityModule],
   controllers: [FilesController],
-  providers: [FileService, FileQueries, FileRemovalRules],
-  exports: [FileService, FileQueries, FileRemovalRules],
+  providers: [FileService, FileQueries, FileRemovalRules, FileTakedown],
+  exports: [FileService, FileQueries, FileRemovalRules, FileTakedown],
 })
 export class FilesModule {}

@@ -44,6 +44,17 @@ export const updateStoreSettings = createServerFn({ method: 'POST' })
     ),
   );
 
+export const setStorePicture = createServerFn({ method: 'POST' })
+  .validator(storeRef.extend({ slot: z.enum(['logo', 'cover']), fileId: z.uuid().nullable() }))
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.PATCH('/api/v1/merchant/stores/{storeId}', {
+        params: { path: { storeId: data.storeId } },
+        body: data.slot === 'logo' ? { logoFileId: data.fileId } : { coverFileId: data.fileId },
+      }),
+    ),
+  );
+
 export const setStoreStatus = createServerFn({ method: 'POST' })
   .validator(storeRef.extend({ status: z.enum(['ACTIVE', 'PAUSED']) }))
   .handler(async ({ data }) =>

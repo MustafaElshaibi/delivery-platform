@@ -101,6 +101,9 @@ export class FilesController {
       'BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is ' +
       "the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal " +
       '(public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). ' +
+      'STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same ' +
+      'types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with ' +
+      'store.settings. ' +
       'MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and ' +
       'merchants.manage; it is read only through the merchant document routes. ' +
       'REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the ' +

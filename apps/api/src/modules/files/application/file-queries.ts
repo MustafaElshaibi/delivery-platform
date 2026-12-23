@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
 import { DOWNLOAD_URL_SECONDS, type FilePurposeValue } from '../domain/file-rules.js';
 
@@ -30,10 +33,11 @@ export class FileQueries {
   async publicFiles(
     purpose: FilePurposeValue,
     ids: readonly string[],
+    db: TransactionClient = this.prisma,
   ): Promise<Map<string, PublicFileRef>> {
     const wanted = [...new Set(ids)];
     if (wanted.length === 0 || !this.storage.configured) return new Map();
-    const rows = await this.prisma.storedFile.findMany({
+    const rows = await db.storedFile.findMany({
       where: { id: { in: wanted }, purpose, isPublic: true, status: 'READY' },
       select: { id: true, objectKey: true, contentType: true },
     });

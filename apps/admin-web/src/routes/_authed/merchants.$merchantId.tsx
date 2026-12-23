@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { DocumentsCard } from '../../components/documents-card';
 import { ProductsCard } from '../../components/products-card';
+import { StorePictures } from '../../components/store-pictures';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { messagesFor, useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
@@ -184,6 +185,7 @@ function MerchantPage() {
                 >
                   <td className="py-2">
                     <bdi>{s.name}</bdi>
+                    <StorePictures store={s} onChanged={refresh} />
                   </td>
                   <td>{storeTypeName(s.type, locale)}</td>
                   <td>{label(t.deliveryMode, s.deliveryMode)}</td>

@@ -505,6 +505,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/stores/:storeId/coverage
     PUT /admin/stores/:storeId/coverage
     POST /admin/stores/:storeId/suspension
+    POST /admin/stores/:storeId/pictures/:slot/removal
     POST /admin/merchants/:merchantId/invitations
     DELETE /admin/merchants/:merchantId/members/:memberId
     GET /admin/merchants/:merchantId/documents
@@ -762,6 +763,9 @@ export const STEP_UP: Record<string, StepUp> = {
   ),
   'PUT /admin/stores/:storeId/coverage': no('Open: branch delivery coverage'),
   'POST /admin/stores/:storeId/suspension': no('Open: suspends or restores a branch'),
+  'POST /admin/stores/:storeId/pictures/:slot/removal': no(
+    'Open: takes down a branch picture that breaks the rules',
+  ),
   'POST /admin/merchants/:merchantId/documents': no('Open: verification document'),
   'POST /admin/merchants/:merchantId/documents/:documentId/review': no(
     'Open: verification decision, not a member or payout action',

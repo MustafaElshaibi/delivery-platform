@@ -779,6 +779,9 @@ model Store {
   phone             String?
   status            StoreStatus           @default(PAUSED)
   /// D-014: who delivers. Admin-only setting (changes fee ownership and dispatch).
+  /// Pictures (T-MERCHANT-008): files-module ids, no foreign key across modules.
+  logoFileId     String?      @map("logo_file_id") @db.Uuid
+  coverFileId    String?      @map("cover_file_id") @db.Uuid
   deliveryMode      DeliveryMode          @map("delivery_mode")
   /// D-010. Admin-only setting (changes reservations).
   inventoryMode     InventoryMode         @map("inventory_mode")
@@ -2805,6 +2808,8 @@ enum FilePurpose {
   PAYOUT_EVIDENCE
   LEDGER_ADJUSTMENT_EVIDENCE
   INCIDENT_EVIDENCE
+  STORE_LOGO
+  STORE_COVER
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
