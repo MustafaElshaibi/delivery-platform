@@ -1,2 +1,2 @@
 /** Pure discount rules for other modules' domain code (no framework imports). */
-export { type FundedBy, keptShare } from './domain/discount.js';
+export { type FundedBy, keptShare, splitByLargestRemainder } from './domain/discount.js';

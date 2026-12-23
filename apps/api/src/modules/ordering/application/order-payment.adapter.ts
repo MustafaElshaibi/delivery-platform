@@ -10,7 +10,10 @@ import {
   type LockedOrder,
   type OrderPaymentPort,
   type PaymentCancelReason,
+  type RefundLineSuggestion,
 } from '../../payments/payments.public.js';
+import { refundSuggestions } from '../domain/refund-suggestion.js';
+import { revisionLines } from '../domain/order-revision.js';
 import { OrderLifecycle } from './order-lifecycle.js';
 
 /**
@@ -82,6 +85,35 @@ export class OrderPaymentAdapter implements OrderPaymentPort, OnModuleInit {
   async customerOf(db: TransactionClient, orderId: string): Promise<string | null> {
     const o = await db.order.findUnique({ where: { id: orderId }, select: { customerId: true } });
     return o?.customerId ?? null;
+  }
+
+  async refundSuggestions(db: TransactionClient, orderId: string): Promise<RefundLineSuggestion[]> {
+    const o = await db.order.findUnique({
+      where: { id: orderId },
+      include: {
+        items: { orderBy: { position: 'asc' } },
+        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 },
+      },
+    });
+    if (o?.status !== 'COMPLETED') return [];
+    const money = o.revisions[0] ?? o;
+    if (money.merchantDiscountMinor + money.platformDiscountMinor === 0n) return [];
+    const revised = new Map(
+      o.revisions[0] ? revisionLines(o.revisions[0].lines).map((l) => [l.orderItemId, l]) : [],
+    );
+    return refundSuggestions({
+      fundedBy: money.merchantDiscountMinor > 0n ? 'MERCHANT' : 'PLATFORM',
+      commissionMinor: money.commissionMinor,
+      lines: o.items.map((i) => {
+        const line = revised.get(i.id);
+        return {
+          orderItemId: i.id,
+          quantity: line?.quantity ?? i.quantity,
+          lineTotalMinor: line ? BigInt(line.lineTotalMinor) : i.lineTotalMinor,
+          discountShareMinor: line ? BigInt(line.discountShareMinor) : i.discountShareMinor,
+        };
+      }),
+    });
   }
 
   async dueForPaymentDeadline(db: TransactionClient, limit: number): Promise<string[]> {

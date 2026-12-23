@@ -85,6 +85,12 @@ export interface OrderRefundsView {
   refundableMinor: string | null;
   refundableMethod: 'PROVIDER' | 'CASH' | null;
   refunds: OrderRefundView[];
+  lineSuggestions?: {
+    orderItemId: string;
+    quantity: number;
+    refundMinor: string;
+    allocation: Record<keyof RefundAllocation, string>;
+  }[];
 }
 
 const notFound = () =>
@@ -181,11 +187,31 @@ export class RefundRequestsService {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         });
         const open = await this.refundable(tx, orderId, order.status);
+        const suggested = await this.orders.get().refundSuggestions(tx, orderId);
         return {
           orderId,
           currency: order.currency,
           refundableMinor: open ? open.minor.toString() : null,
           refundableMethod: open ? open.method : null,
+          // Only when there is something to propose.
+          ...(suggested.length
+            ? {
+                lineSuggestions: suggested.map((line) => ({
+                  orderItemId: line.orderItemId,
+                  quantity: line.quantity,
+                  refundMinor: line.refundMinor.toString(),
+                  allocation: {
+                    merchantPayableReversalMinor:
+                      line.allocation.merchantPayableReversalMinor.toString(),
+                    commissionReversalMinor: line.allocation.commissionReversalMinor.toString(),
+                    deliveryFeeReversalMinor: line.allocation.deliveryFeeReversalMinor.toString(),
+                    platformDiscountReversalMinor:
+                      line.allocation.platformDiscountReversalMinor.toString(),
+                    platformAbsorbedMinor: line.allocation.platformAbsorbedMinor.toString(),
+                  },
+                })),
+              }
+            : {}),
           refunds: refunds.map((r) => ({
             id: r.id,
             method: r.method as 'PROVIDER' | 'CASH',
