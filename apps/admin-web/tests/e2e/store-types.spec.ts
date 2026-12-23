@@ -76,16 +76,19 @@ test('a new store type is added, switched on in a market and used for a branch',
     await page.getByRole('link', { name: 'Store types' }).click();
     await expect(page.getByRole('heading', { name: 'Store types', level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add type' })).toBeEnabled();
-    await page.getByLabel('Code (capital letters; never changes)').fill(code);
-    await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByLabel('Arabic name').fill('ورود');
-    await page.getByLabel('Icon').selectOption('flowers');
-    await page.getByRole('button', { name: 'Add type' }).click();
+    const form = page.getByTestId('add-store-type');
+    await form.getByLabel('Code (capital letters; never changes)').fill(code);
+    await form.getByLabel('Name', { exact: true }).fill(name);
+    await form.getByLabel('Arabic name').fill('ورود');
+    await form.getByLabel('Icon').selectOption('flowers');
+    await form.getByRole('button', { name: 'Add type' }).click();
     await expect(page.getByTestId(`store-type-${code}`)).toContainText('0 branch(es)');
   });
 
   await test.step('switches it on in the market', async () => {
-    const market = page.getByTestId(`store-type-${code}`).getByTestId(`type-market-${marketCode}`);
+    const card = page.getByTestId(`store-type-${code}`);
+    await card.getByRole('button', { name: /^Markets/ }).click();
+    const market = card.getByTestId(`type-market-${marketCode}`);
     const box = market.getByRole('checkbox');
     await expect(box).not.toBeChecked();
     await box.click();

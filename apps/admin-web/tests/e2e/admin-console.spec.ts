@@ -537,6 +537,15 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
   const ownerEmail = `owner-${randomInt(0, 1e9)}@example.test`;
   let invitationToken = '';
 
+  await test.step('switches restaurants on: a new market offers no store type', async () => {
+    await page.getByRole('link', { name: 'Store types' }).click();
+    const card = page.getByTestId('store-type-RESTAURANT');
+    await card.getByRole('button', { name: /^Markets/ }).click();
+    const box = card.getByTestId(`type-market-${code}-yer`).getByRole('checkbox');
+    await box.click();
+    await expect(box).toBeChecked();
+  });
+
   await test.step('creates and approves a merchant, adds a branch, invites the owner', async () => {
     await page.getByRole('link', { name: 'Merchants' }).click();
     await expect(page.getByRole('heading', { name: 'Merchants', level: 1 })).toBeVisible();

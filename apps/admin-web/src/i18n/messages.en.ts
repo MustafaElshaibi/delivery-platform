@@ -486,6 +486,7 @@ export const en = {
     edit: 'Edit',
     close: 'Close',
     markets: 'Offered in',
+    offeredCount: (n: number) => `Markets (on in ${n})`,
     approvalReason: 'Reason (needed to switch on a regulated type; kept in the audit log)',
     changeReason:
       'Reason (needed to deactivate a type in use, loosen regulation or show hidden addresses)',

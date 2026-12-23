@@ -59,9 +59,11 @@ function StoreTypesPage() {
           onEdit={() => setEditing(editing === type.id ? null : type.id)}
         />
       ))}
-      <Card title={t.storeTypes.addTitle}>
-        <TypeForm />
-      </Card>
+      <div data-testid="add-store-type">
+        <Card title={t.storeTypes.addTitle}>
+          <TypeForm />
+        </Card>
+      </div>
     </div>
   );
 }
@@ -87,6 +89,8 @@ function TypeCard({
   const refresh = useRefresh();
   const marketFn = useServerFn(setStoreTypeMarket);
   const [reason, setReason] = useState('');
+  // Rendered on demand: there is one switch per market for every type.
+  const [showMarkets, setShowMarkets] = useState(false);
   const toggle = useMutation({
     mutationFn: (input: { marketId: string; enabled: boolean }) =>
       marketFn({
@@ -139,36 +143,46 @@ function TypeCard({
           ].join(' · ')}
         </p>
       )}
-      <fieldset className="mt-3 text-sm">
-        <legend className="mb-1 font-medium">{t.storeTypes.markets}</legend>
-        <ul className="flex flex-wrap gap-x-6 gap-y-1">
-          {type.markets.map((m) => (
-            <li key={m.marketId} data-testid={`type-market-${m.code}`}>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={m.enabled}
-                  disabled={!hydrated || toggle.isPending}
-                  onChange={(e) =>
-                    toggle.mutate({ marketId: m.marketId, enabled: e.target.checked })
-                  }
-                />
-                <bdi>{m.name}</bdi>
-                <span className="text-slate-500">({t.storeTypes.branches(m.branchCount)})</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        {type.regulated && (
-          <div className="mt-2 max-w-md">
-            <TextField
-              label={t.storeTypes.approvalReason}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </div>
-        )}
-      </fieldset>
+      <Button
+        variant="ghost"
+        aria-expanded={showMarkets}
+        disabled={!hydrated}
+        onClick={() => setShowMarkets(!showMarkets)}
+      >
+        {t.storeTypes.offeredCount(type.markets.filter((m) => m.enabled).length)}
+      </Button>
+      {showMarkets && (
+        <fieldset className="mt-2 text-sm">
+          <legend className="mb-1 font-medium">{t.storeTypes.markets}</legend>
+          <ul className="flex flex-wrap gap-x-6 gap-y-1">
+            {type.markets.map((m) => (
+              <li key={m.marketId} data-testid={`type-market-${m.code}`}>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={m.enabled}
+                    disabled={!hydrated || toggle.isPending}
+                    onChange={(e) =>
+                      toggle.mutate({ marketId: m.marketId, enabled: e.target.checked })
+                    }
+                  />
+                  <bdi>{m.name}</bdi>
+                  <span className="text-slate-500">({t.storeTypes.branches(m.branchCount)})</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {type.regulated && (
+            <div className="mt-2 max-w-md">
+              <TextField
+                label={t.storeTypes.approvalReason}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </div>
+          )}
+        </fieldset>
+      )}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
       {editing && (
         <div className="mt-4 border-t border-slate-100 pt-4">
