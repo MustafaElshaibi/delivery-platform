@@ -138,6 +138,9 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
   let serverFnUrl = '';
   await test.step('staff suspend the customer; the API cuts the customer off at once', async () => {
     await page.getByRole('link', { name: 'Users' }).click();
+    // The page still shows this customer. Wait for the empty search: it clears an ID typed before.
+    await expect(page.getByTestId('user-status')).toHaveCount(0);
+    await expect(page.getByLabel('User ID')).toHaveValue('');
     await page.getByLabel('User ID').fill(customer.userId);
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.getByTestId('user-status')).toHaveAttribute('data-status', 'ACTIVE');
