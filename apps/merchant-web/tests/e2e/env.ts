@@ -58,6 +58,8 @@ export function apiTestEnv(): Record<string, string> {
   return {
     ...values,
     ...isolatedRun(),
+    // Socket.IO channels ignore the Redis database number (docs/testing.md).
+    REALTIME_CHANNEL_PREFIX: `socket.io.${new URL(values.DATABASE_URL).pathname.slice(1)}`,
     APP_PORT: String(API_PORT),
     LOG_LEVEL: 'warn',
     NODE_ENV: 'test',

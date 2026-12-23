@@ -37,7 +37,7 @@ export class RealtimeFanout implements OnModuleInit, OnApplicationShutdown {
     this.redis.on('error', () => {
       // The handler fails and BullMQ retries; nothing to do here.
     });
-    this.emitter = new Emitter(this.redis);
+    this.emitter = new Emitter(this.redis, { key: env.REALTIME_CHANNEL_PREFIX });
   }
 
   onModuleInit(): void {
