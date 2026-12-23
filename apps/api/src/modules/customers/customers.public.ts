@@ -46,6 +46,15 @@ export class AddressQueries {
     };
   }
 
+  /** The market of the user's default address, when it is bound to one (message routing). */
+  async defaultMarketOf(userId: string): Promise<string | null> {
+    const row = await this.prisma.address.findFirst({
+      where: { userId, isDefault: true, deletedAt: null },
+      select: { marketId: true },
+    });
+    return row?.marketId ?? null;
+  }
+
   /** Which of these users have a live address bound to the market (staff directory). */
   async usersWithAddressIn(marketId: string, userIds: string[]): Promise<string[]> {
     const rows = await this.prisma.address.findMany({

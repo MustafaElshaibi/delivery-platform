@@ -13,6 +13,7 @@ import {
   TransactionalEmail,
 } from '../../communications/communications.public.js';
 import { ACCOUNT_NOTICE_EVENT, STAFF_INVITED_EVENT } from '../application/email.events.js';
+import { RecipientMarkets } from '../application/recipient-markets.js';
 
 const NOTICES: readonly string[] = ['PASSWORD_CHANGED', 'PASSWORD_RESET', 'EMAIL_CHANGED'];
 
@@ -23,6 +24,7 @@ export class AccountEmailSenders implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly registry: EventHandlerRegistry,
     private readonly email: TransactionalEmail,
+    private readonly recipientMarkets: RecipientMarkets,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -58,10 +60,13 @@ export class AccountEmailSenders implements OnModuleInit {
           )
         : (await this.user(event))?.email;
     if (!to) return;
-    await this.email.deliver(event.messageId, to, {
-      kind: 'account_notice',
-      notice: notice as AccountNotice,
-    });
+    const userId = event.payload['userId'];
+    await this.email.deliver(
+      event.messageId,
+      to,
+      { kind: 'account_notice', notice: notice as AccountNotice },
+      typeof userId === 'string' ? await this.recipientMarkets.of(userId) : undefined,
+    );
   }
 
   private user(event: IntegrationEventJob) {

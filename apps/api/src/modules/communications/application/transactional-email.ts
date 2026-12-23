@@ -24,7 +24,13 @@ export class TransactionalEmail {
     private readonly router: MessageRouter,
   ) {}
 
-  async deliver(referenceId: string, to: string, template: EmailTemplate): Promise<void> {
+  /** `marketId`, when the caller knows it, lets that market's templates apply. */
+  async deliver(
+    referenceId: string,
+    to: string,
+    template: EmailTemplate,
+    marketId?: string,
+  ): Promise<void> {
     const done = await this.prisma.messageDeliveryAttempt.count({
       where: { referenceId, outcome: { in: ['ACCEPTED', 'UNKNOWN'] } },
     });
@@ -35,6 +41,7 @@ export class TransactionalEmail {
       target: to,
       purpose: template.kind,
       template,
+      marketId,
     });
     if (retryable) throw new EmailDeliveryRetry();
   }

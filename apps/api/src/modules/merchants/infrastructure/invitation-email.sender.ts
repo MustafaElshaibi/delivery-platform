@@ -34,7 +34,7 @@ export class MerchantInvitationEmailSender implements ExternalEventHandler, OnMo
     if (typeof invitationId !== 'string' || typeof sealedToken !== 'string') return;
     const invitation = await this.prisma.merchantInvitation.findUnique({
       where: { id: invitationId },
-      include: { merchant: { select: { name: true, nameAr: true } } },
+      include: { merchant: { select: { name: true, nameAr: true, marketId: true } } },
     });
     if (
       !invitation ||
@@ -50,14 +50,19 @@ export class MerchantInvitationEmailSender implements ExternalEventHandler, OnMo
       this.env.OUTBOX_SEAL_PREVIOUS_SECRETS,
     );
     const base = this.env.MERCHANT_WEB_URL?.replace(/\/+$/, '');
-    await this.email.deliver(event.messageId, invitation.email, {
-      kind: 'merchant_invitation',
-      merchantNameAr: invitation.merchant.nameAr ?? invitation.merchant.name,
-      merchantNameEn: invitation.merchant.name,
-      token,
-      expiresAt: invitation.expiresAt,
-      // In the fragment, which browsers do not send to the server.
-      link: base ? `${base}/accept-invitation#code=${token}` : null,
-    });
+    await this.email.deliver(
+      event.messageId,
+      invitation.email,
+      {
+        kind: 'merchant_invitation',
+        merchantNameAr: invitation.merchant.nameAr ?? invitation.merchant.name,
+        merchantNameEn: invitation.merchant.name,
+        token,
+        expiresAt: invitation.expiresAt,
+        // In the fragment, which browsers do not send to the server.
+        link: base ? `${base}/accept-invitation#code=${token}` : null,
+      },
+      invitation.merchant.marketId,
+    );
   }
 }

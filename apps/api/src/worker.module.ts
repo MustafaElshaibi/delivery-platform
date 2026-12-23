@@ -8,6 +8,7 @@ import { PUSH_QUEUE } from './modules/notifications/infrastructure/push-queue.js
 import { DISPATCH_QUEUE } from './modules/delivery/infrastructure/dispatch-jobs.js';
 import { ORDER_DEADLINES_QUEUE } from './modules/ordering/infrastructure/order-deadlines.js';
 import { RETENTION_QUEUE } from './modules/retention/infrastructure/retention-job.js';
+import { CustomersWorkerModule } from './modules/customers/customers-worker.module.js';
 import { WorkerMessagingModule } from './platform/messaging/worker-messaging.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { IdentityWorkerModule } from './modules/identity/identity-worker.module.js';
@@ -35,6 +36,7 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
     PlatformModule,
     WorkerMessagingModule,
     IdentityWorkerModule,
+    CustomersWorkerModule,
     MerchantsWorkerModule,
     OrderingWorkerModule,
     PaymentsWorkerModule,
