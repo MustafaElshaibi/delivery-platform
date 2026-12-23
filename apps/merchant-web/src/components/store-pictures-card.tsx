@@ -11,14 +11,27 @@ import { Alert, Card } from './ui';
 type Slot = 'logo' | 'cover';
 
 /** The branch's logo and cover (T-MERCHANT-008), for everyone who sees the branch. */
-export function StorePicturesCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
+export function StorePicturesCard({
+  store,
+  canEdit,
+  awaitingApproval,
+}: {
+  store: StoreView;
+  canEdit: boolean;
+  /** A merchant waiting for review may not publish pictures yet (T-MERCHANT-009). */
+  awaitingApproval: boolean;
+}) {
   const t = useT();
+  const editable = canEdit && !awaitingApproval;
   return (
     <Card title={t.pictures.title}>
       <p className="mb-4 text-sm text-slate-600">{t.pictures.intro}</p>
+      {canEdit && awaitingApproval && (
+        <p className="mb-4 text-sm text-amber-700">{t.pictures.afterApproval}</p>
+      )}
       <div className="flex flex-wrap items-start gap-8">
-        <PictureSlot store={store} slot="logo" canEdit={canEdit} />
-        <PictureSlot store={store} slot="cover" canEdit={canEdit} />
+        <PictureSlot store={store} slot="logo" canEdit={editable} />
+        <PictureSlot store={store} slot="cover" canEdit={editable} />
       </div>
     </Card>
   );

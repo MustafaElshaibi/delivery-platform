@@ -120,11 +120,14 @@ class _Browse extends ConsumerWidget {
   ) async {
     final s = AppStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    // This list can be replaced while the choice is being saved.
+    final providers = ProviderScope.containerOf(context, listen: false);
+    final repository = ref.read(addressRepositoryProvider);
     try {
       final address = await ref.read(deliveryAddressProvider.future);
       if (address == null) return;
-      await ref.read(addressRepositoryProvider).setMarket(address.id, marketId);
-      ref.invalidate(addressesProvider);
+      await repository.setMarket(address.id, marketId);
+      providers.invalidate(addressesProvider);
       if (context.mounted) {
         await confirmCartFits(context, ref, address.id, canKeep: false);
       }

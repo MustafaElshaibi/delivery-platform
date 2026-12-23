@@ -110,6 +110,16 @@ Admin (`store_types.manage`: Operations, super admins; audited):
 
 ### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)
 
+**Store applications (T-MERCHANT-009, [ADR-0049](adr/0049-store-applications.md)).** Customer app (`orders.own`, own application only):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/me/merchant-application/options` | `{markets[{marketId, cities[], storeTypes[]}]}`: active cities of active markets and the active, enabled, unregulated kinds there |
+| POST | `/me/merchant-application` | `{marketId, cityId, storeType, name, nameAr?, addressText, location, phone?, note?}` with `Idempotency-Key`; rate limited. 201. 403 `PHONE_NOT_VERIFIED`; 404 `CITY_NOT_FOUND`; 409 `MERCHANT_APPLICATION_EXISTS`; 422 `STORE_TYPE_NOT_AVAILABLE`, `MERCHANT_APPLICATION_LIMIT` (3 in 30 days) |
+| GET | `/me/merchant-application` | The latest one: `state` (`PENDING_REVIEW`, `APPROVED`, `REJECTED`, `CLOSED`), `reason`, required `documents` with status, `consoleUrl` (from `MERCHANT_WEB_URL`, else null), `signInEmail` (null: add an email first), `mayApplyAgain`. 404 `MERCHANT_APPLICATION_NOT_FOUND` |
+
+The console reads `GET /merchant/applications` (`merchant.portal`): the caller's applications not yet approved. Staff (`merchants.manage`): `GET /admin/merchant-applications?state&marketId&cityId&storeType` (newest 200), `GET /admin/merchant-applications/:applicationId`; decide with the merchant status route (403 `MERCHANT_APPLICATION_SELF_DECISION`, 409 `MERCHANT_APPLICANT_UNAVAILABLE`). Merchant lists and detail carry `fromApplication`. While `PENDING_REVIEW`, member and courier changes and opening a branch answer 403 `MERCHANT_NOT_ACTIVE`, as does a `PRODUCT_IMAGE`, `STORE_LOGO` or `STORE_COVER` upload.
+
 Admin (`merchants.manage`: Operations, super admins; audited):
 
 | Method | Path | Notes |
@@ -130,7 +140,7 @@ Admin (`merchants.manage`: Operations, super admins; audited):
 | DELETE | `/admin/merchants/:merchantId/members/:memberId` | Recent sign-in (ADR-0027); 422 `LAST_OWNER` |
 | GET / POST | `/admin/merchants/:merchantId/documents` | **Session 33 (T-MERCHANT-005).** Verification documents, newest first (up to 200); add `{fileId, type: COMMERCIAL_REGISTRATION \| OWNER_ID \| TAX_CERTIFICATE \| ACTIVITY_LICENCE \| FOOD_SAFETY \| OTHER}` (own finished `MERCHANT_DOCUMENT` upload). 422 `FILE_NOT_ATTACHABLE`; 409 `DOCUMENT_ALREADY_ATTACHED`; 403 `MERCHANT_NOT_ACTIVE` (rejected merchant) |
 | GET | `/admin/merchants/:merchantId/documents/:documentId/download` | `{url, expiresAt}` (5 min); audited (`merchant.document_viewed`) |
-| POST | `/admin/merchants/:merchantId/documents/:documentId/review` | `{decision: ACCEPTED \| REJECTED, reason}`, once; 409 `DOCUMENT_ALREADY_REVIEWED` |
+| POST | `/admin/merchants/:merchantId/documents/:documentId/review` | `{decision: ACCEPTED \| REJECTED, reason}`, once; 409 `DOCUMENT_ALREADY_REVIEWED`; 403 `MERCHANT_DOCUMENT_SELF_REVIEW` for staff who are members of the merchant (also on `…/withdrawal`) |
 | POST | `/admin/merchants/:merchantId/documents/:documentId/withdrawal` | `{reason}`: an ACCEPTED document becomes REJECTED; 409 `DOCUMENT_NOT_ACCEPTED`; audited. If none of its type is left accepted, open branches that require it are paused; answers `pausedBranches` |
 | GET / POST, GET | `/merchant/merchants/:merchantId/documents`, `/merchant/merchants/:merchantId/documents/:documentId/download` | The same list, add and download for the merchant's OWNERs only (other members 403, outsiders 404); a suspended merchant is read-only |
 

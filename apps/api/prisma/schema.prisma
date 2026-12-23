@@ -717,6 +717,7 @@ model Merchant {
   members      MerchantMember[]
   invitations  MerchantInvitation[]
   documents    MerchantDocument[]
+  application  MerchantApplication?
 
   policyRevisions     PolicyRevision[]
   employedCouriers    CourierProfile[]
@@ -762,6 +763,42 @@ model MerchantDocument {
   @@map("merchant_documents")
 }
 
+enum MerchantApplicationOutcome {
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+/// Owner: merchants. A store application (T-MERCHANT-009, ADR-0049): what was sent, and once,
+/// what was decided. A partial unique index allows one undecided row per applicant.
+model MerchantApplication {
+  id             String                      @id @default(uuid(7)) @db.Uuid
+  merchantId     String                      @unique @map("merchant_id") @db.Uuid
+  merchant       Merchant                    @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  storeId        String                      @unique @map("store_id") @db.Uuid
+  store          Store                       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  applicantId    String                      @map("applicant_id") @db.Uuid
+  marketId       String                      @map("market_id") @db.Uuid
+  cityId         String                      @map("city_id") @db.Uuid
+  storeType      String                      @map("store_type")
+  name           String
+  nameAr         String?                     @map("name_ar")
+  addressText    String                      @map("address_text")
+  latitude       Float
+  longitude      Float
+  phone          String?
+  note           String?
+  createdAt      DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  outcome        MerchantApplicationOutcome?
+  decidedById    String?                     @map("decided_by_id") @db.Uuid
+  decisionReason String?                     @map("decision_reason")
+  decidedAt      DateTime?                   @map("decided_at") @db.Timestamptz(3)
+
+  @@index([applicantId, createdAt])
+  @@index([createdAt, id])
+  @@map("merchant_applications")
+}
+
 /// Owner: merchants. A physical branch.
 model Store {
   id                String                @id @default(uuid(7)) @db.Uuid
@@ -781,8 +818,8 @@ model Store {
   status            StoreStatus           @default(PAUSED)
   /// D-014: who delivers. Admin-only setting (changes fee ownership and dispatch).
   /// Pictures (T-MERCHANT-008): files-module ids, no foreign key across modules.
-  logoFileId     String?      @map("logo_file_id") @db.Uuid
-  coverFileId    String?      @map("cover_file_id") @db.Uuid
+  logoFileId        String?               @map("logo_file_id") @db.Uuid
+  coverFileId       String?               @map("cover_file_id") @db.Uuid
   deliveryMode      DeliveryMode          @map("delivery_mode")
   /// D-010. Admin-only setting (changes reservations).
   inventoryMode     InventoryMode         @map("inventory_mode")
@@ -815,7 +852,9 @@ model Store {
   reviews         Review[]
   ratingAggregate StoreRatingAggregate?
   /// Generated column (search_normalize of both names, T-CATALOG-006): raw search SQL only.
-  searchText String? @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
+  searchText      String?               @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
+
+  application MerchantApplication?
 
   @@index([merchantId])
   @@index([cityId])
@@ -931,35 +970,35 @@ model Category {
 
 /// Owner: catalog. Soft-deleted only (orders keep their own snapshots).
 model Product {
-  id             String               @id @default(uuid(7)) @db.Uuid
-  storeId        String               @map("store_id") @db.Uuid
-  store          Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  categoryId     String               @map("category_id") @db.Uuid
-  category       Category             @relation(fields: [categoryId, storeId], references: [id, storeId], onDelete: Restrict)
-  name           String
-  nameAr         String?              @map("name_ar")
-  description    String?
+  id                   String               @id @default(uuid(7)) @db.Uuid
+  storeId              String               @map("store_id") @db.Uuid
+  store                Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  categoryId           String               @map("category_id") @db.Uuid
+  category             Category             @relation(fields: [categoryId, storeId], references: [id, storeId], onDelete: Restrict)
+  name                 String
+  nameAr               String?              @map("name_ar")
+  description          String?
   /// Price when the product has no variants (minor units).
-  priceMinor     BigInt               @map("price_minor")
-  isActive       Boolean              @default(true) @map("is_active")
+  priceMinor           BigInt               @map("price_minor")
+  isActive             Boolean              @default(true) @map("is_active")
   /// Availability flag (AVAILABILITY_ONLY stores; also a quick "sold out" switch).
-  isAvailable    Boolean              @default(true) @map("is_available")
-  sortOrder      Int                  @default(0) @map("sort_order")
+  isAvailable          Boolean              @default(true) @map("is_available")
+  sortOrder            Int                  @default(0) @map("sort_order")
   /// Picture (T-CATALOG-003): a READY public PRODUCT_IMAGE file of the files module; no foreign
   /// key across modules, its URL is resolved through FileQueries (gone when the file is deleted).
-  imageFileId    String?              @map("image_file_id") @db.Uuid
+  imageFileId          String?              @map("image_file_id") @db.Uuid
   /// Listed but never ordered through the app (D-069). The merchant may only turn it on; platform
   /// staff clear it with a reason.
-  requiresPrescription Boolean          @default(false) @map("requires_prescription")
-  deletedAt      DateTime?            @map("deleted_at") @db.Timestamptz(3)
-  version        Int                  @default(0)
-  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
-  variants       ProductVariant[]
-  optionGroups   ProductOptionGroup[]
-  inventoryItems InventoryItem[]
+  requiresPrescription Boolean              @default(false) @map("requires_prescription")
+  deletedAt            DateTime?            @map("deleted_at") @db.Timestamptz(3)
+  version              Int                  @default(0)
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  variants             ProductVariant[]
+  optionGroups         ProductOptionGroup[]
+  inventoryItems       InventoryItem[]
   /// Generated column (search_normalize of both names, T-CATALOG-006): raw search SQL only.
-  searchText String? @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
+  searchText           String?              @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
 
   @@unique([id, storeId])
   @@index([storeId])

@@ -17,11 +17,13 @@ import 'notification_repository.dart';
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
-  Future<void> _refresh(WidgetRef ref) async {
-    ref
+  /// Takes the container, not the screen's `ref`: the screen can be gone when a mark-as-read
+  /// call ends, and the counts must still be read again.
+  Future<void> _refresh(ProviderContainer providers) async {
+    providers
       ..invalidate(unreadCountProvider)
       ..invalidate(notificationsProvider);
-    await ref.read(notificationsProvider.future);
+    await providers.read(notificationsProvider.future);
   }
 
   @override
@@ -37,11 +39,12 @@ class NotificationsScreen extends ConsumerWidget {
             TextButton(
               key: const Key('mark-all-read'),
               onPressed: () async {
+                final providers = ProviderScope.containerOf(context);
                 await ref
                     .read(notificationRepositoryProvider)
                     .markAllRead()
                     .catchError((Object _) {});
-                await _refresh(ref);
+                await _refresh(providers);
               },
               child: Text(s.markAllRead),
             ),
@@ -57,7 +60,7 @@ class NotificationsScreen extends ConsumerWidget {
           ];
           if (shown.isEmpty) return EmptyPanel(message: s.noNotifications);
           return RefreshIndicator(
-            onRefresh: () => _refresh(ref),
+            onRefresh: () => _refresh(ProviderScope.containerOf(context)),
             child: ListView.separated(
               itemCount: shown.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
@@ -74,11 +77,12 @@ class NotificationsScreen extends ConsumerWidget {
 
   void _open(BuildContext context, WidgetRef ref, NotificationDto n) {
     if (n.readAt == null) {
+      final providers = ProviderScope.containerOf(context);
       unawaited(
         ref
             .read(notificationRepositoryProvider)
             .markRead(n.id)
-            .then((_) => _refresh(ref))
+            .then((_) => _refresh(providers))
             .catchError((Object _) {}),
       );
     }

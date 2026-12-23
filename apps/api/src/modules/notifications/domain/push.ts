@@ -66,6 +66,10 @@ const COURIER_APPLICATION_UPDATE = update(
   'تحديث بخصوص طلبك للعمل مندوبًا',
   'An update on your courier application',
 );
+const STORE_APPLICATION_UPDATE = update(
+  'تحديث بخصوص طلب متجرك',
+  'An update on your store application',
+);
 const COURIER_ACCOUNT_UPDATE = update(
   'تحديث بخصوص حسابك كمندوب',
   'An update on your courier account',
@@ -115,6 +119,8 @@ const BUILT_IN: Record<string, BuiltInPush> = {
   COURIER_APPLICATION_REJECTED: COURIER_APPLICATION_UPDATE,
   COURIER_SUSPENDED: COURIER_ACCOUNT_UPDATE,
   COURIER_REINSTATED: COURIER_ACCOUNT_UPDATE,
+  MERCHANT_APPLICATION_APPROVED: STORE_APPLICATION_UPDATE,
+  MERCHANT_APPLICATION_REJECTED: STORE_APPLICATION_UPDATE,
   ACCOUNT_CONTACT_CHANGED: pair(
     'تم تغيير بيانات الدخول',
     'Your sign-in details changed',

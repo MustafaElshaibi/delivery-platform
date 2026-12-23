@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { ApplicationsPanel, useApplications } from '../../components/applications-panel';
 import { Alert, Badge, Button, Card, Notice, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { membershipsKey, useMemberships } from '../../lib/branch';
@@ -15,16 +16,21 @@ function HomePage() {
   const locale = useLocale();
   const describe = useDescribeError();
   const memberships = useMemberships();
+  const applications = useApplications();
 
   if (memberships.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
   if (memberships.isError) return <Alert>{t.home.loadFailed}</Alert>;
   if (!memberships.data.ok) return <Alert>{describe(memberships.data.error)}</Alert>;
   const list = memberships.data.value;
+  const waiting = applications.data?.ok ? applications.data.value : [];
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">{t.shell.myBranches}</h1>
-      {list.length === 0 && <p className="text-sm text-slate-500">{t.home.noMerchant}</p>}
+      {list.length === 0 && waiting.length === 0 && (
+        <p className="text-sm text-slate-500">{t.home.noMerchant}</p>
+      )}
+      <ApplicationsPanel applications={waiting} />
       {list.map((m) => (
         <Card key={m.merchantId}>
           <div className="mb-4 flex flex-wrap items-center gap-3">

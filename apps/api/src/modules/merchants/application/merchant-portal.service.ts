@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import {
-  capabilitiesOf,
   type MerchantCapability,
   type MerchantRoleValue,
+  usableCapabilities,
 } from '../domain/merchant-rules.js';
 import { MembershipAccess, type MemberPrincipal } from './membership-access.js';
 import { StoreService, type StoreView } from './store.service.js';
@@ -40,7 +40,7 @@ export class MerchantPortalService {
         merchantName: nameOf.get(m.merchantId) ?? '',
         merchantStatus: m.merchantStatus,
         role: m.role,
-        capabilities: capabilitiesOf(m.role),
+        capabilities: usableCapabilities(m.role, m.merchantStatus),
         allBranches: m.allBranches,
         stores: await this.stores.listForMerchant(
           m.merchantId,

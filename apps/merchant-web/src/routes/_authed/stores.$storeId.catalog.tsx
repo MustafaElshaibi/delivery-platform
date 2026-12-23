@@ -702,6 +702,8 @@ function ProductPicture({
   const t = useT();
   const describe = useDescribeError();
   const hydrated = useHydrated();
+  // A merchant waiting for review may not publish pictures yet (T-MERCHANT-009).
+  const awaitingApproval = useBranch(storeId).membership?.merchantStatus === 'PENDING_REVIEW';
   const startFn = useServerFn(startPictureUpload);
   const completeFn = useServerFn(completeUpload);
   const updateFn = useServerFn(updateProduct);
@@ -758,7 +760,10 @@ function ProductPicture({
           {t.catalog.noPicture}
         </span>
       )}
-      {manage && (
+      {manage && awaitingApproval && (
+        <p className="max-w-40 text-xs text-amber-700">{t.pictures.afterApproval}</p>
+      )}
+      {manage && !awaitingApproval && (
         <div className="flex flex-col gap-1">
           <label className="cursor-pointer text-xs text-brand-primary underline">
             {busy ? t.catalog.pictureUploading : t.catalog.uploadPicture}

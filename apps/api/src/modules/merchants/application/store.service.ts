@@ -282,6 +282,21 @@ export class StoreService {
 
   /** Admin: create a branch. Its city must be in the merchant's market (also a DB trigger). */
   async create(merchantId: string, input: CreateStoreInput, actor: Actor): Promise<StoreView> {
+    return this.prisma.$transaction(async (tx) =>
+      this.view(await this.createIn(tx, merchantId, input, actor), tx),
+    );
+  }
+
+  /**
+   * The same inside the caller's transaction (a store application creates the merchant with its
+   * first branch). The branch starts PAUSED with no coverage. Returns its id.
+   */
+  async createIn(
+    tx: TransactionClient,
+    merchantId: string,
+    input: CreateStoreInput,
+    actor: Actor,
+  ): Promise<string> {
     const name = cleanText(input.name, 'name', 1, 150);
     const nameAr = input.nameAr ? cleanText(input.nameAr, 'nameAr', 1, 150) : null;
     const addressText = cleanText(input.addressText, 'addressText', 5, 500);
@@ -290,46 +305,43 @@ export class StoreService {
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat === 0 && lng === 0)) {
       throw new DomainError('INVALID_INPUT', 'INVALID_LOCATION', 'The map location is not valid.');
     }
-    return this.prisma.$transaction(async (tx) => {
-      const merchant = await tx.merchant.findUnique({ where: { id: merchantId } });
-      if (!merchant)
-        throw new DomainError('NOT_FOUND', 'MERCHANT_NOT_FOUND', 'Merchant not found.');
-      const city = await this.cities.get(input.cityId, tx);
-      if (!city) throw new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'City not found.');
-      if (city.marketId !== merchant.marketId) {
-        throw new DomainError(
-          'RULE_VIOLATION',
-          'STORE_CITY_OUTSIDE_MARKET',
-          "The branch's city is not in the merchant's market.",
-        );
-      }
-      const type = await this.types.offered(input.kind, merchant.marketId, tx);
-      if (!type) throw typeNotAvailable(input.kind);
-      const inventoryMode = input.inventoryMode ?? type.defaultInventoryMode;
-      const store = await tx.store.create({
-        data: {
-          merchantId,
-          cityId: city.id,
-          name,
-          nameAr,
-          kind: input.kind,
-          addressText,
-          latitude: lat,
-          longitude: lng,
-          phone: input.phone?.trim() || null,
-          deliveryMode: input.deliveryMode,
-          inventoryMode,
-          prepTimeMinutes,
-        },
-      });
-      await this.record(tx, actor, 'merchant.store_created', store.id, {
+    const merchant = await tx.merchant.findUnique({ where: { id: merchantId } });
+    if (!merchant) throw new DomainError('NOT_FOUND', 'MERCHANT_NOT_FOUND', 'Merchant not found.');
+    const city = await this.cities.get(input.cityId, tx);
+    if (!city) throw new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'City not found.');
+    if (city.marketId !== merchant.marketId) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'STORE_CITY_OUTSIDE_MARKET',
+        "The branch's city is not in the merchant's market.",
+      );
+    }
+    const type = await this.types.offered(input.kind, merchant.marketId, tx);
+    if (!type) throw typeNotAvailable(input.kind);
+    const inventoryMode = input.inventoryMode ?? type.defaultInventoryMode;
+    const store = await tx.store.create({
+      data: {
         merchantId,
         cityId: city.id,
+        name,
+        nameAr,
+        kind: input.kind,
+        addressText,
+        latitude: lat,
+        longitude: lng,
+        phone: input.phone?.trim() || null,
         deliveryMode: input.deliveryMode,
         inventoryMode,
-      });
-      return this.view(store.id, tx);
+        prepTimeMinutes,
+      },
     });
+    await this.record(tx, actor, 'merchant.store_created', store.id, {
+      merchantId,
+      cityId: city.id,
+      deliveryMode: input.deliveryMode,
+      inventoryMode,
+    });
+    return store.id;
   }
 
   /** Admin-only settings that change dispatch, fee ownership or reservations (D-014, D-010). */
@@ -405,9 +417,21 @@ export class StoreService {
           WHERE s.id = ${storeId}::uuid FOR NO KEY UPDATE OF m`;
         const store = await tx.store.findUnique({
           where: { id: storeId },
-          select: { kind: true, merchantId: true, merchant: { select: { marketId: true } } },
+          select: {
+            kind: true,
+            merchantId: true,
+            merchant: { select: { marketId: true, status: true } },
+          },
         });
         if (!store) throw storeNotFound();
+        const { status: owner } = store.merchant;
+        if (owner === 'PENDING_REVIEW' || owner === 'REJECTED') {
+          throw new DomainError(
+            'FORBIDDEN',
+            'MERCHANT_NOT_ACTIVE',
+            'A branch opens only after the merchant is approved.',
+          );
+        }
         await this.types.assertMayOpen(
           { kind: store.kind, merchantId: store.merchantId, marketId: store.merchant.marketId },
           tx,

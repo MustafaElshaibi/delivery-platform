@@ -205,6 +205,8 @@ export const ar: Messages = {
     signingIn: 'جارٍ تسجيل الدخول…',
     forgot: 'نسيت كلمة المرور؟',
     haveInvitation: 'لديك رمز دعوة؟ انضم إلى تاجر',
+    addStore:
+      'متجر جديد؟ افتح حسابك في تطبيق الزبون واختر «أضف متجرك»، ثم سجّل الدخول هنا بالبريد الذي أضفته هناك.',
   },
 
   mfa: {
@@ -282,6 +284,22 @@ export const ar: Messages = {
     myBranches: 'فروعي',
   },
 
+  application: {
+    state: {
+      PENDING_REVIEW: 'قيد المراجعة',
+      APPROVED: 'مقبول',
+      REJECTED: 'لم تتم الموافقة',
+      CLOSED: 'أُغلق الطلب',
+    } as Record<string, string>,
+    waiting:
+      'يراجع فريق المنصة متجرك. يمكنك في الأثناء تجهيز الفرع ومنتجاته. يمكنك إضافة صور المتجر ومنتجاته بعد الموافقة.',
+    needed: 'ارفع هذه المستندات:',
+    nothingMissing: 'لا ينقص أي مستند.',
+    reason: 'السبب:',
+    applyAgain: 'يمكنك إرسال طلب جديد من تطبيق الزبون.',
+    limit: 'لا يمكن إرسال طلب جديد الآن.',
+  },
+
   home: {
     loadFailed: 'تعذّر تحميل التجار. حاول مرة أخرى.',
     noMerchant: 'لست عضوًا لدى أي تاجر.',
@@ -350,6 +368,7 @@ export const ar: Messages = {
     branchStatus: 'حالة الفرع:',
     managedByPlatform: (status: string) => `حالة هذا الفرع «${status}» بقرار من المنصة.`,
     openBranch: 'فتح الفرع',
+    opensAfterApproval: 'يمكن فتح الفرع بعد الموافقة على المتجر.',
     pauseBranch: 'إيقاف الفرع مؤقتًا',
     busyTitle: 'وضع الانشغال',
     busyUntil: (time: string, zone: string) => `لا طلبات جديدة حتى ${time} (${zone}).`,
@@ -398,6 +417,7 @@ export const ar: Messages = {
     title: 'الشعار وصورة الغلاف',
     intro: 'يراهما العملاء في قائمة المتاجر وفي صفحة متجرك.',
     none: 'لا صورة',
+    afterApproval: 'يمكنك إضافة الصور بعد الموافقة على المتجر.',
     upload: 'رفع صورة',
     replace: 'تغيير الصورة',
     remove: 'إزالة الصورة',

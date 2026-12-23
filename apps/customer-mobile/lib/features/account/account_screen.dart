@@ -8,9 +8,10 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../courier_application/courier_application_strings.dart';
+import '../merchant_application/merchant_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 
-/// The account area: help, and applying to deliver.
+/// The account area: help, applying to deliver and adding a store.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -67,6 +68,13 @@ class AccountScreen extends ConsumerWidget {
             onTap: () => context.push(Routes.courierApplication),
           ),
           const NominationsEntry(),
+          ListTile(
+            key: const Key('account-merchant'),
+            leading: const Icon(Icons.add_business_outlined),
+            title: Text(MerchantApplicationStrings.of(context).entry),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Routes.merchantApplication),
+          ),
           ListTile(
             key: const Key('account-sign-out'),
             leading: const Icon(Icons.logout),
