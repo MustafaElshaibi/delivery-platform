@@ -391,7 +391,7 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
                 if (done) {
                   // The report is in; the photos follow and are retried on their own.
                   unawaited(photos.reportFinished(widget.delivery));
-                  navigator.pop();
+                  if (context.mounted) navigator.pop();
                 }
               },
         child: Text(_cause == null ? s.chooseCause : s.sendReport),
@@ -454,7 +454,7 @@ class _GiveBackDialogState extends ConsumerState<_GiveBackDialog> {
                         DeliveryAction.release,
                         ActionInput(reason: _reason.text),
                       );
-                  if (done) navigator.pop();
+                  if (done && context.mounted) navigator.pop();
                 },
           child: Text(s.giveBack),
         ),

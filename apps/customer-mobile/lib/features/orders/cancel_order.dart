@@ -113,6 +113,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       widget.orderId,
       widget.expected,
     ), newRequestId);
+    // A route change can take the sheet away; the order must still be read again.
+    final providers = ProviderScope.containerOf(context, listen: false);
+    final refused = ref.read(refusedCancellationsProvider.notifier);
+    final orderId = widget.orderId;
     setState(() {
       _busy = true;
       _error = null;
@@ -126,7 +130,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
             idempotencyKey: key,
           );
     } catch (error) {
-      if (!mounted) return;
       final failure = toApiFailure(error);
       // The order moved on (the store accepted it, or it ended). Anything else can be retried.
       final moved =
@@ -134,19 +137,20 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
           (failure.code == 'ORDER_STATE_CONFLICT' ||
               failure.code == 'ORDER_ACTION_NOT_ALLOWED');
       if (!moved) {
+        if (!mounted) return;
         setState(() {
           _busy = false;
           _error = failureMessage(error, s);
         });
         return;
       }
-      ref.read(refusedCancellationsProvider.notifier).add(widget.orderId);
+      refused.add(orderId);
     }
-    if (!mounted) return;
     // What the order is now comes from the server, after success and after a refusal alike.
-    ref
-      ..invalidate(orderProvider(widget.orderId))
+    providers
+      ..invalidate(orderProvider(orderId))
       ..invalidate(ordersProvider);
+    if (!mounted) return;
     Navigator.of(context).pop();
   }
 
