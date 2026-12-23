@@ -52,6 +52,7 @@ class AppStrings {
   String get verifyNoCodeYet => _t(_K.verifyNoCodeYet);
   String get confirm => _t(_K.confirm);
   String get signOut => _t(_K.signOut);
+  String get signOutConfirm => _t(_K.signOutConfirm);
   String get retry => _t(_K.retry);
   String get loadFailed => _t(_K.loadFailed);
   String get homeComingSoon => _t(_K.homeComingSoon);
@@ -72,6 +73,42 @@ class AppStrings {
   String get notCovered => _t(_K.notCovered);
   String get noStores => _t(_K.noStores);
   String get chooseMarket => _t(_K.chooseMarket);
+  String get openNowTitle => _t(_K.openNowTitle);
+  String get fourStars => _t(_K.fourStars);
+  String get storesTitle => _t(_K.storesTitle);
+  String get noMatchingStores => _t(_K.noMatchingStores);
+  String get clearFilters => _t(_K.clearFilters);
+  String get nothingOpen => _t(_K.nothingOpen);
+  String get activeOrder => _t(_K.activeOrder);
+  String get loadingMore => _t(_K.loadingMore);
+
+  /// When a closed branch opens next, as the server computed it in the branch's own calendar.
+  String opensAt({
+    required int inDays,
+    required int dayOfWeek,
+    required String time,
+  }) =>
+      _t(switch (inDays) {
+            0 => _K.opensTodayTpl,
+            1 => _K.opensTomorrowTpl,
+            _ => _K.opensOnTpl,
+          })
+          .replaceAll('{day}', _t(_weekdays[dayOfWeek % 7]))
+          .replaceAll(
+            '{time}',
+            // Kept left to right inside Arabic text.
+            '\u2066$time\u2069',
+          );
+
+  static const _weekdays = [
+    _K.sunday,
+    _K.monday,
+    _K.tuesday,
+    _K.wednesday,
+    _K.thursday,
+    _K.friday,
+    _K.saturday,
+  ];
   String get storeOpen => _t(_K.storeOpen);
   String get storeBusy => _t(_K.storeBusy);
   String get storeClosedNow => _t(_K.storeClosedNow);
@@ -411,6 +448,7 @@ enum _K {
   verifyNoCodeYet,
   confirm,
   signOut,
+  signOutConfirm,
   retry,
   loadFailed,
   homeComingSoon,
@@ -639,6 +677,24 @@ enum _K {
   errReviewEditWindow,
   errReviewsOff,
   errReviewNotPossible,
+  openNowTitle,
+  fourStars,
+  storesTitle,
+  noMatchingStores,
+  clearFilters,
+  nothingOpen,
+  activeOrder,
+  loadingMore,
+  opensTodayTpl,
+  opensTomorrowTpl,
+  opensOnTpl,
+  sunday,
+  monday,
+  tuesday,
+  wednesday,
+  thursday,
+  friday,
+  saturday,
 }
 
 const _ar = <_K, String>{
@@ -668,6 +724,7 @@ const _ar = <_K, String>{
   _K.verifyNoCodeYet: 'اطلب رمزًا لتأكيد رقم جوالك.',
   _K.confirm: 'تأكيد',
   _K.signOut: 'تسجيل الخروج',
+  _K.signOutConfirm: 'هل تريد تسجيل الخروج من هذا الحساب؟',
   _K.retry: 'إعادة المحاولة',
   _K.loadFailed: 'تعذّر تحميل حسابك.',
   _K.homeComingSoon: 'تصفّح المتاجر قادم قريبًا.',
@@ -700,7 +757,25 @@ const _ar = <_K, String>{
   _K.noAddressBody: 'أضف عنوان التوصيل لعرض المتاجر القريبة.',
   _K.addAddress: 'إضافة عنوان',
   _K.notCovered: 'لا نوصل إلى هذا العنوان حاليًا.',
-  _K.noStores: 'لا توجد متاجر تقدم الخدمة هنا الآن.',
+  _K.noStores: 'لا توجد متاجر توصل إلى هنا بعد.',
+  _K.openNowTitle: 'مفتوح الآن',
+  _K.fourStars: '4 نجوم فأكثر',
+  _K.storesTitle: 'المتاجر',
+  _K.noMatchingStores: 'لا توجد متاجر تطابق التصفية.',
+  _K.clearFilters: 'إزالة التصفية',
+  _K.nothingOpen: 'لا يوجد متجر مفتوح الآن. اختر نوعًا لرؤية متاجره.',
+  _K.activeOrder: 'طلب جارٍ',
+  _K.loadingMore: 'جارٍ تحميل المزيد',
+  _K.opensTodayTpl: 'يفتح الساعة {time}',
+  _K.opensTomorrowTpl: 'يفتح غدًا الساعة {time}',
+  _K.opensOnTpl: 'يفتح يوم {day} الساعة {time}',
+  _K.sunday: 'الأحد',
+  _K.monday: 'الاثنين',
+  _K.tuesday: 'الثلاثاء',
+  _K.wednesday: 'الأربعاء',
+  _K.thursday: 'الخميس',
+  _K.friday: 'الجمعة',
+  _K.saturday: 'السبت',
   _K.chooseMarket: 'أكثر من منطقة خدمة تغطي هذا العنوان. اختر واحدة:',
   _K.storeOpen: 'مفتوح',
   _K.storeBusy: 'مشغول الآن',
@@ -934,6 +1009,7 @@ const _en = <_K, String>{
   _K.verifyNoCodeYet: 'Request a code to confirm your number.',
   _K.confirm: 'Confirm',
   _K.signOut: 'Sign out',
+  _K.signOutConfirm: 'Sign out of this account?',
   _K.retry: 'Try again',
   _K.loadFailed: 'Your account could not be loaded.',
   _K.homeComingSoon: 'Browsing stores is coming soon.',
@@ -966,7 +1042,26 @@ const _en = <_K, String>{
   _K.noAddressBody: 'Add a delivery address to see stores near you.',
   _K.addAddress: 'Add address',
   _K.notCovered: 'We don\'t deliver to this address yet.',
-  _K.noStores: 'No stores deliver here right now.',
+  _K.noStores: 'No stores deliver here yet.',
+  _K.openNowTitle: 'Open now',
+  _K.fourStars: '4 stars and more',
+  _K.storesTitle: 'Stores',
+  _K.noMatchingStores: 'No store matches these filters.',
+  _K.clearFilters: 'Clear filters',
+  _K.nothingOpen:
+      'No store is open right now. Choose a kind to see its stores.',
+  _K.activeOrder: 'Order in progress',
+  _K.loadingMore: 'Loading more',
+  _K.opensTodayTpl: 'Opens at {time}',
+  _K.opensTomorrowTpl: 'Opens tomorrow at {time}',
+  _K.opensOnTpl: 'Opens {day} at {time}',
+  _K.sunday: 'Sunday',
+  _K.monday: 'Monday',
+  _K.tuesday: 'Tuesday',
+  _K.wednesday: 'Wednesday',
+  _K.thursday: 'Thursday',
+  _K.friday: 'Friday',
+  _K.saturday: 'Saturday',
   _K.chooseMarket:
       'More than one service area covers this address. Choose one:',
   _K.storeOpen: 'Open',

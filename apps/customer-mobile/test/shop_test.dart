@@ -260,6 +260,14 @@ void main() {
           );
           api.backend.overrides['/api/v1/stores'] = (_) =>
               reply(200, ok([flowers]));
+          // Cards name the kind where the home lists several (T-MOBILE-010).
+          api.backend.overrides['/api/v1/store-types'] = (_) => reply(
+            200,
+            ok([
+              ShopApi.kind('RESTAURANT', 'Restaurant', 'مطعم'),
+              ShopApi.kind('GROCERY', 'Grocery', 'بقالة'),
+            ]),
+          );
         },
       );
       expect(find.textContaining(shown), findsOneWidget);

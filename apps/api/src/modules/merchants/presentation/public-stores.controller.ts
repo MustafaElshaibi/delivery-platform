@@ -1,10 +1,20 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Max,
+  Min,
+} from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import { Public } from '../../../platform/http/public.decorator.js';
-import { PublicStores } from '../application/public-stores.js';
+import { PublicStores, STORE_PAGE_MAX } from '../application/public-stores.js';
 import {
   OpenNowDto,
   StoreCurrencyDto,
@@ -48,11 +58,50 @@ export class StoresNearQueryDto extends StorePointQueryDto {
   @IsString()
   @Length(1, 80)
   q?: string;
+  @ApiPropertyOptional({ description: 'true: only branches that take orders now' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  openNow?: boolean;
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 5,
+    description: 'Only branches with a public rating of at least this; unrated ones are left out',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(1)
+  @Max(5)
+  minRating?: number;
+  @ApiPropertyOptional({ minimum: 1, maximum: STORE_PAGE_MAX })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(STORE_PAGE_MAX)
+  limit?: number;
+  @ApiPropertyOptional({ description: '`meta.nextCursor` of the previous page, same filters' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 200)
+  cursor?: string;
 }
 
 export class PublicStoreBranchTypeDto extends StoreTypeSummaryDto {
   @ApiProperty({ description: 'Checkout must send missingItemsPolicy (D-015)' })
   asksMissingItems!: boolean;
+}
+
+export class NextOpeningDto {
+  @ApiProperty({ description: "0 = later today, 1 = tomorrow (the branch's calendar), up to 6" })
+  inDays!: number;
+  @ApiProperty({ description: '0 = Sunday … 6 = Saturday' })
+  dayOfWeek!: number;
+  @ApiProperty({ example: '09:00', description: "The branch's local time" })
+  time!: string;
 }
 
 export class PublicStoreDto {
@@ -86,6 +135,13 @@ export class PublicStoreDto {
     description: 'Null until the branch has enough reviews, or where reviews are off',
   })
   rating!: StoreRatingDto | null;
+  @ApiPropertyOptional({
+    type: NextOpeningDto,
+    nullable: true,
+    description:
+      'Only on a filtered or paged list: when a closed branch opens next; null while open or not within a week',
+  })
+  opensNext?: NextOpeningDto | null;
 }
 
 /** Customer browse (T-CATALOG-004). Public: no session needed; general rate limits apply. */
@@ -99,14 +155,16 @@ export class PublicStoresController {
   @Get()
   @ApiOperation({
     summary:
-      'Branches of the one market serving a point (DC-003), with open-now; 409 MARKET_AMBIGUOUS where markets overlap and no marketId is given',
+      'Branches of the one market serving a point (DC-003), with open-now; 409 MARKET_AMBIGUOUS where markets overlap and no marketId is given. With openNow, minRating, limit or cursor the list is filtered and paged: open first, then nearest (to the rounded point where the address is hidden), then id, with meta.nextCursor (400 INVALID_CURSOR). Without them: every branch by name (at most 100)',
   })
-  @ApiEnvelopedResponse(PublicStoreDto, { isArray: true })
+  @ApiEnvelopedResponse(PublicStoreDto, { isArray: true, paged: 'opaque' })
   near(@Query() query: StoresNearQueryDto) {
-    return this.stores.near(
-      { lat: query.lat, lng: query.lng },
-      { kind: query.type, q: query.q, marketId: query.marketId },
-    );
+    const point = { lat: query.lat, lng: query.lng };
+    const filter = { kind: query.type, q: query.q, marketId: query.marketId };
+    const { openNow, minRating, limit, cursor } = query;
+    return [openNow, minRating, limit, cursor].every((v) => v === undefined)
+      ? this.stores.near(point, filter)
+      : this.stores.page(point, { ...filter, openNow, minRating, limit, cursor });
   }
 
   @Get(':storeId')

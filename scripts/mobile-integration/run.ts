@@ -342,6 +342,9 @@ async function startControl(data: Seed): Promise<void> {
       );
     });
   });
+  // The journeys keep one connection. Node would close it after 5 idle seconds, and a call sent at
+  // that moment fails with a broken pipe.
+  server.keepAliveTimeout = 0;
   await new Promise<void>((done, fail) => {
     server.once('error', fail);
     server.listen(CONTROL_PORT, '127.0.0.1', done);
