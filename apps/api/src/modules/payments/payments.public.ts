@@ -23,6 +23,7 @@ export { OnlinePostingsService } from './application/online-postings.service.js'
 export {
   type LockedOrder,
   type OrderPaymentPort,
+  type RefundLineSuggestion,
   OrderPaymentRegistry,
   type PaymentCancelReason,
 } from './application/order-payment.port.js';

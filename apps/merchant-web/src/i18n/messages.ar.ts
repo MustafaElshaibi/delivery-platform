@@ -1,5 +1,6 @@
 import type { Messages } from './messages.en';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
+import { offerErrorsAr, offersAr } from './offers.ar';
 import { settlementsAr } from './settlements.ar';
 import { supportAr, supportErrorsAr } from './support.ar';
 
@@ -30,6 +31,7 @@ export const ar: Messages = {
     stars: (n: number) => `التقييم ${n} من 5`,
   },
   couriers: couriersAr,
+  offers: offersAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -133,6 +135,7 @@ export const ar: Messages = {
 
   errors: {
     ...courierErrorsAr,
+    ...offerErrorsAr,
     ...supportErrorsAr,
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
@@ -579,6 +582,8 @@ export const ar: Messages = {
     itemsTotal: 'الأصناف',
     deliveryFee: 'رسوم التوصيل',
     cashRounding: 'تقريب النقد',
+    storeDiscount: 'خصم يدفعه متجرك',
+    platformDiscount: 'خصم تدفعه المنصة',
     customerPays: 'يدفع العميل',
     payment: 'الدفع',
     cashOnDelivery: 'نقدًا عند الاستلام',

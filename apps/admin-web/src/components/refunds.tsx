@@ -11,6 +11,7 @@ import {
   ALLOCATION_FIELDS,
   type AllocationField,
   allocationFrom,
+  suggestedAllocation,
   attemptKeys,
   cashActions,
   type DisbursementChannel,
@@ -41,8 +42,17 @@ import {
   rfRecordDisbursement,
   rfRejectDisbursement,
   rfRejectRequest,
+  rfOrderRefunds,
 } from '../server/refunds.functions';
-import { EvidenceUpload, FIN, Money, StatusBadge, useCurrencyExponents } from './finance';
+import { formatMinor } from '../lib/money';
+import {
+  EvidenceUpload,
+  FIN,
+  Money,
+  StatusBadge,
+  useCurrencyExponents,
+  useFinReport,
+} from './finance';
 import { Alert, Button, TextField } from './ui';
 
 /** Keys of attempts that have not succeeded yet, so closing a form does not lose one. */
@@ -476,6 +486,22 @@ function ApprovePanel({ request }: { request: RefundRequest }) {
         </label>
       )}
       {mayAllocate && allocate && (
+        <SuggestedShares
+          request={request}
+          onUse={(allocation) => {
+            if (typeof exponent !== 'number') return;
+            setTyped(
+              Object.fromEntries(
+                ALLOCATION_FIELDS.map((f) => [
+                  f,
+                  formatMinor(allocation[f], exponent).split(',').join(''),
+                ]),
+              ),
+            );
+          }}
+        />
+      )}
+      {mayAllocate && allocate && (
         <fieldset className="space-y-2" data-testid="allocation">
           <p className="text-xs text-slate-600">{t.refunds.decide.allocationHelp}</p>
           {ALLOCATION_FIELDS.map((field) => (
@@ -492,6 +518,39 @@ function ApprovePanel({ request }: { request: RefundRequest }) {
         </fieldset>
       )}
     </ActionPanel>
+  );
+}
+
+/**
+ * When the proposal is exactly what a discounted line cost the customer, the server's split of that
+ * line can fill the fields. The person still reads them and approves (D-032 is open).
+ */
+function SuggestedShares({
+  request,
+  onUse,
+}: {
+  request: RefundRequest;
+  onUse: (allocation: Allocation) => void;
+}) {
+  const t = useT();
+  const refundsFn = useServerFn(rfOrderRefunds);
+  const refunds = useFinReport(
+    ['order-refunds', request.orderId],
+    () => refundsFn({ data: { orderId: request.orderId } }),
+    true,
+  );
+  const match = suggestedAllocation(refunds.data?.lineSuggestions ?? [], request.amountMinor);
+  if (!match) return null;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="border border-slate-300"
+      data-testid="use-suggestion"
+      onClick={() => onUse(match)}
+    >
+      {t.promotions.suggestion.use}
+    </Button>
   );
 }
 

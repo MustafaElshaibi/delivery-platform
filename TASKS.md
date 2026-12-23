@@ -23,8 +23,8 @@ _Last updated: 2026-12-22 (session 54: T-SETTLEMENT-005, T-SUPPORT-001, T-WEB-00
 | P8 Payments & settlements | 15 | 12 | 0 | 3 | 0 | 0 |
 | P9 Applications | 23 | 20 | 0 | 3 | 0 | 0 |
 | P10 Perf, security, pilot | 12 | 2 | 0 | 9 | 1 | 0 |
-| P11 Growth | 12 | 6 | 0 | 0 | 1 | 5 |
-| **Total** | **203** | **171** | **0** | **22** | **2** | **8** |
+| P11 Growth | 13 | 7 | 0 | 0 | 1 | 5 |
+| **Total** | **204** | **172** | **0** | **22** | **2** | **8** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -516,5 +516,6 @@ Approved 2026-12-23 (D-068 to D-070). Order and reasons: [`docs/growth-plan.md`]
 | T-CATALOG-007 | Catalogue import from a file | D-070 | P2 | T-CATALOG-001 | TODO | Checked preview, then one all-or-nothing save; amounts parsed as exact minor units |
 | T-CONTENT-001 | Home banners per market | D-070 | P2 | T-MOBILE-010 | TODO | Picture, link to a store or kind, period, order; audited |
 | T-ORDER-011 | Orders for a later time | D-070 | P2 | T-MERCHANT-007 | TODO | Lifecycle rules approved first; stock, price and opening hours checked for the chosen time |
-| T-PROMO-001 | Offers and promo codes | D-071 | P1 | T-MERCHANT-007 | TODO | The platform pays for its codes and the store for its own offers, never both on one order; commission after a store offer and before a platform code; budget, end date and limit per customer hold under concurrent orders; quote, order, ledger, statement and refund agree to the minor unit; postings stay development rules until the accountant confirms them |
+| T-PROMO-001 | Offers and promo codes | D-071 | P1 | T-MERCHANT-007 | DONE | The platform pays for its codes and the store for its own offers, never both on one order; commission after a store offer and before a platform code; budget, end date and limit per customer hold under concurrent orders; quote, order, ledger, statement and refund agree to the minor unit; postings stay development rules until the accountant confirms them. Server done (branch `claude/t-promo-001-offers`, ADR-0048): `promotions.int-spec.ts` (38: the money in each funding and courier case to the minor unit, budget and customer limit under concurrency, changes between quote and order, removals and expiry, management, staff stop, database guards), `promotion-rules.spec.ts`, `discount.spec.ts`, authorization matrix and ownership. The accountant confirms the postings under T-REQ-005; totals per offer for merchants are not built. Screens (branch `claude/t-promo-001-screens`): merchant offers and order discount (`offers.spec.ts`); admin promo codes, store offers, order discount and refund suggestion (`promo-codes.spec.ts`: drafted by one person, approved by another); customer checkout code, order discount and store offers (`promo_test.dart`, ar/en and large text). Not covered: no customer screen accepts a changed order; no mobile integration step. Full gate on the joined code: integration 109 files, 1677 passed, 2 skipped; Playwright on production builds admin 39, merchant 14; mobile journeys passed. |
 | T-ORDER-012 | Medicines on prescription | D-072 | P2 | D-072 | BLOCKED | Waits for legal advice |
+| T-ORDER-013 | Customer app: accept or decline a changed order | §11.3, TR-A18 | P1 | T-ORDER-008 | TODO | The server has `POST /orders/:orderId/amendment/approve` and `/decline` and a pending amendment with its new total, discount and deadline; the customer app has no screen for either. Done when the customer sees what was removed, the new total and discount before accepting, can decline, and an expired or already answered change is said in plain words (ar/en, large text). Found in T-PROMO-001. |

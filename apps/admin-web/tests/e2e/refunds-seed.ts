@@ -225,9 +225,43 @@ async function placeCardOrder(branch: DeliveryBranch) {
   return { orderId: order.id, customerToken: customer.token };
 }
 
+/** The branch's own 10% offer (ADR-0048), so the order's line has a split to suggest. */
+async function runStoreOffer(admin: string, branch: DeliveryBranch): Promise<void> {
+  await api(
+    'PUT',
+    `/admin/policies/promotions.limits/scopes/MARKET?subjectId=${branch.marketId}`,
+    {
+      value: { maxOfferRateBps: 5000, maxOfferDays: 30 },
+      reason: 'E2E offer limits',
+      expectedRevision: 0,
+    },
+    admin,
+  );
+  const offers = `/merchant/stores/${branch.storeId}/offers`;
+  const offer = await api<{ id: string; version: number }>(
+    'POST',
+    offers,
+    {
+      name: 'Lunch offer',
+      discountType: 'PERCENTAGE',
+      rateBps: 1000,
+      startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+      endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    },
+    branch.ownerToken,
+  );
+  await api(
+    'POST',
+    `${offers}/${offer.id}/activate`,
+    { expectedVersion: offer.version },
+    branch.ownerToken,
+  );
+}
+
 /** A card order paid (by signed webhook) and delivered: a manual refund may be proposed. */
 export async function seedCompletedCardOrder(admin: string): Promise<string> {
   const world = await seedDelivering(admin);
+  await runStoreOffer(admin, world.branch);
   const webhook = await enableCard(admin, world.branch.marketId);
   const { orderId, customerToken } = await placeCardOrder(world.branch);
   // The sandbox answers at once without a captured amount, so the response is "uncertain".

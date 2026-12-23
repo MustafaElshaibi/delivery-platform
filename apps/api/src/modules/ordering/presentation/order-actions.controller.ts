@@ -152,6 +152,10 @@ class MerchantOrderItemDto {
 
 class MerchantOrderTotalsDto {
   @ApiProperty() itemsSubtotalMinor!: string;
+  @ApiProperty({ description: "The store's own offer: the store pays it" })
+  merchantDiscountMinor!: string;
+  @ApiProperty({ description: "A platform code: the store's earnings do not change" })
+  platformDiscountMinor!: string;
   @ApiProperty() deliveryFeeMinor!: string;
   @ApiProperty() cashRoundingMinor!: string;
   @ApiProperty() payableMinor!: string;

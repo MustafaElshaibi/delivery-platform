@@ -14,10 +14,14 @@ import { signIn } from './helpers';
 export interface FinanceStaff {
   email: string;
   password: string;
+  role: 'FINANCE' | 'SUPER_ADMIN';
   totp?: OTPAuth.TOTP;
 }
 
-export async function createFinanceStaff(label: string): Promise<FinanceStaff> {
+export async function createFinanceStaff(
+  label: string,
+  role: FinanceStaff['role'] = 'FINANCE',
+): Promise<FinanceStaff> {
   const email = `finance-${label}-${randomInt(0, 1e9)}@example.test`;
   await withDb(async (db) => {
     const created = await db.query<{ id: string }>(
@@ -26,11 +30,12 @@ export async function createFinanceStaff(label: string): Promise<FinanceStaff> {
        RETURNING id`,
       [email, ADMIN_EMAIL, `Finance ${label}`],
     );
-    await db.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'FINANCE')`, [
+    await db.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, $2)`, [
       created.rows[0]!.id,
+      role,
     ]);
   });
-  return { email, password: ADMIN_PASSWORD };
+  return { email, password: ADMIN_PASSWORD, role };
 }
 
 /**
@@ -71,7 +76,7 @@ export async function financeSignIn(page: Page, staff: FinanceStaff): Promise<vo
     await page.getByLabel('6-digit code').fill(await nextCode(staff.email, staff.totp));
     await page.getByRole('button', { name: 'Verify' }).click();
   }
-  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'FINANCE');
+  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', staff.role);
 }
 
 /** After a refusal for a stale sign-in, confirms identity in the dialog (T-AUTH-018). */

@@ -37,6 +37,7 @@ import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
 import { Route as AuthedRetentionRouteImport } from './routes/_authed/retention'
 import { Route as AuthedReviewsRouteImport } from './routes/_authed/reviews'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
+import { Route as AuthedStoreOffersRouteImport } from './routes/_authed/store-offers'
 import { Route as AuthedStoreTypesRouteImport } from './routes/_authed/store-types'
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
 import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
@@ -63,6 +64,8 @@ import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merch
 import { Route as AuthedMerchantsMerchantIdRouteImport } from './routes/_authed/merchants.$merchantId'
 import { Route as AuthedOrdersIndexRouteImport } from './routes/_authed/orders.index'
 import { Route as AuthedOrdersOrderIdRouteImport } from './routes/_authed/orders.$orderId'
+import { Route as AuthedPromoCodesIndexRouteImport } from './routes/_authed/promo-codes.index'
+import { Route as AuthedPromoCodesCodeIdRouteImport } from './routes/_authed/promo-codes.$codeId'
 import { Route as AuthedSupportIndexRouteImport } from './routes/_authed/support.index'
 import { Route as AuthedSupportTicketIdRouteImport } from './routes/_authed/support.$ticketId'
 import { Route as ApiAccountingCsvRouteImport } from './routes/api.accounting.csv'
@@ -217,6 +220,11 @@ const AuthedStaffRoute = AuthedStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedStoreOffersRoute = AuthedStoreOffersRouteImport.update({
+  id: '/store-offers',
+  path: '/store-offers',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedStoreTypesRoute = AuthedStoreTypesRouteImport.update({
   id: '/store-types',
   path: '/store-types',
@@ -357,6 +365,16 @@ const AuthedOrdersOrderIdRoute = AuthedOrdersOrderIdRouteImport.update({
   path: '/orders/$orderId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedPromoCodesIndexRoute = AuthedPromoCodesIndexRouteImport.update({
+  id: '/promo-codes/',
+  path: '/promo-codes/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedPromoCodesCodeIdRoute = AuthedPromoCodesCodeIdRouteImport.update({
+  id: '/promo-codes/$codeId',
+  path: '/promo-codes/$codeId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedSupportIndexRoute = AuthedSupportIndexRouteImport.update({
   id: '/support/',
   path: '/support/',
@@ -452,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/retention': typeof AuthedRetentionRoute
   '/reviews': typeof AuthedReviewsRoute
   '/staff': typeof AuthedStaffRoute
+  '/store-offers': typeof AuthedStoreOffersRoute
   '/store-types': typeof AuthedStoreTypesRoute
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -471,6 +490,7 @@ export interface FileRoutesByFullPath {
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/promo-codes/$codeId': typeof AuthedPromoCodesCodeIdRoute
   '/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
@@ -483,6 +503,7 @@ export interface FileRoutesByFullPath {
   '/geo/': typeof AuthedGeoIndexRoute
   '/merchants/': typeof AuthedMerchantsIndexRoute
   '/orders/': typeof AuthedOrdersIndexRoute
+  '/promo-codes/': typeof AuthedPromoCodesIndexRoute
   '/support/': typeof AuthedSupportIndexRoute
   '/finance/payment-cases/$caseId': typeof AuthedFinancePaymentCasesCaseIdRoute
   '/finance/payouts/$payoutId': typeof AuthedFinancePayoutsPayoutIdRoute
@@ -517,6 +538,7 @@ export interface FileRoutesByTo {
   '/retention': typeof AuthedRetentionRoute
   '/reviews': typeof AuthedReviewsRoute
   '/staff': typeof AuthedStaffRoute
+  '/store-offers': typeof AuthedStoreOffersRoute
   '/store-types': typeof AuthedStoreTypesRoute
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -537,6 +559,7 @@ export interface FileRoutesByTo {
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/promo-codes/$codeId': typeof AuthedPromoCodesCodeIdRoute
   '/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
@@ -549,6 +572,7 @@ export interface FileRoutesByTo {
   '/geo': typeof AuthedGeoIndexRoute
   '/merchants': typeof AuthedMerchantsIndexRoute
   '/orders': typeof AuthedOrdersIndexRoute
+  '/promo-codes': typeof AuthedPromoCodesIndexRoute
   '/support': typeof AuthedSupportIndexRoute
   '/finance/payment-cases/$caseId': typeof AuthedFinancePaymentCasesCaseIdRoute
   '/finance/payouts/$payoutId': typeof AuthedFinancePayoutsPayoutIdRoute
@@ -586,6 +610,7 @@ export interface FileRoutesById {
   '/_authed/retention': typeof AuthedRetentionRoute
   '/_authed/reviews': typeof AuthedReviewsRoute
   '/_authed/staff': typeof AuthedStaffRoute
+  '/_authed/store-offers': typeof AuthedStoreOffersRoute
   '/_authed/store-types': typeof AuthedStoreTypesRoute
   '/_authed/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -606,6 +631,7 @@ export interface FileRoutesById {
   '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/_authed/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/_authed/promo-codes/$codeId': typeof AuthedPromoCodesCodeIdRoute
   '/_authed/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
@@ -618,6 +644,7 @@ export interface FileRoutesById {
   '/_authed/geo/': typeof AuthedGeoIndexRoute
   '/_authed/merchants/': typeof AuthedMerchantsIndexRoute
   '/_authed/orders/': typeof AuthedOrdersIndexRoute
+  '/_authed/promo-codes/': typeof AuthedPromoCodesIndexRoute
   '/_authed/support/': typeof AuthedSupportIndexRoute
   '/_authed/finance/payment-cases/$caseId': typeof AuthedFinancePaymentCasesCaseIdRoute
   '/_authed/finance/payouts/$payoutId': typeof AuthedFinancePayoutsPayoutIdRoute
@@ -656,6 +683,7 @@ export interface FileRouteTypes {
     | '/retention'
     | '/reviews'
     | '/staff'
+    | '/store-offers'
     | '/store-types'
     | '/users'
     | '/mfa/setup'
@@ -675,6 +703,7 @@ export interface FileRouteTypes {
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
+    | '/promo-codes/$codeId'
     | '/support/$ticketId'
     | '/api/accounting/csv'
     | '/api/finance-reports/csv'
@@ -687,6 +716,7 @@ export interface FileRouteTypes {
     | '/geo/'
     | '/merchants/'
     | '/orders/'
+    | '/promo-codes/'
     | '/support/'
     | '/finance/payment-cases/$caseId'
     | '/finance/payouts/$payoutId'
@@ -721,6 +751,7 @@ export interface FileRouteTypes {
     | '/retention'
     | '/reviews'
     | '/staff'
+    | '/store-offers'
     | '/store-types'
     | '/users'
     | '/mfa/setup'
@@ -741,6 +772,7 @@ export interface FileRouteTypes {
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
+    | '/promo-codes/$codeId'
     | '/support/$ticketId'
     | '/api/accounting/csv'
     | '/api/finance-reports/csv'
@@ -753,6 +785,7 @@ export interface FileRouteTypes {
     | '/geo'
     | '/merchants'
     | '/orders'
+    | '/promo-codes'
     | '/support'
     | '/finance/payment-cases/$caseId'
     | '/finance/payouts/$payoutId'
@@ -789,6 +822,7 @@ export interface FileRouteTypes {
     | '/_authed/retention'
     | '/_authed/reviews'
     | '/_authed/staff'
+    | '/_authed/store-offers'
     | '/_authed/store-types'
     | '/_authed/users'
     | '/mfa/setup'
@@ -809,6 +843,7 @@ export interface FileRouteTypes {
     | '/_authed/geo/$cityId'
     | '/_authed/merchants/$merchantId'
     | '/_authed/orders/$orderId'
+    | '/_authed/promo-codes/$codeId'
     | '/_authed/support/$ticketId'
     | '/api/accounting/csv'
     | '/api/finance-reports/csv'
@@ -821,6 +856,7 @@ export interface FileRouteTypes {
     | '/_authed/geo/'
     | '/_authed/merchants/'
     | '/_authed/orders/'
+    | '/_authed/promo-codes/'
     | '/_authed/support/'
     | '/_authed/finance/payment-cases/$caseId'
     | '/_authed/finance/payouts/$payoutId'
@@ -1040,6 +1076,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStaffRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/store-offers': {
+      id: '/_authed/store-offers'
+      path: '/store-offers'
+      fullPath: '/store-offers'
+      preLoaderRoute: typeof AuthedStoreOffersRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/store-types': {
       id: '/_authed/store-types'
       path: '/store-types'
@@ -1222,6 +1265,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrdersOrderIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/promo-codes/': {
+      id: '/_authed/promo-codes/'
+      path: '/promo-codes'
+      fullPath: '/promo-codes/'
+      preLoaderRoute: typeof AuthedPromoCodesIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/promo-codes/$codeId': {
+      id: '/_authed/promo-codes/$codeId'
+      path: '/promo-codes/$codeId'
+      fullPath: '/promo-codes/$codeId'
+      preLoaderRoute: typeof AuthedPromoCodesCodeIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/support/': {
       id: '/_authed/support/'
       path: '/support'
@@ -1377,6 +1434,7 @@ interface AuthedRouteChildren {
   AuthedRetentionRoute: typeof AuthedRetentionRoute
   AuthedReviewsRoute: typeof AuthedReviewsRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
+  AuthedStoreOffersRoute: typeof AuthedStoreOffersRoute
   AuthedStoreTypesRoute: typeof AuthedStoreTypesRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
@@ -1386,6 +1444,7 @@ interface AuthedRouteChildren {
   AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute
   AuthedMerchantsMerchantIdRoute: typeof AuthedMerchantsMerchantIdRoute
   AuthedOrdersOrderIdRoute: typeof AuthedOrdersOrderIdRoute
+  AuthedPromoCodesCodeIdRoute: typeof AuthedPromoCodesCodeIdRoute
   AuthedSupportTicketIdRoute: typeof AuthedSupportTicketIdRoute
   AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
   AuthedCourierDirectoryIndexRoute: typeof AuthedCourierDirectoryIndexRoute
@@ -1393,6 +1452,7 @@ interface AuthedRouteChildren {
   AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute
   AuthedMerchantsIndexRoute: typeof AuthedMerchantsIndexRoute
   AuthedOrdersIndexRoute: typeof AuthedOrdersIndexRoute
+  AuthedPromoCodesIndexRoute: typeof AuthedPromoCodesIndexRoute
   AuthedSupportIndexRoute: typeof AuthedSupportIndexRoute
 }
 
@@ -1421,6 +1481,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedRetentionRoute: AuthedRetentionRoute,
   AuthedReviewsRoute: AuthedReviewsRoute,
   AuthedStaffRoute: AuthedStaffRoute,
+  AuthedStoreOffersRoute: AuthedStoreOffersRoute,
   AuthedStoreTypesRoute: AuthedStoreTypesRoute,
   AuthedUsersRoute: AuthedUsersRoute,
   AuthedIndexRoute: AuthedIndexRoute,
@@ -1430,6 +1491,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedGeoCityIdRoute: AuthedGeoCityIdRoute,
   AuthedMerchantsMerchantIdRoute: AuthedMerchantsMerchantIdRoute,
   AuthedOrdersOrderIdRoute: AuthedOrdersOrderIdRoute,
+  AuthedPromoCodesCodeIdRoute: AuthedPromoCodesCodeIdRoute,
   AuthedSupportTicketIdRoute: AuthedSupportTicketIdRoute,
   AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
   AuthedCourierDirectoryIndexRoute: AuthedCourierDirectoryIndexRoute,
@@ -1437,6 +1499,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedGeoIndexRoute: AuthedGeoIndexRoute,
   AuthedMerchantsIndexRoute: AuthedMerchantsIndexRoute,
   AuthedOrdersIndexRoute: AuthedOrdersIndexRoute,
+  AuthedPromoCodesIndexRoute: AuthedPromoCodesIndexRoute,
   AuthedSupportIndexRoute: AuthedSupportIndexRoute,
 }
 

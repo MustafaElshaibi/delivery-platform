@@ -6,6 +6,7 @@ import { IdentityQueriesModule } from '../identity/identity-queries.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
+import { PromotionsCoreModule } from '../promotions/promotions.public.js';
 import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.js';
 import { OrderPaymentAdapter } from './application/order-payment.adapter.js';
 import { OrderLifecycle } from './application/order-lifecycle.js';
@@ -22,6 +23,7 @@ import {
     WorkerMessagingModule,
     InventoryModule,
     PaymentsModule,
+    PromotionsCoreModule,
     DeliveryCoreModule,
     MerchantsModule,
     // OrderFulfilmentAdapter.customerRisk (delivery PIN risk rules, D-025).

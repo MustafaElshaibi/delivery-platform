@@ -9,6 +9,7 @@ import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import { effectiveMinimumOrder, MerchantQueries } from '../../merchants/merchants.public.js';
 import { OnlinePaymentsService, PaymentsService } from '../../payments/payments.public.js';
+import { PromotionRedemptions } from '../../promotions/promotions.public.js';
 import {
   computeOrderRevision,
   revisionLines,
@@ -31,6 +32,7 @@ export class OrderRevisions {
     private readonly payments: PaymentsService,
     private readonly onlinePayments: OnlinePaymentsService,
     private readonly outbox: OutboxWriter,
+    private readonly redemptions: PromotionRedemptions,
   ) {}
 
   async unavailable(
@@ -137,30 +139,35 @@ export class OrderRevisions {
       cashRoundingMinor: order.paymentMethod === 'CASH' ? market.cashRoundingMinor : 0n,
       minimumOrderMinor: minimum,
     };
+    const snapshot = order.items.map((i) => ({
+      id: i.id,
+      quantity: i.quantity,
+      unitPriceMinor: i.unitPriceMinor,
+      optionPricesMinor: i.options.map((op) => op.priceMinor),
+      discountShareMinor: i.discountShareMinor,
+    }));
+    const fundedBy =
+      order.merchantDiscountMinor > 0n
+        ? ('MERCHANT' as const)
+        : order.platformDiscountMinor > 0n
+          ? ('PLATFORM' as const)
+          : null;
     let result = computeOrderRevision(
-      order.items.map((i) => ({
-        id: i.id,
-        quantity: i.quantity,
-        unitPriceMinor: i.unitPriceMinor,
-        optionPricesMinor: i.options.map((op) => op.priceMinor),
-      })),
+      snapshot,
       current,
       body.items,
       pricing,
       order.payableMinor,
+      fundedBy,
     );
     if (amendmentPolicy && result.minimumFailed) {
       result = computeOrderRevision(
-        order.items.map((i) => ({
-          id: i.id,
-          quantity: i.quantity,
-          unitPriceMinor: i.unitPriceMinor,
-          optionPricesMinor: i.options.map((op) => op.priceMinor),
-        })),
+        snapshot,
         current,
         body.items,
         { ...pricing, minimumOrderMinor: 0n },
         order.payableMinor,
+        fundedBy,
       );
     }
     if (!result.components) {
@@ -179,10 +186,12 @@ export class OrderRevisions {
     let pricedLineIndex = 0;
     const lines = order.items.map((i) => {
       const quantity = result.quantities.get(i.id) ?? 0;
+      const priced = quantity > 0 ? pricedLineIndex++ : null;
       return {
         orderItemId: i.id,
         quantity,
-        lineTotalMinor: quantity > 0 ? c.lineTotals[pricedLineIndex++]!.minor.toString() : '0',
+        lineTotalMinor: priced === null ? '0' : c.lineTotals[priced]!.minor.toString(),
+        discountShareMinor: priced === null ? '0' : c.lineDiscounts[priced]!.toString(),
       };
     });
     if (amendmentPolicy) {
@@ -198,6 +207,7 @@ export class OrderRevisions {
           orderId,
           status: 'PENDING',
           onExpiry: amendmentPolicy.onExpiry,
+          promotionId: order.promotionId,
           lines,
           unavailableItems: body.items.map((i) => ({
             orderItemId: i.orderItemId,
@@ -250,6 +260,7 @@ export class OrderRevisions {
       data: {
         orderId,
         revisionNumber,
+        promotionId: order.promotionId,
         lines,
         reasonCode: 'UNAVAILABLE_ITEMS_REMOVED',
         actorId,
@@ -303,6 +314,12 @@ export class OrderRevisions {
     } else {
       await this.onlinePayments.onRevisionApproved(tx, orderId, revision.id, c.payable.minor);
     }
+    // The reservation falls with the discount; the promotion row is locked last (ADR-0048).
+    await this.redemptions.reduce(
+      tx,
+      orderId,
+      c.merchantDiscounts.minor + c.platformDiscounts.minor,
+    );
     const version = locked.version + 1;
     await tx.order.update({ where: { id: orderId }, data: { version } });
     await tx.orderStatusHistory.create({

@@ -558,6 +558,21 @@ function OrderPanel({
           <dd className="text-end">
             <Money minor={o.totals.itemsSubtotalMinor} currency={currency} />
           </dd>
+          {(
+            [
+              ['store', t.orders.storeDiscount, o.totals.merchantDiscountMinor],
+              ['platform', t.orders.platformDiscount, o.totals.platformDiscountMinor],
+            ] as const
+          )
+            .filter(([, , minor]) => minor !== '0')
+            .map(([payer, label, minor]) => (
+              <div key={payer} className="contents">
+                <dt className="text-slate-500">{label}</dt>
+                <dd className="text-end" data-testid={`discount-${payer}`}>
+                  <bdi dir="ltr">−{formatMoney(minor, currency)}</bdi>
+                </dd>
+              </div>
+            ))}
           <dt className="text-slate-500">{t.orders.deliveryFee}</dt>
           <dd className="text-end">
             <Money minor={o.totals.deliveryFeeMinor} currency={currency} />

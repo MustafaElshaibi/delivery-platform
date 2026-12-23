@@ -10,6 +10,20 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Behaviour change:** while a merchant is `PENDING_REVIEW`, its owners can no longer invite or remove members or manage couriers, no one (staff included) can open a branch of a pending or rejected merchant, an account whose merchants are all unapproved cannot upload product pictures or store logos and covers, and staff who are members of a merchant cannot accept, reject or withdraw its documents (`MERCHANT_DOCUMENT_SELF_REVIEW`).
 - Migration `20270201100000_merchant_applications`.
 
+### Added (2026-12-23): offers and promo codes, screens (T-PROMO-001 slice S2)
+
+- Merchant console: "Offers" of a branch, and the discount on an order by who pays it.
+- Admin console: "Promo codes" and "Store offers", the discount on an order, and the suggested refund share per line (a person accepts it; nothing is refunded by itself).
+- Customer app: the category buttons of a store page are no longer cut with large text; a promo code at checkout, the discount on the quote and on an order, a store's running offers on its page. The app has no screen to accept a changed order, so none shows its new discount there.
+- API: public `GET /stores/:storeId/offers` (names only); order items carry `orderItemId`; a pending amendment carries `proposedDiscountMinor`; the staff list of store offers carries `storeName`.
+
+### Added (2026-12-23): offers and promo codes, server side (T-PROMO-001 slice S1, D-071, ADR-0048)
+
+- Store offers (`/merchant/stores/:storeId/offers`) and platform promo codes (`/admin/promo-codes`), market policy `promotions.limits` (nothing runs until it is set), permissions `promotions.read`, `promotions.manage`, `promotions.approve`, branch capability `offers.manage`.
+- Quotes take `promoCode` and, with orders, show the discount and each line's share; merchant and staff order views show it too; the refund view proposes each discounted line's allocation.
+- Staff can pause, release and end store offers (`/admin/store-offers`). A code's budget is raised only up to the own-approval amount. A branch holds at most 30 unfinished offers. A code's detail shows uses and amounts per store.
+- Migrations `20270129100000_promotions` and `20270129100100_promotion_review`. No screens yet.
+
 ### Added (2026-12-23): search across stores and products (T-CATALOG-006, D-070)
 
 - Public `GET /search`: the branches that deliver to the point and match by name or sell a matching product, with up to 3 matching products, in Arabic or English, whatever the spelling form. Same visibility rules as `GET /stores`.

@@ -89,6 +89,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
                   ],
                 ),
               ),
+            _Offers(storeId: widget.storeId),
             if (!store.openNow.open)
               MaterialBanner(
                 content: Text(s.storeNotTakingOrders),
@@ -103,6 +104,36 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
               child: _Products(store: store, categoryId: _categoryId),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One short line naming the store's running offers. Nothing when there are none or they could
+/// not be read: the menu does not depend on it.
+class _Offers extends ConsumerWidget {
+  const _Offers({required this.storeId});
+
+  final String storeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    final offers = ref.watch(storeOffersProvider(storeId)).value;
+    if (offers == null || offers.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          s.storeOffers(
+            offers.map((o) => localizedName(s, o.name, o.nameAr)).join(' · '),
+          ),
+          key: const Key('store-offers'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleSmall,
         ),
       ),
     );
@@ -127,26 +158,29 @@ class _Categories extends ConsumerWidget {
         ref.watch(categoriesProvider(storeId)).value ??
         const <PublicCategoryDto>[];
     if (categories.isEmpty) return const SizedBox.shrink();
+    // As tall as its chips: a fixed height would cut them with large text.
     return SizedBox(
-      height: 56,
-      child: ListView(
+      width: double.infinity,
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        children: [
-          ChoiceChip(
-            label: Text(s.allCategories),
-            selected: selected == null,
-            onSelected: (_) => onSelect(null),
-          ),
-          for (final c in categories) ...[
-            const SizedBox(width: 8),
+        child: Row(
+          children: [
             ChoiceChip(
-              label: Text(localizedName(s, c.name, c.nameAr)),
-              selected: selected == c.id,
-              onSelected: (_) => onSelect(c.id),
+              label: Text(s.allCategories),
+              selected: selected == null,
+              onSelected: (_) => onSelect(null),
             ),
+            for (final c in categories) ...[
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: Text(localizedName(s, c.name, c.nameAr)),
+                selected: selected == c.id,
+                onSelected: (_) => onSelect(c.id),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

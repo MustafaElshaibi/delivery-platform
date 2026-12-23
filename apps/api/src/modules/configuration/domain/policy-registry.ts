@@ -177,6 +177,40 @@ const customerCashFrequencyLimit = z
     message: 'set both the number of orders and the hours, or neither',
   });
 
+/**
+ * ADR-0048 (D-071): what stores may offer and what a platform code may cost. Every part is the
+ * owner's to set; a missing part refuses that feature. Parts that belong together come in pairs.
+ */
+const promotionLimits = z
+  .object({
+    maxOfferRateBps: int(1, 10_000).optional(),
+    maxOfferDays: int(1, 366).optional(),
+    maxOfferAmount: positiveMoney.optional(),
+    maxCodeBudget: positiveMoney.optional(),
+    ownApprovalMaxBudget: positiveMoney.optional(),
+  })
+  .strict()
+  .refine((v) => (v.maxOfferRateBps === undefined) === (v.maxOfferDays === undefined), {
+    path: ['maxOfferDays'],
+    message: 'set both the highest percentage and the longest period, or neither',
+  })
+  .refine((v) => !v.maxOfferAmount || v.maxOfferDays !== undefined, {
+    path: ['maxOfferAmount'],
+    message: 'store offers also need the highest percentage and the longest period',
+  })
+  .refine((v) => !v.maxCodeBudget === !v.ownApprovalMaxBudget, {
+    path: ['ownApprovalMaxBudget'],
+    message: 'set both code amounts, or neither',
+  })
+  .refine(
+    (v) =>
+      !v.maxCodeBudget ||
+      !v.ownApprovalMaxBudget ||
+      (v.maxCodeBudget.currency === v.ownApprovalMaxBudget.currency &&
+        BigInt(v.ownApprovalMaxBudget.amountMinor) <= BigInt(v.maxCodeBudget.amountMinor)),
+    { path: ['ownApprovalMaxBudget'], message: 'not above the highest budget of one code' },
+  );
+
 const reviewRules = z
   .object({
     enabled: z.boolean(),
@@ -1331,6 +1365,60 @@ export const POLICIES = {
     fields: [{ name: 'enabled', label: 'Allow recovery adjustments', unit: 'flag', kind: 'bool' }],
     defaultValue: { enabled: false },
     appliesTo: 'Recovery adjustments proposed or approved after the change.',
+  }),
+  'promotions.limits': define({
+    key: 'promotions.limits',
+    family: 'merchants',
+    title: 'Offers and promo codes',
+    description:
+      'Limits of store offers and platform codes (ADR-0048). Without a value there are no store offers (percentage and days), no fixed-amount offers (highest amount) and no code can be activated (code amounts). Up to the own-approval budget one person may draft and activate a code; above it two people.',
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: promotionLimits,
+    fields: [
+      {
+        name: 'maxOfferRateBps',
+        label: 'Highest store offer (basis points)',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 10000,
+        optional: true,
+      },
+      {
+        name: 'maxOfferDays',
+        label: 'Longest store offer',
+        unit: 'days',
+        kind: 'int',
+        min: 1,
+        max: 366,
+        optional: true,
+      },
+      {
+        name: 'maxOfferAmount',
+        label: 'Highest fixed store offer',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+      {
+        name: 'maxCodeBudget',
+        label: 'Highest budget of one code',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+      {
+        name: 'ownApprovalMaxBudget',
+        label: 'One person may approve up to',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo:
+      'Offers and codes created, activated or raised after the change. Running ones keep their terms.',
   }),
   'courier.cash_limit': define({
     key: 'courier.cash_limit',

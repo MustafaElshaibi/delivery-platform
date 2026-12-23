@@ -179,6 +179,9 @@ void main() {
       ),
       summary: const {'canReview': false, 'reviewed': true},
     );
+    // Below the order's lines and amounts: scroll to it, as the customer does.
+    await tester.ensureVisible(find.byKey(const Key('edit-review')));
+    await settle(tester);
     await tapKey(tester, 'edit-review');
     expect(find.widgetWithText(TextField, 'بارد'), findsOneWidget);
     await tapKey(tester, 'clear-courier-rating');

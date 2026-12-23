@@ -9,15 +9,17 @@ class OrderRepository {
   final MobileApi _mobile;
 
   /// A fresh, server-computed price for the current cart delivered to [addressId].
-  Future<QuoteDto> quote(String addressId) async => (await callApi(
-    () => _mobile.api.orders.cartQuote(
-      body: QuoteRequestDto(
-        addressId: addressId,
-        // D-018a: cash only until online payments exist.
-        paymentMethod: QuoteRequestDtoPaymentMethod.cash,
-      ),
-    ),
-  )).data;
+  Future<QuoteDto> quote(String addressId, {String? promoCode}) async =>
+      (await callApi(
+        () => _mobile.api.orders.cartQuote(
+          body: QuoteRequestDto(
+            addressId: addressId,
+            // D-018a: cash only until online payments exist.
+            paymentMethod: QuoteRequestDtoPaymentMethod.cash,
+            promoCode: promoCode,
+          ),
+        ),
+      )).data;
 
   /// A stored quote, for example the fresh one a `QUOTE_CHANGED` refusal names.
   Future<QuoteDto> storedQuote(String quoteId) async =>

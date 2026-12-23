@@ -390,6 +390,22 @@ export function allocationFrom(
   return out as Allocation;
 }
 
+/**
+ * The split to offer for a proposal of [amountMinor]: that of the suggested lines refunding
+ * exactly this amount, and only when they all split it the same way. Otherwise the person types it.
+ */
+export function suggestedAllocation(
+  suggestions: readonly { refundMinor: string; allocation: Allocation }[],
+  amountMinor: string,
+): Allocation | null {
+  const [first, ...others] = suggestions.filter((s) => s.refundMinor === amountMinor);
+  if (!first) return null;
+  const same = others.every((other) =>
+    ALLOCATION_FIELDS.every((field) => other.allocation[field] === first.allocation[field]),
+  );
+  return same ? first.allocation : null;
+}
+
 export type ProposalInput =
   | {
       method: 'PROVIDER';

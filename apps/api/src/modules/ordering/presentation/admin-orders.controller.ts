@@ -162,6 +162,13 @@ class StaffCancellationDto {
 export class StaffOrderDto extends OrderDto {
   @ApiProperty({ format: 'uuid' }) customerId!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ['MERCHANT', 'PLATFORM'],
+    description: 'Who pays for the discount',
+  })
+  discountFunding!: string | null;
   @ApiProperty({ type: 'integer', example: 2, description: 'Minor digits of the currency' })
   currencyExponent!: number;
   @ApiProperty({ type: [StaffHistoryDto] }) history!: StaffHistoryDto[];

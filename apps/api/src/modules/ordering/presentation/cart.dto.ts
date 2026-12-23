@@ -8,6 +8,7 @@ import {
   IsUUID,
   Max,
   Min,
+  Matches,
 } from 'class-validator';
 
 export class AddCartItemDto {
@@ -41,6 +42,15 @@ export class QuoteRequestDto {
   })
   @IsIn(['CASH', 'ONLINE'])
   paymentMethod!: 'CASH' | 'ONLINE';
+
+  @ApiPropertyOptional({
+    description:
+      'A platform promo code. It replaces a store offer only when worth more (promoNotice says so). ' +
+      '422 PROMO_CODE_UNKNOWN, PROMO_CODE_ENDED, PROMO_CODE_EXHAUSTED, PROMO_CODE_NOT_APPLICABLE, PROMO_CODE_ALREADY_USED',
+  })
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9]{4,20}$/)
+  promoCode?: string;
 }
 
 class CartOptionDto {
@@ -87,6 +97,13 @@ export class QuoteLineDto {
   @ApiProperty() quantity!: number;
   @ApiProperty() unitPriceMinor!: string;
   @ApiProperty() lineTotalMinor!: string;
+  @ApiProperty({ description: "This line's part of the discount" }) discountShareMinor!: string;
+}
+
+export class QuoteDiscountDto {
+  @ApiProperty({ description: 'Name of the offer or code' }) label!: string;
+  @ApiProperty({ type: String, nullable: true }) labelAr!: string | null;
+  @ApiProperty() amountMinor!: string;
 }
 
 export class QuoteDto {
@@ -98,6 +115,14 @@ export class QuoteDto {
   @ApiProperty({ type: [QuoteLineDto] }) lines!: QuoteLineDto[];
   @ApiProperty() itemsSubtotalMinor!: string;
   @ApiProperty() discountMinor!: string;
+  @ApiProperty({ type: QuoteDiscountDto, nullable: true }) discount!: QuoteDiscountDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ['PROMO_STORE_OFFER_BETTER', 'PROMO_DISCOUNT_EXCEEDS_TOTAL'],
+    description: 'Why the entered code, or any discount, is not applied',
+  })
+  promoNotice!: string | null;
   @ApiProperty() deliveryFeeMinor!: string;
   @ApiProperty() serviceFeeMinor!: string;
   @ApiProperty() taxMinor!: string;

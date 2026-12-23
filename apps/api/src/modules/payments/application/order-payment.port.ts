@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
+import type { RefundAllocation } from '../domain/refunds.js';
 
 /** What payments needs to know about a locked order (ADR-0036 §1). */
 export interface LockedOrder {
@@ -16,6 +17,14 @@ export interface LockedOrder {
   effectivePayableMinor: bigint;
   /** The database clock inside this transaction. */
   now: Date;
+}
+
+/** A discounted line of a completed order: what refunding all of it would look like. */
+export interface RefundLineSuggestion {
+  orderItemId: string;
+  quantity: number;
+  refundMinor: bigint;
+  allocation: RefundAllocation;
 }
 
 export type PaymentCancelReason = 'PAYMENT_FAILED' | 'PAYMENT_EXPIRED';
@@ -37,6 +46,8 @@ export interface OrderPaymentPort {
   ): Promise<{ status: string; currency: string } | null>;
   /** Read-only: the order's customer, or null when the order does not exist. */
   customerOf(db: TransactionClient, orderId: string): Promise<string | null>;
+  /** Read-only: per line of a completed discounted order (ADR-0048); otherwise empty. */
+  refundSuggestions(db: TransactionClient, orderId: string): Promise<RefundLineSuggestion[]>;
   /**
    * AWAITING_PAYMENT → PLACED in the caller's transaction: placement time and the acceptance
    * deadline from the database clock, reservations kept for good, `order.placed` emitted.

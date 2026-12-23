@@ -23,6 +23,11 @@ import {
   type PricedQuote,
   QuoteService,
 } from '../../pricing/pricing.public.js';
+import {
+  isPromoRefusal,
+  PromotionPricing,
+  PromotionRedemptions,
+} from '../../promotions/promotions.public.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
 import { CartService } from './cart.service.js';
 import { revisionLines } from '../domain/order-revision.js';
@@ -53,9 +58,16 @@ export interface OrderView {
     id: string;
     deadlineAt: Date;
     proposedPayableMinor: string;
-    lines: { orderItemId: string; quantity: number; lineTotalMinor: string }[];
+    proposedDiscountMinor: string;
+    lines: {
+      orderItemId: string;
+      quantity: number;
+      lineTotalMinor: string;
+      discountShareMinor: string;
+    }[];
   } | null;
   items: {
+    orderItemId: string;
     productId: string | null;
     variantId: string | null;
     productName: string;
@@ -65,7 +77,11 @@ export interface OrderView {
     quantity: number;
     unitPriceMinor: string;
     lineTotalMinor: string;
+    /** This line's part of the discount (ADR-0048). */
+    discountShareMinor: string;
   }[];
+  /** What the order's discount is called; who pays for it is not shown to the customer. */
+  discount: { label: string; labelAr: string | null; amountMinor: string } | null;
   totals: {
     itemsSubtotalMinor: string;
     discountMinor: string;
@@ -144,6 +160,8 @@ export class OrderService {
     private readonly policies: PolicyResolver,
     private readonly cashBlocks: CashBlockService,
     private readonly cashLimits: CashOrderLimits,
+    private readonly redemptions: PromotionRedemptions,
+    private readonly promotions: PromotionPricing,
   ) {}
 
   /**
@@ -194,10 +212,7 @@ export class OrderService {
     } catch (error) {
       if (error instanceof DomainError && error.code === 'QUOTE_CHANGED') {
         // The order transaction rolled back; issue the fresh quote in its own transaction.
-        const fresh = await this.checkout.quote(customerId, {
-          addressId: input.addressId,
-          paymentMethod: input.paymentMethod,
-        });
+        const fresh = await this.requote(customerId, input);
         throw new DomainError('CONFLICT', 'QUOTE_CHANGED', error.message, [
           { field: 'quoteId', issue: fresh.quoteId },
           { field: 'reason', issue: error.details[0]?.issue ?? 'changed' },
@@ -215,6 +230,18 @@ export class OrderService {
         );
       }
       throw error;
+    }
+  }
+
+  /** A fresh quote with the same code; without it when the code no longer works. */
+  private async requote(customerId: string, input: PlaceOrderInput) {
+    const next = { addressId: input.addressId, paymentMethod: input.paymentMethod };
+    const promoCode = await this.quotes.promoCodeOf(customerId, input.quoteId);
+    try {
+      return await this.checkout.quote(customerId, { ...next, promoCode });
+    } catch (error) {
+      if (!isPromoRefusal(error)) throw error;
+      return this.checkout.quote(customerId, next);
     }
   }
 
@@ -324,6 +351,7 @@ export class OrderService {
         exactPayableMinor: c.exactPayable.minor,
         cashRoundingMinor: c.cashRoundingMinor,
         payableMinor: c.payable.minor,
+        promotionId: priced.discount?.promotionId ?? null,
         deliveryFeeRuleId: priced.deliveryFeeRule.id,
         deliveryFeeRuleVersion: priced.deliveryFeeRule.version,
         commissionRuleId: priced.commissionRule.id,
@@ -355,6 +383,7 @@ export class OrderService {
           quantity: line.quantity,
           unitPriceMinor: BigInt(line.unitPriceMinor),
           lineTotalMinor: BigInt(line.lineTotalMinor),
+          discountShareMinor: BigInt(line.discountShareMinor),
           options: {
             create: line.options.map((o) => ({
               optionId: o.optionId,
@@ -433,6 +462,24 @@ export class OrderService {
       });
     }
 
+    // ADR-0048: the budget and the customer's use are taken here, the promotion row locked last.
+    if (
+      priced.discount &&
+      !(await this.redemptions.reserve(tx, {
+        promotionId: priced.discount.promotionId,
+        orderId: order.id,
+        storeId: priced.storeId,
+        customerId,
+        amountMinor: priced.discount.amountMinor,
+      }))
+    ) {
+      throw new DomainError(
+        'CONFLICT',
+        'QUOTE_CHANGED',
+        'The offer is no longer available. Please review the new total.',
+        [{ field: 'quoteId', issue: 'changed' }],
+      );
+    }
     return this.view(order.id, customerId, tx);
   }
 
@@ -493,7 +540,18 @@ export class OrderService {
   async viewForStaff(orderId: string, db: TransactionClient = this.prisma) {
     const o = await db.order.findUnique({ where: { id: orderId }, include: orderInclude });
     if (!o) throw orderNotFound();
-    return { ...(await this.toView(o, db)), customerId: o.customerId, marketId: o.marketId };
+    const view = await this.toView(o, db);
+    return {
+      ...view,
+      customerId: o.customerId,
+      marketId: o.marketId,
+      // Staff see who pays for the discount; the customer does not (ADR-0048).
+      discountFunding: !view.discount
+        ? null
+        : o.merchantDiscountMinor > 0n
+          ? ('MERCHANT' as const)
+          : ('PLATFORM' as const),
+    };
   }
 
   private async toView(
@@ -508,6 +566,12 @@ export class OrderService {
     const effectiveLines = new Map(
       revision ? revisionLines(revision.lines).map((l) => [l.orderItemId, l]) : [],
     );
+    const promotion = o.promotionId
+      ? (await this.promotions.labels(db, [o.promotionId])).get(o.promotionId)
+      : undefined;
+    const discountMinor = revision
+      ? revision.merchantDiscountMinor + revision.platformDiscountMinor
+      : o.merchantDiscountMinor + o.platformDiscountMinor;
     return {
       id: o.id,
       storeId: o.storeId,
@@ -529,10 +593,14 @@ export class OrderService {
             id: pending.id,
             deadlineAt: pending.deadlineAt,
             proposedPayableMinor: pending.payableMinor.toString(),
+            proposedDiscountMinor: (
+              pending.merchantDiscountMinor + pending.platformDiscountMinor
+            ).toString(),
             lines: revisionLines(pending.lines),
           }
         : null,
       items: o.items.map((i) => ({
+        orderItemId: i.id,
         productId: i.productId,
         variantId: i.variantId,
         productName: i.productName,
@@ -546,12 +614,20 @@ export class OrderService {
         quantity: effectiveLines.get(i.id)?.quantity ?? i.quantity,
         unitPriceMinor: i.unitPriceMinor.toString(),
         lineTotalMinor: effectiveLines.get(i.id)?.lineTotalMinor ?? i.lineTotalMinor.toString(),
+        discountShareMinor:
+          effectiveLines.get(i.id)?.discountShareMinor ?? i.discountShareMinor.toString(),
       })),
+      discount:
+        promotion && discountMinor > 0n
+          ? {
+              label: promotion.label,
+              labelAr: promotion.labelAr,
+              amountMinor: discountMinor.toString(),
+            }
+          : null,
       totals: {
         itemsSubtotalMinor: (revision?.itemsSubtotalMinor ?? o.itemsSubtotalMinor).toString(),
-        discountMinor: revision
-          ? (revision.merchantDiscountMinor + revision.platformDiscountMinor).toString()
-          : (o.merchantDiscountMinor + o.platformDiscountMinor).toString(),
+        discountMinor: discountMinor.toString(),
         deliveryFeeMinor: (revision?.deliveryFeeMinor ?? o.deliveryFeeMinor).toString(),
         serviceFeeMinor: (revision?.serviceFeeMinor ?? o.serviceFeeMinor).toString(),
         taxMinor: (revision?.taxMinor ?? o.taxMinor).toString(),

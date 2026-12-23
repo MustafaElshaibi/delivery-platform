@@ -115,16 +115,29 @@ class OrderScreen extends ConsumerWidget {
                     trailing: Text(money(item.lineTotalMinor)),
                   ),
                 const Divider(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(s.total, style: theme.textTheme.titleMedium),
-                    ),
-                    Text(
-                      money(order.totals.payableMinor),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ],
+                // Every part of the server's total that is not zero.
+                _AmountRow(s.subtotal, money(order.totals.itemsSubtotalMinor)),
+                for (final (label, minor) in [
+                  if (order.discount case final discount?)
+                    (
+                      s.discountNamed(
+                        localizedName(s, discount.label, discount.labelAr),
+                      ),
+                      '-${discount.amountMinor}',
+                    )
+                  else
+                    (s.discount, '-${order.totals.discountMinor}'),
+                  (s.deliveryFee, order.totals.deliveryFeeMinor),
+                  (s.serviceFee, order.totals.serviceFeeMinor),
+                  (s.tax, order.totals.taxMinor),
+                  (s.cashRounding, order.totals.cashRoundingMinor),
+                ])
+                  if (BigInt.parse(minor) != BigInt.zero)
+                    _AmountRow(label, money(minor)),
+                _AmountRow(
+                  s.total,
+                  money(order.totals.payableMinor),
+                  style: theme.textTheme.titleMedium,
                 ),
                 Text(s.payCash),
                 OrderCancelSection(order: order),
@@ -146,6 +159,31 @@ class OrderScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _AmountRow extends StatelessWidget {
+  const _AmountRow(this.label, this.amount, {this.style});
+
+  final String label;
+  final String amount;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    // With large text the amount moves under its label instead of overflowing.
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 8,
+        children: [
+          Text(label, style: style),
+          Text(amount, style: style),
+        ],
+      ),
+    ),
+  );
 }
 
 class OrdersScreen extends ConsumerWidget {

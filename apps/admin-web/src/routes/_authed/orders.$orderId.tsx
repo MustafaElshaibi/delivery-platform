@@ -204,6 +204,32 @@ function OrderDetail({ order }: { order: Order }) {
             </li>
           ))}
         </ul>
+        {order.discount && (
+          <dl className="mt-3 space-y-1 border-t border-slate-200 pt-3 text-sm">
+            <div className="flex justify-between">
+              <dt>{t.promotions.order.items}</dt>
+              <dd dir="ltr">{money(order.totals.itemsSubtotalMinor)}</dd>
+            </div>
+            <div className="flex justify-between" data-testid="order-discount">
+              <dt>
+                <bdi>
+                  {t.promotions.order.discount(
+                    locale === 'ar'
+                      ? (order.discount.labelAr ?? order.discount.label)
+                      : order.discount.label,
+                  )}
+                </bdi>
+                {order.discountFunding &&
+                  ` (${t.promotions.order.paidBy[order.discountFunding] ?? order.discountFunding})`}
+              </dt>
+              <dd dir="ltr">−{money(order.discount.amountMinor)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>{t.promotions.order.delivery}</dt>
+              <dd dir="ltr">{money(order.totals.deliveryFeeMinor)}</dd>
+            </div>
+          </dl>
+        )}
         <div className="mt-3 flex justify-between border-t border-slate-200 pt-3 font-semibold">
           <span>{t.orders.total}</span>
           <span dir="ltr">{money(order.totals.payableMinor)}</span>

@@ -144,19 +144,31 @@ test('an online refund proposal is rejected by a second person', async ({ page, 
   await test.step('A proposes; an amount above the shown maximum is refused', async () => {
     await page.goto(`/orders/${orderId}`);
     // Nothing was refunded yet: the whole captured payment.
-    await expect(page.getByTestId('refundable')).toContainText('2,000.00 YER');
+    await expect(page.getByTestId('refundable')).toContainText('1,850.00 YER');
     await page.getByTestId('act-propose-PROVIDER').click();
-    await page.getByTestId('propose-PROVIDER-amount').fill('2000.01');
+    await page.getByTestId('propose-PROVIDER-amount').fill('1850.01');
     await page.getByTestId('propose-PROVIDER-reason').selectOption('ITEM_MISSING');
     await page.getByTestId('propose-PROVIDER-note').fill('One wrap was missing');
     await page.getByTestId('submit-propose-PROVIDER').click();
     await expect(page.getByTestId('form-propose-PROVIDER').getByRole('alert')).toContainText(
       'more than can still be refunded',
     );
-    await page.getByTestId('propose-PROVIDER-amount').fill('10');
+    await page.getByTestId('propose-PROVIDER-amount').fill('1350');
     await page.getByTestId('submit-propose-PROVIDER').click();
     await expect(page.getByTestId('order-refund-requests')).toContainText('Waiting for approval');
-    await expect(page.getByTestId('order-refund-requests')).toContainText('10.00 YER');
+    await expect(page.getByTestId('order-refund-requests')).toContainText('1,350.00 YER');
+  });
+
+  await test.step('B can fill the split from the discounted line, and reads it', async () => {
+    await pageB.goto(`/finance/refunds?orderId=${orderId}`);
+    const row = proposalOf(pageB, orderId);
+    await row.getByRole('button', { name: 'Approve' }).click();
+    await row.getByTestId('allocation-toggle').check();
+    await expect(row.getByTestId('allocation-merchantPayableReversalMinor')).toHaveValue('');
+    await row.getByTestId('use-suggestion').click();
+    await expect(row.getByTestId('allocation-merchantPayableReversalMinor')).toHaveValue('1215.00');
+    await expect(row.getByTestId('allocation-commissionReversalMinor')).toHaveValue('135.00');
+    await expect(row.getByTestId('allocation-platformDiscountReversalMinor')).toHaveValue('0.00');
   });
 
   await test.step('B rejects it with a reason; nothing is refunded', async () => {
@@ -176,7 +188,7 @@ test('an online refund proposal is rejected by a second person', async ({ page, 
     await expect(page.getByTestId('order-refunds-list').getByRole('listitem')).toHaveCount(0);
     await expect(page.getByTestId('order-refunds')).not.toContainText('Refunded');
     // A rejected proposal refunded nothing: the maximum is unchanged.
-    await expect(page.getByTestId('refundable')).toContainText('2,000.00 YER');
+    await expect(page.getByTestId('refundable')).toContainText('1,850.00 YER');
   });
   await pageB.context().close();
 });
