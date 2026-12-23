@@ -68,6 +68,8 @@ First: `GET /api/v1/admin/deliveries/escalated` (or the console). Each shows why
 
 First: `df -h` and `docker system df`. Container logs are rotated; images of old releases can be pruned. Never delete PostgreSQL, WAL or Redis files by hand. A growing WAL directory usually means archiving fails ([backup age](#backup-age)).
 
+What it looks like (`pnpm disk-full:drill`): with the data volume full, orders fail with server errors while readiness can stay healthy, because reads still work; with the WAL volume full PostgreSQL stops and readiness answers 503. Free or extend the volume; no order is left half written.
+
 ## PostgreSQL
 
 First: `docker compose logs --since 15m postgres` and the disk. For connections, group `pg_stat_activity` by `application_name` and `state`; end a long transaction only when you know what it is.
