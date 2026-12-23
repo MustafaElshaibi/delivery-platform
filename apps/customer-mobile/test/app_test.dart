@@ -230,6 +230,18 @@ void main() {
             requestOptions: o,
             type: DioExceptionType.connectionError,
           );
+    // What the app loads beside the profile fails too.
+    for (final (path, data) in [
+      ('/api/v1/me/addresses', <Object?>[]),
+      ('/api/v1/cart', {'storeId': null, 'items': <Object?>[]}),
+    ]) {
+      backend.overrides[path] = (o) => online
+          ? reply(200, ok(data))
+          : throw DioException(
+              requestOptions: o,
+              type: DioExceptionType.connectionError,
+            );
+    }
     await launch(
       tester,
       backend: backend,

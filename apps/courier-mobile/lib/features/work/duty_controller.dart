@@ -273,6 +273,8 @@ class DutyController extends AsyncNotifier<DutyState> {
     } on LocationUnavailable {
       final s = state.value;
       if (s != null) state = AsyncData(s.copyWith(reportFailing: true));
+    } on SessionEnded {
+      // Nobody listens to the report timer; the session change sends the app to sign-in.
     } finally {
       _sending = false;
     }

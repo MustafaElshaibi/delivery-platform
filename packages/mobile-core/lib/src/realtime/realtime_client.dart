@@ -42,6 +42,7 @@ abstract interface class RealtimeTransport {
 /// Socket.IO over WebSocket, reconnecting with backoff (1 s up to 15 s).
 class SocketIoTransport implements RealtimeTransport {
   io.Socket? _socket;
+  Zone? _zone;
 
   static const _internal = {'ready', 'connect', 'disconnect', 'connect_error'};
 
@@ -53,6 +54,28 @@ class SocketIoTransport implements RealtimeTransport {
     required void Function(String event, Object? data) onEvent,
     required void Function(RealtimeStatus status) onStatus,
   }) {
+    // socket_io_client closes its WebSocket without handling the result. When the server has
+    // already closed it (a revoked session, a suspended courier), that surfaces as an uncaught
+    // error. Everything the socket does runs in this zone, which drops exactly that one.
+    final parent = Zone.current;
+    final zone = _zone = parent.fork(
+      specification: ZoneSpecification(
+        handleUncaughtError: (_, delegate, _, error, stack) {
+          if ('$error'.endsWith('Connection Closed')) return;
+          delegate.handleUncaughtError(parent, error, stack);
+        },
+      ),
+    );
+    zone.run(() => _open(origin, path, auth, onEvent, onStatus));
+  }
+
+  void _open(
+    Uri origin,
+    String path,
+    void Function(void Function(Map<String, Object?> auth) send) auth,
+    void Function(String event, Object? data) onEvent,
+    void Function(RealtimeStatus status) onStatus,
+  ) {
     final socket = io.io(
       origin.toString(),
       io.OptionBuilder()
@@ -76,8 +99,9 @@ class SocketIoTransport implements RealtimeTransport {
 
   @override
   void close() {
-    _socket?.dispose();
+    _zone?.run(() => _socket?.dispose());
     _socket = null;
+    _zone = null;
   }
 }
 

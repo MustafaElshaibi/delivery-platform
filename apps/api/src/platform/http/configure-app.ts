@@ -100,7 +100,9 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
 
   app.setGlobalPrefix(API_PREFIX);
   // Realtime (T-RT-001): Socket.IO under the API prefix, events from the worker via Redis.
-  app.useWebSocketAdapter(new RedisIoAdapter(app, env.REDIS_URL, env.CORS_ORIGINS));
+  app.useWebSocketAdapter(
+    new RedisIoAdapter(app, env.REDIS_URL, env.CORS_ORIGINS, env.REALTIME_CHANNEL_PREFIX),
+  );
   app.useGlobalPipes(createValidationPipe());
   app.enableShutdownHooks();
 
