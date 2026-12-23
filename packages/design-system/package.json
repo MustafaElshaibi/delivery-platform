@@ -10,6 +10,7 @@
     "./tailwind.css": "./css/tailwind.css",
     "./components.css": "./css/components.css",
     "./sprite.svg": "./assets/sprite.svg",
+    "./icon.svg": "./assets/icon.svg",
     "./tokens.json": "./tokens/tokens.json"
   },
   "scripts": {

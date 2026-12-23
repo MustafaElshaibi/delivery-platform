@@ -59,7 +59,8 @@ function tokensCss(t) {
   return `/* ${NOTE} */
 :root { ${base.join('\n')} }
 :root, [data-theme='light'] { ${themeLines(t, 'light')} }
-[data-theme='dark'] { ${themeLines(t, 'dark')} }`;
+[data-theme='dark'] { ${themeLines(t, 'dark')} }
+@media (prefers-color-scheme: dark) { [data-theme='system'] { ${themeLines(t, 'dark')} } }`;
 }
 
 function tailwindCss(t) {
