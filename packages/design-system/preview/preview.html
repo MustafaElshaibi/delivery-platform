@@ -1,0 +1,1427 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wassel design system</title>
+    <meta
+      name="claude:search"
+      content="Preview of the Wassel delivery platform's design system: customer, courier, merchant and admin screens, colours, type, shapes and components, with a comparison of delivery-app features and a rollout order. Switch the samples between Arabic and English and between light and dark. Warm orange, burgundy and cream with rounded photo tiles."
+    />
+    <style>
+      /* @styles */
+
+      /* The preview page itself */
+      .band p a {
+        color: var(--ws-primary);
+      }
+      html {
+        scroll-padding-top: 76px;
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        overflow-x: clip;
+      }
+      bdi {
+        white-space: nowrap;
+      }
+      .sprite {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+      .wrap {
+        max-width: 1240px;
+        margin-inline: auto;
+        padding-inline: 20px;
+      }
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: var(--ws-surface);
+        border-block-end: 1px solid var(--ws-border);
+      }
+      .top .wrap {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        min-height: 64px;
+      }
+      .top nav {
+        display: flex;
+        gap: 18px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        flex: 1;
+        min-width: 0;
+      }
+      .top nav a {
+        color: var(--ws-text);
+        font: var(--ws-type-body-sm);
+        text-decoration: none;
+        white-space: nowrap;
+        padding-block: 11px;
+      }
+      .top nav a:hover {
+        color: var(--ws-primary);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--ws-primary);
+        font: var(--ws-type-title);
+        text-decoration: none;
+      }
+      .top .ws-segments {
+        flex: none;
+      }
+      .top .ws-segments button {
+        min-width: 44px;
+      }
+      .hero {
+        background: var(--ws-header);
+        color: var(--ws-on-header);
+        padding-block: 56px 330px;
+      }
+      .hero .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: 20px 48px;
+        align-items: end;
+      }
+      .hero h1 {
+        font: 700 clamp(2.5rem, 6.2vw, 4.75rem) / 1.06 var(--ws-font-text);
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+      .hero p {
+        max-width: 34ch;
+        font-size: 1.1875rem;
+        font-weight: 700;
+        line-height: 1.5;
+      }
+      #screens {
+        padding-block-start: 0;
+      }
+      #screens .phones {
+        margin-block-start: -290px;
+      }
+      .band {
+        padding-block: 72px;
+      }
+      .band--white {
+        background: var(--ws-surface);
+      }
+      .band__head {
+        display: grid;
+        gap: 10px;
+        margin-block-end: 36px;
+        max-width: 70ch;
+      }
+      .band__head h2 {
+        font: 700 clamp(1.6rem, 3vw, 2.1rem) / 1.25 var(--ws-font-text);
+      }
+      .sub {
+        font: var(--ws-type-title);
+        margin-block: 48px 18px !important;
+      }
+      .sub:first-child {
+        margin-block-start: 0 !important;
+      }
+
+      .phones {
+        margin-inline: calc(50% - 50vw);
+        padding-inline: max(20px, calc(50vw - 600px));
+        scroll-padding-inline: max(20px, calc(50vw - 600px));
+        display: flex;
+        gap: 28px;
+        overflow-x: auto;
+        padding-block: 4px 20px;
+        scroll-snap-type: x proximity;
+      }
+      .phone {
+        flex: none;
+        width: 344px;
+        scroll-snap-align: start;
+      }
+      .phone__cap {
+        padding: 14px 8px 0;
+      }
+      .phone__screen {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        height: 720px;
+        overflow: hidden;
+        border: 8px solid var(--ws-plum-950);
+        border-radius: 44px;
+        background: var(--ws-surface);
+        box-shadow: var(--ws-shadow-float);
+      }
+      .phone__scroll {
+        flex: 1;
+        overflow-y: auto;
+        scrollbar-width: none;
+      }
+      .pad {
+        padding: 16px;
+      }
+      .stack {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .line > .end {
+        margin-inline-start: auto;
+      }
+      .ws-header .ws-search {
+        color: var(--ws-text-muted);
+      }
+      .ws-header small {
+        font: var(--ws-type-caption);
+      }
+      .duo {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px 12px;
+      }
+      .bleed {
+        margin-inline: -16px;
+        padding-inline: 16px;
+        scroll-padding-inline: 16px;
+      }
+      .sunken {
+        margin-inline: -16px;
+        padding: 18px 16px 8px;
+        background: var(--ws-bg);
+      }
+      .cover {
+        position: relative;
+        height: 214px;
+        background: var(--ws-tile-peach);
+        display: grid;
+        place-items: start center;
+      }
+      .cover img {
+        width: 214px;
+        margin-block-start: 14px;
+      }
+      .cover .bar {
+        position: absolute;
+        inset: 14px 14px auto;
+        display: flex;
+        justify-content: space-between;
+      }
+      .float {
+        margin: -44px 16px 0;
+      }
+      .logo {
+        inline-size: 64px;
+        block-size: 64px;
+        border-radius: var(--ws-radius-control);
+      }
+      .store-info {
+        position: relative;
+        margin: -22px 0 0;
+        border-radius: 28px 28px 0 0;
+        background: var(--ws-surface);
+        padding: 20px 16px 4px;
+      }
+      .map {
+        position: relative;
+        height: 232px;
+        background: var(--ws-surface-sunken);
+        overflow: hidden;
+      }
+      .map > svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .map .road {
+        fill: none;
+        stroke: var(--ws-surface);
+        stroke-width: 12;
+        stroke-linecap: round;
+      }
+      .map .way {
+        fill: none;
+        stroke: var(--ws-primary);
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .map .sea {
+        fill: var(--ws-info-soft);
+      }
+      .map .stop {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        margin: -20px;
+        border-radius: 50%;
+        background: var(--ws-surface);
+        color: var(--ws-primary);
+        box-shadow: var(--ws-shadow-float);
+      }
+      .map .stop.me {
+        background: var(--ws-primary);
+        color: var(--ws-on-primary);
+      }
+      .offer-pay {
+        font: 700 2.4rem/1.2 var(--ws-font-text);
+        font-variant-numeric: tabular-nums;
+      }
+      .place {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
+      .ws .place {
+        color: inherit;
+      }
+      .search-line .ws-search {
+        background: var(--ws-surface-sunken);
+      }
+      .legs {
+        display: grid;
+        gap: 0;
+      }
+      .legs li {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr);
+        gap: 10px;
+        position: relative;
+        padding-block-end: 18px;
+      }
+      .legs li:first-child::before {
+        content: '';
+        position: absolute;
+        inset-inline-start: 12px;
+        inset-block: 28px 0;
+        width: 4px;
+        border-radius: 4px;
+        background: var(--ws-primary);
+      }
+      .legs .ws-icon {
+        color: var(--ws-primary);
+        margin: 2px;
+      }
+
+      .desk {
+        border: 1px solid var(--ws-border);
+        border-radius: var(--ws-radius-card);
+        overflow: hidden;
+        background: var(--ws-bg);
+      }
+      .desk__bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 20px;
+        padding: 14px 20px;
+        background: var(--ws-surface);
+        border-block-end: 1px solid var(--ws-border);
+      }
+      .desk__body {
+        padding: 20px;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        align-items: start;
+      }
+      .board > div {
+        display: grid;
+        gap: 12px;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-block-end: 16px;
+      }
+      .table-card {
+        overflow-x: auto;
+        padding: 4px 8px 8px;
+      }
+      .table-card table {
+        min-width: 640px;
+      }
+
+      .ramps {
+        display: grid;
+        gap: 14px;
+      }
+      .ramp {
+        display: grid;
+        grid-template-columns: 90px minmax(0, 1fr);
+        gap: 12px;
+        align-items: center;
+      }
+      .ramp > div {
+        display: flex;
+        border-radius: var(--ws-radius-sm);
+        overflow: hidden;
+      }
+      .ramp i {
+        flex: 1;
+        height: 52px;
+        display: grid;
+        place-items: center;
+        font: var(--ws-type-caption);
+        font-style: normal;
+      }
+      .roles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0 28px;
+      }
+      .role {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr);
+        gap: 12px;
+        align-items: center;
+        padding-block: 10px;
+        border-block-end: 1px solid var(--ws-border);
+      }
+      .role i {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 1px var(--ws-border);
+      }
+      .types {
+        display: grid;
+        gap: 2px;
+      }
+      .types > div {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr);
+        gap: 20px;
+        align-items: baseline;
+        padding-block: 12px;
+        border-block-end: 1px solid var(--ws-border);
+      }
+      .shapes {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 20px;
+      }
+      .shape {
+        display: grid;
+        gap: 8px;
+        align-content: start;
+      }
+      .shape i {
+        display: block;
+        height: 96px;
+        background: var(--ws-primary-soft);
+        border: 2px solid var(--ws-primary);
+      }
+      .spaces {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 18px;
+      }
+      .spaces span {
+        display: grid;
+        gap: 6px;
+        justify-items: center;
+      }
+      .spaces i {
+        display: block;
+        background: var(--ws-primary);
+        border-radius: 3px;
+      }
+
+      .kit {
+        columns: 3;
+        column-gap: 24px;
+      }
+      .kit > section {
+        break-inside: avoid;
+        margin-block-end: 28px;
+        display: grid;
+        gap: 14px;
+      }
+      .kit h3 {
+        font: var(--ws-type-title-sm);
+      }
+      .kit .rowwrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .icons {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+        gap: 12px;
+        justify-items: center;
+      }
+
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 24px;
+        margin-block-end: 40px;
+      }
+      .facts b {
+        display: block;
+        font: 700 2.1rem/1.25 var(--ws-font-text);
+        color: var(--ws-primary);
+      }
+      .compare td:first-child {
+        font-weight: 600;
+      }
+      .compare td {
+        vertical-align: top;
+      }
+      .plan {
+        display: grid;
+        gap: 0;
+        counter-reset: n;
+      }
+      .plan li {
+        counter-increment: n;
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr);
+        gap: 16px;
+        padding-block: 18px;
+        border-block-end: 1px solid var(--ws-border);
+      }
+      .plan li::before {
+        content: counter(n);
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--ws-primary);
+        color: var(--ws-on-primary);
+        font: var(--ws-type-label);
+      }
+      .plan p {
+        max-width: 75ch;
+      }
+      .note {
+        font: var(--ws-type-caption);
+        color: var(--ws-text-muted);
+        margin-block-start: 14px !important;
+      }
+      .foot {
+        padding-block: 40px;
+        background: var(--ws-deep);
+        color: var(--ws-on-deep);
+      }
+
+      @media (max-width: 1000px) {
+        .hero .wrap {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .kit {
+          columns: 2;
+        }
+        .roles {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .board {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 680px) {
+        .top .wrap {
+          flex-wrap: wrap;
+          gap: 4px 10px;
+          padding-block: 8px 0;
+        }
+        .top nav {
+          order: 3;
+          flex-basis: 100%;
+        }
+        .top .ws-segments:first-of-type {
+          margin-inline-start: auto;
+        }
+        .brand span {
+          display: none;
+        }
+        html {
+          scroll-padding-top: 118px;
+        }
+        .band {
+          padding-block: 52px;
+        }
+        .hero {
+          padding-block: 36px 320px;
+        }
+        .kit {
+          columns: 1;
+        }
+        .roles {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .stats,
+        .facts {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .types > div {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 2px;
+        }
+        .ramp {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 4px;
+        }
+        .ramp i {
+          font-size: 0;
+        }
+        .phone {
+          width: min(344px, 88vw);
+        }
+        .compare thead {
+          display: none;
+        }
+        .compare tr {
+          display: grid;
+          padding-block: 14px;
+          border-block-end: 1px solid var(--ws-border);
+        }
+        .compare td {
+          border: 0;
+          padding: 3px 0;
+        }
+        .compare td:first-child {
+          font: var(--ws-type-title-sm);
+        }
+        .compare td:nth-child(2)::before {
+          content: 'talabat: ';
+          font-weight: 600;
+        }
+        .compare td:nth-child(3)::before {
+          content: 'Wassel today: ';
+          font-weight: 600;
+        }
+        .compare td:nth-child(4)::before {
+          content: 'Proposal: ';
+          font-weight: 600;
+        }
+      }
+    </style>
+  </head>
+  <body class="ws">
+    <div class="sprite" aria-hidden="true"><!-- @sprite --></div>
+
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="#top" aria-label="Wassel design system, top of page">
+          <svg class="ws-icon" viewBox="0 0 100 100" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M13 12c0-4 3-7 7-7s7 3 7 7v13a9.500 9.500 0 0 0 19 0c0-2.500 1.500-4 4-4s4 1.500 4 4a9.500 9.500 0 0 0 19 0V12c0-4 3-7 7-7s7 3 7 7v14c0 9 5 14 6 26l2 32c.5 7-4 12-11 12H16c-7 0-11.500-5-11-12l2-32c1-12 6-17 6-26z"
+            /></svg
+          ><span lang="ar">وصّل</span>
+        </a>
+        <nav aria-label="Sections">
+          <a href="#screens">Screens</a><a href="#foundations">Foundations</a
+          ><a href="#components">Components</a><a href="#talabat">talabat study</a
+          ><a href="#rollout">Rollout</a>
+        </nav>
+        <div class="ws-segments" role="group" aria-label="Language of the samples">
+          <button type="button" data-lang="ar" aria-pressed="true" lang="ar">عربي</button
+          ><button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <div class="ws-segments" role="group" aria-label="Theme">
+          <button type="button" data-theme-set="light" aria-pressed="true">Light</button
+          ><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="wrap">
+          <h1>Wassel, warm and close to home</h1>
+          <p>
+            One design for customers, couriers, stores and staff, in Arabic and English. Try the
+            screens below: they respond.
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="screens">
+        <div class="wrap">
+          <div class="phones" id="phones"></div>
+          <h3 class="sub">Merchant portal: live orders</h3>
+          <div id="merchant"></div>
+          <h3 class="sub">Admin console: orders</h3>
+          <div id="admin"></div>
+        </div>
+      </section>
+
+      <section class="band band--white" id="foundations">
+        <div class="wrap">
+          <div class="band__head">
+            <h2>Foundations</h2>
+            <p class="ws-muted">
+              All values live in one token file. The CSS, the Tailwind theme and the Dart constants
+              for Flutter are generated from it.
+            </p>
+          </div>
+          <h3 class="sub">Colour by job</h3>
+          <div class="roles" id="roles"></div>
+          <h3 class="sub">Colour ramps</h3>
+          <div class="ramps" id="ramps"></div>
+          <h3 class="sub">Type</h3>
+          <div class="types" id="types"></div>
+          <h3 class="sub">Shape</h3>
+          <div class="shapes" id="shapes"></div>
+          <h3 class="sub">Spacing</h3>
+          <div class="spaces" id="spaces"></div>
+        </div>
+      </section>
+
+      <section class="band" id="components">
+        <div class="wrap">
+          <div class="band__head">
+            <h2>Components</h2>
+            <p class="ws-muted">
+              Touch targets are at least 44 px. State is written in words as well as colour.
+              Direction-aware icons turn with the language.
+            </p>
+          </div>
+          <div class="kit" id="kit"></div>
+        </div>
+      </section>
+
+      <section class="band band--white" id="talabat">
+        <div class="wrap">
+          <div class="band__head">
+            <h2>What talabat does, and what Wassel should take from it</h2>
+            <p class="ws-muted">
+              Read on 22 December 2026 from talabat's UAE home page, corporate site and UAE partner
+              page, your Figma starter kit, and press reports. Wassel's column was checked against
+              the code.
+            </p>
+          </div>
+          <div class="facts">
+            <p><b>1 in 4</b>active customers, or more, subscribe to talabat pro (press report)</p>
+            <p><b>3.4%</b>of order value came from advertising in Q2 2026 (press report)</p>
+            <p><b>15 min</b>drive time is the furthest a partner delivers (partner page)</p>
+            <p>
+              <b>2 weeks</b>between partner payments, after a first one at 45 days (partner page)
+            </p>
+          </div>
+          <h3 class="sub">Can be built now</h3>
+          <table class="ws-table compare">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>talabat</th>
+                <th>Wassel today</th>
+                <th>Proposal</th>
+              </tr>
+            </thead>
+            <tbody id="now"></tbody>
+          </table>
+          <h3 class="sub">Needs your decision first, because it changes money or scope</h3>
+          <table class="ws-table compare">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>talabat</th>
+                <th>Wassel today</th>
+                <th>Proposal</th>
+              </tr>
+            </thead>
+            <tbody id="later"></tbody>
+          </table>
+          <h3 class="sub">Already covered in Wassel</h3>
+          <p style="max-width: 75ch">
+            Live courier tracking, reviews after delivery, busy mode and closures for stores,
+            handover codes, a choice for missing items (ask me, remove, or cancel), merchants' own
+            couriers, cash limits and daily cash close for couriers, support tickets, and settlement
+            statements. The new design gives these more room, because they answer real problems with
+            cash orders.
+          </p>
+          <h3 class="sub">What came from your Figma file and from talabat</h3>
+          <p style="max-width: 75ch">
+            From the Figma file: the three wireframes (home, food delivery and store page), the
+            orange, the 3D category pictures on cream, and the food photos. From talabat's sites:
+            the orange, deep orange, burgundy and cream colours, rounded cards, and the store card
+            with time and fee on the photo. Wassel keeps its own name, mark and font, and uses none
+            of talabat's logo or artwork. The orange is close to talabat's, so have it checked for
+            trademark risk before launch. Restaurant and card logos in the file are left out. Real
+            store photos must replace the sample photos before launch, because the file does not say
+            who owns them.
+          </p>
+          <h3 class="sub">Sources</h3>
+          <p style="max-width: 75ch">
+            <a href="https://www.talabat.com/uae">talabat UAE</a>,
+            <a href="https://corporate.talabat.com/">talabat corporate</a>,
+            <a href="https://ae.partner.talabat.com/en?language=en_US">partner page</a>,
+            <a
+              href="https://gulfnews.com/business/retail/talabat-raises-2026-outlook-again-as-third-quarter-orders-grow-1.500748848"
+              >Gulf News on Q3 2026</a
+            >,
+            <a href="https://quartr.com/events/talabat-talabat-q2-2026_Fg77FQWK"
+              >Quartr on Q2 2026</a
+            >. The press figures come from search summaries of these articles, not from talabat's
+            filings.
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="rollout">
+        <div class="wrap">
+          <div class="band__head">
+            <h2>Rollout</h2>
+            <p class="ws-muted">
+              Nothing in the four apps has changed yet. After you approve this page, this order
+              keeps each step small and testable.
+            </p>
+          </div>
+          <ol class="plan" id="plan"></ol>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">
+      <div class="wrap">
+        Source: packages/design-system. Sample stores, people and prices are invented. Food pictures
+        come from your Figma starter kit and are for this preview only.
+      </div>
+    </footer>
+
+    <script type="application/json" id="images">
+      "@images"
+    </script>
+    <script type="application/json" id="tokens">
+      "@tokens"
+    </script>
+    <script>
+      {
+        const tokens = JSON.parse(document.getElementById('tokens').textContent);
+        const root = document.documentElement;
+        const $ = (id) => document.getElementById(id);
+        const state = {
+          lang: 'ar',
+          qty: { classic: 1, mushroom: 0, chicken: 0, cake: 0 },
+          step: 2,
+          filter: 'rated',
+          fav: false,
+          open: true,
+          pay: 'cash',
+        };
+        const t = (ar, en) => (state.lang === 'ar' ? ar : en);
+        const icon = (name, cls = '') =>
+          `<svg class="ws-icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+        const images = JSON.parse(document.getElementById('images').textContent);
+        const cutout = { burger: 1, chicken: 1 };
+        const pic = (name) =>
+          `<img src="${images[name]}" alt="" ${cutout[name] ? 'data-cutout' : ''} />`;
+        const tile = (tone, name) => `<span class="ws-tile ws-tile--${tone}">${pic(name)}</span>`;
+        const yer = (n) => `<bdi>${n.toLocaleString('en-US')} ${t('ر.ي', 'YER')}</bdi>`;
+        const price = (n) => `<span class="ws-price">${yer(n)}</span>`;
+        const sample = () => `lang="${state.lang}" dir="${t('rtl', 'ltr')}"`;
+        const pressed = (on) => `aria-pressed="${on}"`;
+        const cost = { classic: 3500, mushroom: 4200, chicken: 5500, cake: 2000 };
+        const count = () => Object.values(state.qty).reduce((a, b) => a + b, 0);
+        const total = () => Object.entries(state.qty).reduce((a, [k, n]) => a + n * cost[k], 0);
+
+        const stores = () => [
+          {
+            tone: 'peach',
+            pic: 'burger',
+            name: t('برجر الساحل', 'Coast Burger'),
+            what: t('برجر، دجاج مقلي', 'Burgers, fried chicken'),
+            rating: '4.8',
+            time: 25,
+            fee: 800,
+            open: true,
+          },
+          {
+            tone: 'cream',
+            pic: 'shawarma',
+            name: t('شاورما المعلا', 'Al Mualla Shawarma'),
+            what: t('شاورما، مشويات', 'Shawarma, grills'),
+            rating: '4.6',
+            time: 15,
+            fee: 600,
+            open: true,
+            busy: true,
+          },
+          {
+            tone: 'cream',
+            pic: 'pizza',
+            name: t('فرن عدن', 'Aden Oven'),
+            what: t('بيتزا، معجنات', 'Pizza, pastries'),
+            rating: '4.5',
+            time: 35,
+            fee: 900,
+            open: true,
+          },
+          {
+            tone: 'cream',
+            pic: 'mezze',
+            name: t('مطعم الشام', 'Al Sham Kitchen'),
+            what: t('مقبلات، مشويات', 'Mezze, grills'),
+            rating: '4.9',
+            time: 40,
+            fee: 700,
+            open: false,
+          },
+        ];
+        const badge = (tone, text) => `<span class="ws-badge ws-badge--${tone}">${text}</span>`;
+        const rating = (r) => `<span class="ws-rating">${icon('star', 'ws-icon--sm')}${r}</span>`;
+        const state_ = (s) =>
+          !s.open
+            ? badge('muted', t('مغلق الآن', 'Closed now'))
+            : s.busy
+              ? badge('warning', t('مشغول', 'Busy'))
+              : '';
+        const minutes = (n) => `<span class="ws-num">${n} ${t('دقيقة', 'min')}</span>`;
+        const storeRow = (s) =>
+          `<a class="ws-store" href="#screens" ${s.open ? '' : 'data-closed'}>${tile(s.tone, s.pic)}<span class="stack" style="gap:3px"><span class="line"><span class="ws-title-sm">${s.name}</span><span class="end">${state_(s)}</span></span><span class="ws-body-sm ws-muted">${s.what}</span><span class="ws-store__meta">${rating(s.rating)}${minutes(s.time)}</span></span></a>`;
+        const storeCard = (s, width) =>
+          `<a class="ws-store-card" href="#screens" ${s.open ? '' : 'data-closed'} style="flex:none;width:${width}"><span class="ws-store-card__media">${tile(s.tone, s.pic)}<span class="ws-store-card__facts"><span>${icon('clock', 'ws-icon--sm')}${minutes(s.time)}</span><span>${icon('bike', 'ws-icon--sm')}${yer(s.fee)}</span></span><span class="ws-store-card__logo" aria-hidden="true">${s.name.replace(/^(Al |(مطعم|فرن|برجر|شاورما) (ال)?)/, '')[0]}</span></span><span class="line"><span class="ws-title-sm">${s.name}</span>${state_(s)}</span><span class="line ws-body-sm ws-muted">${s.what}<span class="end" style="color:var(--ws-text)">${rating(s.rating)}</span></span></a>`;
+        const cuisines = () =>
+          `<div class="ws-row bleed">${[
+            ['peach', 'burger', t('برجر', 'Burgers')],
+            ['cream', 'shawarma', t('شاورما', 'Shawarma')],
+            ['cream', 'pizza', t('بيتزا', 'Pizza')],
+            ['butter', 'chicken', t('دجاج', 'Chicken')],
+            ['cream', 'mezze', t('مقبلات', 'Mezze')],
+            ['cream', 'cake', t('حلويات', 'Desserts')],
+          ]
+            .map(([k, p, l]) => `<a class="ws-cuisine" href="#screens">${tile(k, p)}${l}</a>`)
+            .join('')}</div>`;
+        const nav = (current) =>
+          `<nav class="ws-nav" aria-label="${t('التنقل', 'Main')}">${[
+            ['home', t('الرئيسية', 'Home')],
+            ['search', t('بحث', 'Search')],
+            ['receipt', t('طلباتي', 'Orders')],
+            ['user', t('حسابي', 'Account')],
+          ]
+            .map(
+              ([i, label]) =>
+                `<a href="#screens" ${i === current ? 'aria-current="page"' : ''}>${icon(i)}${label}</a>`,
+            )
+            .join('')}</nav>`;
+        const stepper = (id, name) =>
+          state.qty[id]
+            ? `<span class="ws-stepper"><button type="button" class="ws-icon-btn" data-qty="${id}" data-by="-1" aria-label="${t('أقل', 'One less')}: ${name}">${icon('minus')}</button><output>${state.qty[id]}</output><button type="button" class="ws-icon-btn" data-qty="${id}" data-by="1" aria-label="${t('أكثر', 'One more')}: ${name}">${icon('plus')}</button></span>`
+            : `<button type="button" class="ws-icon-btn ws-icon-btn--primary" data-qty="${id}" data-by="1" aria-label="${t('أضف', 'Add')}: ${name}">${icon('plus')}</button>`;
+        const item = (id, tone, name, text, card) =>
+          `<li class="ws-item ${card ? 'ws-item--card' : ''}">${card ? '' : `<div class="stack" style="gap:4px;align-content:start"><h4 class="ws-title-sm">${name}</h4><p class="ws-body-sm ws-muted">${text}</p>${price(cost[id])}</div>`}<div class="ws-item__media">${tile(tone, { classic: 'food', mushroom: 'burger' }[id] ?? id)}${stepper(id, name)}</div>${card ? `<div><h4 class="ws-title-sm">${name}</h4>${price(cost[id])}</div>` : ''}</li>`;
+        const cartBar = () =>
+          count()
+            ? `<button type="button" class="ws-cart-bar"><span class="ws-cart-bar__count ws-num">${count()}</span>${t('عرض السلة', 'View cart')}${price(total())}</button>`
+            : '';
+        const STEPS = () => [
+          ['receipt', t('استلمه المتجر', 'Accepted')],
+          ['pot', t('قيد التحضير', 'Preparing')],
+          ['bike', t('في الطريق', 'On the way')],
+          ['check', t('تم التوصيل', 'Delivered')],
+        ];
+        const track = () =>
+          `<ol class="ws-track">${STEPS()
+            .map(
+              ([i, label], n) =>
+                `<li ${n < state.step ? 'data-done' : n === state.step ? 'aria-current="step"' : ''}><span class="ws-track__dot">${icon(i, 'ws-icon--sm')}</span>${label}</li>`,
+            )
+            .join('')}</ol>`;
+
+        const search = (id) =>
+          `<label class="ws-search">${icon('search')}<input id="${id}" type="search" placeholder="${t('ابحث عن مطعم أو صنف', 'Search stores or dishes')}" aria-label="${t('بحث', 'Search')}" /></label>`;
+        const home = () => `<div class="phone__scroll"><div class="ws-header">
+      <button type="button" class="place">${icon('pin')}<b>${t('البيت، المعلا', 'Home, Al Mualla')}</b>${icon('down')}</button>${search('q-home')}</div>
+    <div class="pad stack" style="gap:18px"><div class="two"><a class="ws-service" href="#screens">${tile('cream', 'food')}${t('مطاعم', 'Restaurants')}</a><a class="ws-service" href="#screens">${tile('cream', 'grocery')}${t('بقالة', 'Groceries')}</a></div>
+    <div class="ws-promo"><div><p class="ws-title">${t('ليلة برجر؟', 'Burger night?')}</p><button type="button" class="ws-btn">${t('اختر مطعمك', 'Pick a place')}</button></div>${pic('burger')}</div>
+    <h4 class="ws-title">${t('قريب منك', 'Close to you')}</h4><div class="ws-row bleed" style="gap:14px">${stores()
+      .filter((s) => s.open)
+      .sort((a, b) => a.time - b.time)
+      .map((s) => storeCard(s, '250px'))
+      .join('')}</div></div></div>${nav('home')}`;
+        const restaurants =
+          () => `<div class="phone__scroll"><div class="pad stack" style="gap:16px">
+      <div class="line"><button type="button" class="ws-icon-btn" aria-label="${t('رجوع', 'Back')}">${icon('back', 'ws-flip')}</button><h4 class="ws-title">${t('مطاعم', 'Restaurants')}</h4></div><div class="search-line">${search('q-food')}</div>${cuisines()}
+      <div class="ws-row bleed">${[
+        ['rated', t('الأعلى تقييمًا', 'Top rated')],
+        ['fast', t('الأسرع', 'Fastest')],
+        ['open', t('مفتوح الآن', 'Open now')],
+      ]
+        .map(
+          ([k, l]) =>
+            `<button type="button" class="ws-chip" data-filter="${k}" ${pressed(state.filter === k)}>${l}</button>`,
+        )
+        .join('')}</div>
+      <div class="stack" style="gap:20px">${stores()
+        .filter((s) => state.filter !== 'open' || s.open)
+        .sort(
+          (a, b) =>
+            b.open - a.open ||
+            (state.filter === 'rated'
+              ? b.rating - a.rating
+              : state.filter === 'fast'
+                ? a.time - b.time
+                : 0),
+        )
+        .map((s) => storeCard(s, '100%'))
+        .join('')}</div></div></div>${nav('search')}`;
+        const store =
+          () => `<div class="phone__scroll"><div class="cover">${pic('burger')}<div class="bar"><button type="button" class="ws-icon-btn" aria-label="${t('رجوع', 'Back')}">${icon('back', 'ws-flip')}</button><button type="button" class="ws-icon-btn" data-fav ${pressed(state.fav)} aria-label="${t('المفضلة', 'Favourite')}">${icon('heart')}</button></div></div>
+    <div class="ws-panel float stack"><div class="line" style="gap:12px"><span class="ws-tile logo">${pic('food')}</span><span><b class="ws-title">${t('برجر الساحل', 'Coast Burger')}</b><br /><span class="ws-body-sm ws-muted">${t('برجر، دجاج مقلي', 'Burgers, fried chicken')}</span></span></div>
+    <div class="line ws-body-sm" style="justify-content:space-between">${rating('4.8')}<span class="line" style="gap:4px">${icon('clock', 'ws-icon--sm')}${minutes(25)}</span><span class="line" style="gap:4px">${icon('bike', 'ws-icon--sm')}${yer(800)}</span></div></div>
+    <div class="pad stack" style="gap:16px"><h4 class="ws-title">${t('برجر', 'Burgers')}</h4><ul class="two">${item('classic', 'cream', t('برجر كلاسيك', 'Classic burger'), '', true)}${item('mushroom', 'peach', t('برجر الفطر', 'Mushroom burger'), '', true)}</ul>
+    <h4 class="ws-title" style="margin-block-start:8px">${t('معها أيضًا', 'Goes well with')}</h4><ul>${item('chicken', 'butter', t('دجاج مقرمش', 'Crispy chicken'), t('أربع قطع مع صلصة ثوم', 'Four pieces with garlic sauce'))}${item('cake', 'cream', t('تشيز كيك', 'Cheesecake'), t('مع التوت الطازج', 'With fresh berries'))}</ul></div></div>
+    ${count() ? `<div style="padding:10px 14px 14px">${cartBar()}</div>` : ''}`;
+        const tracking = () => {
+          const head = [
+            t('المتجر استلم طلبك', 'The store has your order'),
+            t('يحضّرون طلبك الآن', 'Your order is being prepared'),
+            t('سالم في الطريق إليك', 'Salem is on the way'),
+            t('وصل طلبك', 'Your order has arrived'),
+          ][state.step];
+          return `<div class="phone__scroll"><div class="map" dir="ltr"><svg viewBox="0 0 328 232" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="sea" d="M0 170c60-20 90 20 150 14s110-34 178-10v58H0z"/><path class="road" d="M-10 60h350M70-10v180M210-10v170M-10 130h350"/><path class="way" d="M70 60h140v70h62"/></svg><span class="stop" style="left:21%;top:26%">${icon('store', 'ws-icon--sm')}</span>${state.step === 2 ? `<span class="stop me" style="left:64%;top:42%">${icon('bike', 'ws-icon--sm')}</span>` : ''}<span class="stop" style="left:83%;top:56%">${icon('home', 'ws-icon--sm')}</span></div>
+    <div class="store-info stack" style="gap:20px"><h4 class="ws-title">${head}</h4>${track()}
+    ${
+      state.step === 2
+        ? `<div class="ws-card stack"><p class="ws-title-sm" style="text-align:center">${t('أعط المندوب هذا الرمز عند الاستلام', 'Give the courier this code at the door')}</p><div class="ws-pin" aria-label="482 917">${[...'482917'].map((d) => `<span>${d}</span>`).join('')}</div></div>
+    <div class="line"><span class="ws-icon-btn" style="background:var(--ws-primary-soft)">${icon('user')}</span><span><b>${t('سالم', 'Salem')}</b><br /><span class="ws-caption ws-muted">${t('مندوب وصّل، دراجة نارية', 'Wassel courier, motorbike')}</span></span><button type="button" class="ws-icon-btn ws-icon-btn--primary end" aria-label="${t('اتصال', 'Call')}">${icon('phone')}</button></div>`
+        : state.step === 3
+          ? `<button type="button" class="ws-btn ws-btn--block">${t('قيّم الطلب', 'Rate the order')}</button>`
+          : `<div class="ws-banner">${icon('info')}<p class="ws-body-sm">${t('سنخبرك عندما يستلم المندوب الطلب.', 'We will tell you when a courier picks it up.')}</p></div>`
+    }
+    <button type="button" class="ws-btn ws-btn--soft ws-btn--block" data-step>${t('معاينة الخطوة التالية', 'Preview the next step')}</button></div></div>`;
+        };
+        const courier =
+          () => `<div class="phone__scroll"><div class="ws-header" style="padding-block-end:60px"><div class="line"><b>${state.open ? t('أنت متاح', 'You are online') : t('أنت غير متاح', 'You are offline')}</b><span class="end line"><button type="button" class="ws-switch" role="switch" data-open aria-checked="${state.open}" aria-label="${t('استقبال الطلبات', 'Receive offers')}"></button></span></div>
+    </div><div class="ws-panel float two"><span class="ws-body-sm ws-muted">${t('أرباح اليوم', 'Earned today')}<br /><span style="color:var(--ws-text)">${price(9200)}</span></span><span class="ws-body-sm ws-muted">${t('نقد معك', 'Cash with you')}<br /><span style="color:var(--ws-text)">${price(31500)}</span></span></div>
+    <div class="pad stack">${
+      state.open
+        ? `<div class="ws-ticket" data-new><div class="ws-ticket__head"><b>${t('عرض توصيل', 'Delivery offer')}</b><span class="ws-badge ws-badge--warning ws-num">${icon('clock', 'ws-icon--sm')}0:24</span></div><div class="ws-meter"><span style="width:60%"></span></div><p class="offer-pay">${yer(1800)}</p>
+    <ul class="legs"><li>${icon('store')}<span><b>${t('برجر الساحل', 'Coast Burger')}</b><br /><span class="ws-body-sm ws-muted">${t('على بُعد 1.2 كم', '1.2 km away')}</span></span></li><li>${icon('home')}<span><b>${t('المعلا', 'Al Mualla')}</b><br /><span class="ws-body-sm ws-muted">${t('3.4 كم من المتجر', '3.4 km from the store')}</span></span></li></ul>
+    <div class="ws-banner ws-banner--warning">${icon('cash')}<p class="ws-body-sm">${t('حصّل نقدًا من الزبون', 'Collect cash from the customer')} <b>${yer(9300)}</b></p></div>
+    <button type="button" class="ws-btn ws-btn--lg ws-btn--block">${t('قبول', 'Accept')}</button><button type="button" class="ws-btn ws-btn--quiet ws-btn--block">${t('رفض', 'Decline')}</button></div>`
+        : `<div class="ws-empty">${tile('butter', 'dine')}<h4 class="ws-title-sm">${t('لا عروض الآن', 'No offers right now')}</h4><p class="ws-muted">${t('فعّل الاستقبال من الأعلى لتصلك العروض.', 'Turn the switch on above to get offers.')}</p></div>`
+    }</div></div>`;
+
+        const phones = () =>
+          [
+            ['Home', 'Address and search, then the two services Wassel has.', home],
+            ['Restaurants', 'Time and delivery fee sit on each photo.', restaurants],
+            ['Store', 'The add button sits on each photo.', store],
+            ['Tracking', 'One line joins the store, the courier and the door.', tracking],
+            ['Courier app', 'Pay, distance and cash to collect before accepting.', courier],
+          ]
+            .map(
+              ([title, text, fn], i) =>
+                `<figure class="phone"><div class="phone__screen" data-phone="${i}" ${sample()}>${fn()}</div><figcaption class="phone__cap"><b>${title}</b><p class="ws-body-sm ws-muted">${text}</p></figcaption></figure>`,
+            )
+            .join('');
+
+        const ticket = (no, when, lines, foot, isNew) =>
+          `<article class="ws-ticket" ${isNew ? 'data-new' : ''}><div class="ws-ticket__head"><b class="ws-num"><bdi>${no}</bdi></b>${when}</div><ul class="ws-ticket__lines">${lines.map(([n, l]) => `<li><b><bdi>${n}×</bdi></b>${l}</li>`).join('')}</ul>${foot}</article>`;
+        const merchant =
+          () => `<div class="desk" ${sample()}><div class="desk__bar"><b class="ws-title-sm">${t('برجر الساحل، المعلا', 'Coast Burger, Al Mualla')}</b>${badge('success', t('مفتوح', 'Open'))}<button type="button" class="ws-btn ws-btn--outline ws-btn--sm" style="margin-inline-start:auto">${t('تفعيل وضع مشغول', 'Set to busy')}</button></div><div class="desk__body board">
+    <div><h4 class="ws-title-sm">${t('جديدة', 'New')} (1)</h4>${ticket(
+      '#1048',
+      badge('warning', t('بقي 3:12', '3:12 left')),
+      [
+        [2, t('برجر كلاسيك', 'Classic burger')],
+        [1, t('عصير ليمون', 'Lemon juice')],
+      ],
+      `<p class="ws-body-sm ws-muted">${t('عند نقص صنف: اسأل الزبون', 'If an item is missing: ask the customer')}</p><div class="line"><button type="button" class="ws-btn" style="flex:1">${t('قبول', 'Accept')}</button><button type="button" class="ws-btn ws-btn--outline">${t('رفض', 'Reject')}</button></div>`,
+      true,
+    )}</div>
+    <div><h4 class="ws-title-sm">${t('قيد التحضير', 'Preparing')} (2)</h4>${ticket(
+      '#1046',
+      badge('info', t('المندوب وصل', 'Courier is here')),
+      [
+        [1, t('برجر الفطر', 'Mushroom burger')],
+        [2, t('بطاطس', 'Fries')],
+      ],
+      `<button type="button" class="ws-btn ws-btn--soft">${t('جاهز للاستلام', 'Mark as ready')}</button>`,
+    )}${ticket('#1047', badge('muted', t('منذ 6 دقائق', '6 min ago')), [[3, t('برجر كلاسيك', 'Classic burger')]], `<button type="button" class="ws-btn ws-btn--soft">${t('جاهز للاستلام', 'Mark as ready')}</button>`)}</div>
+    <div><h4 class="ws-title-sm">${t('جاهزة', 'Ready')} (1)</h4>${ticket(
+      '#1045',
+      badge('success', t('جاهز', 'Ready')),
+      [
+        [1, t('برجر كلاسيك', 'Classic burger')],
+        [1, t('بطاطس', 'Fries')],
+      ],
+      `<p class="ws-body-sm ws-muted">${t('سالم على بُعد دقيقتين', 'Salem is 2 minutes away')}</p>`,
+    )}</div></div></div>`;
+        const admin = () => {
+          const rows = [
+            [
+              '#1048',
+              t('برجر الساحل', 'Coast Burger'),
+              t('بانتظار المتجر', 'Waiting for store'),
+              'warning',
+              16500,
+            ],
+            [
+              '#1046',
+              t('برجر الساحل', 'Coast Burger'),
+              t('قيد التحضير', 'Preparing'),
+              'info',
+              12800,
+            ],
+            [
+              '#1044',
+              t('بقالة الحي', 'Al Hai Grocery'),
+              t('في الطريق', 'On the way'),
+              'info',
+              8450,
+            ],
+            [
+              '#1041',
+              t('شاورما المعلا', 'Al Mualla Shawarma'),
+              t('تم التوصيل', 'Delivered'),
+              'success',
+              6200,
+            ],
+            ['#1039', t('فرن عدن', 'Aden Oven'), t('ملغى', 'Cancelled'), 'danger', 2100],
+          ];
+          const stats = [
+            [t('طلبات نشطة', 'Active orders'), '3'],
+            [t('بانتظار المتجر', 'Waiting for store'), '1'],
+            [t('مناديب متاحون', 'Couriers online'), '12'],
+            [t('بلا مندوب', 'Without a courier'), '0'],
+          ];
+          return `<div class="desk" ${sample()}><div class="desk__body"><div class="stats">${stats.map(([l, v]) => `<div class="ws-card ws-stat"><span class="ws-caption ws-muted">${l}</span><span class="ws-stat__value">${v}</span></div>`).join('')}</div><div class="ws-card table-card"><table class="ws-table"><thead><tr><th>${t('الطلب', 'Order')}</th><th>${t('المتجر', 'Store')}</th><th>${t('الحالة', 'Status')}</th><th class="ws-end">${t('الإجمالي', 'Total')}</th></tr></thead><tbody>${rows.map(([n, s, st, tone, m]) => `<tr><td class="ws-num"><bdi>${n}</bdi></td><td>${s}</td><td>${badge(tone, st)}</td><td class="ws-end">${yer(m)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+        };
+
+        const ICONS = [
+          'search',
+          'pin',
+          'home',
+          'receipt',
+          'user',
+          'bag',
+          'heart',
+          'star',
+          'clock',
+          'plus',
+          'minus',
+          'check',
+          'close',
+          'back',
+          'chevron',
+          'down',
+          'phone',
+          'chat',
+          'pot',
+          'bike',
+          'alert',
+          'info',
+          'cash',
+          'store',
+          'filter',
+        ];
+        const kit = () =>
+          [
+            [
+              'Buttons',
+              `<div class="rowwrap"><button type="button" class="ws-btn">${t('اطلب الآن', 'Place order')}</button><button type="button" class="ws-btn ws-btn--soft">${t('أضف عنوانًا', 'Add address')}</button><button type="button" class="ws-btn ws-btn--outline">${t('تعديل', 'Edit')}</button><button type="button" class="ws-btn ws-btn--quiet">${t('ليس الآن', 'Not now')}</button><button type="button" class="ws-btn ws-btn--danger">${t('إلغاء الطلب', 'Cancel order')}</button><button type="button" class="ws-btn" disabled>${t('غير متاح', 'Unavailable')}</button><button type="button" class="ws-btn" aria-busy="true"><svg class="ws-shadda ws-shadda--busy" aria-hidden="true"><use href="#shadda"/></svg>${t('جارٍ الإرسال', 'Sending')}</button></div>`,
+            ],
+            [
+              'Fields',
+              `<div class="ws-field"><label class="ws-field__label" for="f-name">${t('الاسم', 'Name')}</label><input id="f-name" class="ws-input" value="${t('أمل', 'Amal')}" autocomplete="off" /></div><div class="ws-field"><label class="ws-field__label" for="f-mark">${t('أقرب معلم', 'Nearest landmark')}</label><input id="f-mark" class="ws-input" aria-invalid="true" aria-describedby="f-mark-e" /><span class="ws-field__error" id="f-mark-e">${icon('alert', 'ws-icon--sm')}${t('اكتب معلمًا يعرفه المندوب.', 'Write a landmark the courier will know.')}</span></div>`,
+            ],
+            [
+              'Choices',
+              `<div role="radiogroup" aria-label="${t('طريقة الدفع', 'Payment method')}"><label class="ws-choice"><input type="radio" name="pay" value="cash" ${state.pay === 'cash' ? 'checked' : ''} />${t('نقدًا عند الاستلام', 'Cash on delivery')}${icon('cash')}</label><label class="ws-choice"><input type="radio" name="pay" value="card" ${state.pay === 'card' ? 'checked' : ''} />${t('بطاقة', 'Card')}${icon('receipt')}</label></div><label class="ws-choice"><input type="checkbox" checked />${t('أضف أدوات المائدة', 'Add cutlery')}</label>`,
+            ],
+            [
+              'Status badges',
+              `<div class="rowwrap">${badge('success', t('تم التوصيل', 'Delivered'))}${badge('info', t('في الطريق', 'On the way'))}${badge('warning', t('مشغول', 'Busy'))}${badge('danger', t('ملغى', 'Cancelled'))}${badge('muted', t('مغلق', 'Closed'))}${badge('offer', t('توصيل مجاني', 'Free delivery'))}</div>`,
+            ],
+            ['Order progress', `<div class="ws-card">${track()}</div>`],
+            [
+              'Service tiles',
+              `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">${[
+                ['food', t('مطاعم', 'Food')],
+                ['grocery', t('بقالة', 'Grocery')],
+                ['pharmacy', t('صيدلية', 'Pharmacy')],
+                ['dine', t('جلسات', 'Dine in')],
+              ]
+                .map(([p, l]) => `<span class="ws-service">${tile('cream', p)}${l}</span>`)
+                .join(
+                  '',
+                )}</div><p class="ws-caption ws-muted" lang="en" dir="ltr">Wassel has restaurants and groceries today. The others show how the row grows.</p>`,
+            ],
+            [
+              'Compact store row',
+              `<div class="ws-card" style="padding-block:4px">${stores().slice(1, 3).map(storeRow).join('')}</div>`,
+            ],
+            [
+              'Messages',
+              `<div class="ws-banner">${icon('info')}<p class="ws-body-sm">${t('أكّد رقم هاتفك لتتمكن من الطلب.', 'Confirm your phone number to place orders.')}</p></div><div class="ws-banner ws-banner--danger">${icon('alert')}<p class="ws-body-sm">${t('لم نتمكن من الاتصال. تحقق من الإنترنت ثم أعد المحاولة.', 'No connection. Check your internet and try again.')}</p></div><div class="ws-toast"><span>${t('أُضيف إلى السلة', 'Added to cart')}</span><button type="button">${t('تراجع', 'Undo')}</button></div>`,
+            ],
+            [
+              'Empty screen',
+              `<div class="ws-card ws-empty">${tile('cream', 'grocery')}<h4 class="ws-title-sm">${t('سلتك فارغة', 'Your cart is empty')}</h4><p class="ws-muted">${t('اختر متجرًا وابدأ بإضافة ما تريد.', 'Choose a store and add what you want.')}</p><button type="button" class="ws-btn">${t('تصفح المتاجر', 'Browse stores')}</button></div>`,
+            ],
+            [
+              'Missing item: bottom sheet',
+              `<div class="ws-sheet stack"><h4 class="ws-title">${t('عصير الليمون نفد', 'Lemon juice has run out')}</h4><p class="ws-muted">${t('هل نكمل طلبك بدونه؟ الإجمالي الجديد', 'Continue without it? New total')} <b>${yer(7500)}</b></p><button type="button" class="ws-btn">${t('أكمل بدونه', 'Continue without it')}</button><button type="button" class="ws-btn ws-btn--outline">${t('ألغِ الطلب', 'Cancel the order')}</button></div>`,
+            ],
+            [
+              'Loading',
+              `<div class="ws-store" aria-hidden="true"><span class="ws-skeleton" style="height:84px;border-radius:20px"></span><span class="stack"><span class="ws-skeleton" style="height:18px;width:70%"></span><span class="ws-skeleton" style="height:14px;width:45%"></span></span></div>`,
+            ],
+            [
+              'Icons',
+              `<div class="icons">${ICONS.map((i) => icon(i, i === 'back' || i === 'chevron' ? 'ws-flip' : '')).join('')}</div>`,
+            ],
+          ]
+            .map(
+              ([title, body]) =>
+                `<section><h3>${title}</h3><div class="stack" ${sample()}>${body}</div></section>`,
+            )
+            .join('');
+
+        const lum = (hex) => {
+          const c = [1, 3, 5]
+            .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+            .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        };
+        $('roles').innerHTML = [
+          ...Object.entries(tokens.semantic),
+          ...Object.entries(tokens.tile).map(([n, d]) => [`tile-${n}`, d]),
+        ]
+          .map(
+            ([n, d]) =>
+              `<div class="role"><i style="background:var(--ws-${n})"></i><span><b>${n}</b><br /><span class="ws-caption ws-muted">${d.use}</span></span></div>`,
+          )
+          .join('');
+        $('ramps').innerHTML = Object.entries(tokens.color)
+          .map(
+            ([ramp, steps]) =>
+              `<div class="ramp"><b>${ramp}</b><div>${Object.entries(steps)
+                .map(
+                  ([s, hex]) =>
+                    `<i title="${ramp} ${s} ${hex}" style="background:${hex};color:${lum(hex) > 0.18 ? '#170E0C' : '#fff'}">${s}</i>`,
+                )
+                .join('')}</div></div>`,
+          )
+          .join('');
+        $('types').innerHTML = Object.entries(tokens.type)
+          .map(
+            ([n, d]) =>
+              `<div><span><b>${n}</b><br /><span class="ws-caption ws-muted">${tokens.font[d.font].family} ${d.weight}, ${d.size}/${d.line}</span></span><span style="font:var(--ws-type-${n})"><span lang="ar" dir="rtl">وصّل طلبك إلى الباب</span> &nbsp; Delivered to your door</span></div>`,
+          )
+          .join('');
+        $('shapes').innerHTML = [
+          ['Tile and card 20', '20px', 'Pictures, cards, tickets'],
+          ['Sheet 28', '28px 28px 0 0', 'Bottom sheets and app headers'],
+          ['Field 14', '14px', 'Fields and messages'],
+          ['Small 8', '8px', 'Badges, code digits'],
+          ['Full', '999px', 'Buttons, search, chips'],
+        ]
+          .map(
+            ([n, r, u]) =>
+              `<div class="shape"><i style="border-radius:${r}"></i><b>${n}</b><span class="ws-caption ws-muted">${u}</span></div>`,
+          )
+          .join('');
+        $('spaces').innerHTML = Object.values(tokens.space)
+          .map(
+            (px) =>
+              `<span><i style="width:${px}px;height:${px}px"></i><span class="ws-caption ws-num">${px}</span></span>`,
+          )
+          .join('');
+
+        const rows = (list) =>
+          list.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('');
+        $('now').innerHTML = rows([
+          [
+            'Search and filters',
+            'Search by dish, restaurant or store; filter by offers, rating, time',
+            'The API searches stores and products by name; the customer app has no search box',
+            'Search tab, then cuisine tags and filters',
+          ],
+          [
+            'Bottom bar',
+            'Home, orders, wallet and account always in reach',
+            'Icons and sign out crowd the top bar',
+            'Home, Search, Orders, Account',
+          ],
+          [
+            'Store logo and cover',
+            'Every store has a logo and a cover photo',
+            'Products have photos; stores have none',
+            'Two uploads per store, with a warm tile until they exist',
+          ],
+          [
+            'Order again and favourites',
+            'Reorder from past orders; heart on each store',
+            'Neither exists',
+            'Reorder re-checks price and stock; favourites per customer',
+          ],
+          [
+            'Merchant sign-up',
+            'Public form, then documents and review',
+            'Staff create each merchant; only couriers can apply',
+            'Public application page, reviewed by Operations',
+          ],
+          [
+            'Sales summary for merchants',
+            'Portal shows sales and orders',
+            'Orders and settlement statements, no summary',
+            'Daily sales, top items, rejected orders',
+          ],
+        ]);
+        $('later').innerHTML = rows([
+          [
+            'Offers and vouchers',
+            'Free delivery, discounts, promo codes',
+            'None',
+            'Decide who pays: the store, Wassel or both. The accountant must review it',
+          ],
+          [
+            'Subscription',
+            'talabat pro, a membership with savings and perks',
+            'None',
+            'After launch, once repeat orders can be measured',
+          ],
+          [
+            'Promoted stores',
+            'Advertising income, see above',
+            'None',
+            'After launch. Label it as an advert',
+          ],
+          [
+            'Courier tips',
+            'Tip in the app',
+            'None',
+            'Small feature, but it adds a new kind of money to the ledger',
+          ],
+          [
+            'More services',
+            'Flowers, pharmacy, own marts, dining out',
+            'Restaurants and groceries',
+            'Pharmacy first, if licensing allows. No own marts or dining out for now',
+          ],
+          [
+            'Wallet and points',
+            'Balance, points and vouchers',
+            'None',
+            'Last. Holding customer money needs a legal answer',
+          ],
+        ]);
+        $('plan').innerHTML = [
+          ['You approve the look', 'Done: colours, font, shapes and the bag logo.'],
+          [
+            'Customer app',
+            'Built: theme, bottom bar, home, store, cart, checkout and tracking. Next it is tried on a phone.',
+          ],
+          [
+            'Courier app',
+            'Offer, active job, earnings and cash, with large buttons for use outdoors.',
+          ],
+          ['Merchant portal', 'Live orders board first, then menu, stock and statements.'],
+          [
+            'Admin console',
+            'Shared shell, tables and forms. It has the most pages, so it moves section by section.',
+          ],
+          [
+            'New features',
+            'Search, store photos, reorder and favourites, then merchant sign-up. Offers follow your decision on who pays.',
+          ],
+        ]
+          .map(
+            ([a, b]) =>
+              `<li><div><b class="ws-title-sm">${a}</b><p class="ws-muted">${b}</p></div></li>`,
+          )
+          .join('');
+
+        const draw = () => {
+          const at = [...document.querySelectorAll('.phone__scroll')].map((e) => e.scrollTop);
+          const x = $('phones').scrollLeft;
+          $('phones').innerHTML = phones();
+          $('phones').scrollLeft = x;
+          document.querySelectorAll('.phone__scroll').forEach((e, i) => {
+            e.scrollTop = at[i] ?? 0;
+          });
+          $('merchant').innerHTML = merchant();
+          $('admin').innerHTML = admin();
+          $('kit').innerHTML = kit();
+          document
+            .querySelectorAll('[data-lang]')
+            .forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === state.lang));
+        };
+        const theme = (name) => {
+          if (root.dataset.theme !== name) root.dataset.theme = name;
+          document
+            .querySelectorAll('[data-theme-set]')
+            .forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeSet === name));
+        };
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        theme(root.dataset.theme || (system.matches ? 'dark' : 'light'));
+        new MutationObserver(() =>
+          theme(root.dataset.theme || (system.matches ? 'dark' : 'light')),
+        ).observe(root, { attributeFilter: ['data-theme'] });
+
+        document.addEventListener('click', (e) => {
+          const link = e.target.closest('.phone a, .kit a');
+          if (link) e.preventDefault();
+          const b = e.target.closest('button');
+          if (!b) return;
+          const d = b.dataset;
+          if (d.themeSet) return theme(d.themeSet);
+          let focus = '';
+          if (d.lang) state.lang = d.lang;
+          else if (d.qty) {
+            state.qty[d.qty] = Math.max(0, state.qty[d.qty] + Number(d.by));
+            focus = `[data-qty="${d.qty}"][data-by="${state.qty[d.qty] ? d.by : 1}"]`;
+          } else if (d.filter) {
+            state.filter = d.filter;
+            focus = `[data-filter="${d.filter}"]`;
+          } else if ('fav' in d) {
+            state.fav = !state.fav;
+            focus = '[data-fav]';
+          } else if ('open' in d) {
+            state.open = !state.open;
+            focus = '[data-open]';
+          } else if ('step' in d) {
+            state.step = (state.step + 1) % 4;
+            focus = '[data-step]';
+          } else return;
+          draw();
+          if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
+        });
+        document.addEventListener('change', (e) => {
+          if (e.target.name === 'pay') state.pay = e.target.value;
+        });
+        draw();
+      }
+    </script>
+  </body>
+</html>

@@ -1,8 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import {
+  Alert,
+  BackLink,
+  Button,
+  Card,
+  Loading,
+  Notice,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import type { Messages } from '../../i18n/messages.en';
 import {
@@ -45,30 +54,28 @@ function CityPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/geo" className="text-sm underline">
-        {t.city.back}
-      </Link>
-      <h1 className="text-2xl font-semibold">
+      <BackLink to="/geo" label={t.city.back} />
+      <h1 className="ws-title-lg">
         {city && (
           <>
             <bdi>{city.nameEn}</bdi> · <bdi dir="rtl">{city.nameAr}</bdi>
           </>
         )}
         {city && (
-          <span className="ms-3 align-middle text-sm font-normal text-slate-500">
+          <span className="ms-3 align-middle ws-body-sm font-normal text-text-muted">
             <bdi>{city.code}</bdi> · <bdi>{city.timezone}</bdi> · {statusText(t, city.status)}
           </span>
         )}
       </h1>
       {city?.status === 'INACTIVE' && (
-        <p className="text-sm text-amber-700">{t.city.inactiveNote}</p>
+        <p className="ws-body-sm text-warning">{t.city.inactiveNote}</p>
       )}
       <Card title={t.city.areas}>
-        {areas.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {areas.isPending && <Loading>{t.common.loading}</Loading>}
         {areas.isError && <Alert>{t.city.loadFailed}</Alert>}
         {areas.data && !areas.data.ok && <Alert>{describe(areas.data.error)}</Alert>}
         {areas.data?.ok && areas.data.areas.length === 0 && (
-          <p className="text-sm text-slate-500">{t.city.noAreas}</p>
+          <p className="ws-body-sm text-text-muted">{t.city.noAreas}</p>
         )}
         {areas.data?.ok && (
           <ul className="space-y-4">
@@ -112,23 +119,23 @@ function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
   const geometry = extractBoundary(area.boundaryJson);
 
   return (
-    <li className="rounded-lg border border-slate-200 p-4" data-testid={`area-${area.name}`}>
-      <div className="flex items-start gap-4">
+    <li className="rounded-control border border-border p-4" data-testid={`area-${area.name}`}>
+      <div className="flex flex-wrap items-start gap-4">
         {geometry.ok && <BoundaryPreview geometry={geometry.geometry} />}
-        <div className="flex-1 space-y-1 text-sm">
-          <p className="text-base font-medium">
+        <div className="min-w-0 flex-1 space-y-1 ws-body-sm">
+          <p className="ws-title-sm">
             <bdi>{area.name}</bdi>
           </p>
           <p>
             {t.city.statusLabel}{' '}
             <span data-testid="area-status" data-status={area.status}>
-              {statusText(t, area.status)}
+              <StatusTag status={area.status}>{statusText(t, area.status)}</StatusTag>
             </span>
           </p>
           <p>{t.city.size(area.areaKm2.toLocaleString('en', { maximumFractionDigits: 2 }))}</p>
           {area.crossMarketOverlaps.length > 0 && (
             <p
-              className="rounded bg-amber-50 px-2 py-1 text-amber-800"
+              className="rounded-sm bg-warning-soft px-3 py-2 text-warning"
               data-testid="area-overlap-warning"
             >
               {t.city.overlaps(
@@ -191,14 +198,10 @@ function CreateAreaCard({ cityId }: { cityId: string }) {
   return (
     <Card title={t.city.addArea}>
       <div className="space-y-4">
-        {created && (
-          <p role="status" className="text-sm text-green-700">
-            {t.city.areaCreated(created)}
-          </p>
-        )}
+        {created && <Notice>{t.city.areaCreated(created)}</Notice>}
         {create.data && !create.data.ok && <Alert>{describe(create.data.error)}</Alert>}
         <TextField label={t.city.areaName} value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm">
+        <label className="ws-choice">
           <input
             type="checkbox"
             checked={activate}
@@ -247,22 +250,22 @@ function BoundaryForm({
         if (parsed?.ok) onSubmit(parsed.geometry);
       }}
     >
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium text-slate-700">{t.boundary.label}</span>
+      <label className="ws-field">
+        <span className="ws-field__label">{t.boundary.label}</span>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={6}
           dir="ltr"
           spellCheck={false}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-xs"
+          className="ws-input font-mono"
           placeholder='{"type":"Polygon","coordinates":[[[44.18,15.35],[44.22,15.35],[44.22,15.39],[44.18,15.39],[44.18,15.35]]]}'
         />
-        <span className="mt-1 block text-xs text-slate-500">{t.boundary.help}</span>
+        <span className="ws-field__hint">{t.boundary.help}</span>
       </label>
       {parsed && !parsed.ok && (
         <p
-          className="text-sm text-red-600"
+          className="ws-body-sm text-danger"
           data-testid="boundary-parse-error"
           data-problem={parsed.problem.code}
         >
@@ -285,14 +288,14 @@ function BoundaryPreview({ geometry }: { geometry: BoundaryGeometry }) {
   const [minLng, minLat, maxLng, maxLat] = outline.bbox;
   const pad = 4;
   return (
-    <figure className="text-xs text-slate-500" data-testid="boundary-preview">
+    <figure className="ws-caption text-text-muted" data-testid="boundary-preview">
       <svg
         role="img"
         aria-label={t.boundary.outline}
         width={outline.width + pad * 2}
         height={outline.height + pad * 2}
         viewBox={`${-pad} ${-pad} ${outline.width + pad * 2} ${outline.height + pad * 2}`}
-        className="rounded border border-slate-200 bg-slate-50"
+        className="rounded-sm border border-border bg-surface-sunken"
       >
         <path
           d={outline.path}

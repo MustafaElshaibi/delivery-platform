@@ -3,6 +3,7 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useHydrated } from '../lib/use-hydrated';
+import { AuthPage } from '../components/auth-page';
 import { Alert, Button, Card, TextField } from '../components/ui';
 import { useDescribeError, useT } from '../i18n/i18n';
 import { getAuthState, verifyMfa } from '../server/auth.functions';
@@ -39,8 +40,8 @@ function MfaVerifyPage() {
   });
 
   return (
-    <main className="mx-auto mt-24 max-w-sm px-4">
-      <Card title={t.mfa.verifyTitle}>
+    <AuthPage title={t.mfa.verifyTitle}>
+      <Card>
         <form
           className="space-y-4"
           noValidate
@@ -68,7 +69,7 @@ function MfaVerifyPage() {
           </Button>
           <Button
             type="button"
-            variant="ghost"
+            variant="quiet"
             className="w-full"
             onClick={() => setUseRecovery(!useRecovery)}
           >
@@ -76,6 +77,6 @@ function MfaVerifyPage() {
           </Button>
         </form>
       </Card>
-    </main>
+    </AuthPage>
   );
 }

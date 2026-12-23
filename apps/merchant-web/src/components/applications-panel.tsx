@@ -5,7 +5,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useLocale, useT } from '../i18n/i18n';
 import { documentsStillNeeded } from '../lib/applications';
 import { getMyApplications } from '../server/portal.functions';
-import { Card } from './ui';
+import { Badge, buttonClass, Card } from './ui';
 
 export type Application = components['schemas']['OwnMerchantApplicationDto'];
 
@@ -23,9 +23,11 @@ export function ApplicationsPanel({ applications }: { applications: Application[
     const missing = documentsStillNeeded(a.documents);
     return (
       <Card key={a.id} title={name}>
-        <div className="space-y-2 text-sm" data-testid={`application-${a.name}`}>
-          <p className="font-semibold" data-status={a.state}>
-            {t.application.state[a.state] ?? a.state}
+        <div className="space-y-2 ws-body-sm" data-testid={`application-${a.name}`}>
+          <p data-status={a.state}>
+            <Badge tone={a.state === 'PENDING_REVIEW' ? 'amber' : 'red'}>
+              {t.application.state[a.state] ?? a.state}
+            </Badge>
           </p>
           {a.state === 'PENDING_REVIEW' && (
             <>
@@ -47,7 +49,7 @@ export function ApplicationsPanel({ applications }: { applications: Application[
               <Link
                 to="/documents/$merchantId"
                 params={{ merchantId: a.merchantId }}
-                className="inline-block underline"
+                className={buttonClass({ variant: 'ghost', size: 'sm' })}
               >
                 {t.home.documents}
               </Link>

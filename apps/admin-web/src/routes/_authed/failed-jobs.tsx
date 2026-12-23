@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
+import { useFormatTime } from '../../components/support';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { failedJobDetail, failedJobs, retryFailedJob } from '../../server/failed-jobs.functions';
@@ -15,6 +16,7 @@ export const Route = createFileRoute('/_authed/failed-jobs')({
 });
 
 function FailedJobsPage() {
+  const formatTime = useFormatTime();
   const t = useT().failedJobs;
   const describe = useDescribeError();
   const listFn = useServerFn(failedJobs);
@@ -43,8 +45,8 @@ function FailedJobsPage() {
   const page = list.data?.ok ? list.data.value : undefined;
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.title}</h1>
-      <p className="text-sm text-slate-600">{t.intro}</p>
+      <h1 className="ws-title-lg">{t.title}</h1>
+      <p className="ws-body-sm text-text-muted">{t.intro}</p>
       <Card>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField
@@ -76,29 +78,30 @@ function FailedJobsPage() {
       )}
       <Card title={t.title}>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="ws-table">
             <thead>
               <tr>
-                <th className="text-start">{t.eventType}</th>
-                <th className="text-start">{t.attempts}</th>
-                <th className="text-start">{t.created}</th>
-                <th className="text-start">{t.action}</th>
+                <th>{t.eventType}</th>
+                <th>{t.attempts}</th>
+                <th>{t.created}</th>
+                <th>{t.action}</th>
               </tr>
             </thead>
             <tbody>
               {page?.items.map((job) => (
                 <tr key={job.id} className="border-t">
-                  <td className="py-2">
+                  <td>
                     {job.eventType}
-                    <div className="font-mono text-xs">{job.id}</div>
+                    <div className="font-mono ws-caption">{job.id}</div>
                   </td>
                   <td>{job.attempts}</td>
-                  <td>{new Date(job.createdAt).toLocaleString()}</td>
+                  <td>{formatTime(job.createdAt)}</td>
                   <td>
-                    <Button variant="ghost" onClick={() => setSelectedId(job.id)}>
+                    <Button size="sm" variant="ghost" onClick={() => setSelectedId(job.id)}>
                       {t.details}
                     </Button>
                     <Button
+                      size="sm"
                       disabled={reason.trim().length < 3 || retry.isPending}
                       onClick={() => retry.mutate(job.id)}
                     >
@@ -110,7 +113,7 @@ function FailedJobsPage() {
             </tbody>
           </table>
         </div>
-        {page?.items.length === 0 && <p className="py-4 text-sm">{t.empty}</p>}
+        {page?.items.length === 0 && <p className="py-4 ws-body-sm">{t.empty}</p>}
         <div className="mt-4 flex gap-3">
           <Button
             variant="ghost"

@@ -2,7 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { type FormEvent, useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  buttonClass,
+  Card,
+  Loading,
+  Notice,
+  PageHead,
+  TextField,
+} from '../../components/ui';
 import { intlLocale } from '../../i18n/locale';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { deviceLabel, passwordErrorField } from '../../lib/account';
@@ -24,7 +34,7 @@ function AccountPage() {
   const t = useT();
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.account.title}</h1>
+      <PageHead title={t.account.title} />
       <PasswordCard />
       <SecondFactorCard />
       <SessionsCard />
@@ -88,14 +98,10 @@ function PasswordCard() {
   const listed = (message?: string) => (message ? [message] : []);
   return (
     <Card title={t.account.password}>
-      <p className="mb-4 text-sm text-slate-600">{t.account.passwordIntro}</p>
+      <p className="mb-4 ws-body-sm text-text-muted">{t.account.passwordIntro}</p>
       <form className="max-w-sm space-y-4" noValidate method="post" onSubmit={submit}>
         {errors.form && <Alert>{errors.form}</Alert>}
-        {done && (
-          <p role="status" className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            {t.account.passwordChanged}
-          </p>
-        )}
+        {done && <Notice>{t.account.passwordChanged}</Notice>}
         <TextField
           label={t.account.currentPassword}
           autoComplete="current-password"
@@ -151,28 +157,28 @@ function SecondFactorCard() {
     <Card title={t.account.mfaTitle}>
       {!profile.mfaEnabled ? (
         <>
-          <p className="mb-4 text-sm text-slate-600">{t.account.mfaOff}</p>
-          <Link to="/mfa/setup" className="text-sm font-medium underline">
+          <p className="mb-4 ws-body-sm text-text-muted">{t.account.mfaOff}</p>
+          <Link to="/mfa/setup" className={buttonClass()}>
             {t.account.mfaSetUp}
           </Link>
         </>
       ) : (
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">
+          <p className="ws-body-sm text-text-muted">
             {profile.mfaRequired ? t.account.mfaRequired : t.account.mfaOn}
           </p>
           {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
           {(codes.isError || off.isError) && <Alert>{t.account.loadFailed}</Alert>}
           {codes.data?.ok && (
             <>
-              <p className="text-sm text-slate-600">{t.mfa.saveCodesBody}</p>
+              <p className="ws-body-sm text-text-muted">{t.mfa.saveCodesBody}</p>
               <ul
                 data-testid="recovery-codes"
                 dir="ltr"
-                className="grid max-w-sm grid-cols-2 gap-2 font-mono text-sm"
+                className="grid max-w-sm grid-cols-2 gap-2 font-mono ws-body-sm"
               >
                 {codes.data.recoveryCodes.map((code) => (
-                  <li key={code} className="rounded bg-slate-100 px-2 py-1">
+                  <li key={code} className="rounded-sm bg-surface-sunken px-2 py-1">
                     {code}
                   </li>
                 ))}
@@ -225,22 +231,22 @@ function SessionsCard() {
     timeStyle: 'short',
   });
 
-  if (sessions.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (sessions.isPending) return <Loading>{t.common.loading}</Loading>;
   if (sessions.isError) return <Alert>{t.account.loadFailed}</Alert>;
   if (!sessions.data.ok) return <Alert>{describe(sessions.data.error)}</Alert>;
   const list = sessions.data.sessions;
 
   return (
     <Card title={t.account.devices}>
-      <p className="mb-4 text-sm text-slate-600">{t.account.devicesIntro}</p>
+      <p className="mb-4 ws-body-sm text-text-muted">{t.account.devicesIntro}</p>
       {end.data && !end.data.ok && <Alert>{describe(end.data.error)}</Alert>}
       {end.isError && <Alert>{t.account.loadFailed}</Alert>}
-      <ul className="divide-y divide-slate-200" data-testid="sessions">
+      <ul className="divide-y divide-border" data-testid="sessions">
         {list.map((s) => (
           <li
             key={s.id}
             data-current={s.current}
-            className="flex items-center justify-between gap-4 py-3 text-sm"
+            className="flex items-center justify-between gap-4 py-3 ws-body-sm"
           >
             <div>
               <p className="font-medium">
@@ -252,20 +258,19 @@ function SessionsCard() {
                   </>
                 )}
               </p>
-              <p className="text-slate-500">
+              <p className="text-text-muted">
                 {t.account.lastUsed}: <bdi>{when.format(new Date(s.lastRefreshedAt))}</bdi>
                 {' · '}
                 {t.account.signedIn}: <bdi>{when.format(new Date(s.createdAt))}</bdi>
               </p>
             </div>
             {s.current ? (
-              <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-                {t.account.thisDevice}
-              </span>
+              <Badge tone="green">{t.account.thisDevice}</Badge>
             ) : (
               <Button
                 type="button"
                 variant="ghost"
+                size="sm"
                 disabled={end.isPending}
                 onClick={() => end.mutate(s.id)}
               >

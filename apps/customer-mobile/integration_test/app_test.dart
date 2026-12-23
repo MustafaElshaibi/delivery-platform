@@ -42,7 +42,7 @@ void main() {
     // Past the minute, and past the 5 s of clock skew the API tolerates.
     await pause(tester, 68000);
     lag = const Duration(hours: 1);
-    await tap(tester, find.byIcon(Icons.receipt_long));
+    await tapKey(tester, 'open-orders');
     await waitFor(tester, find.text(customer.s.noOrders));
 
     final after = (await store.read())!;
@@ -86,7 +86,7 @@ void main() {
 
     // A screen opened while the API is down.
     await control.call('stopApi');
-    await tap(tester, find.byIcon(Icons.receipt_long));
+    await tapKey(tester, 'open-orders');
     final retry = find.widgetWithText(FilledButton, s.retry);
     await waitFor(tester, retry);
     await control.call('startApi');

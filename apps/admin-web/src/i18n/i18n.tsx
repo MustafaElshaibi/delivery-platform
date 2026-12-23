@@ -68,7 +68,7 @@ export function LanguageSwitch() {
       data-testid="language-switch"
       lang={other}
       disabled={!hydrated}
-      className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100"
+      className="ws-btn ws-btn--quiet ws-btn--sm"
       onClick={() => chooseLocale(other)}
     >
       {t.common.otherLanguage}

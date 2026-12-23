@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,11 +9,11 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../../shared/widgets/brand_logo.dart';
 import '../addresses/cart_address_check.dart';
-import '../courier_application/courier_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
-import '../search/search_field.dart';
+import '../search/search_screen.dart' show searchFocusProvider;
 import '../shop_providers.dart';
 import '../stores/store_feed_view.dart';
 import '../stores/store_repository.dart';
@@ -27,57 +28,45 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = AppStrings.of(context);
-    final me = ref.watch(profileProvider).value;
     final address = ref.watch(deliveryAddressProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          appNameOf(
-            ref.watch(brandingProvider),
-            Localizations.localeOf(context),
-          ),
-        ),
-        actions: [
-          const NotificationsBell(),
-          IconButton(
-            tooltip: s.myOrders,
-            icon: const Icon(Icons.receipt_long),
-            onPressed: () => context.push(Routes.orders),
-          ),
-          IconButton(
-            key: const Key('open-account'),
-            tooltip: CourierApplicationStrings.of(context).account,
-            icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () => context.push(Routes.account),
-          ),
-        ],
-      ),
-      floatingActionButton: const CartButton(),
+      bottomNavigationBar: const CartBar(),
       body: Column(
         children: [
-          if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
-          const NominationsEntry(),
-          if (address.value case final AddressDto a) _DeliverTo(address: a),
-          // Only where there is something to find.
-          if (ref.watch(browseProvider).value case KindsHere(kinds: [_, ...])
-              when address.value != null)
-            const SearchField(),
-          Expanded(
-            child: AsyncView(
-              value: address,
-              onRetry: () => ref.invalidate(addressesProvider),
-              data: (a) => a == null
-                  ? EmptyPanel(
-                      title: s.noAddressTitle,
-                      message: s.noAddressBody,
-                      action: FilledButton(
-                        onPressed: () => context.push(Routes.newAddress),
-                        child: Text(s.addAddress),
+          HeaderBand(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: BrandLogo(height: 34),
+                        ),
                       ),
-                    )
-                  : const _Browse(),
+                      NotificationsBell(color: context.palette.onHeader),
+                    ],
+                  ),
+                  if (address.value case final AddressDto a) ...[
+                    const SizedBox(height: WasselSpace.s2),
+                    _DeliverTo(address: a),
+                  ],
+                ],
+              ),
             ),
+          ),
+          Expanded(
+            child: address is AsyncData && address.value != null
+                ? const _Browse()
+                : _BelowNotices(
+                    child: AsyncView(
+                      value: address,
+                      onRetry: () => ref.invalidate(addressesProvider),
+                      data: (_) => const NoAddressPanel(),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -85,6 +74,42 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
+/// What needs the customer's attention first. It scrolls with the page: with large text on a small
+/// phone it can fill the screen.
+class _Notices extends ConsumerWidget {
+  const _Notices();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(profileProvider).value;
+    return Column(
+      children: [
+        if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
+        const NominationsEntry(),
+      ],
+    );
+  }
+}
+
+/// A message in the space the notices and [top] leave, or below them.
+class _BelowNotices extends StatelessWidget {
+  const _BelowNotices({this.top, required this.child});
+
+  final Widget? top;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    slivers: [
+      const SliverToBoxAdapter(child: _Notices()),
+      SliverToBoxAdapter(child: top),
+      SliverFillRemaining(hasScrollBody: false, child: child),
+    ],
+  );
+}
+
+/// The delivery address on the header. On a surface of its own: small text on the header colour
+/// would be hard to read.
 class _DeliverTo extends StatelessWidget {
   const _DeliverTo({required this.address});
 
@@ -93,17 +118,44 @@ class _DeliverTo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return ListTile(
-      leading: const Icon(Icons.place_outlined),
-      title: Text('${s.deliverTo}: ${address.label}'),
-      subtitle: Text(
-        address.details,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: TextButton(
-        onPressed: () => context.push(Routes.addresses),
-        child: Text(s.changeAddress),
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(WasselRadius.card),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 8),
+        child: Row(
+          children: [
+            Icon(Icons.place_rounded, color: theme.colorScheme.primary),
+            const SizedBox(width: WasselSpace.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${s.deliverTo}: ${address.label}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    address.details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.push(Routes.addresses),
+              child: Text(s.changeAddress),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -147,29 +199,44 @@ class _Browse extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
-    Widget withOrder(Widget child) => Column(
-      children: [
-        const ActiveOrderCard(),
-        Expanded(child: child),
-      ],
-    );
+    Widget withOrder(Widget child) =>
+        _BelowNotices(top: const ActiveOrderCard(), child: child);
+    final browse = ref.watch(browseProvider);
+    if (browse is! AsyncData) {
+      return _BelowNotices(
+        child: AsyncView(
+          value: browse,
+          onRetry: () => ref.invalidate(browseProvider),
+          data: (_) => const SizedBox.shrink(),
+        ),
+      );
+    }
     return AsyncView(
-      value: ref.watch(browseProvider),
+      value: browse,
       onRetry: () => ref.invalidate(browseProvider),
       data: (result) => switch (result) {
         null => const SizedBox.shrink(),
         NotCovered() => withOrder(EmptyPanel(message: s.notCovered)),
         ChooseMarket(:final markets) => ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.only(bottom: 16),
           children: [
-            Text(s.chooseMarket),
-            const SizedBox(height: 8),
+            const _Notices(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                s.chooseMarket,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
             for (final m in markets)
-              Card(
-                child: ListTile(
-                  title: Text(m.marketName),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _chooseMarket(context, ref, m.marketId),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Card(
+                  child: ListTile(
+                    title: Text(m.marketName),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _chooseMarket(context, ref, m.marketId),
+                  ),
                 ),
               ),
           ],
@@ -180,17 +247,23 @@ class _Browse extends ConsumerWidget {
         // One kind: its stores, with the filters. Several: the kinds, then what is open.
         KindsHere(:final kinds) when kinds.length == 1 => StoreFeedView(
           onRefresh: () => _refresh(ref),
-          header: const [SliverToBoxAdapter(child: ActiveOrderCard())],
+          header: const [
+            SliverToBoxAdapter(child: _Notices()),
+            SliverToBoxAdapter(child: ActiveOrderCard()),
+            SliverToBoxAdapter(child: _SearchShortcut()),
+          ],
         ),
         KindsHere(:final kinds) => StoreFeedView(
           onRefresh: () => _refresh(ref),
           openNowOnly: true,
           header: [
+            const SliverToBoxAdapter(child: _Notices()),
             const SliverToBoxAdapter(child: ActiveOrderCard()),
+            const SliverToBoxAdapter(child: _SearchShortcut()),
             KindGrid(kinds: kinds),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
                 child: Semantics(
                   header: true,
                   child: Text(
@@ -207,23 +280,99 @@ class _Browse extends ConsumerWidget {
   }
 }
 
-/// Opens the cart; hidden while the cart is empty.
-class CartButton extends ConsumerWidget {
-  const CartButton({super.key});
+/// Looks like the search box and opens the search tab.
+class _SearchShortcut extends ConsumerWidget {
+  const _SearchShortcut();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: theme.colorScheme.surface,
+          shape: StadiumBorder(
+            side: BorderSide(color: theme.colorScheme.outline),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('home-search'),
+            onTap: () {
+              ref.read(searchFocusProvider).requestFocus();
+              context.go(Routes.search);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: WasselSpace.s3,
+                vertical: WasselSpace.s3,
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, color: muted),
+                  const SizedBox(width: WasselSpace.s3),
+                  Expanded(
+                    child: Text(
+                      AppStrings.of(context).searchHint,
+                      style: theme.textTheme.bodyLarge?.copyWith(color: muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Browsing and search need somewhere to deliver to.
+class NoAddressPanel extends StatelessWidget {
+  const NoAddressPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return EmptyPanel(
+      title: s.noAddressTitle,
+      message: s.noAddressBody,
+      action: FilledButton(
+        onPressed: () => context.push(Routes.newAddress),
+        child: Text(s.addAddress),
+      ),
+    );
+  }
+}
+
+/// Opens the cart, across the bottom of the screen; nothing while the cart is empty.
+class CartBar extends ConsumerWidget {
+  const CartBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(cartCountProvider);
     if (count == 0) return const SizedBox.shrink();
-    return FloatingActionButton.extended(
-      heroTag: 'cart',
-      onPressed: () {
-        // The "added to your cart" note would otherwise cover the checkout button.
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        context.push(Routes.cart);
-      },
-      icon: const Icon(Icons.shopping_cart_outlined),
-      label: Text(AppStrings.of(context).viewCart(count)),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: FilledButton.icon(
+          key: const Key('open-cart'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(WasselSize.controlLg),
+          ),
+          onPressed: () {
+            // The "added to your cart" note would otherwise cover the checkout button.
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            context.push(Routes.cart);
+          },
+          icon: const Icon(Icons.shopping_bag_outlined),
+          label: Text(AppStrings.of(context).viewCart(count)),
+        ),
+      ),
     );
   }
 }
@@ -235,14 +384,16 @@ class VerifyPhoneBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return MaterialBanner(
-      content: Text(s.verifyBanner),
-      actions: [
-        TextButton(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Notice(
+        icon: Icons.phone_iphone_rounded,
+        message: s.verifyBanner,
+        action: TextButton(
           onPressed: () => context.go(Routes.verifyPhone),
           child: Text(s.verifyNow),
         ),
-      ],
+      ),
     );
   }
 }

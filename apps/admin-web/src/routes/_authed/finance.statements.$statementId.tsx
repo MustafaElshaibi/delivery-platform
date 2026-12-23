@@ -1,3 +1,4 @@
+import { BackLink, Loading, Notice } from '../../components/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
@@ -50,14 +51,12 @@ function StatementDetail() {
     queryFn: () => fetchOne({ data: { statementId } }),
     staleTime: 0,
   });
-  if (query.isPending) return <p className="text-sm text-slate-500">{t.finance.common.loading}</p>;
+  if (query.isPending) return <Loading>{t.finance.common.loading}</Loading>;
   if (!query.data?.ok) {
     return (
       <div className="space-y-3">
         <Alert>{query.data ? describe(query.data.error) : t.finance.common.notFound}</Alert>
-        <Link to="/finance/statements" className="underline">
-          {t.finance.common.back}
-        </Link>
+        <BackLink to="/finance/statements" label={t.finance.common.back} />
       </div>
     );
   }
@@ -79,14 +78,12 @@ function StatementDetail() {
   );
   return (
     <div className="space-y-5">
-      <Link to="/finance/statements" className="text-sm underline">
-        {t.finance.common.back}
-      </Link>
+      <BackLink to="/finance/statements" label={t.finance.common.back} />
       <Card>
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-semibold">{t.finance.streamName[s.stream] ?? s.stream}</h2>
+          <h2 className="ws-title">{t.finance.streamName[s.stream] ?? s.stream}</h2>
           <StatusBadge status={s.status} label={t.finance.statementStatus[s.status] ?? s.status} />
-          <span className="text-sm">
+          <span className="ws-body-sm">
             <Period start={s.periodStart} end={s.periodEnd} />
           </span>
         </div>
@@ -115,12 +112,12 @@ function StatementDetail() {
           </Field>
           <Field label={t.finance.common.version}>{s.version}</Field>
           <Field label={t.finance.common.hash}>
-            <bdi dir="ltr" className="font-mono text-xs">
+            <bdi dir="ltr" className="font-mono ws-caption">
               {s.contentHash.slice(0, 12)}
             </bdi>
           </Field>
           <Field label={t.finance.statements.submittedBy}>
-            <bdi dir="ltr" className="font-mono text-xs">
+            <bdi dir="ltr" className="font-mono ws-caption">
               {s.submittedBy
                 ? s.submittedBy === profile.id
                   ? t.finance.common.you
@@ -129,7 +126,7 @@ function StatementDetail() {
             </bdi>
           </Field>
           <Field label={t.finance.statements.approvedBy}>
-            <bdi dir="ltr" className="font-mono text-xs">
+            <bdi dir="ltr" className="font-mono ws-caption">
               {s.approvedBy
                 ? s.approvedBy === profile.id
                   ? t.finance.common.you
@@ -139,24 +136,20 @@ function StatementDetail() {
           </Field>
         </dl>
         {s.returnedReason && (
-          <p className="mt-3 text-sm text-amber-700">
+          <p className="mt-3 ws-body-sm text-warning">
             {t.finance.statements.returnedReason}: {s.returnedReason}
           </p>
         )}
         {s.voidReason && (
-          <p className="mt-3 text-sm text-red-700">
+          <p className="mt-3 ws-body-sm text-danger">
             {t.finance.statements.voidReason}: {s.voidReason}
           </p>
         )}
       </Card>
-      {notice && (
-        <p role="status" className="text-sm text-emerald-700" data-testid="payout-prepared">
-          {notice}
-        </p>
-      )}
+      {notice && <Notice data-testid="payout-prepared">{notice}</Notice>}
       <Card title={t.finance.statements.actions}>
         {actions.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.finance.statements.noActions}</p>
+          <p className="ws-body-sm text-text-muted">{t.finance.statements.noActions}</p>
         ) : (
           <div className="flex flex-wrap items-start gap-3">
             {actions.map((a) =>
@@ -221,16 +214,12 @@ function Related({ statement, viewerId }: { statement: Statement; viewerId: stri
   return (
     <Card title={t.finance.statements.payoutsOfStatement}>
       {mine.length === 0 && recs.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.finance.statements.none}</p>
+        <p className="ws-body-sm text-text-muted">{t.finance.statements.none}</p>
       ) : (
-        <ul className="space-y-2 text-sm" data-testid="statement-related">
+        <ul className="space-y-2 ws-body-sm" data-testid="statement-related">
           {mine.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-3">
-              <Link
-                to="/finance/payouts/$payoutId"
-                params={{ payoutId: p.id }}
-                className="underline"
-              >
+              <Link to="/finance/payouts/$payoutId" params={{ payoutId: p.id }} className="link">
                 {t.finance.method[p.method] ?? p.method}
               </Link>
               <StatusBadge status={p.status} label={t.finance.payoutStatus[p.status] ?? p.status} />
@@ -285,7 +274,7 @@ function Lines({ statement }: { statement: Statement }) {
     <Card title={t.finance.statements.lines}>
       <p className="mb-3">
         <a
-          className="text-sm underline"
+          className="link ws-body-sm"
           href={`/api/settlement-lines/csv?statementId=${statement.id}`}
           data-testid="lines-csv"
         >
@@ -294,37 +283,37 @@ function Lines({ statement }: { statement: Statement }) {
       </p>
       {q.error && <Alert>{q.error.message}</Alert>}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="lines-table">
-          <thead className="text-slate-500">
+        <table className="ws-table" data-testid="lines-table">
+          <thead>
             <tr>
-              <th className="py-2 text-start font-medium">{t.finance.statements.lineNo}</th>
-              <th className="py-2 text-start font-medium">{t.finance.statements.time}</th>
-              <th className="py-2 text-start font-medium">{t.finance.statements.kind}</th>
-              <th className="py-2 text-start font-medium">{t.finance.statements.account}</th>
-              <th className="py-2 text-end font-medium">{t.finance.statements.effect}</th>
+              <th>{t.finance.statements.lineNo}</th>
+              <th>{t.finance.statements.time}</th>
+              <th>{t.finance.statements.kind}</th>
+              <th>{t.finance.statements.account}</th>
+              <th className="ws-end">{t.finance.statements.effect}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {lines.map((l) => (
               <tr key={l.lineNo}>
-                <td className="py-2">{l.lineNo}</td>
-                <td className="py-2">
-                  <bdi dir="ltr">
+                <td>{l.lineNo}</td>
+                <td>
+                  <bdi>
                     {new Date(l.occurredAt ?? 0).toLocaleString(locale === 'ar' ? 'ar' : 'en-GB')}
                   </bdi>
                   {l.postedBeforePeriod && (
-                    <span className="ms-2 text-xs text-amber-700">
+                    <span className="ms-2 ws-caption text-warning">
                       {t.finance.statements.postedBefore}
                     </span>
                   )}
                 </td>
-                <td className="py-2">
+                <td>
                   {t.finance.lineType[l.lineType] ?? l.lineType} · {l.kind}
                 </td>
-                <td className="py-2">
+                <td>
                   <bdi dir="ltr">{l.accountCode}</bdi> {l.side}
                 </td>
-                <td className="py-2 text-end">
+                <td className="ws-end whitespace-nowrap">
                   <bdi dir="ltr">
                     {formatMinor(l.effectMinor, statement.exponent)} {statement.currency}
                   </bdi>
@@ -406,23 +395,23 @@ function PrepareButton({
   };
   return (
     <form
-      className="w-full max-w-md space-y-3 rounded-md border border-slate-200 p-3"
+      className="w-full max-w-md space-y-3 rounded-control border border-border p-3"
       data-testid="form-payout.prepare"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <p className="text-sm font-medium">{t.finance.payouts.prepareTitle}</p>
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium">{t.finance.payouts.methodLabel}</span>
+      <p className="ws-body-sm font-medium">{t.finance.payouts.prepareTitle}</p>
+      <label className="ws-field">
+        <span className="ws-field__label">{t.finance.payouts.methodLabel}</span>
         <select
           value={method}
           onChange={(e) => {
             setMethod(e.target.value as (typeof METHODS)[number]);
             setDestinationId('');
           }}
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className="ws-input"
         >
           {METHODS.map((m) => (
             <option key={m} value={m}>
@@ -431,12 +420,12 @@ function PrepareButton({
           ))}
         </select>
       </label>
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium">{t.finance.payouts.destinationLabel}</span>
+      <label className="ws-field">
+        <span className="ws-field__label">{t.finance.payouts.destinationLabel}</span>
         <select
           value={destinationId}
           onChange={(e) => setDestinationId(e.target.value)}
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className="ws-input"
           data-testid="prepare-destination"
         >
           <option value="" />
@@ -447,7 +436,7 @@ function PrepareButton({
           ))}
         </select>
         {destinations.data?.ok && usable.length === 0 && (
-          <span className="mt-1 block text-xs text-amber-700">
+          <span className="mt-1 block ws-caption text-warning">
             {t.finance.payouts.noDestination}
           </span>
         )}
@@ -460,13 +449,13 @@ function PrepareButton({
         onChange={(e) => setAmount(e.target.value)}
         data-testid="prepare-amount"
       />
-      <p className="text-xs text-slate-500">
+      <p className="ws-caption text-text-muted">
         {t.finance.payouts.amountHint(
           `${formatMinor(left.toString(), statement.exponent)} ${statement.currency}`,
         )}
       </p>
       {(localError || act.error) && <Alert>{localError || act.error}</Alert>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={act.pending} data-testid="submit-payout.prepare">
           {t.finance.common.send}
         </Button>
@@ -509,7 +498,7 @@ function CollectionButton({
   }
   return (
     <form
-      className="w-full max-w-md space-y-3 rounded-md border border-slate-200 p-3"
+      className="w-full max-w-md space-y-3 rounded-control border border-border p-3"
       onSubmit={(e) => {
         e.preventDefault();
         setLocalError('');
@@ -527,7 +516,7 @@ function CollectionButton({
         });
       }}
     >
-      <p className="text-sm font-medium">{t.finance.collections.recordTitle}</p>
+      <p className="ws-body-sm font-medium">{t.finance.collections.recordTitle}</p>
       <TextField
         label={t.finance.payouts.amountLabel}
         inputMode="decimal"
@@ -547,7 +536,7 @@ function CollectionButton({
         onChange={(e) => setReference(e.target.value)}
       />
       {(localError || act.error) && <Alert>{localError || act.error}</Alert>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={act.pending} data-testid="submit-collection.record">
           {t.finance.common.send}
         </Button>

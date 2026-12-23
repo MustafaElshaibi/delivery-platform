@@ -60,6 +60,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         const SignedOut(SignOutReason.sessionEnded);
     return FormPage(
       title: s.signInTitle,
+      welcome: true,
       children: [
         if (ended)
           Card(

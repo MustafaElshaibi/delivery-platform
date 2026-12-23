@@ -30,7 +30,7 @@ export function ExplainedAmount({
 }) {
   const search = drillDown(account, period);
   return search ? (
-    <Link to="/ledger-reports" search={search} className="underline">
+    <Link to="/ledger-reports" search={search} className="link">
       {children}
     </Link>
   ) : (
@@ -115,16 +115,16 @@ export function PositionCards({
         .map((card) => (
           <Card key={card} title={t.finance.overview[card]}>
             {groups[card].length === 0 ? (
-              <p className="text-sm text-slate-500">{t.finance.overview.noEntries}</p>
+              <p className="ws-body-sm text-text-muted">{t.finance.overview.noEntries}</p>
             ) : (
-              <ul className="divide-y divide-slate-100 text-sm" data-testid={`card-${card}`}>
+              <ul className="divide-y divide-border ws-body-sm" data-testid={`card-${card}`}>
                 {groups[card].map((a) => (
                   <FigureRow key={a.code} label={name(a)} testId={`account-${a.code}`}>
                     <ExplainedAmount account={a} period={period}>
                       {money(a.balanceMinor)}
                     </ExplainedAmount>
                     {a.contraMinor !== '0' && (
-                      <span className="block text-xs text-amber-700">
+                      <span className="block ws-caption text-warning">
                         {t.finance.overview.contra}: {money(a.contraMinor)}
                       </span>
                     )}

@@ -5,13 +5,22 @@ import { useState } from 'react';
 import {
   Action,
   LimitsMissing,
-  selectClass,
   STATUSES,
   useLimits,
   useMarkets,
   useTerms,
 } from '../../components/promotions';
-import { Alert, Button, Card } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Loading,
+  Notice,
+  PageHead,
+  SelectField,
+  StatusTag,
+} from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { actOnStoreOffer, listStoreOffers } from '../../server/promotions.functions';
@@ -88,39 +97,33 @@ function StoreOffersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.promotions.offersTitle}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.promotions.offersIntro}</p>
+      <PageHead title={t.promotions.offersTitle} />
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.promotions.offersIntro}</p>
       <div className="flex flex-wrap items-end gap-4">
-        <label className="text-sm">
-          <span className="mb-1 block font-medium">{t.promotions.market}</span>
-          <select
-            className={selectClass}
-            value={marketId}
-            onChange={(e) => setMarketId(e.target.value)}
-          >
-            <option value="">{t.promotions.allMarkets}</option>
-            {markets.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block font-medium">{t.promotions.statusFilter}</span>
-          <select
-            className={selectClass}
-            value={status}
-            onChange={(e) => setStatus(e.target.value as Status | '')}
-          >
-            <option value="">{t.promotions.anyStatus}</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t.promotions.status[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label={t.promotions.market}
+          value={marketId}
+          onChange={(e) => setMarketId(e.target.value)}
+        >
+          <option value="">{t.promotions.allMarkets}</option>
+          {markets.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label={t.promotions.statusFilter}
+          value={status}
+          onChange={(e) => setStatus(e.target.value as Status | '')}
+        >
+          <option value="">{t.promotions.anyStatus}</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t.promotions.status[s]}
+            </option>
+          ))}
+        </SelectField>
         {store && (
           <Button variant="ghost" onClick={() => setStore(null)}>
             {t.promotions.store}: {store.name} ✕
@@ -130,21 +133,14 @@ function StoreOffersPage() {
       {marketId && limits && !(limits.value?.maxOfferRateBps && limits.value.maxOfferDays) && (
         <LimitsMissing marketId={marketId} text={t.promotions.offerLimitsMissing} />
       )}
-      {message &&
-        (message.ok ? (
-          <p role="status" className="text-sm text-green-700">
-            {message.text}
-          </p>
-        ) : (
-          <Alert>{message.text}</Alert>
-        ))}
+      {message && (message.ok ? <Notice>{message.text}</Notice> : <Alert>{message.text}</Alert>)}
       <Card>
-        {offers.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {offers.isPending && <Loading>{t.common.loading}</Loading>}
         {offers.isError && <Alert>{offers.error.message || t.promotions.failed}</Alert>}
         {offers.data && items.length === 0 && (
-          <p className="text-sm text-slate-500">{t.promotions.none}</p>
+          <p className="ws-body-sm text-text-muted">{t.promotions.none}</p>
         )}
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border">
           {items.map((o) => {
             const market = markets.find((m) => m.id === o.marketId);
             const words = terms(o, market);
@@ -156,30 +152,28 @@ function StoreOffersPage() {
               o.status !== 'ENDED' ? ('end' as const) : null,
             ].filter((s): s is Stop => s !== null);
             return (
-              <li key={o.id} className="space-y-2 py-4 text-sm" data-testid="store-offer">
+              <li key={o.id} className="space-y-2 py-4 ws-body-sm" data-testid="store-offer">
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    className="font-semibold underline"
+                    className="font-semibold link"
                     onClick={() => setStore({ id: o.storeId!, name: o.storeName ?? o.storeId! })}
                   >
                     <bdi>{o.storeName ?? o.storeId}</bdi>
                   </button>
                   <bdi>{o.name}</bdi>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs" data-testid="status">
-                    {t.promotions.status[o.status] ?? o.status}
+                  <span data-testid="status">
+                    <StatusTag status={o.status}>
+                      {t.promotions.status[o.status] ?? o.status}
+                    </StatusTag>
                   </span>
-                  {o.pausedByStaff && (
-                    <span className="rounded bg-amber-100 px-2 py-0.5 text-xs">
-                      {t.promotions.pausedByStaff}
-                    </span>
-                  )}
+                  {o.pausedByStaff && <Badge tone="warn">{t.promotions.pausedByStaff}</Badge>}
                 </div>
                 <p>
                   {[words.discount, ...words.conditions].join(' · ')} · <bdi>{words.period}</bdi>
-                  <span className="text-slate-500"> ({market?.timeZone ?? 'UTC'})</span>
+                  <span className="text-text-muted"> ({market?.timeZone ?? 'UTC'})</span>
                 </p>
-                <p className="text-slate-600">
+                <p className="text-text-muted">
                   {t.promotions.spent}: <bdi>{words.money(o.spentMinor)}</bdi> ·{' '}
                   {t.promotions.reserved}: <bdi>{words.money(o.reservedMinor)}</bdi> ·{' '}
                   {t.promotions.budget}:{' '}

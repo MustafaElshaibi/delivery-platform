@@ -2,8 +2,19 @@ import type { components } from '@dp/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, SelectField } from '../../components/ui';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Dialog } from '../../components/dialog';
+import { Icon } from '../../components/icon';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CheckField,
+  Loading,
+  SelectField,
+  type Tone,
+} from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import type { Messages } from '../../i18n/messages.en';
@@ -55,8 +66,6 @@ const COLUMNS: { key: string; holds: (o: Order) => boolean }[] = [
   { key: 'READY', holds: (o) => o.status === 'READY' && !withCourier(o) },
   { key: 'WITH_COURIER', holds: withCourier },
 ];
-
-type Tone = 'green' | 'amber' | 'slate' | 'red';
 
 /** How each courier state looks on the board (no delivery before acceptance). */
 const DELIVERY_TONE: Record<string, Tone> = {
@@ -152,7 +161,7 @@ function OrdersPage() {
 
   if (!store.data?.ok) return null;
   if (!can('orders.handle')) return <Alert>{t.orders.noHandling}</Alert>;
-  if (orders.isPending) return <p className="text-sm text-slate-500">{t.orders.loading}</p>;
+  if (orders.isPending) return <Loading>{t.orders.loading}</Loading>;
   if (orders.isError) return <Alert>{t.orders.loadFailed}</Alert>;
   if (!orders.data.ok) return <Alert>{describe(orders.data.error)}</Alert>;
 
@@ -161,25 +170,26 @@ function OrdersPage() {
   const finished = list.filter((o) => !COLUMNS.some((c) => c.holds(o))).slice(0, 10);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500" role="status" aria-live="polite">
+    <div className="space-y-5" data-wide>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p
+          className={newCount === 0 ? 'ws-muted' : 'ws-title text-primary'}
+          role="status"
+          aria-live="polite"
+        >
           {newCount === 0 ? t.orders.noNew : t.orders.newWaiting(newCount)}
         </p>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="ws-body-sm flex flex-wrap items-center gap-x-5">
           <LiveBadge status={live} />
-          <label className="flex items-center gap-1 text-slate-600">
-            <input
-              type="checkbox"
-              checked={sound}
-              onChange={(e) => {
-                setSound(e.target.checked);
-                setSoundEnabled(e.target.checked);
-                if (e.target.checked) playChime();
-              }}
-            />
-            {t.orders.sound}
-          </label>
+          <CheckField
+            label={t.orders.sound}
+            checked={sound}
+            onChange={(e) => {
+              setSound(e.target.checked);
+              setSoundEnabled(e.target.checked);
+              if (e.target.checked) playChime();
+            }}
+          />
         </div>
       </div>
       {s.status !== 'ACTIVE' && (
@@ -195,26 +205,32 @@ function OrdersPage() {
           onClose={() => setSelected(null)}
         />
       )}
-      <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+      <div className="grid gap-3 md:auto-cols-[minmax(13.25rem,1fr)] md:grid-flow-col md:overflow-x-auto md:pb-2">
         {COLUMNS.map((col) => {
           const items = list.filter(col.holds);
           const title = t.orders.columns[col.key] ?? col.key;
           return (
             <section
               key={col.key}
-              className="rounded-xl border border-slate-200 bg-slate-100/60 p-3"
+              className="rounded-card bg-surface-sunken p-3 md:min-h-[24rem]"
               data-testid={`column-${col.key}`}
               aria-label={title}
             >
-              <h2 className="mb-3 flex items-center justify-between text-sm font-semibold">
+              <h2 className="ws-title-sm mb-3 flex items-center justify-between gap-2 px-1">
                 {title}
-                <Badge tone={col.key === 'PLACED' && items.length > 0 ? 'amber' : 'slate'}>
+                <span
+                  className={`grid h-7 min-w-7 place-items-center rounded-full px-2 text-sm tabular-nums ${
+                    col.key === 'PLACED' && items.length > 0
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-surface text-text-muted'
+                  }`}
+                >
                   {items.length}
-                </Badge>
+                </span>
               </h2>
               <div className="space-y-3">
                 {items.length === 0 && (
-                  <p className="text-xs text-slate-400">{t.orders.nothingHere}</p>
+                  <p className="ws-caption ws-muted px-1">{t.orders.nothingHere}</p>
                 )}
                 {items.map((o) => (
                   <OrderCard
@@ -234,17 +250,17 @@ function OrdersPage() {
       </div>
       {finished.length > 0 && (
         <Card title={t.orders.recentlyFinished}>
-          <ul className="divide-y divide-slate-100 text-sm" data-testid="finished-orders">
+          <ul className="divide-y divide-border ws-body-sm" data-testid="finished-orders">
             {finished.map((o) => (
               <li
                 key={o.id}
-                className="flex items-center gap-3 py-2"
+                className="flex items-center gap-4 py-3"
                 data-testid={`finished-${o.id}`}
               >
                 <button
                   type="button"
                   dir="ltr"
-                  className="font-mono underline"
+                  className="link font-semibold tabular-nums"
                   onClick={() => setSelected(o.id)}
                 >
                   {shortRef(o.id)}
@@ -273,12 +289,12 @@ function Countdown({ seconds }: { seconds: number }) {
   const ss = String(seconds % 60).padStart(2, '0');
   const urgent = seconds <= 60;
   return (
-    <span
-      data-testid="countdown"
-      className={`text-xs ${urgent ? 'font-semibold text-red-600' : 'text-slate-600'}`}
-    >
-      {seconds === 0 ? t.orders.timeUp : t.orders.leftToAccept(`${mm}:${ss}`)}
-    </span>
+    <Badge tone={urgent ? 'red' : 'amber'}>
+      <Icon name="clock" small className="size-4" />
+      <span data-testid="countdown" className="font-semibold tabular-nums">
+        {seconds === 0 ? t.orders.timeUp : t.orders.leftToAccept(`${mm}:${ss}`)}
+      </span>
+    </Badge>
   );
 }
 
@@ -333,50 +349,50 @@ function OrderCard({
   const left = secondsLeft(order, now, fetchedAt);
   return (
     <article
-      className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-sm"
+      className="ws-ticket p-3"
+      data-new={order.status === 'PLACED' || undefined}
       data-testid={`order-${order.id}`}
     >
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          dir="ltr"
-          className="font-mono font-semibold underline"
-          onClick={onOpen}
-        >
+      <div>
+        <button type="button" dir="ltr" className="ws-title tabular-nums" onClick={onOpen}>
           {shortRef(order.id)}
         </button>
-        <span className="text-slate-500">{t.orders.items(order.itemCount)}</span>
-        <span className="ms-auto font-medium">
-          <Money minor={order.payableMinor} currency={currency} />
-        </span>
+        <p className="ws-body-sm flex flex-wrap justify-between gap-x-2">
+          <span className="ws-muted">{t.orders.items(order.itemCount)}</span>
+          <span className="ws-num font-semibold">
+            <Money minor={order.payableMinor} currency={currency} />
+          </span>
+        </p>
       </div>
-      {order.notes && <p className="rounded bg-amber-50 px-2 py-1 text-xs">“{order.notes}”</p>}
-      {left !== null && <Countdown seconds={left} />}
-      <DeliveryBadge order={order} />
+      {(left !== null || order.deliveryStatus) && (
+        <div className="flex flex-wrap gap-2">
+          {left !== null && <Countdown seconds={left} />}
+          <DeliveryBadge order={order} />
+        </div>
+      )}
+      {order.notes && (
+        <p className="ws-body-sm rounded-sm bg-warning-soft px-3 py-2">“{order.notes}”</p>
+      )}
       {order.deliveryIncident?.open && !order.deliveryIncident.returnConfirmed && (
-        <button type="button" className="block text-xs text-red-700 underline" onClick={onOpen}>
+        <Button variant="danger" size="sm" onClick={onOpen}>
           {t.orders.confirmReturnLink}
-        </button>
+        </Button>
       )}
       {act.data && !act.data.ok && <Alert>{describe(act.data.error)}</Alert>}
-      <div className="flex gap-2">
-        {next && (
-          <Button
-            className="flex-1"
-            disabled={!hydrated || act.isPending || (order.status === 'PLACED' && left === 0)}
-            onClick={() =>
-              act.mutate({ action: next, orderId: order.id, expectedStatus: order.status })
-            }
-          >
-            {t.orders.next[next]}
-          </Button>
-        )}
-        {order.status === 'PLACED' && (
-          <Button variant="ghost" onClick={onOpen}>
-            {t.orders.detailsReject}
-          </Button>
-        )}
-      </div>
+      {next && (
+        <Button
+          variant={order.status === 'PLACED' ? 'primary' : 'soft'}
+          disabled={!hydrated || act.isPending || (order.status === 'PLACED' && left === 0)}
+          onClick={() =>
+            act.mutate({ action: next, orderId: order.id, expectedStatus: order.status })
+          }
+        >
+          {t.orders.next[next]}
+        </Button>
+      )}
+      <Button variant={order.status === 'PLACED' ? 'ghost' : 'quiet'} size="sm" onClick={onOpen}>
+        {order.status === 'PLACED' ? t.orders.detailsReject : t.orders.details}
+      </Button>
     </article>
   );
 }
@@ -429,48 +445,62 @@ function OrderPanel({
     },
   });
 
-  if (detail.isPending) return <Card title={shortRef(orderId)}>{t.common.loading}</Card>;
-  if (detail.isError) return <Alert>{t.orders.loadOrderFailed}</Alert>;
-  if (!detail.data.ok) return <Alert>{describe(detail.data.error)}</Alert>;
+  const drawer = (children: ReactNode) => (
+    <Dialog
+      kind="drawer"
+      label={t.orders.orderLabel(shortRef(orderId))}
+      onClose={onClose}
+      data-testid="order-panel"
+    >
+      <div className="flex h-full flex-col">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+          <h2 dir="ltr" className="ws-title-lg tabular-nums">
+            {shortRef(orderId)}
+          </h2>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            {t.common.close}
+          </Button>
+        </div>
+        {children}
+      </div>
+    </Dialog>
+  );
+  const message = (children: ReactNode) => drawer(<div className="p-5">{children}</div>);
+  if (detail.isPending) return message(<Loading>{t.common.loading}</Loading>);
+  if (detail.isError) return message(<Alert>{t.orders.loadOrderFailed}</Alert>);
+  if (!detail.data.ok) return message(<Alert>{describe(detail.data.error)}</Alert>);
   const o: OrderDetail = detail.data.value;
   const left = secondsLeft(o, now, detail.dataUpdatedAt);
   const next = NEXT[o.status];
 
-  return (
-    <section
-      className="rounded-xl border-2 border-slate-900 bg-white p-6 shadow-sm"
-      data-testid="order-panel"
-      aria-label={t.orders.orderLabel(shortRef(o.id))}
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h2 dir="ltr" className="font-mono text-lg font-semibold">
-          {shortRef(o.id)}
-        </h2>
-        <Badge tone={o.status === 'PLACED' ? 'amber' : 'slate'}>
-          <span data-testid="panel-status" data-status={o.status}>
-            {statusText(t, o.status)}
-          </span>
-        </Badge>
-        {left !== null && <Countdown seconds={left} />}
-        <DeliveryBadge order={o} />
-        <Link to="/support" search={{ orderId: o.id }} className="ms-auto text-sm underline">
-          {t.support.askAboutOrder}
-        </Link>
-        <Button variant="ghost" onClick={onClose}>
-          {t.common.close}
-        </Button>
-      </div>
-      <div className="grid gap-6 md:grid-cols-2">
+  return drawer(
+    <>
+      <div className="flex-1 space-y-6 overflow-y-auto p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={o.status === 'PLACED' ? 'amber' : 'slate'}>
+            <span data-testid="panel-status" data-status={o.status}>
+              {statusText(t, o.status)}
+            </span>
+          </Badge>
+          {left !== null && <Countdown seconds={left} />}
+          <DeliveryBadge order={o} />
+          <Link to="/support" search={{ orderId: o.id }} className="link ws-body-sm ms-auto">
+            {t.support.askAboutOrder}
+          </Link>
+        </div>
+        {o.deliveryIncident && <ReturnBox storeId={storeId} order={o} />}
         <div>
-          <ul className="space-y-2 text-sm" data-testid="panel-items">
+          <ul className="divide-y divide-border" data-testid="panel-items">
             {o.items.map((item, i) => (
-              <li key={i}>
-                <div className="flex gap-2">
-                  <span className="font-semibold">{item.quantity}×</span>
+              <li key={i} className="py-3 first:pt-0">
+                <div className="flex gap-3">
+                  <span className="min-w-8 font-semibold text-primary tabular-nums">
+                    {item.quantity}×
+                  </span>
                   <span>
                     <bdi>{item.productName}</bdi>
                     {item.variantName && (
-                      <span className="text-slate-500">
+                      <span className="text-text-muted">
                         {' '}
                         · <bdi>{item.variantName}</bdi>
                       </span>
@@ -481,7 +511,7 @@ function OrderPanel({
                   </span>
                 </div>
                 {item.options.length > 0 && (
-                  <ul className="ms-7 text-xs text-slate-600">
+                  <ul className="ws-body-sm ws-muted ms-11">
                     {item.options.map((op, j) => (
                       <li key={j}>
                         <bdi>{op.groupName}</bdi>: <bdi>{op.name}</bdi>
@@ -493,18 +523,21 @@ function OrderPanel({
             ))}
           </ul>
           {o.notes && (
-            <p className="mt-3 rounded bg-amber-50 px-3 py-2 text-sm">
+            <p className="mt-3 rounded-control bg-warning-soft px-4 py-3">
               {t.orders.customerNote(o.notes)}
             </p>
           )}
           {o.missingItemsPolicy && (
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="ws-body-sm ws-muted mt-3">
               {t.orders.ifUnavailable}{' '}
               {t.orders.missingItems[o.missingItemsPolicy] ?? o.missingItemsPolicy}
             </p>
           )}
           {o.pendingAmendment && (
-            <p className="mt-2 rounded bg-amber-50 p-2 text-sm" data-testid="pending-amendment">
+            <p
+              className="mt-3 rounded-control bg-warning-soft px-4 py-3"
+              data-testid="pending-amendment"
+            >
               {t.orders.amendmentPending}{' '}
               <Money minor={o.pendingAmendment.proposedPayableMinor} currency={currency} />
               {' · '}
@@ -512,12 +545,12 @@ function OrderPanel({
             </p>
           )}
           {o.status === 'PLACED' && !o.pendingAmendment && (
-            <div className="mt-3 space-y-2">
-              <p className="font-medium">{t.orders.markUnavailable}</p>
+            <div className="mt-4 space-y-3 rounded-control border border-border p-4">
+              <p className="font-semibold">{t.orders.markUnavailable}</p>
               {o.items
                 .filter((item) => item.quantity > 0)
                 .map((item) => (
-                  <label key={item.orderItemId} className="flex items-center gap-2 text-sm">
+                  <label key={item.orderItemId} className="flex items-center gap-2 ws-body-sm">
                     <span className="flex-1">{item.productName}</span>
                     <input
                       type="number"
@@ -532,7 +565,7 @@ function OrderPanel({
                           [item.orderItemId]: Number(e.target.value),
                         }))
                       }
-                      className="w-20 rounded border p-1 text-end"
+                      className="ws-input min-h-11 w-20 text-end"
                       dir="ltr"
                     />
                   </label>
@@ -541,6 +574,8 @@ function OrderPanel({
                 <Alert>{describe(markUnavailable.data.error)}</Alert>
               )}
               <Button
+                variant="ghost"
+                size="sm"
                 disabled={
                   !hydrated ||
                   markUnavailable.isPending ||
@@ -553,8 +588,8 @@ function OrderPanel({
             </div>
           )}
         </div>
-        <dl className="grid grid-cols-2 gap-1 text-sm">
-          <dt className="text-slate-500">{t.orders.itemsTotal}</dt>
+        <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2 border-t border-border pt-4">
+          <dt className="text-text-muted">{t.orders.itemsTotal}</dt>
           <dd className="text-end">
             <Money minor={o.totals.itemsSubtotalMinor} currency={currency} />
           </dd>
@@ -567,19 +602,19 @@ function OrderPanel({
             .filter(([, , minor]) => minor !== '0')
             .map(([payer, label, minor]) => (
               <div key={payer} className="contents">
-                <dt className="text-slate-500">{label}</dt>
+                <dt className="text-text-muted">{label}</dt>
                 <dd className="text-end" data-testid={`discount-${payer}`}>
                   <bdi dir="ltr">−{formatMoney(minor, currency)}</bdi>
                 </dd>
               </div>
             ))}
-          <dt className="text-slate-500">{t.orders.deliveryFee}</dt>
+          <dt className="text-text-muted">{t.orders.deliveryFee}</dt>
           <dd className="text-end">
             <Money minor={o.totals.deliveryFeeMinor} currency={currency} />
           </dd>
           {o.totals.cashRoundingMinor !== '0' && (
             <>
-              <dt className="text-slate-500">{t.orders.cashRounding}</dt>
+              <dt className="text-text-muted">{t.orders.cashRounding}</dt>
               <dd className="text-end">
                 <bdi dir="ltr">
                   {o.totals.cashRoundingMinor.startsWith('-') ? '−' : '+'}
@@ -588,40 +623,39 @@ function OrderPanel({
               </dd>
             </>
           )}
-          <dt className="font-semibold">{t.orders.customerPays}</dt>
-          <dd className="text-end font-semibold" data-testid="panel-total">
+          <dt className="ws-title-sm">{t.orders.customerPays}</dt>
+          <dd className="ws-price text-end" data-testid="panel-total">
             <Money minor={o.totals.payableMinor} currency={currency} />
           </dd>
-          <dt className="text-slate-500">{t.orders.payment}</dt>
+          <dt className="text-text-muted">{t.orders.payment}</dt>
           <dd className="text-end">
             {o.paymentMethod === 'CASH' ? t.orders.cashOnDelivery : t.orders.paidOnline}
             {o.payment &&
               o.payment.status !== 'EXPECTED' &&
               ` (${t.orders.paymentStatus[o.payment.status] ?? o.payment.status})`}
           </dd>
-          <dt className="text-slate-500">{t.orders.deliveryRow}</dt>
+          <dt className="text-text-muted">{t.orders.deliveryRow}</dt>
           <dd className="text-end">
             {o.deliveryMode === 'STORE_ONLY' ? t.orders.yourCourier : t.orders.platformCourier}
           </dd>
         </dl>
+
+        <ol className="ws-caption ws-muted space-y-1 border-t border-border pt-4">
+          {o.history.map((h, i) => (
+            <li key={i}>
+              {formatInZone(String(h.createdAt), timezone, locale)} · {statusText(t, h.toStatus)}
+              {h.reasonCode && ` (${t.orders.rejectReasons[h.reasonCode] ?? h.reasonCode})`}
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <ol className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-        {o.history.map((h, i) => (
-          <li key={i}>
-            {formatInZone(String(h.createdAt), timezone, locale)} · {statusText(t, h.toStatus)}
-            {h.reasonCode && ` (${t.orders.rejectReasons[h.reasonCode] ?? h.reasonCode})`}
-          </li>
-        ))}
-      </ol>
-
-      {o.deliveryIncident && <ReturnBox storeId={storeId} order={o} />}
-
-      <div className="mt-4 space-y-3">
-        {act.data && !act.data.ok && <Alert>{describe(act.data.error)}</Alert>}
-        <div className="flex flex-wrap items-end gap-3">
+      {(next || (act.data && !act.data.ok)) && (
+        <div className="space-y-3 border-t border-border bg-surface p-5">
+          {act.data && !act.data.ok && <Alert>{describe(act.data.error)}</Alert>}
           {next && (
             <Button
+              className="w-full"
               disabled={!hydrated || act.isPending || (o.status === 'PLACED' && left === 0)}
               onClick={() => act.mutate({ action: next, orderId: o.id, expectedStatus: o.status })}
             >
@@ -629,8 +663,8 @@ function OrderPanel({
             </Button>
           )}
           {o.status === 'PLACED' && (
-            <>
-              <div className="w-56">
+            <div className="flex items-end gap-3">
+              <div className="min-w-0 flex-1">
                 <SelectField
                   label={t.orders.rejectReason}
                   value={reason}
@@ -659,11 +693,11 @@ function OrderPanel({
               >
                 {t.orders.rejectOrder}
               </Button>
-            </>
+            </div>
           )}
         </div>
-      </div>
-    </section>
+      )}
+    </>,
   );
 }
 
@@ -688,11 +722,8 @@ function ReturnBox({ storeId, order }: { storeId: string; order: OrderDetail }) 
   if (!incident) return null;
   const cause = t.orders.incidentCause[incident.cause] ?? incident.cause;
   return (
-    <div
-      className="mt-4 space-y-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm"
-      data-testid="return-box"
-    >
-      <p className="font-medium text-red-800">{t.orders.failed(cause)}</p>
+    <div className="space-y-3 rounded-control bg-danger-soft p-4" data-testid="return-box">
+      <p className="font-semibold text-danger">{t.orders.failed(cause)}</p>
       {!incident.open ? (
         <p>{t.orders.supportClosed}</p>
       ) : incident.returnConfirmed ? (
@@ -722,13 +753,13 @@ function LiveBadge({ status }: { status: LiveStatus }) {
   const t = useT();
   const [label, tone] =
     status === 'live'
-      ? [t.orders.live, 'bg-emerald-500']
+      ? [t.orders.live, 'bg-success']
       : status === 'connecting'
-        ? [t.orders.connecting, 'bg-amber-400']
-        : [t.orders.polling, 'bg-slate-400'];
+        ? [t.orders.connecting, 'bg-warning']
+        : [t.orders.polling, 'bg-border-strong'];
   return (
     <span
-      className="flex items-center gap-1 text-slate-600"
+      className="flex items-center gap-1 text-text-muted"
       data-testid="live-status"
       data-status={status}
     >

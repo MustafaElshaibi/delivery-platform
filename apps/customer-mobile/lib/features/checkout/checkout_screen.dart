@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
+import '../../shared/widgets/ui.dart';
 import '../shop_providers.dart';
 
 /// Review the server's quote for the cart and place a cash order.
@@ -271,116 +273,174 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       exponent: store.currency.exponent.toInt(),
       currency: q.currency,
     );
-    Widget row(
-      String label,
-      String minor, {
-      bool always = false,
-      bool strong = false,
-    }) {
+    Widget row(String label, String minor, {bool always = false}) {
       if (!always && isZeroMinor(minor)) return const SizedBox.shrink();
-      final style = strong ? theme.textTheme.titleMedium : null;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         // With large text the amount moves under its label instead of overflowing.
         child: _Spread(
-          start: Text(label, style: style),
-          end: Text(money(minor), style: style),
+          start: Text(
+            label,
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          end: Text(money(minor)),
         ),
       );
     }
 
     final address = ref.watch(deliveryAddressProvider).value;
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    const gap = SizedBox(height: WasselSpace.s3);
+    return Column(
       children: [
-        if (_changed)
-          Card(
-            color: theme.colorScheme.tertiaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(s.quoteChanged),
-            ),
-          ),
-        Text(
-          localizedName(s, store.name, store.nameAr),
-          style: theme.textTheme.titleLarge,
-        ),
-        if (address != null) Text('${s.deliverTo}: ${address.label}'),
-        const Divider(height: 24),
-        for (final line in q.lines)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${line.quantity.toInt()} × '),
-                Expanded(
-                  child: _Spread(
-                    start: Text(
-                      [
-                        localizedName(s, line.productName, line.productNameAr),
-                        if (line.variantName != null) line.variantName!,
-                        ...line.options.map((o) => o.name),
-                      ].join(' · '),
-                    ),
-                    end: Text(money(line.lineTotalMinor)),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              if (address != null) ...[
+                Panel(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.place_rounded,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: WasselSpace.s3),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${s.deliverTo}: ${address.label}',
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            Text(
+                              address.details,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                gap,
               ],
-            ),
+              Panel(
+                title: localizedName(s, store.name, store.nameAr),
+                child: Column(
+                  children: [
+                    for (final line in q.lines)
+                      OrderLine(
+                        quantity: line.quantity.toInt(),
+                        name: localizedName(
+                          s,
+                          line.productName,
+                          line.productNameAr,
+                        ),
+                        choices: [
+                          if (line.variantName != null) line.variantName!,
+                          ...line.options.map((o) => o.name),
+                        ],
+                        amount: money(line.lineTotalMinor),
+                      ),
+                  ],
+                ),
+              ),
+              gap,
+              if (store.type.asksMissingItems) ...[
+                Panel(
+                  title: s.missingItemsTitle,
+                  child: RadioGroup<PlaceOrderDtoMissingItemsPolicy>(
+                    groupValue: _missingItems,
+                    onChanged: (v) => setState(() => _missingItems = v),
+                    child: Column(
+                      children: [
+                        RadioListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value:
+                              PlaceOrderDtoMissingItemsPolicy.removeAndContinue,
+                          title: Text(s.missingRemove),
+                        ),
+                        RadioListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: PlaceOrderDtoMissingItemsPolicy.askMe,
+                          title: Text(s.missingAsk),
+                        ),
+                        RadioListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: PlaceOrderDtoMissingItemsPolicy.cancelOrder,
+                          title: Text(s.missingCancel),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                gap,
+              ],
+              Panel(child: _codeSection(s, q)),
+              gap,
+              Panel(
+                title: s.orderSummary,
+                child: Column(
+                  children: [
+                    row(s.subtotal, q.itemsSubtotalMinor, always: true),
+                    if (q.discount case final discount?)
+                      row(
+                        s.discountNamed(
+                          localizedName(s, discount.label, discount.labelAr),
+                        ),
+                        '-${discount.amountMinor}',
+                      )
+                    else
+                      row(s.discount, q.discountMinor),
+                    row(s.deliveryFee, q.deliveryFeeMinor, always: true),
+                    row(s.serviceFee, q.serviceFeeMinor),
+                    row(s.tax, q.taxMinor),
+                    row(s.cashRounding, q.cashRoundingMinor),
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.payments_outlined,
+                          color: context.palette.success,
+                        ),
+                        const SizedBox(width: WasselSpace.s3),
+                        Expanded(child: Text(s.payCash)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        const Divider(height: 24),
-        row(s.subtotal, q.itemsSubtotalMinor, always: true),
-        if (q.discount case final discount?)
-          row(
-            s.discountNamed(localizedName(s, discount.label, discount.labelAr)),
-            '-${discount.amountMinor}',
-          )
-        else
-          row(s.discount, q.discountMinor),
-        row(s.deliveryFee, q.deliveryFeeMinor, always: true),
-        row(s.serviceFee, q.serviceFeeMinor),
-        row(s.tax, q.taxMinor),
-        row(s.cashRounding, q.cashRoundingMinor),
-        const Divider(height: 24),
-        row(s.total, q.payableMinor, always: true, strong: true),
-        const SizedBox(height: 12),
-        _codeSection(s, q),
-        const SizedBox(height: 8),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.payments_outlined),
-          title: Text(s.payCash),
         ),
-        if (store.type.asksMissingItems) ...[
-          Text(s.missingItemsTitle, style: theme.textTheme.titleSmall),
-          RadioGroup<PlaceOrderDtoMissingItemsPolicy>(
-            groupValue: _missingItems,
-            onChanged: (v) => setState(() => _missingItems = v),
-            child: Column(
-              children: [
-                RadioListTile(
-                  value: PlaceOrderDtoMissingItemsPolicy.removeAndContinue,
-                  title: Text(s.missingRemove),
-                ),
-                RadioListTile(
-                  value: PlaceOrderDtoMissingItemsPolicy.askMe,
-                  title: Text(s.missingAsk),
-                ),
-                RadioListTile(
-                  value: PlaceOrderDtoMissingItemsPolicy.cancelOrder,
-                  title: Text(s.missingCancel),
-                ),
-              ],
+        // The amount to pay, and that it changed, stand beside the button that agrees to it.
+        ActionBar(
+          children: [
+            if (_changed) ...[
+              Notice(
+                icon: Icons.price_change_outlined,
+                message: s.quoteChanged,
+              ),
+              gap,
+            ],
+            ErrorText(_error),
+            _Spread(
+              start: Text(s.total, style: theme.textTheme.titleMedium),
+              end: Text(
+                money(q.payableMinor),
+                style: theme.textTheme.titleLarge,
+              ),
             ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        ErrorText(_error),
-        BusyButton(
-          label: s.placeOrder,
-          busy: _busy || _applying,
-          onPressed: () => _place(store),
+            const SizedBox(height: WasselSpace.s2),
+            BusyButton(
+              label: s.placeOrder,
+              busy: _busy || _applying,
+              onPressed: () => _place(store),
+            ),
+          ],
         ),
       ],
     );
@@ -410,7 +470,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   decoration: InputDecoration(
                     labelText: s.promoCode,
                     counterText: '',
-                    border: const OutlineInputBorder(),
                   ),
                   onSubmitted: (_) => _applyTyped(),
                 ),
@@ -446,7 +505,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
             ],
           ),
-        if (notice != null) Text(notice),
+        if (notice != null) Text(notice, style: theme.textTheme.bodySmall),
         ErrorText(_codeError),
       ],
     );

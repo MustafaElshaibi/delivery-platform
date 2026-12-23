@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wassel logo ideas</title>
+    <meta
+      name="claude:search"
+      content="Five logo ideas for the Wassel delivery platform: carrier bag, hoopoe, waw as a map pin, happy shadda and one-road wordmark. Pick one to see it as an app icon, app header, courier box and store bag."
+    />
+    <style>
+      /* @styles */
+      body {
+        margin: 0;
+        overflow-x: clip;
+      }
+      .sprite {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+      .wrap {
+        max-width: 1180px;
+        margin-inline: auto;
+        padding-inline: 20px;
+      }
+      .mark {
+        display: block;
+        flex: none;
+      }
+      .top {
+        background: var(--ws-header);
+        color: var(--ws-on-header);
+        padding-block: 44px 190px;
+      }
+      h1 {
+        font: 700 clamp(2.25rem, 5vw, 3.75rem) / 1.08 var(--ws-font-text);
+        letter-spacing: -0.02em;
+      }
+      .top p {
+        font: 700 1.1875rem / 1.5 var(--ws-font-text);
+        margin-block-start: 14px !important;
+        max-width: 44ch;
+      }
+      .pick {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+        margin-block-start: -150px;
+      }
+      .pick button {
+        display: grid;
+        justify-items: center;
+        gap: 14px;
+        padding: 26px 10px 18px;
+        border: 0;
+        border-radius: var(--ws-radius-card);
+        background: var(--ws-surface);
+        color: var(--ws-text);
+        box-shadow: var(--ws-shadow-float);
+        font: var(--ws-type-label);
+        cursor: pointer;
+      }
+      .ws .pick button:focus-visible {
+        outline-color: var(--ws-plum-950);
+      }
+      .pick .mark {
+        color: var(--ws-primary);
+        height: 92px;
+      }
+      .pick button[aria-pressed='true'] {
+        background: var(--ws-deep);
+        color: var(--ws-on-deep);
+      }
+      .pick button[aria-pressed='true'] .mark {
+        color: var(--ws-flame-400);
+      }
+      .idea {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 24px 48px;
+        align-items: center;
+        padding-block: 52px 36px;
+      }
+      .idea p {
+        max-width: 52ch;
+        margin-block-start: 10px !important;
+      }
+      .lock {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        color: var(--ws-primary);
+      }
+      .lk {
+        display: flex;
+        align-items: center;
+      }
+      .use {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 16px;
+      }
+      figure {
+        grid-column: span 4;
+      }
+      figure.wide {
+        grid-column: span 5;
+      }
+      figure.wider {
+        grid-column: span 7;
+      }
+      figcaption {
+        font: var(--ws-type-caption);
+        color: var(--ws-text-muted);
+        padding: 8px 4px 0;
+      }
+      .scene {
+        height: 300px;
+        border-radius: var(--ws-radius-card);
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        position: relative;
+      }
+      .home {
+        background: linear-gradient(160deg, #ffd9bd, #f4a27a);
+        grid-template-columns: repeat(3, 76px);
+        gap: 22px 28px;
+        place-content: center;
+        font: var(--ws-type-caption);
+        color: var(--ws-plum-950);
+      }
+      .home span {
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+      }
+      .home i {
+        width: 76px;
+        height: 76px;
+        border-radius: 19px;
+        background: rgb(255 255 255 / 0.45);
+        display: grid;
+        place-items: center;
+      }
+      .home i.app {
+        background: var(--ws-flame-500);
+        color: #fff;
+      }
+      .bar {
+        background: var(--ws-surface);
+        place-items: start stretch;
+        box-shadow: inset 0 0 0 1px var(--ws-border);
+      }
+      .bar .ws-header {
+        gap: 18px;
+        padding: 24px 24px 28px;
+      }
+      .bar .lock {
+        color: inherit;
+        justify-content: space-between;
+      }
+      .bar .ghost {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        padding: 22px 24px;
+      }
+      .bar .ghost i {
+        height: 92px;
+        border-radius: 20px;
+        background: var(--ws-tile-cream);
+      }
+      .box {
+        background: var(--ws-clay-200);
+        align-items: end;
+      }
+      .box > div {
+        width: min(270px, 84%);
+        height: 246px;
+        border-radius: 16px 16px 0 0;
+        background: var(--ws-plum-900);
+        color: var(--ws-flame-400);
+        display: grid;
+        place-items: center;
+        border-block-start: 34px solid var(--ws-plum-800);
+      }
+      .kraft {
+        background: var(--ws-tile-peach);
+        align-items: end;
+      }
+      .kraft > div {
+        width: min(210px, 70%);
+        height: 258px;
+        background: #cf9f6b;
+        clip-path: polygon(
+          0 14px,
+          8% 0,
+          16% 14px,
+          24% 0,
+          32% 14px,
+          40% 0,
+          48% 14px,
+          56% 0,
+          64% 14px,
+          72% 0,
+          80% 14px,
+          88% 0,
+          96% 14px,
+          100% 6px,
+          100% 100%,
+          0 100%
+        );
+        color: var(--ws-plum-900);
+        display: grid;
+        place-items: center;
+      }
+      .sizes {
+        background: var(--ws-surface);
+        box-shadow: inset 0 0 0 1px var(--ws-border);
+        grid-template-rows: 1fr 1fr;
+        place-items: stretch;
+      }
+      .sizes div {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+        color: #000;
+      }
+      .sizes div + div {
+        background: var(--ws-plum-950);
+        color: #fff;
+      }
+      .all {
+        padding-block: 64px 24px;
+      }
+      .all h2,
+      .adv h2 {
+        font: var(--ws-type-title-lg);
+        margin-block-end: 18px;
+      }
+      .rows {
+        display: grid;
+        gap: 4px;
+      }
+      .rows > div {
+        display: grid;
+        grid-template-columns: 150px 1fr 1fr 1fr;
+        gap: 4px;
+        align-items: stretch;
+      }
+      .rows b {
+        align-self: center;
+      }
+      .rows > div > span {
+        display: grid;
+        place-items: center;
+        min-height: 104px;
+        border-radius: 12px;
+      }
+      .rows .a {
+        background: var(--ws-flame-500);
+        color: #fff;
+      }
+      .rows .b {
+        background: var(--ws-tile-cream);
+        color: var(--ws-flame-600);
+      }
+      .rows .c {
+        background: var(--ws-plum-900);
+        color: var(--ws-flame-400);
+      }
+      .adv {
+        padding-block: 40px 72px;
+      }
+      .adv p {
+        max-width: 68ch;
+      }
+      .adv p + p {
+        margin-block-start: 12px;
+      }
+      @media (max-width: 760px) {
+        .pick {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+        .pick button {
+          grid-column: span 2;
+          padding: 18px 6px 14px;
+          font-size: 0.8125rem;
+        }
+        .pick button:nth-child(n + 4) {
+          grid-column: span 3;
+        }
+        .pick .mark {
+          height: 64px;
+          max-width: 86%;
+        }
+        .idea {
+          grid-template-columns: minmax(0, 1fr);
+          padding-block: 36px 28px;
+        }
+        .idea .lock {
+          order: -1;
+        }
+        figure,
+        figure.wide,
+        figure.wider {
+          grid-column: 1 / -1;
+        }
+        .rows > div {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .rows .lk {
+          zoom: 0.52;
+        }
+        .rows > div > span {
+          min-height: 72px;
+        }
+        .rows b {
+          grid-column: 1 / -1;
+          padding-block-start: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body class="ws" data-theme="light">
+    <div class="sprite" aria-hidden="true"><!-- @sprite --><!-- @logos --></div>
+    <header class="top">
+      <div class="wrap">
+        <h1>Five logo ideas for <span lang="ar">وصّل</span></h1>
+        <p>Pick one to see it at work. All are drawn from the letters of the name.</p>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="pick" id="pick" role="group" aria-label="Logo ideas"></div>
+      <div id="stage" aria-live="polite"></div>
+      <section class="all">
+        <h2>Side by side</h2>
+        <div class="rows" id="rows"></div>
+      </section>
+      <section class="adv">
+        <h2>My pick: the bag</h2>
+        <p>
+          It is the simplest shape, it stays clear at the smallest size, and it says food and
+          groceries before anyone reads a word. Its top edge is the shadda in Arabic and a w in
+          English. Use it with the road wordmark. The happy shadda can come along as a sticker or an
+          empty-screen character.
+        </p>
+        <p>
+          The hoopoe is the most memorable, but its crest gets thin on small screens. The pin is
+          clean, yet people who do not read Arabic see a comma.
+        </p>
+        <p class="ws-muted">
+          These are proposals. None has been checked against registered trademarks. Do that before
+          you print or publish the one you choose.
+        </p>
+      </section>
+    </main>
+    <script>
+      {
+        const RATIO = {
+          hoopoe: 104 / 112,
+          waw: 84 / 102,
+          face: 1,
+          'face-line': 66 / 50,
+          bag: 1,
+          shadda: 66 / 42,
+          word: 268 / 114,
+          'word-waw': 268 / 114,
+          latin: 322 / 82,
+        };
+        const svg = (name, h) =>
+          `<svg class="mark" style="height:${h}px;width:${h * RATIO[name]}px" aria-hidden="true"><use href="#logo-${name}"/></svg>`;
+        const logos = {
+          bag: {
+            name: 'The bag',
+            ar: 'الكيس',
+            mark: 'bag',
+            icon: ['bag', 46],
+            word: 'word',
+            text: 'A carrier bag. The cut between its handles is the shadda of the name, and it is also a w. One shape works in both alphabets.',
+          },
+          hoopoe: {
+            name: 'The hoopoe',
+            ar: 'الهدهد',
+            mark: 'hoopoe',
+            icon: ['hoopoe', 54],
+            word: 'word',
+            text: 'The letter و becomes a hoopoe, the bird that carried the message between Solomon and the Queen of Sheba. Its crest has three feathers, like the three points of the shadda.',
+          },
+          waw: {
+            name: 'The pin',
+            ar: 'الواو',
+            mark: 'waw',
+            icon: ['waw', 48],
+            word: 'word-waw',
+            inside: true,
+            text: 'The letter و drawn as a map pin that has just landed. In the full name it takes the place of the first letter.',
+          },
+          face: {
+            name: 'Happy shadda',
+            ar: 'الشدّة السعيدة',
+            mark: 'face',
+            icon: ['face-line', 38],
+            word: 'word',
+            text: 'The shadda is a smiling mouth. Add two eyes and Wassel has a character that can wink, sleep or lick its lips in the app.',
+          },
+          road: {
+            name: 'The road',
+            ar: 'الطريق',
+            mark: 'word',
+            icon: ['shadda', 30],
+            solo: 'shadda',
+            word: 'word',
+            inside: true,
+            text: 'The whole name as one road with an even line and round ends. The stretch before the ل is long, like the way to the door. The small icon is the shadda.',
+          },
+        };
+        const $ = (id) => document.getElementById(id);
+        let current = 'bag';
+        const lock = (l, h) =>
+          `<span class="lk" dir="rtl" style="gap:${h * 0.28}px">${l.inside ? '' : svg(l.mark, h)}${svg(l.word, h * (l.inside ? 1.15 : 0.92))}</span>`;
+        const solo = (l) => l.solo ?? l.mark;
+        const app = (l) => svg(...l.icon);
+        const stage = (
+          l,
+        ) => `<section class="idea"><div><h2 class="ws-title-lg">${l.name} <span lang="ar" class="ws-muted">${l.ar}</span></h2><p>${l.text}</p></div><div class="lock">${lock(l, 96)}</div></section>
+          <div class="use">
+            <figure class="wide"><div class="scene home">${[0, 1, 2, 3, 4, 5].map((i) => (i === 1 ? `<span><i class="app">${app(l)}</i><b lang="ar">وصّل</b></span>` : '<span><i></i>&nbsp;</span>')).join('')}</div><figcaption>App icon</figcaption></figure>
+            <figure class="wider"><div class="scene bar"><div><div class="ws-header"><div class="lock">${lock(l, 46)}${svg('latin', 30)}</div><label class="ws-search"><svg class="ws-icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" lang="ar" dir="rtl" placeholder="ابحث عن مطعم أو صنف" aria-label="Sample search field" /></label></div><div class="ghost" aria-hidden="true"><i></i><i></i><i></i></div></div></div><figcaption>App header, Arabic and English names</figcaption></figure>
+            <figure><div class="scene box"><div>${svg(solo(l), l.solo ? 82 : 128)}</div></div><figcaption>Courier box</figcaption></figure>
+            <figure><div class="scene kraft"><div>${lock(l, 42)}</div></div><figcaption>One-colour print on a store bag</figcaption></figure>
+            <figure><div class="scene sizes">${[0, 1].map(() => `<div>${[64, 40, 24, 16].map((h) => svg(solo(l), l.solo ? h * 0.7 : h)).join('')}</div>`).join('')}</div><figcaption>Black, white, and down to 16 px</figcaption></figure>
+          </div>`;
+        const draw = () => {
+          $('pick').innerHTML = Object.entries(logos)
+            .map(
+              ([k, l]) =>
+                `<button type="button" data-logo="${k}" aria-pressed="${k === current}"><svg class="mark" style="width:100%"><use href="#logo-${l.mark}"/></svg>${l.name}</button>`,
+            )
+            .join('');
+          $('stage').innerHTML = stage(logos[current]);
+        };
+        $('rows').innerHTML = Object.values(logos)
+          .map(
+            (l) =>
+              `<div><b>${l.name}</b>${['a', 'b', 'c'].map((c) => `<span class="${c}">${lock(l, 52)}</span>`).join('')}</div>`,
+          )
+          .join('');
+        $('pick').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-logo]');
+          if (!b) return;
+          current = b.dataset.logo;
+          draw();
+          document.querySelector(`[data-logo="${current}"]`).focus({ preventScroll: true });
+        });
+        draw();
+      }
+    </script>
+  </body>
+</html>

@@ -4,8 +4,11 @@
  */
 import { compareFeedKeys, type FeedKey } from './store-feed.js';
 
-/** 0: a name starts with the text; 1: a name contains every word; 2: only a product matches. */
-export type MatchRank = 0 | 1 | 2;
+/**
+ * 0: a store name starts with the text; 1: it contains every word; 2: a product's name does;
+ * 3: only with a product's description.
+ */
+export type MatchRank = 0 | 1 | 2 | 3;
 
 export interface SearchKey extends FeedKey {
   rank: MatchRank;
@@ -27,7 +30,7 @@ export function encodeSearchCursor(c: SearchCursor): string {
 }
 
 const CURSOR =
-  /^s\|(\d{1,15})\|([01])\|([012])\|(\d{1,9})\|([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+  /^s\|(\d{1,15})\|([01])\|([0-3])\|(\d{1,9})\|([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
 
 /** Null for anything this service did not write (a store-list cursor included). */
 export function decodeSearchCursor(cursor: string): SearchCursor | null {

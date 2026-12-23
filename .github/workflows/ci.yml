@@ -123,6 +123,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Design system tests (contrast, generated files up to date)
+        run: pnpm --filter @dp/design-system test
+
       - name: admin-web unit tests
         run: pnpm --filter @dp/admin-web test
 

@@ -81,6 +81,11 @@ class AppStrings {
     'ACCOUNT_RECOVERY_CODES_REPLACED' => _t(_K.ntRecoveryCodes),
     _ => null,
   };
+  String get navWork => _t(_K.navWork);
+  String get navAccount => _t(_K.navAccount);
+
+  /// Next to the logo, so the courier app is told apart from the customer app at a glance.
+  String get courierTag => _t(_K.courierTag);
   String get retry => _t(_K.retry);
   String get loadFailed => _t(_K.loadFailed);
   String get required => _t(_K.required);
@@ -145,6 +150,9 @@ class AppStrings {
 }
 
 enum _K {
+  navWork,
+  navAccount,
+  courierTag,
   notifications,
   markAllRead,
   noNotifications,
@@ -226,6 +234,9 @@ enum _K {
 }
 
 const _ar = <_K, String>{
+  _K.navWork: 'العمل',
+  _K.navAccount: 'حسابي',
+  _K.courierTag: 'المندوب',
   _K.notifications: 'الإشعارات',
   _K.markAllRead: 'تحديد الكل كمقروء',
   _K.noNotifications: 'لا توجد إشعارات بعد.',
@@ -313,6 +324,9 @@ const _ar = <_K, String>{
 };
 
 const _en = <_K, String>{
+  _K.navWork: 'Work',
+  _K.navAccount: 'Account',
+  _K.courierTag: 'Courier',
   _K.notifications: 'Notifications',
   _K.markAllRead: 'Mark all as read',
   _K.noNotifications: 'No notifications yet.',

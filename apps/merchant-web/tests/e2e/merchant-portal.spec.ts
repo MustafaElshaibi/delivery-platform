@@ -211,9 +211,9 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
       buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
     });
     const image = banana.getByTestId('product-picture-image');
-    await expect(image).toBeVisible({ timeout: 15_000 });
+    // The chosen file shows as a preview until the stored picture replaces it.
+    await expect(image).toHaveAttribute('src', /\/product-images\//, { timeout: 15_000 });
     const src = await image.getAttribute('src');
-    expect(src).toContain('/product-images/');
     expect((await page.request.get(src!)).status()).toBe(200); // public, like the menu
     await banana.getByRole('button', { name: 'Remove picture' }).click();
     await expect(banana.getByTestId('product-picture-image')).toHaveCount(0);
@@ -222,6 +222,15 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
   await test.step('sets the logo and cover, then removes the cover (T-MERCHANT-008)', async () => {
     const menu = page.url();
     await page.goto(menu.replace(/\/catalog$/, ''));
+    // Not a picture: refused in the browser, nothing is uploaded.
+    await page.getByLabel('Upload picture: Logo').setInputFiles({
+      name: 'logo.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg/>'),
+    });
+    await expect(page.getByTestId('store-logo').getByRole('alert')).toHaveText(
+      'Use a PNG, JPEG or WebP picture.',
+    );
     for (const [slot, label] of [
       ['logo', 'Logo'],
       ['cover', 'Cover picture'],

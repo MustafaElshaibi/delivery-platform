@@ -999,6 +999,8 @@ model Product {
   inventoryItems       InventoryItem[]
   /// Generated column (search_normalize of both names, T-CATALOG-006): raw search SQL only.
   searchText           String?              @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
+  /// The same with the description.
+  searchDetails        String?              @default(dbgenerated("search_normalize(((((name || ' '::text) || COALESCE(name_ar, ''::text)) || ' '::text) || COALESCE(description, ''::text)))")) @map("search_details") @ignore
 
   @@unique([id, storeId])
   @@index([storeId])

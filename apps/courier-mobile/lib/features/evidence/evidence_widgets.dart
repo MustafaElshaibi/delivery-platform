@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,10 +54,11 @@ class PhotoButtons extends ConsumerWidget {
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text(
-                s.problem(problem),
+              child: Notice(
                 key: const Key('photo-problem'),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                message: s.problem(problem),
+                icon: Icons.error_outline_rounded,
+                tone: Tone.bad,
               ),
             ),
           ),
@@ -137,14 +139,17 @@ class _Thumbnail extends StatelessWidget {
     );
     final data = bytes;
     if (data == null) return placeholder;
-    return Image.memory(
-      data,
-      width: 56,
-      height: 56,
-      cacheWidth: 168,
-      fit: BoxFit.cover,
-      excludeFromSemantics: true,
-      errorBuilder: (_, _, _) => placeholder,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(WasselRadius.control),
+      child: Image.memory(
+        data,
+        width: 56,
+        height: 56,
+        cacheWidth: 168,
+        fit: BoxFit.cover,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => placeholder,
+      ),
     );
   }
 }
@@ -166,6 +171,7 @@ class IncidentCard extends ConsumerWidget {
     final listProblem = state.listProblem;
     return Card(
       key: const Key('incident-card'),
+      margin: const EdgeInsets.symmetric(vertical: WasselSpace.s3),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -177,16 +183,17 @@ class IncidentCard extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             if (state.closed)
-              Text(s.closed, key: const Key('incident-closed'))
+              Notice(key: const Key('incident-closed'), message: s.closed)
             else
               PhotoButtons(delivery: incident),
             for (final p in pending)
               PendingPhotoTile(photo: p, closed: state.closed),
             if (listProblem != null) ...[
-              Text(
-                failureMessage(listProblem, strings),
+              Notice(
                 key: const Key('evidence-list-problem'),
-                style: TextStyle(color: theme.colorScheme.error),
+                message: failureMessage(listProblem, strings),
+                icon: Icons.error_outline_rounded,
+                tone: Tone.bad,
               ),
               TextButton(
                 key: const Key('evidence-reload'),

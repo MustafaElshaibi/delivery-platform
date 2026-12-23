@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Card } from '../../components/ui';
+import { Alert, Card, Loading, PageHead, SelectField, StatusTag } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { hasPermission } from '../../lib/permissions';
@@ -57,32 +57,27 @@ function ApplicationsPage() {
     onChange: (value: string) => void,
     options: { value: string; label: string }[],
   ) => (
-    <div className="text-sm">
-      <label htmlFor={id} className="mb-1 block font-medium text-slate-700">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        disabled={!hydrated}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-md border border-slate-300 px-3 py-2"
-      >
-        <option value="">{t.applications.all}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      id={id}
+      label={label}
+      value={value}
+      disabled={!hydrated}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">{t.applications.all}</option>
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </SelectField>
   );
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.applications.title}</h1>
+      <PageHead title={t.applications.title} />
       <Card>
-        <div className="mb-4 grid grid-cols-4 gap-3">
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {select(
             'application-state',
             t.common.status,
@@ -121,48 +116,54 @@ function ApplicationsPage() {
               : [],
           )}
         </div>
-        {applications.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {applications.isPending && <Loading>{t.common.loading}</Loading>}
         {applications.data && !applications.data.ok && (
           <Alert>{describe(applications.data.error)}</Alert>
         )}
         {applications.data?.ok && applications.data.applications.length === 0 && (
-          <p className="text-sm text-slate-500">{t.applications.empty}</p>
+          <p className="ws-body-sm text-text-muted">{t.applications.empty}</p>
         )}
         {applications.data?.ok && applications.data.applications.length > 0 && (
-          <table className="w-full text-start text-sm" data-testid="applications">
-            <thead className="text-slate-500">
-              <tr>
-                <th className="py-2 text-start">{t.common.name}</th>
-                <th className="text-start">{t.merchant.kind}</th>
-                <th className="text-start">{t.applications.city}</th>
-                <th className="text-start">{t.applications.applicant}</th>
-                <th className="text-start">{t.applications.submitted}</th>
-                <th className="text-start">{t.common.status}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {applications.data.applications.map((a) => (
-                <tr key={a.id} className="border-t border-slate-100">
-                  <td className="py-2">
-                    <Link
-                      to="/applications/$applicationId"
-                      params={{ applicationId: a.id }}
-                      className="font-medium underline"
-                    >
-                      <bdi>{a.name}</bdi>
-                    </Link>
-                  </td>
-                  <td>{storeTypeName(a.storeType, locale)}</td>
-                  <td>{locale === 'ar' ? a.cityNameAr : a.cityNameEn}</td>
-                  <td>
-                    <bdi>{a.applicantName}</bdi> <bdi dir="ltr">{a.applicantPhone}</bdi>
-                  </td>
-                  <td>{dates.format(new Date(a.submittedAt))}</td>
-                  <td data-status={a.state}>{t.applications.state[a.state] ?? a.state}</td>
+          <div className="overflow-x-auto">
+            <table className="ws-table" data-testid="applications">
+              <thead>
+                <tr>
+                  <th>{t.common.name}</th>
+                  <th>{t.merchant.kind}</th>
+                  <th>{t.applications.city}</th>
+                  <th>{t.applications.applicant}</th>
+                  <th>{t.applications.submitted}</th>
+                  <th>{t.common.status}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {applications.data.applications.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      <Link
+                        to="/applications/$applicationId"
+                        params={{ applicationId: a.id }}
+                        className="font-medium link"
+                      >
+                        <bdi>{a.name}</bdi>
+                      </Link>
+                    </td>
+                    <td>{storeTypeName(a.storeType, locale)}</td>
+                    <td>{locale === 'ar' ? a.cityNameAr : a.cityNameEn}</td>
+                    <td>
+                      <bdi>{a.applicantName}</bdi> <bdi dir="ltr">{a.applicantPhone}</bdi>
+                    </td>
+                    <td>{dates.format(new Date(a.submittedAt))}</td>
+                    <td data-status={a.state}>
+                      <StatusTag status={a.state}>
+                        {t.applications.state[a.state] ?? a.state}
+                      </StatusTag>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
     </div>

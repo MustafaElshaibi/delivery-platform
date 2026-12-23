@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- `header` in packages/design-system/tokens/tokens.json -->
+    <color name="brand">#FF5A00</color>
+</resources>

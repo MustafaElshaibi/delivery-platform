@@ -1,8 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CheckField,
+  Loading,
+  Notice,
+  PageHead,
+  SelectField,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { useMemberships } from '../../lib/branch';
@@ -37,62 +48,65 @@ function TeamPage() {
     ? memberships.data.value.find((m) => m.merchantId === merchantId)
     : undefined;
 
-  if (members.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (members.isPending) return <Loading>{t.common.loading}</Loading>;
   if (members.isError) return <Alert>{t.team.loadFailed}</Alert>;
   if (!members.data.ok) return <Alert>{describe(members.data.error)}</Alert>;
   const storeName = new Map((membership?.stores ?? []).map((s) => [s.id, s.name]));
 
   return (
     <div className="space-y-6">
-      <Link to="/" className="text-sm underline">
-        {t.branch.back}
-      </Link>
-      <h1 className="text-2xl font-semibold">{t.team.title(membership?.merchantName ?? '')}</h1>
+      <PageHead
+        back={{ to: '/', label: t.branch.back }}
+        title={t.team.title(membership?.merchantName ?? '')}
+      />
       <Card title={t.team.members}>
         {remove.data && !remove.data.ok && <Alert>{describe(remove.data.error)}</Alert>}
-        <table className="w-full text-start text-sm" data-testid="members">
-          <thead className="text-slate-500">
-            <tr>
-              <th className="py-2 text-start">{t.team.name}</th>
-              <th className="text-start">{t.common.email}</th>
-              <th className="text-start">{t.team.role}</th>
-              <th className="text-start">{t.team.branches}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {members.data.value.map((m) => (
-              <tr key={m.id} data-testid={`member-${m.email ?? m.id}`}>
-                <td className="py-2">{m.displayName}</td>
-                <td>
-                  <bdi>{m.email}</bdi>
-                </td>
-                <td>
-                  <Badge tone="slate">{t.roles[m.role] ?? m.role}</Badge>
-                </td>
-                <td>
-                  {m.allBranches
-                    ? t.team.allBranches
-                    : m.storeIds.map((id) => storeName.get(id) ?? t.team.branch).join('، ')}
-                </td>
-                <td className="text-end">
-                  {m.email !== profile.email && (
-                    <Button
-                      variant="ghost"
-                      disabled={!hydrated || remove.isPending}
-                      onClick={() => {
-                        if (window.confirm(t.team.confirmRemove(m.displayName)))
-                          remove.mutate(m.id);
-                      }}
-                    >
-                      {t.common.remove}
-                    </Button>
-                  )}
-                </td>
+        <div className="-mx-4 overflow-x-auto sm:mx-0">
+          <table className="ws-table" data-testid="members">
+            <thead className="text-text-muted">
+              <tr>
+                <th className="py-2 text-start">{t.team.name}</th>
+                <th className="text-start">{t.common.email}</th>
+                <th className="text-start">{t.team.role}</th>
+                <th className="text-start">{t.team.branches}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {members.data.value.map((m) => (
+                <tr key={m.id} data-testid={`member-${m.email ?? m.id}`}>
+                  <td className="py-2">{m.displayName}</td>
+                  <td>
+                    <bdi>{m.email}</bdi>
+                  </td>
+                  <td>
+                    <Badge tone="slate">{t.roles[m.role] ?? m.role}</Badge>
+                  </td>
+                  <td>
+                    {m.allBranches
+                      ? t.team.allBranches
+                      : m.storeIds.map((id) => storeName.get(id) ?? t.team.branch).join('، ')}
+                  </td>
+                  <td className="text-end">
+                    {m.email !== profile.email && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={!hydrated || remove.isPending}
+                        onClick={() => {
+                          if (window.confirm(t.team.confirmRemove(m.displayName)))
+                            remove.mutate(m.id);
+                        }}
+                      >
+                        {t.common.remove}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
       <InviteCard
         merchantId={merchantId}
@@ -145,7 +159,7 @@ function InviteCard({
           invite.mutate();
         }}
       >
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label={t.team.memberEmail}
             type="email"
@@ -166,31 +180,25 @@ function InviteCard({
           </SelectField>
         </div>
         {role !== 'OWNER' && (
-          <fieldset className="space-y-2 text-sm">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={allBranches}
-                onChange={(e) => setAllBranches(e.target.checked)}
-              />
-              {t.team.allBranchesFuture}
-            </label>
+          <fieldset className="space-y-2 ws-body-sm">
+            <CheckField
+              label={t.team.allBranchesFuture}
+              checked={allBranches}
+              onChange={(e) => setAllBranches(e.target.checked)}
+            />
             {scoped &&
               stores.map((s) => (
-                <label key={s.id} className="ms-6 flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={storeIds.includes(s.id)}
-                    onChange={(e) =>
-                      setStoreIds(
-                        e.target.checked
-                          ? [...storeIds, s.id]
-                          : storeIds.filter((id) => id !== s.id),
-                      )
-                    }
-                  />
-                  {s.name}
-                </label>
+                <CheckField
+                  key={s.id}
+                  className="ms-8"
+                  label={s.name}
+                  checked={storeIds.includes(s.id)}
+                  onChange={(e) =>
+                    setStoreIds(
+                      e.target.checked ? [...storeIds, s.id] : storeIds.filter((id) => id !== s.id),
+                    )
+                  }
+                />
               ))}
           </fieldset>
         )}
@@ -220,12 +228,12 @@ function InviteCard({
           </Notice>
           <code
             dir="ltr"
-            className="block break-all rounded-md bg-slate-100 px-3 py-2 text-sm"
+            className="block rounded-control bg-surface-sunken px-4 py-3 break-all select-all"
             data-testid="invitation-token"
           >
             {issued.token}
           </code>
-          <p className="text-xs text-slate-500">{t.team.whereToEnter}</p>
+          <p className="ws-caption text-text-muted">{t.team.whereToEnter}</p>
         </div>
       )}
     </Card>

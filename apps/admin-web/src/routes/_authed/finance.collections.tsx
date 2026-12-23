@@ -42,8 +42,8 @@ function CollectionsPage() {
   return (
     <div className="space-y-5">
       <Card title={t.finance.collections.title}>
-        <label className="block max-w-xs text-sm">
-          <span className="mb-1 block font-medium">{t.finance.common.status}</span>
+        <label className="block max-w-xs ws-body-sm">
+          <span className="ws-field__label">{t.finance.common.status}</span>
           <select
             value={search.status ?? ''}
             onChange={(e) =>
@@ -54,7 +54,7 @@ function CollectionsPage() {
                 },
               })
             }
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             <option value="">{t.finance.common.allStatuses}</option>
             {STATUSES.map((s) => (
@@ -66,28 +66,30 @@ function CollectionsPage() {
         </label>
       </Card>
       <Card>
-        <table className="w-full text-sm" data-testid="collections-table">
-          <thead className="text-slate-500">
-            <tr>
-              <th className="py-2 text-start font-medium">{t.finance.collections.statementId}</th>
-              <th className="py-2 text-end font-medium">{t.finance.common.amount}</th>
-              <th className="py-2 text-start font-medium">{t.finance.collections.channel}</th>
-              <th className="py-2 text-start font-medium">{t.finance.common.status}</th>
-              <th className="py-2 text-start font-medium">{t.finance.collections.recordedBy}</th>
-              <th className="py-2 text-start font-medium">{t.finance.statements.actions}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {list.items.map((c) => (
-              <CollectionRow
-                key={c.id}
-                c={c}
-                viewerId={profile.id}
-                canAct={hasPermission(profile, 'payouts.execute')}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="ws-table" data-testid="collections-table">
+            <thead>
+              <tr>
+                <th>{t.finance.collections.statementId}</th>
+                <th className="ws-end">{t.finance.common.amount}</th>
+                <th>{t.finance.collections.channel}</th>
+                <th>{t.finance.common.status}</th>
+                <th>{t.finance.collections.recordedBy}</th>
+                <th>{t.finance.statements.actions}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.items.map((c) => (
+                <CollectionRow
+                  key={c.id}
+                  c={c}
+                  viewerId={profile.id}
+                  canAct={hasPermission(profile, 'payouts.execute')}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
         <ListState list={list} empty={t.finance.collections.empty} />
       </Card>
     </div>
@@ -117,9 +119,9 @@ function CollectionRow({
         <Link
           to="/finance/statements/$statementId"
           params={{ statementId: c.statementId }}
-          className="underline"
+          className="link"
         >
-          <bdi dir="ltr" className="font-mono text-xs">
+          <bdi dir="ltr" className="font-mono ws-caption">
             {c.statementId.slice(0, 8)}
           </bdi>
         </Link>

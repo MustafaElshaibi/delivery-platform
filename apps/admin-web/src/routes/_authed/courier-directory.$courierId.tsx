@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { Badge, useFormatDate } from '../../components/directory';
-import { Alert, Card } from '../../components/ui';
+import { useFormatDate } from '../../components/directory';
+import { Alert, Badge, Card, Loading, StatusTag } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { formatAge } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
@@ -35,37 +35,41 @@ function CourierProfilePage() {
     staleTime: 0,
   });
 
-  if (!profile.data) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (!profile.data) return <Loading>{t.common.loading}</Loading>;
   if (!profile.data.ok) return <Alert>{describe(profile.data.error)}</Alert>;
   const c = profile.data.value;
   const delivery = (d: (typeof c.recentDeliveries)[number]) => (
     <>
-      <Link to="/orders/$orderId" params={{ orderId: d.orderId }} className="underline">
+      <Link to="/orders/$orderId" params={{ orderId: d.orderId }} className="link">
         <bdi dir="ltr">#{d.orderId.slice(-6).toUpperCase()}</bdi>
       </Link>
       <span>{d.storeName}</span>
-      <span data-status={d.status}>{t.orders.deliveryStatus[d.status] ?? d.status}</span>
-      <span className="ms-auto text-xs text-slate-500">{formatDate(String(d.createdAt))}</span>
+      <span data-status={d.status}>
+        <StatusTag status={d.status}>{t.orders.deliveryStatus[d.status] ?? d.status}</StatusTag>
+      </span>
+      <span className="ms-auto ws-caption text-text-muted">{formatDate(String(d.createdAt))}</span>
     </>
   );
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{c.displayName || t.couriers.unnamed}</h1>
+      <h1 className="ws-title-lg">{c.displayName || t.couriers.unnamed}</h1>
       <Card>
-        <p className="flex flex-wrap items-center gap-3 text-sm">
+        <p className="flex flex-wrap items-center gap-3 ws-body-sm">
           <bdi dir="ltr" className="font-mono">
             {c.phone ?? '—'}
           </bdi>
           <span>{locale === 'ar' ? c.cityNameAr : c.cityNameEn}</span>
           <span>{t.vehicle[c.vehicleType] ?? c.vehicleType}</span>
-          <span data-status={c.status}>{t.courierStatus[c.status] ?? c.status}</span>
+          <span data-status={c.status}>
+            <StatusTag status={c.status}>{t.courierStatus[c.status] ?? c.status}</StatusTag>
+          </span>
           <Badge tone={c.online ? 'good' : 'plain'}>
             {c.online ? t.couriers.online : t.couriers.offline}
           </Badge>
           {c.accountSuspended && <Badge tone="warn">{t.directory.accountSuspended}</Badge>}
         </p>
-        <p className="mt-2 text-sm" data-testid="courier-kind" data-kind={c.kind}>
+        <p className="mt-2 ws-body-sm" data-testid="courier-kind" data-kind={c.kind}>
           {t.merchantCouriers.kind[c.kind] ?? c.kind}
           {c.employerName && (
             <>
@@ -74,24 +78,24 @@ function CourierProfilePage() {
             </>
           )}
         </p>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 ws-caption text-text-muted">
           {t.couriers.applied(formatDate(String(c.createdAt)))}
           {c.lastLocationAt && t.couriers.lastLocation(formatAge(t, String(c.lastLocationAt)))}
           {c.statusReason && t.couriers.reasonNote(c.statusReason)}
         </p>
-        <p className="mt-2 text-sm">
-          <Link to="/users" search={{ id: courierId }} className="underline">
+        <p className="mt-2 ws-body-sm">
+          <Link to="/users" search={{ id: courierId }} className="link">
             {t.directory.account}
           </Link>
         </p>
       </Card>
       <Card title={t.directory.currentDelivery}>
         {c.currentDelivery ? (
-          <p className="flex flex-wrap gap-3 text-sm" data-testid="current-delivery">
+          <p className="flex flex-wrap gap-3 ws-body-sm" data-testid="current-delivery">
             {delivery(c.currentDelivery)}
           </p>
         ) : (
-          <p className="text-sm text-slate-500">{t.directory.noCurrentDelivery}</p>
+          <p className="ws-body-sm text-text-muted">{t.directory.noCurrentDelivery}</p>
         )}
       </Card>
       <CashPosition
@@ -100,11 +104,11 @@ function CourierProfilePage() {
       />
       <Card title={t.directory.recentDeliveries}>
         {c.recentDeliveries.length === 0 && (
-          <p className="text-sm text-slate-500">{t.directory.nothing}</p>
+          <p className="ws-body-sm text-text-muted">{t.directory.nothing}</p>
         )}
-        <ul className="divide-y divide-slate-100" data-testid="recent-deliveries">
+        <ul className="divide-y divide-border" data-testid="recent-deliveries">
           {c.recentDeliveries.map((d) => (
-            <li key={d.deliveryId} className="flex flex-wrap gap-3 py-2 text-sm">
+            <li key={d.deliveryId} className="flex flex-wrap gap-3 py-2 ws-body-sm">
               {delivery(d)}
             </li>
           ))}
@@ -112,17 +116,17 @@ function CourierProfilePage() {
       </Card>
       <Card title={t.directory.incidents}>
         {c.incidents.length === 0 && (
-          <p className="text-sm text-slate-500">{t.directory.nothing}</p>
+          <p className="ws-body-sm text-text-muted">{t.directory.nothing}</p>
         )}
-        <ul className="divide-y divide-slate-100" data-testid="courier-incidents">
+        <ul className="divide-y divide-border" data-testid="courier-incidents">
           {c.incidents.map((i) => (
-            <li key={i.incidentId} className="flex flex-wrap gap-3 py-2 text-sm">
-              <Link to="/orders/$orderId" params={{ orderId: i.orderId }} className="underline">
+            <li key={i.incidentId} className="flex flex-wrap gap-3 py-2 ws-body-sm">
+              <Link to="/orders/$orderId" params={{ orderId: i.orderId }} className="link">
                 <bdi dir="ltr">#{i.orderId.slice(-6).toUpperCase()}</bdi>
               </Link>
               <span>{t.deliveries.cause[i.cause] ?? i.cause}</span>
               {i.resolution && <span>{t.deliveries.resolution[i.resolution] ?? i.resolution}</span>}
-              <span className="ms-auto text-xs text-slate-500">
+              <span className="ms-auto ws-caption text-text-muted">
                 {formatDate(String(i.createdAt))}
               </span>
             </li>
@@ -165,7 +169,7 @@ function CashPosition({ courierId, employer }: { courierId: string; employer: st
     return (
       <Card title={t.directory.cashPosition}>
         {cash.data && !cash.data.ok && <Alert>{describe(cash.data.error)}</Alert>}
-        <p className="text-sm text-slate-600" data-testid="merchant-cash-note">
+        <p className="ws-body-sm text-text-muted" data-testid="merchant-cash-note">
           {t.merchantCouriers.cashNote(employer)}
         </p>
       </Card>
@@ -176,21 +180,21 @@ function CashPosition({ courierId, employer }: { courierId: string; employer: st
       {cash.data && !cash.data.ok && <Alert>{describe(cash.data.error)}</Alert>}
       {limit.data && !limit.data.ok && <Alert>{describe(limit.data.error)}</Alert>}
       {c && exponent !== null && (
-        <dl className="grid grid-cols-[14rem_1fr] gap-y-2 text-sm" data-testid="profile-cash">
-          <dt className="text-slate-500">{t.cash.inHand}</dt>
+        <dl className="grid sm:grid-cols-[14rem_1fr] gap-y-2 ws-body-sm" data-testid="profile-cash">
+          <dt className="text-text-muted">{t.cash.inHand}</dt>
           <dd>{money(c.heldMinor)}</dd>
-          <dt className="text-slate-500">{t.cash.inProgress}</dt>
+          <dt className="text-text-muted">{t.cash.inProgress}</dt>
           <dd>{money(c.activeExpectedMinor)}</dd>
-          <dt className="text-slate-500">{t.cash.exposure}</dt>
+          <dt className="text-text-muted">{t.cash.exposure}</dt>
           <dd>{money(c.exposureMinor)}</dd>
-          <dt className="text-slate-500">{t.cash.limit}</dt>
+          <dt className="text-text-muted">{t.cash.limit}</dt>
           <dd>{c.limitMinor === null ? t.cash.noLimit : money(c.limitMinor)}</dd>
-          <dt className="text-slate-500">{t.cash.remaining}</dt>
+          <dt className="text-text-muted">{t.cash.remaining}</dt>
           <dd>
             {c.remainingMinor === null ? (
               '—'
             ) : c.remainingMinor.startsWith('-') ? (
-              <span className="text-red-700">
+              <span className="text-danger">
                 {money(c.remainingMinor.slice(1))} {t.cash.overLimit}
               </span>
             ) : (
@@ -199,8 +203,8 @@ function CashPosition({ courierId, employer }: { courierId: string; employer: st
           </dd>
         </dl>
       )}
-      <p className="mt-3 text-sm">
-        <Link to="/courier-cash" search={{ id: courierId }} className="underline">
+      <p className="mt-3 ws-body-sm">
+        <Link to="/courier-cash" search={{ id: courierId }} className="link">
           {t.couriers.cashAndLimit}
         </Link>
       </p>

@@ -1,17 +1,20 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../shared/widgets/ui.dart';
 import '../support/support_pages.dart';
 import 'action_sheets.dart';
+import 'delivery_steps.dart';
 import 'external_apps.dart';
 import 'job_controller.dart';
-import 'job_repository.dart';
 
-/// The active delivery: where to go, what to hand over, the cash to collect, and the one next
-/// step. The server decides every transition; buttons only offer the step the status allows.
+/// The active delivery: how far it is, where to go now (large, with the map and the phone), the
+/// cash to collect and what to hand over. The one next step is in the bar below
+/// (`job_action_bar.dart`); the server decides every transition.
 class DeliveryCard extends ConsumerWidget {
   const DeliveryCard({super.key, required this.state});
 
@@ -22,19 +25,16 @@ class DeliveryCard extends ConsumerWidget {
     final s = AppStrings.of(context).job;
     final theme = Theme.of(context);
     final d = state.delivery!;
-    final status = d.status.toJson();
-    final controller = ref.read(jobProvider.notifier);
-    final busy = state.busy;
+    final step = DeliveryStep.of(d.status.toJson(), s);
     final nominations = AppStrings.of(context).nominations;
     final employer = d.leg == CurrentDeliveryDtoLeg.store
         ? d.employerName ?? nominations.theStore
         : null;
-    final beforePickup = status == 'ASSIGNED' || status == 'AT_STORE';
-    final cash = formatMoney(
-      d.cashToCollectMinor,
-      exponent: d.currencyExponent,
-      currency: d.currency,
-    );
+    String money(String minor) =>
+        formatMoney(minor, exponent: d.currencyExponent, currency: d.currency);
+    final payout = d.payoutMinor;
+    final customer = d.customer;
+    final notes = customer.courierNotes;
 
     Future<void> open(Uri uri) async {
       final messenger = ScaffoldMessenger.of(context);
@@ -42,185 +42,269 @@ class DeliveryCard extends ConsumerWidget {
       if (!ok) messenger.showSnackBar(SnackBar(content: Text(s.cannotOpen)));
     }
 
-    final (
-      String title,
-      String? label,
-      DeliveryAction? next,
-    ) = switch (status) {
-      'ASSIGNED' => (s.statusAssigned, s.arrived, DeliveryAction.arrived),
-      'AT_STORE' => (s.statusAtStore, s.pickedUp, DeliveryAction.pickedUp),
-      'PICKED_UP' => (s.statusPickedUp, s.departed, DeliveryAction.departed),
-      'EN_ROUTE' => (s.statusEnRoute, s.delivered, DeliveryAction.delivered),
-      _ => (status, null, null),
-    };
-    final waitingForStore = status == 'AT_STORE' && d.orderStatus != 'READY';
-
-    Future<void> onNext() async {
-      if (next == DeliveryAction.delivered) {
-        await showDeliveredSheet(context, d);
-      } else if (next != null) {
-        await controller.act(next);
-      }
-    }
-
-    final customer = d.customer;
-    return Card(
+    final pickup = _Stop(
+      icon: Icons.storefront_rounded,
+      heading: s.pickupFrom,
+      name: d.storeName,
+      current: step.beforePickup,
+      map: _StopButton(
+        icon: Icons.navigation_outlined,
+        label: s.navigate,
+        onPressed: () => open(
+          mapsUri(
+            d.pickup.lat.toDouble(),
+            d.pickup.lng.toDouble(),
+            label: d.storeName,
+          ),
+        ),
+      ),
+    );
+    final dropoff = _Stop(
+      icon: Icons.home_rounded,
+      heading: s.deliverTo,
+      name: customer.name ?? s.customerNoName,
+      details: [customer.addressLabel, customer.addressDetails],
+      note: notes == null ? null : '${s.notesForCourier}: $notes',
+      current: !step.beforePickup,
+      map: _StopButton(
+        icon: Icons.navigation_outlined,
+        label: s.navigate,
+        onPressed: () =>
+            open(mapsUri(d.dropoff.lat.toDouble(), d.dropoff.lng.toDouble())),
+      ),
+      call: _StopButton(
+        key: const Key('call-customer'),
+        icon: Icons.call_outlined,
+        label: s.call,
+        onPressed: () => open(dialUri(customer.phone)),
+      ),
+    );
+    const gap = SizedBox(height: WasselSpace.s3);
+    return Column(
       key: const Key('delivery-card'),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              title,
-              key: const Key('delivery-status'),
-              style: theme.textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              s.customerSeesPosition,
-              key: const Key('delivery-position-shared'),
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            _Place(
-              heading: s.pickupFrom,
-              name: d.storeName,
-              trailing: IconButton(
-                tooltip: s.navigate,
-                icon: const Icon(Icons.map_outlined),
-                onPressed: () => open(
-                  mapsUri(
-                    d.pickup.lat.toDouble(),
-                    d.pickup.lng.toDouble(),
-                    label: d.storeName,
-                  ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                step.title,
+                key: const Key('delivery-status'),
+                style: theme.textTheme.headlineSmall,
+              ),
+              if (step.index case final index?) ...[
+                gap,
+                _Progress(index: index),
+              ],
+              const SizedBox(height: WasselSpace.s2),
+              Text(
+                s.customerSeesPosition,
+                key: const Key('delivery-position-shared'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            ),
-            const Divider(),
-            _Place(
-              heading: s.deliverTo,
-              name: customer.name ?? s.customerNoName,
-              details: [
-                customer.addressLabel,
-                customer.addressDetails,
-                if (customer.courierNotes != null)
-                  '${s.notesForCourier}: ${customer.courierNotes}',
-              ],
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    key: const Key('call-customer'),
-                    tooltip: s.call,
-                    icon: const Icon(Icons.call_outlined),
-                    onPressed: () => open(dialUri(customer.phone)),
-                  ),
-                  IconButton(
-                    tooltip: s.navigate,
-                    icon: const Icon(Icons.map_outlined),
-                    onPressed: () => open(
-                      mapsUri(
-                        d.dropoff.lat.toDouble(),
-                        d.dropoff.lng.toDouble(),
-                      ),
+            ],
+          ),
+        ),
+        gap,
+        // Where to go now comes first.
+        if (step.beforePickup) pickup else dropoff,
+        gap,
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MoneyBlock(
+                label: s.cashToCollect,
+                amount: money(d.cashToCollectMinor),
+                amountKey: const Key('delivery-cash'),
+                icon: Icons.payments_outlined,
+                tone: cashTone(d.cashToCollectMinor),
+                notes: [
+                  if (employer != null)
+                    Text(
+                      nominations.handCashTo(employer),
+                      key: const Key('delivery-hand-cash'),
                     ),
-                  ),
                 ],
               ),
-            ),
-            const Divider(),
-            Text(s.items, style: theme.textTheme.titleSmall),
-            for (final item in d.items)
-              Text('${item.quantity.toInt()} × ${item.name}'),
-            const SizedBox(height: 8),
-            Text(
-              '${s.cashToCollect}: $cash',
-              key: const Key('delivery-cash'),
-              style: theme.textTheme.titleMedium,
-            ),
-            if (employer != null) ...[
-              Text(
-                nominations.handCashTo(employer),
-                key: const Key('delivery-hand-cash'),
-                style: theme.textTheme.titleMedium,
-              ),
-              Text(
-                nominations.paidBy(employer),
-                key: const Key('delivery-paid-by'),
-              ),
-            ] else if (d.payoutMinor != null)
-              Text(
-                '${s.yourPay}: ${formatMoney(d.payoutMinor!, exponent: d.currencyExponent, currency: d.currency)}',
-                key: const Key('delivery-pay'),
-              ),
-            const SizedBox(height: 16),
-            if (waitingForStore)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(s.waitingForReady, key: const Key('waiting-ready')),
-              ),
-            if (label != null)
-              FilledButton(
-                key: const Key('delivery-next'),
-                onPressed: busy || waitingForStore ? null : onNext,
-                child: busy
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(label),
-              ),
-            const SizedBox(height: 8),
+              gap,
+              if (employer != null)
+                Text(
+                  nominations.paidBy(employer),
+                  key: const Key('delivery-paid-by'),
+                )
+              else if (payout != null)
+                Row(
+                  children: [
+                    Expanded(child: Text(s.yourPay)),
+                    const SizedBox(width: WasselSpace.s3),
+                    Expanded(
+                      child: Text(
+                        money(payout),
+                        key: const Key('delivery-pay'),
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              if (employer != null || payout != null)
+                const Divider(height: WasselSpace.s6),
+              Text(s.items, style: theme.textTheme.titleSmall),
+              const SizedBox(height: WasselSpace.s1),
+              for (final item in d.items)
+                Text('${item.quantity.toInt()} × ${item.name}'),
+            ],
+          ),
+        ),
+        gap,
+        if (step.beforePickup) dropoff else pickup,
+        gap,
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
             TextButton(
               key: const Key('delivery-secondary'),
-              onPressed: busy
+              onPressed: state.busy
                   ? null
-                  : () => beforePickup
+                  : () => step.beforePickup
                         ? showGiveBackDialog(context)
                         : showProblemSheet(context, d),
-              child: Text(beforePickup ? s.giveBack : s.reportProblem),
+              child: Text(step.beforePickup ? s.giveBack : s.reportProblem),
             ),
             DeliverySupportButton(orderId: d.orderId),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// Four parts of the way, filled up to now. The title above says the same in words.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Row(
+      children: [
+        for (var i = 0; i < DeliveryStep.count; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: Container(
+              height: 8,
+              decoration: BoxDecoration(
+                color: i <= index
+                    ? Theme.of(context).colorScheme.primary
+                    : context.palette.sunken,
+                borderRadius: BorderRadius.circular(WasselRadius.full),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// The store or the customer. The [current] one is large; the other waits its turn.
+class _Stop extends StatelessWidget {
+  const _Stop({
+    required this.icon,
+    required this.heading,
+    required this.name,
+    required this.current,
+    required this.map,
+    this.call,
+    this.details = const [],
+    this.note,
+  });
+
+  final IconData icon;
+  final String heading;
+  final String name;
+  final bool current;
+  final Widget map;
+  final Widget? call;
+  final List<String> details;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconTile(
+                icon: icon,
+                color: current ? palette.tileButter : palette.tileCream,
+                size: current ? 52 : 40,
+              ),
+              const SizedBox(width: WasselSpace.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      heading,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      name,
+                      style: current
+                          ? theme.textTheme.titleLarge
+                          : theme.textTheme.titleMedium,
+                    ),
+                    for (final line in details) Text(line),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (note case final text?) ...[
+            const SizedBox(height: WasselSpace.s3),
+            Notice(
+              message: text,
+              icon: Icons.chat_bubble_outline_rounded,
+              tone: Tone.neutral,
+            ),
+          ],
+          const SizedBox(height: WasselSpace.s3),
+          ButtonPair(main: map, other: call),
+        ],
       ),
     );
   }
 }
 
-class _Place extends StatelessWidget {
-  const _Place({
-    required this.heading,
-    required this.name,
-    this.details = const [],
-    this.trailing,
+class _StopButton extends StatelessWidget {
+  const _StopButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
   });
 
-  final String heading;
-  final String name;
-  final List<String> details;
-  final Widget? trailing;
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(heading, style: theme.textTheme.labelMedium),
-              Text(name, style: theme.textTheme.titleMedium),
-              for (final line in details) Text(line),
-            ],
-          ),
-        ),
-        ?trailing,
-      ],
-    );
-  }
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onPressed,
+    icon: Icon(icon),
+    label: Text(label),
+  );
 }

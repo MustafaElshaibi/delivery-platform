@@ -79,7 +79,7 @@ void main() {
     expect(find.byKey(const Key('kind-RESTAURANT')), findsOneWidget);
     expect(find.byKey(const Key('kind-GROCERY')), findsOneWidget);
     expect(find.text('بقالة'), findsOneWidget);
-    expect(find.byIcon(Icons.local_grocery_store), findsOneWidget);
+    expect(find.byIcon(Icons.shopping_basket_rounded), findsOneWidget);
     expect(find.text(ar.openNowTitle), findsOneWidget);
     expect(find.byType(StoreCard), findsOneWidget);
     expect(find.byKey(const Key('filter-open')), findsNothing);
@@ -237,6 +237,7 @@ void main() {
     );
     expect(find.text(ar.errOffline), findsOneWidget);
     online = true;
+    await tester.ensureVisible(find.text(ar.retry));
     await tapText(tester, ar.retry);
     expect(find.byType(StoreCard), findsOneWidget);
   });
@@ -273,7 +274,7 @@ void main() {
       stores: (_) => page([numbered(1, type: future)]),
     );
     // The fallback picture, in the grid and on the card.
-    expect(find.byIcon(Icons.storefront), findsNWidgets(2));
+    expect(find.byIcon(Icons.storefront_rounded), findsNWidgets(2));
     await tapKey(tester, 'kind-FUTURE_KIND');
     expect(find.widgetWithText(AppBar, 'مستقبل'), findsOneWidget);
     expect(tester.takeException(), isNull);

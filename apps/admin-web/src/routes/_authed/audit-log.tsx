@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { LoadMore } from '../../components/directory';
 import { IdRef } from '../../components/party-ref';
 import { useFormatTime } from '../../components/support';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { type AuditEntry, listAuditLog } from '../../server/audit.functions';
@@ -92,9 +92,9 @@ function AuditLogPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{a.title}</h1>
+      <h1 className="ws-title-lg">{a.title}</h1>
       <Card>
-        <p className="mb-4 text-sm text-slate-500">{a.intro}</p>
+        <p className="mb-4 ws-body-sm text-text-muted">{a.intro}</p>
         <form
           className="space-y-3"
           noValidate
@@ -116,9 +116,9 @@ function AuditLogPage() {
             {field('from', a.from, 'datetime-local')}
             {field('to', a.to, 'datetime-local')}
           </div>
-          <p className="text-xs text-slate-500">{a.actionHint}</p>
+          <p className="ws-caption text-text-muted">{a.actionHint}</p>
           {problem && <Alert>{problem}</Alert>}
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button type="submit">{a.search}</Button>
             <Button
               variant="ghost"
@@ -135,35 +135,35 @@ function AuditLogPage() {
       </Card>
       <Card>
         {since && (
-          <p className="mb-3 text-sm text-slate-500" data-testid="audit-since">
+          <p className="mb-3 ws-body-sm text-text-muted" data-testid="audit-since">
             {a.since(formatTime(since))}
           </p>
         )}
-        {log.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {log.isPending && <Loading>{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {!log.isPending && !failed && rows.length === 0 && (
-          <p className="text-sm text-slate-500" data-testid="no-audit">
+          <p className="ws-body-sm text-text-muted" data-testid="no-audit">
             {a.none}
           </p>
         )}
         {rows.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="audit-entries">
-              <thead className="text-slate-500">
+            <table className="ws-table" data-testid="audit-entries">
+              <thead>
                 <tr>
-                  <th className="py-2 text-start font-medium">{a.time}</th>
-                  <th className="py-2 text-start font-medium">{a.who}</th>
-                  <th className="py-2 text-start font-medium">{a.action}</th>
-                  <th className="py-2 text-start font-medium">{a.resource}</th>
-                  <th className="py-2 text-start font-medium">{a.requestId}</th>
-                  <th className="py-2 text-start font-medium">{a.details}</th>
+                  <th>{a.time}</th>
+                  <th>{a.who}</th>
+                  <th>{a.action}</th>
+                  <th>{a.resource}</th>
+                  <th>{a.requestId}</th>
+                  <th>{a.details}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 align-top">
+              <tbody>
                 {rows.map((entry) => (
                   <tr key={entry.id} data-action={entry.action}>
-                    <td className="py-2 text-slate-600">{formatTime(entry.occurredAt)}</td>
-                    <td className="py-2">
+                    <td className="text-text-muted">{formatTime(entry.occurredAt)}</td>
+                    <td>
                       {entry.actorType === 'SYSTEM' ? (
                         a.system
                       ) : (
@@ -173,31 +173,31 @@ function AuditLogPage() {
                         </>
                       )}
                     </td>
-                    <td className="py-2 font-mono text-xs" dir="ltr">
+                    <td className="font-mono ws-caption" dir="ltr">
                       {entry.action}
                     </td>
-                    <td className="py-2">
-                      <bdi dir="ltr" className="block text-xs text-slate-500">
+                    <td>
+                      <bdi dir="ltr" className="ws-field__hint">
                         {entry.resourceType}
                       </bdi>
                       <AnyId value={entry.resourceId} />
                     </td>
-                    <td className="py-2">
+                    <td>
                       <AnyId value={entry.requestId} />
                     </td>
-                    <td className="py-2">
+                    <td>
                       {entry.metadata ? (
                         <details>
-                          <summary className="cursor-pointer underline">{a.details}</summary>
+                          <summary className="link cursor-pointer">{a.details}</summary>
                           <pre
                             dir="ltr"
-                            className="mt-1 max-w-sm overflow-x-auto rounded bg-slate-50 p-2 text-xs"
+                            className="mt-1 max-w-sm overflow-x-auto rounded-sm bg-surface-sunken p-2 ws-caption"
                           >
                             {entry.metadata}
                           </pre>
                         </details>
                       ) : (
-                        <span className="text-slate-400">{a.noDetails}</span>
+                        <span className="text-text-muted">{a.noDetails}</span>
                       )}
                     </td>
                   </tr>
@@ -220,10 +220,10 @@ function AuditLogPage() {
 
 /** A record id shortened with a copy button; other keys (a policy key) as they are. */
 function AnyId({ value }: { value: string | null }) {
-  if (!value) return <span className="text-slate-400">—</span>;
+  if (!value) return <span className="text-text-muted">—</span>;
   if (UUID.test(value)) return <IdRef id={value} />;
   return (
-    <bdi dir="ltr" className="font-mono text-xs break-all">
+    <bdi dir="ltr" className="font-mono ws-caption break-all">
       {value}
     </bdi>
   );

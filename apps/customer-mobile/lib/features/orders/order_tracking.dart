@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart' show RealtimeStatus;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -252,28 +253,30 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
         ? TextStyle(color: theme.disabledColor)
         : null;
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        key: const Key('tracking'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(s.trackingTitle, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Semantics(
-            key: const Key('tracking-state'),
-            container: true,
-            liveRegion: true,
-            child: Text(state, style: style),
-          ),
-          for (final line in details) Text(line, style: style),
-          if (fix != null && hasTiles(tiles))
-            _TrackingMap(
-              tiles: tiles!,
-              courier: fix.point,
-              destination: destination,
-              old: old,
+      padding: const EdgeInsets.only(top: WasselSpace.s3),
+      child: Panel(
+        child: Column(
+          key: const Key('tracking'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(s.trackingTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Semantics(
+              key: const Key('tracking-state'),
+              container: true,
+              liveRegion: true,
+              child: Text(state, style: style),
             ),
-        ],
+            for (final line in details) Text(line, style: style),
+            if (fix != null && hasTiles(tiles))
+              _TrackingMap(
+                tiles: tiles!,
+                courier: fix.point,
+                destination: destination,
+                old: old,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -319,22 +322,34 @@ class _TrackingMapState extends State<_TrackingMap> {
 
   Marker _marker(Key key, LatLng point, IconData icon, Color color) => Marker(
     point: point,
-    width: 36,
-    height: 36,
-    child: Icon(icon, key: key, size: 32, color: color),
+    width: 40,
+    height: 40,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 3),
+      ),
+      child: Icon(icon, key: key, size: 20, color: Colors.white),
+    ),
   );
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final colors = Theme.of(context).colorScheme;
+    // The map keeps its light colours in the dark theme, so its markers do too.
     return Semantics(
       container: true,
       label: s.trackingMapLabel,
       image: true,
       child: ExcludeSemantics(
-        child: SizedBox(
+        child: Container(
           height: 220,
+          margin: const EdgeInsets.only(top: WasselSpace.s3),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(WasselRadius.control),
+          ),
           // Not kept inside the tile area: it frames the courier and the address, which the
           // tiles cover, and must never cut either of them off where they do not.
           child: BaseMap(
@@ -347,13 +362,15 @@ class _TrackingMapState extends State<_TrackingMap> {
                 const Key('map-destination'),
                 widget.destination,
                 Icons.home,
-                colors.primary,
+                WasselPalette.of(WasselColors.light).deep,
               ),
               _marker(
                 const Key('map-courier'),
                 widget.courier,
                 Icons.two_wheeler,
-                widget.old ? Colors.grey : colors.tertiary,
+                widget.old
+                    ? Colors.grey.shade600
+                    : WasselPalette.of(WasselColors.light).header,
               ),
             ],
           ),

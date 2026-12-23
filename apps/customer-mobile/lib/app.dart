@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,8 +46,10 @@ class CustomerApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      // Platform colours from the branding (T-BRAND-003).
-      theme: ThemeData(colorSchemeSeed: Color(branding.primary)),
+      // The design system's look (T-DESIGN-002); the colour of the dashboard's branding replaces
+      // its primary colour once one is set (T-BRAND-003).
+      theme: WasselTheme.light(branding),
+      darkTheme: WasselTheme.dark(branding),
     );
   }
 }

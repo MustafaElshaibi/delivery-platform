@@ -40,7 +40,7 @@ class _NominationsEntryState extends ConsumerState<NominationsEntry> {
     final s = NominationStrings.of(context);
     return Card(
       color: Theme.of(context).colorScheme.tertiaryContainer,
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: ListTile(
         key: const Key('open-nominations'),
         leading: const Icon(Icons.delivery_dining_outlined),

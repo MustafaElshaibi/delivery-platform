@@ -50,7 +50,7 @@ export function PlatformLegForm({
       </Button>
       {open && (
         <form
-          className="space-y-3 rounded-lg bg-slate-50 p-4"
+          className="space-y-3 rounded-control bg-surface-sunken p-4"
           noValidate
           data-testid="platform-leg-form"
           onSubmit={(e) => {
@@ -58,7 +58,7 @@ export function PlatformLegForm({
             move.mutate();
           }}
         >
-          <p className="text-slate-600">{t.merchantCouriers.toPlatformHelp}</p>
+          <p className="text-text-muted">{t.merchantCouriers.toPlatformHelp}</p>
           <TextField
             label={t.merchantCouriers.toPlatformReason}
             value={reason}

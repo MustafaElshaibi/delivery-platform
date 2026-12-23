@@ -1,3 +1,4 @@
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +9,7 @@ import 'delivery_card.dart';
 import 'job_controller.dart';
 import 'offer_card.dart';
 
-/// The part of the work screen below the duty card: the active delivery, else the pending offer,
+/// The part of the work screen below the duty header: the active delivery, else the pending offer,
 /// else (while online) a waiting line. Notices and errors of the last action sit above it.
 class JobSection extends ConsumerWidget {
   const JobSection({super.key, required this.online});
@@ -46,7 +47,7 @@ class JobSection extends ConsumerWidget {
     // Sheets show their own errors; the card shows the rest.
     final sheetOpen = ModalRoute.of(context)?.isCurrent == false;
     final problem = sheetOpen ? null : state.problem;
-    final theme = Theme.of(context);
+    final done = state.notice == JobNotice.delivered;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -55,11 +56,13 @@ class JobSection extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: Semantics(
               liveRegion: true,
-              child: Text(
-                notice,
+              child: Notice(
                 key: const Key('job-notice'),
-                style: theme.textTheme.titleSmall,
-                textAlign: TextAlign.center,
+                message: notice,
+                icon: done
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.info_outline_rounded,
+                tone: done ? Tone.good : Tone.waiting,
               ),
             ),
           ),
@@ -68,25 +71,24 @@ class JobSection extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: Semantics(
               liveRegion: true,
-              child: Text(
-                failureMessage(problem, strings),
+              child: Notice(
                 key: const Key('job-problem'),
-                style: TextStyle(color: theme.colorScheme.error),
-                textAlign: TextAlign.center,
+                message: failureMessage(problem, strings),
+                icon: Icons.error_outline_rounded,
+                tone: Tone.bad,
               ),
             ),
           ),
         if (state.delivery != null)
           DeliveryCard(state: state)
         else if (state.offer != null)
-          OfferCard(state: state)
-        else if (online)
-          Text(
-            s.waitingForOffers,
-            key: const Key('waiting-offers'),
-            textAlign: TextAlign.center,
-          ),
+          OfferCard(state: state),
         const IncidentCard(),
+        if (online && state.delivery == null && state.offer == null)
+          EmptyPanel(
+            key: const Key('waiting-offers'),
+            message: s.waitingForOffers,
+          ),
       ],
     );
   }

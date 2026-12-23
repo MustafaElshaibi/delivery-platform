@@ -2,7 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Loading,
+  Notice,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -59,58 +68,64 @@ function MerchantsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.merchants.title}</h1>
+      <h1 className="ws-title-lg">{t.merchants.title}</h1>
       <Card title={t.merchants.organisations}>
-        {merchants.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {merchants.isPending && <Loading>{t.common.loading}</Loading>}
         {merchants.data && !merchants.data.ok && <Alert>{describe(merchants.data.error)}</Alert>}
         {merchants.data?.ok && merchants.data.merchants.length === 0 && (
-          <p className="text-sm text-slate-500">{t.merchants.empty}</p>
+          <p className="ws-body-sm text-text-muted">{t.merchants.empty}</p>
         )}
         {merchants.data?.ok && merchants.data.merchants.length > 0 && (
-          <table className="w-full text-start text-sm" data-testid="merchants">
-            <thead className="text-slate-500">
-              <tr>
-                <th className="py-2 text-start">{t.common.name}</th>
-                <th className="text-start">{t.merchants.market}</th>
-                <th className="text-start">{t.merchants.branches}</th>
-                <th className="text-start">{t.common.status}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {merchants.data.merchants.map((m) => (
-                <tr key={m.id} className="border-t border-slate-100">
-                  <td className="py-2">
-                    <Link
-                      to="/merchants/$merchantId"
-                      params={{ merchantId: m.id }}
-                      className="font-medium underline"
-                    >
-                      <bdi>{m.name}</bdi>
-                    </Link>
-                    {m.nameAr && (
-                      <bdi dir="rtl" className="ms-2 text-slate-500">
-                        {m.nameAr}
-                      </bdi>
-                    )}
-                    {m.fromApplication && (
-                      <span className="ms-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
-                        {t.applications.fromApplication}
-                      </span>
-                    )}
-                  </td>
-                  <td className="font-mono">{marketCode(m.marketId)}</td>
-                  <td>{m.storeCount}</td>
-                  <td data-status={m.status}>{t.merchantStatus[m.status] ?? m.status}</td>
+          <div className="overflow-x-auto">
+            <table className="ws-table" data-testid="merchants">
+              <thead>
+                <tr>
+                  <th>{t.common.name}</th>
+                  <th>{t.merchants.market}</th>
+                  <th>{t.merchants.branches}</th>
+                  <th>{t.common.status}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {merchants.data.merchants.map((m) => (
+                  <tr key={m.id}>
+                    <td>
+                      <Link
+                        to="/merchants/$merchantId"
+                        params={{ merchantId: m.id }}
+                        className="link"
+                      >
+                        <bdi>{m.name}</bdi>
+                      </Link>
+                      {m.nameAr && (
+                        <bdi dir="rtl" className="ms-2 text-text-muted">
+                          {m.nameAr}
+                        </bdi>
+                      )}
+                      {m.fromApplication && (
+                        <span className="ms-2">
+                          <Badge tone="warn">{t.applications.fromApplication}</Badge>
+                        </span>
+                      )}
+                    </td>
+                    <td className="font-mono">{marketCode(m.marketId)}</td>
+                    <td>{m.storeCount}</td>
+                    <td data-status={m.status}>
+                      <StatusTag status={m.status}>
+                        {t.merchantStatus[m.status] ?? m.status}
+                      </StatusTag>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
 
       <Card title={t.merchants.addTitle}>
         <form
-          className="grid grid-cols-2 gap-4"
+          className="grid gap-4 sm:grid-cols-2"
           noValidate
           method="post"
           onSubmit={(event) => {
@@ -119,19 +134,19 @@ function MerchantsPage() {
             create.mutate();
           }}
         >
-          <div className="col-span-2 space-y-2">
+          <div className="sm:col-span-2 space-y-2">
             {create.data && !create.data.ok && <Alert>{describe(create.data.error)}</Alert>}
             {created && (
-              <p role="status" className="text-sm text-green-700">
+              <Notice>
                 {t.merchants.created(created.name)}{' '}
                 <Link
                   to="/merchants/$merchantId"
                   params={{ merchantId: created.id }}
-                  className="underline"
+                  className="link"
                 >
                   {t.merchants.open}
                 </Link>
-              </p>
+              </Notice>
             )}
           </div>
           <TextField
@@ -152,15 +167,15 @@ function MerchantsPage() {
             value={contactEmail}
             onChange={(e) => setContactEmail(e.target.value)}
           />
-          <div className="text-sm">
-            <label htmlFor="merchant-market" className="mb-1 block font-medium text-slate-700">
+          <div className="ws-body-sm">
+            <label htmlFor="merchant-market" className="ws-field__label">
               {t.merchants.market}
             </label>
             <select
               id="merchant-market"
               value={marketId}
               onChange={(e) => setMarketId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.merchants.chooseMarket}</option>
               {marketList.map((m) => (
@@ -173,7 +188,7 @@ function MerchantsPage() {
           <Button
             type="submit"
             disabled={!hydrated || create.isPending || !name.trim() || !marketId}
-            className="col-span-2 justify-self-start"
+            className="sm:col-span-2 justify-self-start"
           >
             {t.merchants.createMerchant}
           </Button>

@@ -1,0 +1,27 @@
+{
+  "name": "@dp/design-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wassel design system: one token file, generated for CSS, Tailwind and Dart, plus component styles and a preview page (docs/design-system.md).",
+  "type": "module",
+  "exports": {
+    "./fonts.css": "./css/fonts.css",
+    "./tokens.css": "./css/tokens.css",
+    "./tailwind.css": "./css/tailwind.css",
+    "./components.css": "./css/components.css",
+    "./sprite.svg": "./assets/sprite.svg",
+    "./icon.svg": "./assets/icon.svg",
+    "./tokens.json": "./tokens/tokens.json"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "build": "node scripts/build-preview.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/readex-pro": "5.3.1"
+  }
+}

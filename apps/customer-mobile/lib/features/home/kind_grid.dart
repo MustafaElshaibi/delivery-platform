@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,41 +19,51 @@ class KindGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final style = Theme.of(context).textTheme.titleSmall;
     final scaled = MediaQuery.textScalerOf(context).scale(14);
     final width = MediaQuery.sizeOf(context).width;
+    final fit = math.max(2, math.min(6, width ~/ (scaled * 8)));
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: math.max(2, math.min(6, width ~/ (scaled * 8))),
-          // Room for the tile and a name on two lines.
-          mainAxisExtent: 88 + scaled * 3.2,
-          crossAxisSpacing: 4,
-          mainAxisSpacing: 4,
+          // A few kinds share the whole width.
+          crossAxisCount: math.min(fit, math.max(2, kinds.length)),
+          // Room for the icon and a name on two lines.
+          mainAxisExtent: 68 + scaled * 3.2,
+          crossAxisSpacing: WasselSpace.s3,
+          mainAxisSpacing: WasselSpace.s3,
         ),
         itemCount: kinds.length,
         itemBuilder: (context, i) {
           final kind = kinds[i];
-          return Card(
-            key: Key('kind-${kind.code}'),
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Semantics(
-              button: true,
+          final iconKey = kind.icon.toJson();
+          final palette = context.palette;
+          return Semantics(
+            button: true,
+            child: Material(
+              key: Key('kind-${kind.code}'),
+              color: storeTypeColor(context, iconKey),
+              borderRadius: BorderRadius.circular(WasselRadius.card),
+              clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => context.push(Routes.kind(kind.code)),
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(WasselSpace.s3),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      StoreTypeTile(iconKey: kind.icon.toJson(), size: 56),
-                      const SizedBox(height: 6),
+                      Icon(
+                        storeTypeIcon(iconKey),
+                        size: 32,
+                        color: palette.onTile,
+                      ),
                       Text(
                         localizedName(s, kind.name, kind.nameAr),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
+                        style: style?.copyWith(color: palette.onTile),
                       ),
                     ],
                   ),

@@ -56,6 +56,7 @@ class DeviceDutyKeepAlive implements DutyKeepAlive {
           notificationTitle: title,
           notificationText: text,
           notificationChannelName: channelName,
+          notificationIcon: const AndroidResource(name: 'ic_notification'),
           setOngoing: true,
           enableWakeLock: true,
         ),

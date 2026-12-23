@@ -5,13 +5,23 @@ import { useState } from 'react';
 import {
   LimitsMissing,
   type Market,
-  selectClass,
   STATUSES,
   useLimits,
   useMarkets,
   useTerms,
 } from '../../components/promotions';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  CheckField,
+  Loading,
+  Notice,
+  PageHead,
+  SelectField,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { type CodeForm, codeBody, emptyCodeForm } from '../../lib/promotions';
@@ -60,70 +70,66 @@ function PromoCodesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.promotions.codesTitle}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.promotions.codesIntro}</p>
+      <PageHead title={t.promotions.codesTitle} />
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.promotions.codesIntro}</p>
       <div className="flex flex-wrap gap-4">
-        <label className="text-sm">
-          <span className="mb-1 block font-medium">{t.promotions.market}</span>
-          <select
-            className={selectClass}
-            value={marketId}
-            onChange={(e) => setMarketId(e.target.value)}
-          >
-            <option value="">{t.promotions.allMarkets}</option>
-            {markets.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block font-medium">{t.promotions.statusFilter}</span>
-          <select
-            className={selectClass}
-            value={status}
-            onChange={(e) => setStatus(e.target.value as Status | '')}
-          >
-            <option value="">{t.promotions.anyStatus}</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t.promotions.status[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label={t.promotions.market}
+          value={marketId}
+          onChange={(e) => setMarketId(e.target.value)}
+        >
+          <option value="">{t.promotions.allMarkets}</option>
+          {markets.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label={t.promotions.statusFilter}
+          value={status}
+          onChange={(e) => setStatus(e.target.value as Status | '')}
+        >
+          <option value="">{t.promotions.anyStatus}</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t.promotions.status[s]}
+            </option>
+          ))}
+        </SelectField>
       </div>
       <Card>
-        {codes.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {codes.isPending && <Loading>{t.common.loading}</Loading>}
         {codes.isError && <Alert>{codes.error.message || t.promotions.failed}</Alert>}
         {codes.data && items.length === 0 && (
-          <p className="text-sm text-slate-500">{t.promotions.none}</p>
+          <p className="ws-body-sm text-text-muted">{t.promotions.none}</p>
         )}
-        <ul className="divide-y divide-slate-100" data-testid="promo-codes">
+        <ul className="divide-y divide-border" data-testid="promo-codes">
           {items.map((c) => {
             const market = markets.find((m) => m.id === c.marketId);
             const words = terms(c, market);
             return (
-              <li key={c.id} className="space-y-1 py-3 text-sm" data-testid={`code-${c.code}`}>
+              <li key={c.id} className="space-y-1 py-3 ws-body-sm" data-testid={`code-${c.code}`}>
                 <div className="flex flex-wrap items-center gap-3">
                   <Link
                     to="/promo-codes/$codeId"
                     params={{ codeId: c.id }}
-                    className="font-mono font-semibold underline"
+                    className="font-mono font-semibold link"
                   >
                     <bdi dir="ltr">{c.code}</bdi>
                   </Link>
                   <bdi>{c.name}</bdi>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs" data-testid="status">
-                    {t.promotions.status[c.status] ?? c.status}
+                  <span data-testid="status">
+                    <StatusTag status={c.status}>
+                      {t.promotions.status[c.status] ?? c.status}
+                    </StatusTag>
                   </span>
                 </div>
                 <p>
                   <bdi>{words.discount}</bdi> · <bdi>{words.period}</bdi>
-                  {market && <span className="text-slate-500"> ({market.timeZone})</span>}
+                  {market && <span className="text-text-muted"> ({market.timeZone})</span>}
                 </p>
-                <p className="text-slate-600">
+                <p className="text-text-muted">
                   {t.promotions.spent}: <bdi>{words.money(c.spentMinor)}</bdi> ·{' '}
                   {t.promotions.reserved}: <bdi>{words.money(c.reservedMinor)}</bdi> ·{' '}
                   {t.promotions.budget}: <bdi>{words.money(c.budgetMinor ?? '0')}</bdi>
@@ -221,25 +227,20 @@ function NewCode({ markets }: { markets: Market[] }) {
             create.mutate(made.body);
           }}
         >
-          <p className="text-sm text-slate-600">{t.promotions.create.intro}</p>
-          <label className="block max-w-sm text-sm">
-            <span className="mb-1 block font-medium">{t.promotions.market}</span>
-            <select
-              className={selectClass}
-              value={marketId}
-              onChange={(e) => setMarketId(e.target.value)}
-            >
-              <option value="">{t.promotions.choose}</option>
-              {markets.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            {problems.marketId && (
-              <span className="mt-1 block text-xs text-red-600">{problems.marketId}</span>
-            )}
-          </label>
+          <p className="ws-body-sm text-text-muted">{t.promotions.create.intro}</p>
+          <SelectField
+            label={t.promotions.market}
+            errors={problems.marketId ? [problems.marketId] : []}
+            value={marketId}
+            onChange={(e) => setMarketId(e.target.value)}
+          >
+            <option value="">{t.promotions.choose}</option>
+            {markets.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </SelectField>
           {limitsMissing && (
             <LimitsMissing marketId={market.id} text={t.promotions.limitsMissing} />
           )}
@@ -253,17 +254,14 @@ function NewCode({ markets }: { markets: Market[] }) {
               value={form.nameAr}
               onChange={(e) => set('nameAr', e.target.value)}
             />
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">{t.promotions.create.type}</span>
-              <select
-                className={selectClass}
-                value={form.discountType}
-                onChange={(e) => set('discountType', e.target.value as CodeForm['discountType'])}
-              >
-                <option value="PERCENTAGE">{t.promotions.create.percentage}</option>
-                <option value="FIXED">{t.promotions.create.fixed}</option>
-              </select>
-            </label>
+            <SelectField
+              label={t.promotions.create.type}
+              value={form.discountType}
+              onChange={(e) => set('discountType', e.target.value as CodeForm['discountType'])}
+            >
+              <option value="PERCENTAGE">{t.promotions.create.percentage}</option>
+              <option value="FIXED">{t.promotions.create.fixed}</option>
+            </SelectField>
             {form.discountType === 'PERCENTAGE' ? (
               <>
                 {input('rateBps', 'percent', t.promotions.create.percent)}
@@ -283,18 +281,15 @@ function NewCode({ markets }: { markets: Market[] }) {
             {input('perCustomerLimit', 'perCustomer', t.promotions.create.perCustomer)}
           </div>
           {market && (
-            <p className="text-xs text-slate-500">{t.promotions.timesIn(market.timeZone)}</p>
+            <p className="ws-caption text-text-muted">{t.promotions.timesIn(market.timeZone)}</p>
           )}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.firstOrderOnly}
-              onChange={(e) => set('firstOrderOnly', e.target.checked)}
-            />
-            {t.promotions.create.firstOrder}
-          </label>
+          <CheckField
+            checked={form.firstOrderOnly}
+            onChange={(e) => set('firstOrderOnly', e.target.checked)}
+            label={t.promotions.create.firstOrder}
+          />
           {types.data?.ok && (
-            <fieldset className="text-sm">
+            <fieldset className="ws-body-sm">
               <legend className="font-medium">{t.promotions.create.storeTypes}</legend>
               <div className="flex flex-wrap gap-4">
                 {types.data.types.map((type) => (
@@ -318,11 +313,7 @@ function NewCode({ markets }: { markets: Market[] }) {
             </fieldset>
           )}
           {create.data && !create.data.ok && <Alert>{describe(create.data.error)}</Alert>}
-          {create.data?.ok && (
-            <p role="status" className="text-sm text-green-700">
-              {t.promotions.create.saved}
-            </p>
-          )}
+          {create.data?.ok && <Notice>{t.promotions.create.saved}</Notice>}
           <Button type="submit" disabled={!hydrated || create.isPending}>
             {t.promotions.create.submit}
           </Button>

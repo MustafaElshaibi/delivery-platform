@@ -2,7 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  CheckField,
+  Loading,
+  PageHead,
+  SelectField,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { toAsciiDigits } from '../../lib/digits';
 import { hasPermission } from '../../lib/permissions';
@@ -31,7 +41,6 @@ export const Route = createFileRoute('/_authed/store-types')({
 });
 
 const KEY = ['admin-store-types'];
-const select = 'w-full rounded-md border border-slate-300 px-3 py-2';
 
 function StoreTypesPage() {
   const t = useT();
@@ -39,7 +48,7 @@ function StoreTypesPage() {
   const listFn = useServerFn(listStoreTypes);
   const types = useQuery({ queryKey: KEY, queryFn: () => listFn() });
   const [editing, setEditing] = useState<string | null>(null);
-  if (types.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (types.isPending) return <Loading>{t.common.loading}</Loading>;
   if (types.isError || !types.data.ok) {
     return (
       <Alert>
@@ -49,8 +58,8 @@ function StoreTypesPage() {
   }
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.storeTypes.title}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.storeTypes.intro}</p>
+      <PageHead title={t.storeTypes.title} />
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.storeTypes.intro}</p>
       {types.data.types.map((type) => (
         <TypeCard
           key={type.id}
@@ -112,21 +121,22 @@ function TypeCard({
     type.regulated && t.storeTypes.regulated,
   ].filter(Boolean);
   return (
-    <section
-      data-testid={`store-type-${type.code}`}
-      className="rounded-lg border border-slate-200 bg-white p-4"
-    >
+    <section data-testid={`store-type-${type.code}`} className="ws-card p-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold">
+        <h2 className="ws-title-sm">
           <bdi>{storeTypeName(type, locale)}</bdi>
         </h2>
-        <code dir="ltr" className="text-xs text-slate-500">
+        <code dir="ltr" className="ws-caption text-text-muted">
           {type.code}
         </code>
-        <span data-testid="type-status" data-status={type.status} className="text-sm">
-          {t.storeTypes.status[type.status as 'ACTIVE' | 'INACTIVE']}
+        <span data-testid="type-status" data-status={type.status}>
+          <StatusTag status={type.status}>
+            {t.storeTypes.status[type.status as 'ACTIVE' | 'INACTIVE']}
+          </StatusTag>
         </span>
-        <span className="text-sm text-slate-500">{t.storeTypes.branches(type.branchCount)}</span>
+        <span className="ws-body-sm text-text-muted">
+          {t.storeTypes.branches(type.branchCount)}
+        </span>
         <span className="ms-auto">
           <Button variant="ghost" disabled={!hydrated} onClick={onEdit}>
             {editing ? t.storeTypes.close : t.storeTypes.edit}
@@ -134,7 +144,7 @@ function TypeCard({
         </span>
       </div>
       {(flags.length > 0 || type.requiredDocuments.length > 0) && (
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 ws-body-sm text-text-muted">
           {[
             ...flags,
             ...type.requiredDocuments.map(
@@ -152,23 +162,26 @@ function TypeCard({
         {t.storeTypes.offeredCount(type.markets.filter((m) => m.enabled).length)}
       </Button>
       {showMarkets && (
-        <fieldset className="mt-2 text-sm">
+        <fieldset className="mt-2 ws-body-sm">
           <legend className="mb-1 font-medium">{t.storeTypes.markets}</legend>
           <ul className="flex flex-wrap gap-x-6 gap-y-1">
             {type.markets.map((m) => (
               <li key={m.marketId} data-testid={`type-market-${m.code}`}>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={m.enabled}
-                    disabled={!hydrated || toggle.isPending}
-                    onChange={(e) =>
-                      toggle.mutate({ marketId: m.marketId, enabled: e.target.checked })
-                    }
-                  />
-                  <bdi>{m.name}</bdi>
-                  <span className="text-slate-500">({t.storeTypes.branches(m.branchCount)})</span>
-                </label>
+                <CheckField
+                  label={
+                    <>
+                      <bdi>{m.name}</bdi>{' '}
+                      <span className="text-text-muted">
+                        ({t.storeTypes.branches(m.branchCount)})
+                      </span>
+                    </>
+                  }
+                  checked={m.enabled}
+                  disabled={!hydrated || toggle.isPending}
+                  onChange={(e) =>
+                    toggle.mutate({ marketId: m.marketId, enabled: e.target.checked })
+                  }
+                />
               </li>
             ))}
           </ul>
@@ -185,7 +198,7 @@ function TypeCard({
       )}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
       {editing && (
-        <div className="mt-4 border-t border-slate-100 pt-4">
+        <div className="mt-4 border-t border-border pt-4">
           <TypeForm key={type.version} type={type} />
         </div>
       )}
@@ -218,7 +231,6 @@ function TypeForm({ type }: { type?: StoreType }) {
   };
   const [form, setForm] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
-  const id = type?.code ?? 'new';
   const save = useMutation({
     mutationFn: (sortOrder: number) => {
       const { code, reason, sortOrder: _typed, ...rest } = form;
@@ -242,14 +254,11 @@ function TypeForm({ type }: { type?: StoreType }) {
     },
   });
   const check = (key: 'asksMissingItems' | 'hidesAddress' | 'regulated', text: string) => (
-    <label className="flex items-center gap-2">
-      <input
-        type="checkbox"
-        checked={form[key]}
-        onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
-      />
-      {text}
-    </label>
+    <CheckField
+      label={text}
+      checked={form[key]}
+      onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
+    />
   );
   return (
     <form
@@ -288,23 +297,17 @@ function TypeForm({ type }: { type?: StoreType }) {
         value={form.nameAr}
         onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
       />
-      <div className="text-sm">
-        <label htmlFor={`icon-${id}`} className="mb-1 block font-medium">
-          {t.storeTypes.icon}
-        </label>
-        <select
-          id={`icon-${id}`}
-          className={select}
-          value={form.icon}
-          onChange={(e) => setForm({ ...form, icon: e.target.value as typeof form.icon })}
-        >
-          {STORE_TYPE_ICONS.map((icon) => (
-            <option key={icon} value={icon}>
-              {t.storeTypes.icons[icon]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        label={t.storeTypes.icon}
+        value={form.icon}
+        onChange={(e) => setForm({ ...form, icon: e.target.value as typeof form.icon })}
+      >
+        {STORE_TYPE_ICONS.map((icon) => (
+          <option key={icon} value={icon}>
+            {t.storeTypes.icons[icon]}
+          </option>
+        ))}
+      </SelectField>
       <TextField
         label={t.storeTypes.sortOrder}
         inputMode="numeric"
@@ -312,63 +315,49 @@ function TypeForm({ type }: { type?: StoreType }) {
         value={form.sortOrder}
         onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
       />
-      <div className="text-sm">
-        <label htmlFor={`stock-${id}`} className="mb-1 block font-medium">
-          {t.storeTypes.defaultStock}
-        </label>
-        <select
-          id={`stock-${id}`}
-          className={select}
-          value={form.defaultInventoryMode}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              defaultInventoryMode: e.target.value as typeof form.defaultInventoryMode,
-            })
-          }
-        >
-          <option value="AVAILABILITY_ONLY">{t.storeTypes.availabilityOnly}</option>
-          <option value="TRACKED">{t.storeTypes.tracked}</option>
-        </select>
-      </div>
-      <div className="text-sm">
-        <label htmlFor={`status-${id}`} className="mb-1 block font-medium">
-          {t.common.status}
-        </label>
-        <select
-          id={`status-${id}`}
-          className={select}
-          value={form.status}
-          onChange={(e) => setForm({ ...form, status: e.target.value as typeof form.status })}
-        >
-          <option value="ACTIVE">{t.storeTypes.status.ACTIVE}</option>
-          <option value="INACTIVE">{t.storeTypes.status.INACTIVE}</option>
-        </select>
-      </div>
-      <div className="space-y-1 text-sm">
+      <SelectField
+        label={t.storeTypes.defaultStock}
+        value={form.defaultInventoryMode}
+        onChange={(e) =>
+          setForm({
+            ...form,
+            defaultInventoryMode: e.target.value as typeof form.defaultInventoryMode,
+          })
+        }
+      >
+        <option value="AVAILABILITY_ONLY">{t.storeTypes.availabilityOnly}</option>
+        <option value="TRACKED">{t.storeTypes.tracked}</option>
+      </SelectField>
+      <SelectField
+        label={t.common.status}
+        value={form.status}
+        onChange={(e) => setForm({ ...form, status: e.target.value as typeof form.status })}
+      >
+        <option value="ACTIVE">{t.storeTypes.status.ACTIVE}</option>
+        <option value="INACTIVE">{t.storeTypes.status.INACTIVE}</option>
+      </SelectField>
+      <div className="space-y-1">
         {check('asksMissingItems', t.storeTypes.asksMissingItems)}
         {check('hidesAddress', t.storeTypes.hidesAddress)}
         {check('regulated', t.storeTypes.regulated)}
       </div>
-      <fieldset className="text-sm md:col-span-2">
+      <fieldset className="ws-body-sm md:col-span-2">
         <legend className="mb-1 font-medium">{t.storeTypes.requiredDocuments}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {REQUIRABLE_DOCUMENTS.map((d) => (
-            <label key={d} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={form.requiredDocuments.includes(d)}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    requiredDocuments: e.target.checked
-                      ? [...form.requiredDocuments, d]
-                      : form.requiredDocuments.filter((x) => x !== d),
-                  })
-                }
-              />
-              {t.documents.type[d]}
-            </label>
+            <CheckField
+              key={d}
+              label={t.documents.type[d]}
+              checked={form.requiredDocuments.includes(d)}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  requiredDocuments: e.target.checked
+                    ? [...form.requiredDocuments, d]
+                    : form.requiredDocuments.filter((x) => x !== d),
+                })
+              }
+            />
           ))}
         </div>
       </fieldset>

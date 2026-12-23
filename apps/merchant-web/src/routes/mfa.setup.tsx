@@ -5,8 +5,17 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../lib/zod';
 import { useHydrated } from '../lib/use-hydrated';
+import { AuthPage } from '../components/auth-page';
 import { StepUpDialog } from '../components/step-up-dialog';
-import { Alert, Button, Card, errorMessages, TextField } from '../components/ui';
+import {
+  Alert,
+  Button,
+  buttonClass,
+  Card,
+  CheckField,
+  errorMessages,
+  TextField,
+} from '../components/ui';
 import { useDescribeError, useT } from '../i18n/i18n';
 import { askStepUp } from '../lib/step-up';
 import { activateMfa, beginMfaEnrollment, getAuthState } from '../server/auth.functions';
@@ -54,35 +63,35 @@ function MfaSetupPage() {
 
   if (recoveryCodes) {
     return (
-      <main className="mx-auto mt-16 max-w-lg px-4">
-        <Card title={t.mfa.saveCodesTitle}>
-          <p className="mb-4 text-sm text-slate-600">{t.mfa.saveCodesBody}</p>
+      <AuthPage title={t.mfa.saveCodesTitle}>
+        <Card>
+          <p className="mb-4 ws-body-sm text-text-muted">{t.mfa.saveCodesBody}</p>
           <ul
             data-testid="recovery-codes"
             dir="ltr"
-            className="mb-6 grid grid-cols-2 gap-2 font-mono text-sm"
+            className="mb-6 grid grid-cols-2 gap-2 font-mono ws-body-sm"
           >
             {recoveryCodes.map((code) => (
-              <li key={code} className="rounded bg-slate-100 px-2 py-1">
+              <li key={code} className="rounded-sm bg-surface-sunken px-2 py-1">
                 {code}
               </li>
             ))}
           </ul>
-          <Link to="/" className="text-sm font-medium underline">
+          <Link to="/" className={`${buttonClass()} w-full`}>
             {t.mfa.savedContinue}
           </Link>
         </Card>
-      </main>
+      </AuthPage>
     );
   }
 
   const enrollment = begin.data?.ok ? begin.data : null;
   return (
-    <main className="mx-auto mt-16 max-w-lg px-4">
+    <AuthPage title={t.mfa.setupTitle}>
       {/* Enrolment needs a recent sign-in (D-061b); this page is outside the signed-in layout. */}
       <StepUpDialog />
-      <Card title={t.mfa.setupTitle}>
-        <p className="mb-4 text-sm text-slate-600">{t.mfa.setupBody}</p>
+      <Card>
+        <p className="mb-4 ws-body-sm text-text-muted">{t.mfa.setupBody}</p>
         {begin.data && !begin.data.ok && <Alert>{describe(begin.data.error)}</Alert>}
         {!enrollment ? (
           <Button onClick={() => begin.mutate(undefined)} disabled={begin.isPending}>
@@ -90,8 +99,8 @@ function MfaSetupPage() {
           </Button>
         ) : (
           <div className="space-y-4">
-            <img src={enrollment.qrDataUrl} alt={t.mfa.qrAlt} className="mx-auto" />
-            <p className="text-center text-xs text-slate-500">
+            <img src={enrollment.qrDataUrl} alt={t.mfa.qrAlt} className="mx-auto rounded-control" />
+            <p className="text-center ws-caption text-text-muted">
               {t.mfa.manualKey}{' '}
               <code data-testid="mfa-secret" dir="ltr" className="font-mono">
                 {enrollment.secret}
@@ -121,14 +130,11 @@ function MfaSetupPage() {
                   />
                 )}
               </form.Field>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={endOthers}
-                  onChange={(e) => setEndOthers(e.target.checked)}
-                />
-                {t.account.endOthersOnMfa}
-              </label>
+              <CheckField
+                label={t.account.endOthersOnMfa}
+                checked={endOthers}
+                onChange={(e) => setEndOthers(e.target.checked)}
+              />
               <form.Subscribe selector={(s) => s.isSubmitting}>
                 {(submitting) => (
                   <Button type="submit" disabled={!hydrated || submitting}>
@@ -140,6 +146,6 @@ function MfaSetupPage() {
           </div>
         )}
       </Card>
-    </main>
+    </AuthPage>
   );
 }

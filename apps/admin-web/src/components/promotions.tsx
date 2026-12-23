@@ -14,7 +14,6 @@ import type { PromoCode } from '../server/promotions.functions';
 import { moneyText } from '../lib/finance';
 import { Alert, Button, TextField } from './ui';
 
-export const selectClass = 'w-full rounded-md border border-slate-300 bg-white px-3 py-2';
 export const STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'ENDED'] as const;
 
 export interface Market {
@@ -68,14 +67,13 @@ export function useLimits(marketId: string | undefined) {
 export function LimitsMissing({ marketId, text }: { marketId: string; text: string }) {
   const t = useT();
   return (
-    <div
-      className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900"
-      data-testid="limits-missing"
-    >
-      {text}{' '}
-      <Link to="/policies" search={{ scope: 'MARKET', subjectId: marketId }} className="underline">
-        {t.promotions.setLimits}
-      </Link>
+    <div className="ws-banner ws-banner--warning" data-testid="limits-missing">
+      <p className="min-w-0 flex-1">
+        {text}{' '}
+        <Link to="/policies" search={{ scope: 'MARKET', subjectId: marketId }} className="link">
+          {t.promotions.setLimits}
+        </Link>
+      </p>
     </div>
   );
 }
@@ -138,7 +136,6 @@ export function Action({
     return (
       <Button
         variant="ghost"
-        className="border border-slate-300"
         disabled={!hydrated}
         data-testid={`action-${id}`}
         onClick={() => setOpen(true)}
@@ -149,7 +146,7 @@ export function Action({
   }
   return (
     <form
-      className="w-full space-y-2 rounded-md bg-slate-50 p-3"
+      className="w-full space-y-2 rounded-card bg-surface-sunken p-3"
       data-testid={`confirm-${id}`}
       noValidate
       onSubmit={(e) => {
@@ -157,8 +154,8 @@ export function Action({
         setProblem(onConfirm({ reason: reason.trim(), budget }) ?? '');
       }}
     >
-      <p className="text-sm font-medium">{label}</p>
-      <p className="text-sm text-slate-600">{help}</p>
+      <p className="ws-body-sm font-medium">{label}</p>
+      <p className="ws-body-sm text-text-muted">{help}</p>
       {budgetLabel && (
         <TextField
           label={budgetLabel}

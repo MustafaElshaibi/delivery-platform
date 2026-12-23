@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import {
@@ -9,7 +9,7 @@ import {
   useMarkets,
   useTerms,
 } from '../../components/promotions';
-import { Alert, Card } from '../../components/ui';
+import { Alert, BackLink, Card, Loading, Notice, StatusTag } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { moneyText } from '../../lib/finance';
 import { hasPermission } from '../../lib/permissions';
@@ -80,7 +80,7 @@ function PromoCodePage() {
     },
   });
 
-  if (code.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (code.isPending) return <Loading>{t.common.loading}</Loading>;
   if (code.isError || !code.data.ok) {
     return (
       <Alert>{code.data && !code.data.ok ? describe(code.data.error) : t.promotions.failed}</Alert>
@@ -101,44 +101,37 @@ function PromoCodePage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/promo-codes" className="text-sm underline">
-        {t.promotions.codesTitle}
-      </Link>
-      <div className="flex flex-wrap items-baseline gap-4">
-        <h1 className="font-mono text-2xl font-semibold" dir="ltr">
+      <BackLink to="/promo-codes" label={t.promotions.codesTitle} />
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="font-mono ws-title-lg" dir="ltr">
           {c.code}
         </h1>
-        <span data-testid="code-status">{t.promotions.status[c.status] ?? c.status}</span>
-        <bdi className="text-slate-600">{c.name}</bdi>
+        <span data-testid="code-status">
+          <StatusTag status={c.status}>{t.promotions.status[c.status] ?? c.status}</StatusTag>
+        </span>
+        <bdi className="text-text-muted">{c.name}</bdi>
       </div>
       {limits && !(limits.value?.maxCodeBudget && own) && (
         <LimitsMissing marketId={c.marketId} text={t.promotions.limitsMissing} />
       )}
-      {message &&
-        (message.ok ? (
-          <p role="status" className="text-sm text-green-700">
-            {message.text}
-          </p>
-        ) : (
-          <Alert>{message.text}</Alert>
-        ))}
+      {message && (message.ok ? <Notice>{message.text}</Notice> : <Alert>{message.text}</Alert>)}
       <Card>
-        <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-[max-content_1fr]">
-          <dt className="text-slate-500">{t.promotions.discount}</dt>
+        <dl className="grid gap-x-6 gap-y-2 ws-body-sm md:grid-cols-[max-content_1fr]">
+          <dt className="text-text-muted">{t.promotions.discount}</dt>
           <dd>{[words.discount, ...words.conditions].join(' · ')}</dd>
-          <dt className="text-slate-500">{t.promotions.period}</dt>
+          <dt className="text-text-muted">{t.promotions.period}</dt>
           <dd>
             <bdi>{words.period}</bdi> ({market?.timeZone ?? 'UTC'})
           </dd>
-          <dt className="text-slate-500">{t.promotions.budget}</dt>
+          <dt className="text-text-muted">{t.promotions.budget}</dt>
           <dd data-testid="code-budget">
             <bdi>{words.money(c.budgetMinor ?? '0')}</bdi>
           </dd>
-          <dt className="text-slate-500">{t.promotions.reserved}</dt>
+          <dt className="text-text-muted">{t.promotions.reserved}</dt>
           <dd>
             <bdi>{words.money(c.reservedMinor)}</bdi>
           </dd>
-          <dt className="text-slate-500">{t.promotions.spent}</dt>
+          <dt className="text-text-muted">{t.promotions.spent}</dt>
           <dd>
             <bdi>{words.money(c.spentMinor)}</bdi>
           </dd>
@@ -147,7 +140,7 @@ function PromoCodePage() {
       {c.status !== 'ENDED' && (approves || manages) && (
         <Card>
           {own && (
-            <p className="mb-3 text-sm text-slate-600" data-testid="approver-rule">
+            <p className="mb-3 ws-body-sm text-text-muted" data-testid="approver-rule">
               {t.promotions.approverRule(moneyText(own.amountMinor, c.currency, market?.exponent))}
             </p>
           )}
@@ -188,36 +181,38 @@ function PromoCodePage() {
         </Card>
       )}
       <Card title={t.promotions.storeUse}>
-        <p className="mb-3 text-sm text-slate-600">{t.promotions.storeUseWhy}</p>
+        <p className="mb-3 ws-body-sm text-text-muted">{t.promotions.storeUseWhy}</p>
         {c.stores.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.promotions.noUse}</p>
+          <p className="ws-body-sm text-text-muted">{t.promotions.noUse}</p>
         ) : (
-          <table className="w-full text-sm" data-testid="store-use">
-            <thead className="text-slate-500">
-              <tr>
-                <th className="py-1 text-start">{t.promotions.store}</th>
-                <th className="text-start">{t.promotions.uses}</th>
-                <th className="text-start">{t.promotions.reserved}</th>
-                <th className="text-start">{t.promotions.spent}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {c.stores.map((s) => (
-                <tr key={s.storeId}>
-                  <td className="py-2">
-                    <bdi>{s.storeName ?? s.storeId}</bdi>
-                  </td>
-                  <td>{s.uses}</td>
-                  <td>
-                    <bdi>{words.money(s.reservedMinor)}</bdi>
-                  </td>
-                  <td>
-                    <bdi>{words.money(s.spentMinor)}</bdi>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="ws-table" data-testid="store-use">
+              <thead>
+                <tr>
+                  <th>{t.promotions.store}</th>
+                  <th>{t.promotions.uses}</th>
+                  <th>{t.promotions.reserved}</th>
+                  <th>{t.promotions.spent}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {c.stores.map((s) => (
+                  <tr key={s.storeId}>
+                    <td>
+                      <bdi>{s.storeName ?? s.storeId}</bdi>
+                    </td>
+                    <td>{s.uses}</td>
+                    <td>
+                      <bdi>{words.money(s.reservedMinor)}</bdi>
+                    </td>
+                    <td>
+                      <bdi>{words.money(s.spentMinor)}</bdi>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
     </div>

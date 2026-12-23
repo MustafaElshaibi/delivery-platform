@@ -1,10 +1,17 @@
 import { useLocale, useT } from '../i18n/i18n';
 import { intlLocale } from '../i18n/locale';
-import { Badge } from './directory';
+import { Badge } from './ui';
 
 export function TicketStatusBadge({ status }: { status: string }) {
   const t = useT();
-  const tone = status === 'RESOLVED' ? 'good' : status === 'OPEN' ? 'warn' : 'plain';
+  const tone =
+    status === 'RESOLVED'
+      ? 'good'
+      : status === 'OPEN'
+        ? 'warn'
+        : status === 'IN_PROGRESS'
+          ? 'info'
+          : 'plain';
   return (
     <span data-status={status}>
       <Badge tone={tone}>{t.support.status[status] ?? status}</Badge>
@@ -14,7 +21,7 @@ export function TicketStatusBadge({ status }: { status: string }) {
 
 export function TicketPriorityBadge({ priority }: { priority: string }) {
   const t = useT();
-  const tone = priority === 'URGENT' || priority === 'HIGH' ? 'warn' : 'plain';
+  const tone = priority === 'URGENT' ? 'bad' : priority === 'HIGH' ? 'warn' : 'plain';
   return (
     <span data-priority={priority}>
       <Badge tone={tone}>{t.support.priority[priority] ?? priority}</Badge>

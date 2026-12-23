@@ -1,10 +1,12 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/failure_message.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../../shared/widgets/ui.dart';
 import 'statement_logic.dart';
 import 'statement_repository.dart';
 import 'statements_screen.dart';
@@ -182,15 +184,20 @@ class _Summary extends StatelessWidget {
       StatementPosition.even => s.even,
     };
     Widget row(String name, String value, String key) => Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: WasselSpace.s2),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: Text(name)),
-          Text(value, key: Key(key)),
+          const SizedBox(width: WasselSpace.s3),
+          Expanded(
+            child: Text(value, key: Key(key), textAlign: TextAlign.end),
+          ),
         ],
       ),
     );
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -201,17 +208,19 @@ class _Summary extends StatelessWidget {
               key: const Key('statement-period'),
               style: theme.textTheme.titleSmall,
             ),
-            Text(
-              s.status(statusCode(st.status)),
+            const SizedBox(height: WasselSpace.s2),
+            StatusPill(
               key: const Key('statement-status'),
+              label: s.status(statusCode(st.status)),
+              tone: statementTone(statusCode(st.status)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: WasselSpace.s3),
             Text(
               pos.kind == StatementPosition.even
                   ? label
                   : '$label: ${money(pos.absolute)}',
               key: const Key('statement-position'),
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleLarge,
             ),
             row(
               s.broughtForward,
@@ -253,24 +262,19 @@ class _PayoutTile extends StatelessWidget {
     final m = MaterialLocalizations.of(context);
     final sent = payout.sentAt?.toLocal();
     final method = payout.method.toJson();
-    return ListTile(
+    return AmountTile(
       key: Key('payout-${payout.id}'),
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        s.payout(payoutWordingOf(payout.status)),
-        key: Key('payout-status-${payout.id}'),
-      ),
-      subtitle: Text(
-        [
-          s.method(method),
-          // Masked destination only, in a left-to-right isolate.
-          '${s.destination}: \u2066${payout.maskedDestination}\u2069',
-          if (sent != null)
-            '${s.sentAt}: ${m.formatShortDate(sent)} '
-                '${m.formatTimeOfDay(TimeOfDay.fromDateTime(sent))}',
-        ].join(' · '),
-      ),
-      trailing: Text(_money(statement, payout.amountMinor, s)),
+      title: s.payout(payoutWordingOf(payout.status)),
+      titleKey: Key('payout-status-${payout.id}'),
+      subtitle: [
+        s.method(method),
+        // Masked destination only, in a left-to-right isolate.
+        '${s.destination}: \u2066${payout.maskedDestination}\u2069',
+        if (sent != null)
+          '${s.sentAt}: ${m.formatShortDate(sent)} '
+              '${m.formatTimeOfDay(TimeOfDay.fromDateTime(sent))}',
+      ].join(' · '),
+      amount: _money(statement, payout.amountMinor, s),
     );
   }
 }
@@ -288,24 +292,19 @@ class _LineTile extends StatelessWidget {
     final at = line.occurredAt?.toLocal();
     final broughtForward = line.lineType.toJson() == 'BROUGHT_FORWARD';
     final order = line.orderId;
-    return ListTile(
+    return AmountTile(
       key: Key('line-${line.lineNo}'),
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        broughtForward
-            ? s.broughtForward
-            : s.lineKind(line.kind, line.effectMinor),
-      ),
-      subtitle: Text(
-        [
-          if (at != null)
-            '${m.formatShortDate(at)} '
-                '${m.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
-          if (order != null)
-            '${s.order}: \u2066${order.substring(0, order.length < 8 ? order.length : 8)}\u2069',
-        ].join(' · '),
-      ),
-      trailing: Text(_money(statement, line.effectMinor, s)),
+      title: broughtForward
+          ? s.broughtForward
+          : s.lineKind(line.kind, line.effectMinor),
+      subtitle: [
+        if (at != null)
+          '${m.formatShortDate(at)} '
+              '${m.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
+        if (order != null)
+          '${s.order}: \u2066${order.substring(0, order.length < 8 ? order.length : 8)}\u2069',
+      ].join(' · '),
+      amount: _money(statement, line.effectMinor, s),
     );
   }
 }

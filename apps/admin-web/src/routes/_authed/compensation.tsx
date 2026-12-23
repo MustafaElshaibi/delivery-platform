@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { IncidentEvidencePanel } from '../../components/incident-evidence';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { shortRef } from '../../lib/delivery-labels';
 import { formatMinor, toMinor } from '../../lib/money';
@@ -40,17 +40,17 @@ function CompensationPage() {
   const list = useQuery({ queryKey: PROPOSALS_KEY, queryFn: () => listFn(), staleTime: 0 });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.compensation.title}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.compensation.intro}</p>
+      <h1 className="ws-title-lg">{t.compensation.title}</h1>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.compensation.intro}</p>
       {canManage && <ProposeCard canAttach={canAttach} />}
       <Card title={t.compensation.proposals}>
-        {list.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {list.isPending && <Loading>{t.common.loading}</Loading>}
         {list.data && !list.data.ok && <Alert>{describe(list.data.error)}</Alert>}
         {list.data?.ok && list.data.value.length === 0 && (
-          <p className="text-sm text-slate-500">{t.compensation.none}</p>
+          <p className="ws-body-sm text-text-muted">{t.compensation.none}</p>
         )}
         {list.data?.ok && list.data.value.length > 0 && (
-          <ul className="divide-y divide-slate-100" data-testid="compensation-list">
+          <ul className="divide-y divide-border" data-testid="compensation-list">
             {list.data.value.map((p) => (
               <ProposalRow
                 key={p.id}
@@ -105,7 +105,7 @@ function ProposeCard({ canAttach }: { canAttach: boolean }) {
     <Card title={t.compensation.propose}>
       {candidates.data && !candidates.data.ok && <Alert>{describe(candidates.data.error)}</Alert>}
       {candidates.data?.ok && rows.length === 0 && (
-        <p className="text-sm text-slate-500">{t.compensation.noIncidents}</p>
+        <p className="ws-body-sm text-text-muted">{t.compensation.noIncidents}</p>
       )}
       {rows.length > 0 && (
         <form
@@ -120,8 +120,8 @@ function ProposeCard({ canAttach }: { canAttach: boolean }) {
             propose.mutate({ incidentId, beneficiary, amountMinor, reason });
           }}
         >
-          <label className="block text-sm font-medium">
-            {t.compensation.incident}
+          <label className="ws-field">
+            <span className="ws-field__label">{t.compensation.incident}</span>
             <select
               value={incidentId}
               onChange={(e) => {
@@ -129,7 +129,7 @@ function ProposeCard({ canAttach }: { canAttach: boolean }) {
                 setBeneficiary('');
                 propose.reset();
               }}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.compensation.chooseIncident}</option>
               {rows.map((c) => (
@@ -145,12 +145,12 @@ function ProposeCard({ canAttach }: { canAttach: boolean }) {
           {chosen && (
             <IncidentEvidencePanel key={incidentId} incidentId={incidentId} canAttach={canAttach} />
           )}
-          <label className="block text-sm font-medium">
-            {t.compensation.beneficiary}
+          <label className="ws-field">
+            <span className="ws-field__label">{t.compensation.beneficiary}</span>
             <select
               value={beneficiary}
               onChange={(e) => setBeneficiary(e.target.value as 'COURIER' | 'MERCHANT' | '')}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.compensation.chooseBeneficiary}</option>
               {allowed.map((p) => (
@@ -181,11 +181,7 @@ function ProposeCard({ canAttach }: { canAttach: boolean }) {
             </Button>
           </div>
           {propose.data && !propose.data.ok && <Alert>{describe(propose.data.error)}</Alert>}
-          {propose.data?.ok && (
-            <p role="status" className="text-sm text-green-700">
-              {t.compensation.sent}
-            </p>
-          )}
+          {propose.data?.ok && <Notice>{t.compensation.sent}</Notice>}
         </form>
       )}
     </Card>
@@ -215,25 +211,27 @@ function ProposalRow({
   const pending = canManage && p.status === 'PROPOSED';
 
   return (
-    <li className="space-y-2 py-3 text-sm" data-testid={`compensation-${p.orderId}`}>
+    <li className="space-y-2 py-3 ws-body-sm" data-testid={`compensation-${p.orderId}`}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-medium">{shortRef(p.orderId)}</span>
+        <bdi dir="ltr" className="ws-num font-medium">
+          {shortRef(p.orderId)}
+        </bdi>
         <span>{p.storeName}</span>
         <span>{t.compensation.party[p.beneficiary] ?? p.beneficiary}</span>
         <bdi dir="ltr" className="font-semibold">
           {formatMinor(p.amountMinor, p.currencyExponent)} {p.currency}
         </bdi>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs" data-status={p.status}>
-          {t.compensation.status[p.status] ?? p.status}
+        <span data-status={p.status}>
+          <StatusTag status={p.status}>{t.compensation.status[p.status] ?? p.status}</StatusTag>
         </span>
       </div>
-      <p className="text-slate-600">“{p.reason}”</p>
+      <p className="text-text-muted">“{p.reason}”</p>
       <IncidentEvidencePanel incidentId={p.incidentId} canAttach={canAttach} />
       {pending && p.proposedBy === viewerId && (
-        <p className="text-slate-500">{t.compensation.waitingOther}</p>
+        <p className="text-text-muted">{t.compensation.waitingOther}</p>
       )}
       {pending && p.proposedBy !== viewerId && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button disabled={!hydrated || decide.isPending} onClick={() => decide.mutate('approve')}>
             {t.compensation.approve}
           </Button>

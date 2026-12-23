@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -138,7 +139,7 @@ class _StatementsScreenState extends ConsumerState<StatementsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: StoreDeliveryNote(),
           ),
           Expanded(child: body),
@@ -173,6 +174,7 @@ class StatementCard extends StatelessWidget {
     };
     return Card(
       key: Key('statement-${st.id}'),
+      margin: const EdgeInsets.only(bottom: WasselSpace.s3),
       child: InkWell(
         onTap: () => context.push('${Routes.statements}/${st.id}'),
         child: Padding(
@@ -184,10 +186,11 @@ class StatementCard extends StatelessWidget {
                 statementPeriod(context, st),
                 style: theme.textTheme.titleSmall,
               ),
-              const SizedBox(height: 4),
-              Text(
-                s.status(statusCode(st.status)),
+              const SizedBox(height: WasselSpace.s2),
+              StatusPill(
                 key: Key('statement-status-${st.id}'),
+                label: s.status(statusCode(st.status)),
+                tone: statementTone(statusCode(st.status)),
               ),
               const SizedBox(height: 8),
               Text(
@@ -231,6 +234,14 @@ String statementPeriod(BuildContext context, PartyStatementDto st) {
     day(st.periodEnd),
   );
 }
+
+/// Green once it is paid, amber while money is on its way or unclear.
+Tone statementTone(String status) => switch (status) {
+  'PAID' => Tone.good,
+  'PARTIALLY_PAID' || 'PAYOUT_PROCESSING' || 'PAYOUT_UNKNOWN' => Tone.waiting,
+  'PAYOUT_FAILED' => Tone.bad,
+  _ => Tone.neutral,
+};
 
 /// The wire value of a status (known or from a newer server).
 String statusCode(PartyStatementDtoStatus status) => status.toJson();

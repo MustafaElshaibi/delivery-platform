@@ -3,13 +3,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { Icon } from '../../components/icon';
+import { PicturePicker, usePictureUpload } from '../../components/picture-upload';
 import { PrescriptionField } from '../../components/prescription-field';
-import { Alert, Badge, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  buttonClass,
+  Card,
+  Empty,
+  Loading,
+  Notice,
+  SelectField,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { catalogKey, stockKey, type StoreView, useBranch } from '../../lib/branch';
 import { toAsciiDigits } from '../../lib/digits';
 import { formatMoney, minorToInput, parseMajor } from '../../lib/money';
-import { PICTURE_TYPES, type PictureType, pictureProblem, putPicture } from '../../lib/picture';
 import { useHydrated } from '../../lib/use-hydrated';
 import type { Result } from '../../server/call';
 import {
@@ -21,7 +33,6 @@ import {
   updateCategory,
   updateProduct,
 } from '../../server/catalog.functions';
-import { completeUpload, startPictureUpload } from '../../server/files.functions';
 
 export const Route = createFileRoute('/_authed/stores/$storeId/catalog')({
   component: CatalogPage,
@@ -62,7 +73,7 @@ function CatalogPage() {
   });
 
   if (!store.data?.ok) return null;
-  if (catalog.isPending) return <p className="text-sm text-slate-500">{t.catalog.loading}</p>;
+  if (catalog.isPending) return <Loading>{t.catalog.loading}</Loading>;
   if (catalog.isError) return <Alert>{t.catalog.loadFailed}</Alert>;
   if (!catalog.data.ok) return <Alert>{describe(catalog.data.error)}</Alert>;
   const categories = catalog.data.value;
@@ -71,25 +82,39 @@ function CatalogPage() {
   const availability = can('inventory.availability');
 
   return (
-    <div className="space-y-6">
-      {manage && <NewCategory storeId={storeId} />}
-      {categories.length === 0 && (
-        <p className="text-sm text-slate-500">
-          {manage ? t.catalog.noCategoriesAddAbove : t.catalog.noCategories}
-        </p>
-      )}
-      {categories.map((c) => (
-        <CategoryCard
-          key={c.id}
-          storeId={storeId}
-          category={c}
-          currency={currency}
-          manage={manage}
-          availability={availability}
-        />
-      ))}
-      {manage && categories.length > 0 && (
-        <NewProduct storeId={storeId} categories={categories} currency={currency} />
+    <div className={manage ? 'grid items-start gap-6 xl:grid-cols-[1fr_24rem]' : ''}>
+      <div className="min-w-0 space-y-4">
+        {manage && (
+          <a href="#menu-forms" className={`${buttonClass({ variant: 'soft' })} w-full xl:hidden`}>
+            <Icon name="plus" small />
+            {t.catalog.goToForms}
+          </a>
+        )}
+        {categories.length === 0 && (
+          <Card>
+            <Empty icon="pot">
+              {manage ? t.catalog.noCategoriesAddFirst : t.catalog.noCategories}
+            </Empty>
+          </Card>
+        )}
+        {categories.map((c) => (
+          <CategoryCard
+            key={c.id}
+            storeId={storeId}
+            category={c}
+            currency={currency}
+            manage={manage}
+            availability={availability}
+          />
+        ))}
+      </div>
+      {manage && (
+        <div id="menu-forms" className="scroll-mt-20 space-y-4">
+          {categories.length > 0 && (
+            <NewProduct storeId={storeId} categories={categories} currency={currency} />
+          )}
+          <NewCategory storeId={storeId} />
+        </div>
       )}
     </div>
   );
@@ -107,7 +132,7 @@ function NewCategory({ storeId }: { storeId: string }) {
   return (
     <Card title={t.catalog.newCategory}>
       <form
-        className="flex items-end gap-3"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate(undefined, {
@@ -131,11 +156,15 @@ function NewCategory({ storeId }: { storeId: string }) {
           value={nameAr}
           onChange={(e) => setNameAr(e.target.value)}
         />
-        <Button type="submit" disabled={!hydrated || create.isPending || !name.trim()}>
+        <Button
+          variant="ghost"
+          type="submit"
+          disabled={!hydrated || create.isPending || !name.trim()}
+        >
           {t.catalog.addCategory}
         </Button>
       </form>
-      <div className="mt-3">
+      <div className="mt-3 empty:hidden">
         <Failure result={create.data} />
       </div>
     </Card>
@@ -162,16 +191,13 @@ function CategoryCard({
     fn({ data: { storeId, categoryId: category.id, isActive: !category.isActive } }),
   );
   return (
-    <section
-      className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-      data-testid={`category-${category.name}`}
-    >
+    <Card data-testid={`category-${category.name}`}>
       <div className="mb-4 flex items-center gap-3">
-        <h2 className="text-lg font-semibold">
+        <h2 className="ws-title">
           <bdi>{category.name}</bdi>
         </h2>
         {category.nameAr && (
-          <bdi dir="rtl" className="text-slate-500">
+          <bdi dir="rtl" className="text-text-muted">
             {category.nameAr}
           </bdi>
         )}
@@ -179,6 +205,7 @@ function CategoryCard({
         {manage && (
           <Button
             variant="ghost"
+            size="sm"
             className="ms-auto"
             disabled={!hydrated || toggle.isPending}
             onClick={() => toggle.mutate(undefined)}
@@ -189,9 +216,9 @@ function CategoryCard({
       </div>
       <Failure result={toggle.data} />
       {category.products.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.catalog.noProducts}</p>
+        <p className="ws-body-sm text-text-muted">{t.catalog.noProducts}</p>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border">
           {category.products.map((p) => (
             <ProductRow
               key={p.id}
@@ -204,7 +231,7 @@ function CategoryCard({
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -247,23 +274,36 @@ function ProductRow({
   const busy = !hydrated || setAvailable.isPending;
 
   return (
-    <li className="space-y-2 py-4 text-sm" data-testid={`product-${product.name}`}>
-      <div className="flex flex-wrap items-center gap-3">
+    <li
+      className="ws-body-sm space-y-3 py-4 first:pt-0 last:pb-0"
+      data-testid={`product-${product.name}`}
+    >
+      <div className="flex flex-wrap items-start gap-4">
         <ProductPicture storeId={storeId} product={product} manage={manage} />
-        <bdi className="font-medium">{product.name}</bdi>
-        {product.variants.length === 0 && (
-          <bdi data-testid="product-price">{formatMoney(product.priceMinor, currency)}</bdi>
-        )}
-        <Badge tone={product.isAvailable ? 'green' : 'red'}>
-          <span data-testid="product-availability" data-available={String(product.isAvailable)}>
-            {product.isAvailable ? t.catalog.available : t.catalog.soldOut}
-          </span>
-        </Badge>
-        {!product.isActive && <Badge tone="slate">{t.catalog.inactive}</Badge>}
-        <div className="ms-auto flex gap-2">
+        <div className="min-w-40 flex-1 space-y-1">
+          <p className="ws-title-sm">
+            <bdi>{product.name}</bdi>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {product.variants.length === 0 && (
+              <bdi className="ws-num" data-testid="product-price">
+                {formatMoney(product.priceMinor, currency)}
+              </bdi>
+            )}
+            <Badge tone={product.isAvailable ? 'green' : 'red'}>
+              <span data-testid="product-availability" data-available={String(product.isAvailable)}>
+                {product.isAvailable ? t.catalog.available : t.catalog.soldOut}
+              </span>
+            </Badge>
+            {!product.isActive && <Badge tone="slate">{t.catalog.inactive}</Badge>}
+          </div>
+          {product.description && <p className="ws-muted">{product.description}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2 sm:ms-auto">
           {availability && (
             <Button
               variant="ghost"
+              size="sm"
               disabled={busy}
               onClick={() => setAvailable.mutate({ available: !product.isAvailable })}
             >
@@ -271,13 +311,14 @@ function ProductRow({
             </Button>
           )}
           {manage && product.variants.length === 0 && (
-            <Button variant="ghost" onClick={() => setEditing(!editing)}>
+            <Button variant="ghost" size="sm" onClick={() => setEditing(!editing)}>
               {t.catalog.editPrice}
             </Button>
           )}
           {manage && (
             <Button
               variant="ghost"
+              size="sm"
               disabled={!hydrated || remove.isPending}
               onClick={() => {
                 if (window.confirm(t.catalog.confirmRemove(product.name))) {
@@ -290,7 +331,6 @@ function ProductRow({
           )}
         </div>
       </div>
-      {product.description && <p className="text-slate-500">{product.description}</p>}
       {(manage || product.requiresPrescription) && (
         <PrescriptionField
           name={product.name}
@@ -327,15 +367,20 @@ function ProductRow({
         </form>
       )}
       {product.variants.length > 0 && (
-        <ul className="ms-4 space-y-1">
+        <ul className="divide-y divide-border rounded-control bg-surface-sunken px-4">
           {product.variants.map((v) => (
-            <li key={v.id} className="flex items-center gap-3" data-testid={`variant-${v.name}`}>
+            <li
+              key={v.id}
+              className="flex min-h-12 items-center gap-3 py-1 [&>button]:ms-auto"
+              data-testid={`variant-${v.name}`}
+            >
               <bdi>{v.name}</bdi>
               <bdi>{formatMoney(v.priceMinor, currency)}</bdi>
               {!v.isAvailable && <Badge tone="red">{t.catalog.soldOut}</Badge>}
               {availability && (
                 <Button
                   variant="ghost"
+                  size="sm"
                   disabled={busy}
                   onClick={() =>
                     setAvailable.mutate({ available: !v.isAvailable, variantId: v.id })
@@ -349,24 +394,25 @@ function ProductRow({
         </ul>
       )}
       {product.optionGroups.map((g) => (
-        <div key={g.id} className="ms-4">
-          <p className="text-slate-600">
+        <div key={g.id}>
+          <p className="mb-1 font-medium">
             <bdi>{g.name}</bdi>{' '}
-            <span className="text-xs text-slate-400">
+            <span className="ws-caption text-text-muted">
               {t.catalog.choose(
                 g.minSelect === g.maxSelect ? String(g.minSelect) : `${g.minSelect}–${g.maxSelect}`,
               )}
             </span>
           </p>
-          <ul className="ms-4 space-y-1">
+          <ul className="divide-y divide-border rounded-control bg-surface-sunken px-4">
             {g.options.map((o) => (
-              <li key={o.id} className="flex items-center gap-3">
+              <li key={o.id} className="flex min-h-12 items-center gap-3 py-1 [&>button]:ms-auto">
                 <bdi>{o.name}</bdi>
                 <bdi>+{formatMoney(o.priceMinor, currency)}</bdi>
                 {!o.isAvailable && <Badge tone="red">{t.catalog.soldOut}</Badge>}
                 {availability && (
                   <Button
                     variant="ghost"
+                    size="sm"
                     disabled={busy}
                     onClick={() =>
                       setAvailable.mutate({ available: !o.isAvailable, optionId: o.id })
@@ -503,7 +549,7 @@ function NewProduct({
           create.mutate(undefined, { onSuccess: (r) => r.ok && reset() });
         }}
       >
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <SelectField
             label={t.catalog.category}
             value={categoryId}
@@ -535,7 +581,7 @@ function NewProduct({
             onChange={(e) => setPrice(e.target.value)}
             errors={price !== '' && basePrice === null ? [t.catalog.maxDecimals(exp)] : []}
           />
-          <div className="col-span-2">
+          <div className="sm:col-span-2 xl:col-span-1">
             <TextField
               label={t.catalog.description}
               value={description}
@@ -553,9 +599,9 @@ function NewProduct({
         />
 
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-slate-700">{t.catalog.variants}</legend>
+          <legend className="ws-field__label mb-2">{t.catalog.variants}</legend>
           {variants.map((v, i) => (
-            <div key={i} className="flex items-end gap-3">
+            <div key={i} className="grid grid-cols-2 items-end gap-3">
               <TextField
                 label={t.catalog.variantName(i + 1)}
                 value={v.name}
@@ -578,6 +624,7 @@ function NewProduct({
               />
               <Button
                 variant="ghost"
+                size="sm"
                 onClick={() => setVariants(variants.filter((_, j) => j !== i))}
               >
                 {t.common.remove}
@@ -586,6 +633,7 @@ function NewProduct({
           ))}
           <Button
             variant="ghost"
+            size="sm"
             onClick={() => setVariants([...variants, { name: '', price: '' }])}
           >
             {t.catalog.addVariant}
@@ -593,13 +641,13 @@ function NewProduct({
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-slate-700">{t.catalog.choices}</legend>
+          <legend className="ws-field__label mb-2">{t.catalog.choices}</legend>
           {groups.map((g, gi) => {
             const setGroup = (patch: Partial<GroupDraft>) =>
               setGroups(groups.map((x, j) => (j === gi ? { ...x, ...patch } : x)));
             return (
-              <div key={gi} className="space-y-2 rounded-md border border-slate-200 p-3">
-                <div className="flex items-end gap-3">
+              <div key={gi} className="space-y-3 rounded-control bg-surface-sunken p-3">
+                <div className="grid grid-cols-2 items-end gap-3">
                   <TextField
                     label={t.catalog.groupName(gi + 1)}
                     value={g.name}
@@ -621,13 +669,14 @@ function NewProduct({
                   />
                   <Button
                     variant="ghost"
+                    size="sm"
                     onClick={() => setGroups(groups.filter((_, j) => j !== gi))}
                   >
                     {t.catalog.removeGroup}
                   </Button>
                 </div>
                 {g.options.map((o, oi) => (
-                  <div key={oi} className="ms-4 flex items-end gap-3">
+                  <div key={oi} className="grid grid-cols-2 items-end gap-3">
                     <TextField
                       label={t.catalog.choice(oi + 1)}
                       value={o.name}
@@ -656,6 +705,7 @@ function NewProduct({
                 ))}
                 <Button
                   variant="ghost"
+                  size="sm"
                   onClick={() => setGroup({ options: [...g.options, { name: '', price: '' }] })}
                 >
                   {t.catalog.addChoice}
@@ -665,6 +715,7 @@ function NewProduct({
           })}
           <Button
             variant="ghost"
+            size="sm"
             onClick={() =>
               setGroups([
                 ...groups,
@@ -678,7 +729,7 @@ function NewProduct({
 
         <Failure result={create.data} />
         {create.data?.ok && <Notice>{t.catalog.productAdded}</Notice>}
-        <Button type="submit" disabled={!hydrated || !valid || create.isPending}>
+        <Button type="submit" className="w-full" disabled={!hydrated || !valid || create.isPending}>
           {t.catalog.addProduct}
         </Button>
       </form>
@@ -688,7 +739,7 @@ function NewProduct({
 
 /**
  * The product's picture (T-CATALOG-003): a thumbnail, and for catalog.manage an upload and a
- * remove. The API cleans the image and checks its size; the browser checks type and size first.
+ * remove.
  */
 function ProductPicture({
   storeId,
@@ -700,90 +751,55 @@ function ProductPicture({
   manage: boolean;
 }) {
   const t = useT();
-  const describe = useDescribeError();
   const hydrated = useHydrated();
-  // A merchant waiting for review may not publish pictures yet (T-MERCHANT-009).
-  const awaitingApproval = useBranch(storeId).membership?.merchantStatus === 'PENDING_REVIEW';
-  const startFn = useServerFn(startPictureUpload);
-  const completeFn = useServerFn(completeUpload);
   const updateFn = useServerFn(updateProduct);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const attach = useCatalogMutation(storeId, (imageFileId: string | null) =>
     updateFn({ data: { storeId, productId: product.id, imageFileId } }),
   );
-
-  async function upload(file: File) {
-    setError(null);
-    const problem = pictureProblem('PRODUCT_IMAGE', file);
-    if (problem === 'type') return setError(t.catalog.pictureWrongType);
-    if (problem === 'size') return setError(t.catalog.pictureTooLarge);
-    setBusy(true);
-    try {
-      const ticket = await startFn({
-        data: {
-          purpose: 'PRODUCT_IMAGE',
-          contentType: file.type as PictureType,
-          sizeBytes: file.size,
-          fileName: file.name,
-        },
-      });
-      if (!ticket.ok) return setError(describe(ticket.error));
-      const stored = await putPicture(
-        ticket.value.uploadUrl,
-        ticket.value.headers['Content-Type'],
-        file,
-      );
-      if (!stored) return setError(t.catalog.pictureUploadFailed);
-      const done = await completeFn({ data: { fileId: ticket.value.fileId } });
-      if (!done.ok) return setError(describe(done.error));
-      const saved = await attach.mutateAsync(done.value.id);
-      if (!saved.ok) setError(describe(saved.error));
-    } catch {
-      setError(t.catalog.pictureUploadFailed);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { busy, progress, preview, error, upload } = usePictureUpload(
+    'PRODUCT_IMAGE',
+    t.catalog.pictureTooLarge,
+    attach.mutateAsync,
+  );
+  // A merchant waiting for review may not publish pictures yet (T-MERCHANT-009).
+  const awaitingApproval = useBranch(storeId).membership?.merchantStatus === 'PENDING_REVIEW';
+  const shown = preview ?? product.imageUrl;
 
   return (
-    <div className="flex items-center gap-2" data-testid="product-picture">
-      {product.imageUrl ? (
+    <div className="w-24 space-y-1 text-center" data-testid="product-picture">
+      {shown ? (
         <img
-          src={product.imageUrl}
+          src={shown}
           alt=""
-          className="h-12 w-12 rounded object-cover"
+          className="mx-auto size-20 rounded-control object-cover"
           data-testid="product-picture-image"
         />
       ) : (
-        <span className="flex h-12 w-12 items-center justify-center rounded border border-dashed border-slate-300 text-xs text-slate-400">
-          {t.catalog.noPicture}
+        <span
+          className="ws-tile mx-auto size-20 rounded-control text-deep dark:text-on-accent"
+          title={t.catalog.noPicture}
+        >
+          <Icon name="pot" />
+          <span className="sr-only">{t.catalog.noPicture}</span>
         </span>
       )}
       {manage && awaitingApproval && (
-        <p className="max-w-40 text-xs text-amber-700">{t.pictures.afterApproval}</p>
+        <p className="ws-caption ws-muted">{t.pictures.afterApproval}</p>
       )}
       {manage && !awaitingApproval && (
-        <div className="flex flex-col gap-1">
-          <label className="cursor-pointer text-xs text-brand-primary underline">
-            {busy ? t.catalog.pictureUploading : t.catalog.uploadPicture}
-            <input
-              type="file"
-              className="sr-only"
-              aria-label={`${t.catalog.uploadPicture}: ${product.name}`}
-              accept={PICTURE_TYPES.join(',')}
-              disabled={!hydrated || busy}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void upload(file);
-                e.target.value = '';
-              }}
-            />
-          </label>
+        <div className="grid justify-items-center gap-1">
+          <PicturePicker
+            label={t.catalog.uploadPicture}
+            name={product.name}
+            className="link ws-caption"
+            progress={progress}
+            disabled={attach.isPending}
+            onPick={upload}
+          />
           {product.imageUrl && (
             <button
               type="button"
-              className="text-start text-xs text-slate-500 underline"
+              className="ws-caption ws-muted underline underline-offset-4"
               disabled={!hydrated || busy || attach.isPending}
               onClick={() => attach.mutate(null)}
             >

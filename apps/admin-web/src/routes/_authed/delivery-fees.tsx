@@ -3,7 +3,7 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { formatMinor, toMinor } from '../../lib/money';
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/_authed/delivery-fees')({
   component: DeliveryFeesPage,
 });
 
-const select = 'w-full rounded-md border border-slate-300 px-3 py-2';
+const select = 'ws-input';
 
 function DeliveryFeesPage() {
   const t = useT();
@@ -45,10 +45,10 @@ function DeliveryFeesPage() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.fees.title}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.fees.intro}</p>
+      <h1 className="ws-title-lg">{t.fees.title}</h1>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.fees.intro}</p>
       <Card>
-        <label htmlFor="fees-market" className="mb-1 block text-sm font-medium">
+        <label htmlFor="fees-market" className="ws-field__label">
           {t.fees.market}
         </label>
         {markets.data && !markets.data.ok ? (
@@ -92,7 +92,7 @@ function MarketFees({ marketId }: { marketId: string }) {
     staleTime: 0,
   });
   if (scopes.isPending || rules.isPending) {
-    return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+    return <Loading>{t.common.loading}</Loading>;
   }
   if (scopes.data && !scopes.data.ok) return <Alert>{describe(scopes.data.error)}</Alert>;
   if (rules.data && !rules.data.ok) return <Alert>{describe(rules.data.error)}</Alert>;
@@ -167,11 +167,11 @@ function Rules({ options, rules }: { options: PricingScopeOptions; rules: Delive
   return (
     <Card title={t.fees.rules}>
       {rules.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.fees.none}</p>
+        <p className="ws-body-sm text-text-muted">{t.fees.none}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="fee-rules">
-            <thead className="text-slate-500">
+          <table className="ws-table" data-testid="fee-rules">
+            <thead>
               <tr>
                 {[
                   t.fees.appliesTo,
@@ -188,31 +188,32 @@ function Rules({ options, rules }: { options: PricingScopeOptions; rules: Delive
                 <th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {rules.map((r) => {
                 const state = states.get(r.id) ?? 'ENDED';
                 return (
                   <tr key={r.id}>
-                    <td className="py-2">
+                    <td>
                       {label(r)}
-                      {r.note && <div className="text-xs text-slate-500">“{r.note}”</div>}
+                      {r.note && <div className="ws-caption text-text-muted">“{r.note}”</div>}
                     </td>
-                    <td className="py-2">{r.version}</td>
-                    <td className="py-2">
+                    <td>{r.version}</td>
+                    <td>
                       <bdi dir="ltr">
                         {formatMinor(r.deliveryFeeMinor ?? '0', options.currencyExponent)}{' '}
                         {options.currency}
                       </bdi>
-                      {r.fixture && <div className="text-xs text-amber-700">{t.fees.fixture}</div>}
+                      {r.fixture && <div className="ws-caption text-warning">{t.fees.fixture}</div>}
                     </td>
-                    <td className="py-2">{date(r.validFrom)}</td>
-                    <td className="py-2">{date(r.validUntil)}</td>
-                    <td className="py-2" data-status={state}>
-                      {t.fees.stateLabel[state]}
+                    <td>{date(r.validFrom)}</td>
+                    <td>{date(r.validUntil)}</td>
+                    <td data-status={state}>
+                      <StatusTag status={state}>{t.fees.stateLabel[state]}</StatusTag>
                     </td>
-                    <td className="py-2 text-end">
+                    <td className="ws-end whitespace-nowrap">
                       {(state === 'CURRENT' || state === 'SCHEDULED') && (
                         <Button
+                          size="sm"
                           variant="ghost"
                           disabled={!hydrated || retire.isPending}
                           onClick={() => retire.mutate(r.id)}
@@ -295,7 +296,7 @@ function AddFee({ options }: { options: PricingScopeOptions }) {
         }}
       >
         <div>
-          <label htmlFor="fees-scope" className="mb-1 block text-sm font-medium">
+          <label htmlFor="fees-scope" className="ws-field__label">
             {t.fees.appliesTo}
           </label>
           <select
@@ -334,7 +335,7 @@ function AddFee({ options }: { options: PricingScopeOptions }) {
         </div>
         {scope === 'SERVICE_AREA' ? (
           <div>
-            <label htmlFor="fees-origin" className="mb-1 block text-sm font-medium">
+            <label htmlFor="fees-origin" className="ws-field__label">
               {t.fees.origin}
             </label>
             <select
@@ -378,9 +379,9 @@ function AddFee({ options }: { options: PricingScopeOptions }) {
           </div>
         )}
         {create.data?.ok && (
-          <p className="text-sm text-green-700 md:col-span-2" role="status" data-testid="fee-added">
+          <Notice className="md:col-span-2" data-testid="fee-added">
             {t.fees.added(create.data.value.version)}
-          </p>
+          </Notice>
         )}
       </form>
     </Card>

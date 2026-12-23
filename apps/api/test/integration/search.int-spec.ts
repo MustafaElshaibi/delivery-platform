@@ -11,6 +11,7 @@ interface Result {
   products: {
     id: string;
     name: string;
+    description: string | null;
     priceMinor: string;
     requiresPrescription: boolean;
     available: boolean;
@@ -218,6 +219,55 @@ describe('Search (real API + PostgreSQL)', () => {
     expect((await results('old plumjam'))[0]!.moreProducts).toBe(false);
   });
 
+  it('finds products by description, after those found by name', async () => {
+    const named = await shop(geo, 'Zanzibar Named');
+    await product(named, 'Tamarind juice', { description: 'Cold and sour' });
+    const described = await shop(geo, 'Zanzibar Described');
+    // First in the menu, but only its description has the word.
+    const lamb = await product(described, 'Lamb zurbian', {
+      sortOrder: 0,
+      description: 'Rice with tamarind, صَلْصَة التمر الهندي',
+    });
+    await product(described, 'Old tamarind mix', { sortOrder: 1 });
+    await product(described, 'Tamarind paste', { sortOrder: 2 });
+    const only = await shop(geo, 'Zanzibar Only');
+    await product(only, 'Plain bowl', { description: 'With tamarind' });
+
+    const all = await results('tamarind');
+    // Same match for the first two: by distance, then id.
+    expect(all.map((r) => r.store.id)).toEqual([
+      ...[named.storeId, described.storeId].sort(),
+      only.storeId,
+    ]);
+    const menu = all.find((r) => r.store.id === described.storeId)!;
+    expect(menu.products.map((p) => [p.name, p.description])).toEqual([
+      ['Tamarind paste', null],
+      ['Old tamarind mix', null],
+      ['Lamb zurbian', 'Rice with tamarind, صَلْصَة التمر الهندي'],
+    ]);
+    // One word from the name and one from the description; Arabic spelling forms.
+    expect(await productNames('zurbian tamarind')).toEqual(['Lamb zurbian']);
+    expect(await productNames('صلصه')).toEqual(['Lamb zurbian']);
+    expect(await productNames('plain tamarind sour')).toEqual([]);
+
+    // Pages keep the order across the two kinds of match.
+    const first = await search('tamarind', { limit: 2 }).expect(200);
+    const second = await search('tamarind', {
+      limit: 2,
+      cursor: first.body.meta.nextCursor as string,
+    }).expect(200);
+    expect(second.body.data.map((r: Result) => r.store.id)).toEqual([only.storeId]);
+    expect(second.body.meta.nextCursor).toBeNull();
+
+    // An edited description is found at once, and no longer by its old words.
+    await http()
+      .patch(`/api/v1/merchant/stores/${described.storeId}/products/${lamb.id}`)
+      .set(described.owner)
+      .send({ description: null })
+      .expect(200);
+    expect(await productNames('zurbian tamarind')).toEqual([]);
+  });
+
   it('answers only for branches the store list would show at the point', async () => {
     const marker = async (at: Geo, name: string) => {
       const s = await shop(at, `Quokka ${name}`);
@@ -339,7 +389,7 @@ describe('Search (real API + PostgreSQL)', () => {
       const words = searchTerms('مشوي').words;
       return db.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(
         `EXPLAIN SELECT id FROM products WHERE deleted_at IS NULL
-           AND search_text LIKE '%${words[0]}%'`,
+           AND search_details LIKE '%${words[0]}%'`,
       );
     });
     expect(plan.map((r) => r['QUERY PLAN']).join('\n')).toContain('products_search_trgm_idx');

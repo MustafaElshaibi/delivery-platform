@@ -105,7 +105,7 @@ void main() {
     await launch(tester);
     await goLive(tester);
 
-    await tapText(tester, ar.signOut);
+    await signOut(tester);
 
     expect(realtime.closes, 1);
     expect(realtime.isOpen, isFalse);

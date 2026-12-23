@@ -3,9 +3,14 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useDescribeError, useLocale, useT } from '../i18n/i18n';
 import { useHydrated } from '../lib/use-hydrated';
-import { listStoreProducts, setPrescriptionMark } from '../server/merchants.functions';
+import {
+  listStoreProducts,
+  removeProductPicture,
+  setPrescriptionMark,
+} from '../server/merchants.functions';
+import { PictureRemoval } from './picture-removal';
 import { ProductList } from './product-list';
-import { Alert, Button, Card, TextField } from './ui';
+import { Alert, Button, Card, CheckField, Notice, TextField } from './ui';
 
 /** Staff review of a branch's products, also before it opens, and the prescription mark (D-069). */
 export function ProductsCard({
@@ -24,6 +29,7 @@ export function ProductsCard({
   const queryClient = useQueryClient();
   const listFn = useServerFn(listStoreProducts);
   const markFn = useServerFn(setPrescriptionMark);
+  const removeFn = useServerFn(removeProductPicture);
   const [draft, setDraft] = useState('');
   const [q, setQ] = useState('');
   const [onlyMarked, setOnlyMarked] = useState(false);
@@ -52,8 +58,8 @@ export function ProductsCard({
 
   return (
     <Card title={`${t.products.title}: ${storeName}`}>
-      <div className="space-y-3 text-sm" data-testid="store-products">
-        <p className="text-slate-500">{t.products.explain}</p>
+      <div className="space-y-3 ws-body-sm" data-testid="store-products">
+        <p className="text-text-muted">{t.products.explain}</p>
         <form
           className="flex flex-wrap items-end gap-3"
           noValidate
@@ -73,26 +79,21 @@ export function ProductsCard({
           <Button type="submit" disabled={!hydrated}>
             {t.products.find}
           </Button>
-          <label className="flex items-center gap-2 py-2">
-            <input
-              type="checkbox"
-              checked={onlyMarked}
-              onChange={(e) => setOnlyMarked(e.target.checked)}
-            />
-            {t.products.onlyMarked}
-          </label>
+          <CheckField
+            checked={onlyMarked}
+            onChange={(e) => setOnlyMarked(e.target.checked)}
+            label={t.products.onlyMarked}
+          />
         </form>
-        {list.isPending && <p className="text-slate-500">{t.common.loading}</p>}
+        {list.isPending && <p className="text-text-muted">{t.common.loading}</p>}
         {list.isError && <Alert>{t.products.loadFailed}</Alert>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {change.data && !change.data.ok && <Alert>{describe(change.data.error)}</Alert>}
-        {change.data?.ok && (
-          <p role="status" className="text-green-700">
-            {t.products.saved}
-          </p>
-        )}
+        {change.data?.ok && <Notice>{t.products.saved}</Notice>}
         {list.data && !failed && products.length === 0 && (
-          <p className="text-slate-500">{q || onlyMarked ? t.products.noMatch : t.products.none}</p>
+          <p className="text-text-muted">
+            {q || onlyMarked ? t.products.noMatch : t.products.none}
+          </p>
         )}
         {products.length > 0 && (
           <ProductList
@@ -111,6 +112,20 @@ export function ProductsCard({
             }}
             onChange={async (productId, required, reason) =>
               (await change.mutateAsync({ productId, required, reason })).ok
+            }
+            pictureAction={({ id, name, imageFileId }) =>
+              imageFileId && (
+                <PictureRemoval
+                  key={imageFileId}
+                  label={t.storePictures.remove(t.products.pictureOf(name))}
+                  remove={(reason) =>
+                    removeFn({
+                      data: { storeId, productId: id, fileId: imageFileId, reason },
+                    })
+                  }
+                  onRemoved={() => void queryClient.invalidateQueries({ queryKey: key })}
+                />
+              )
             }
           />
         )}

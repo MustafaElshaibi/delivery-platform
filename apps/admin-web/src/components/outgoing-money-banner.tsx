@@ -21,7 +21,7 @@ export function OutgoingMoneyBanner({ profile }: { profile: { permissions: strin
     <div data-testid="outgoing-banner">
       <Alert>
         {t.outgoing.banner}{' '}
-        <Link to="/finance/outgoing-money" className="underline">
+        <Link to="/finance/outgoing-money" className="link">
           {t.outgoing.bannerLink}
         </Link>
       </Alert>

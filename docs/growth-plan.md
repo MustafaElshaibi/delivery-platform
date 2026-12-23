@@ -27,8 +27,8 @@ One engine, many kinds of store. Ordering, delivery, cash, settlement and suppor
 
 **Wave 2: find and return.** What makes customers come back.
 
-4. Search across stores and products near the customer, in Arabic and English (T-CATALOG-006).
-5. Store logo and cover picture (T-MERCHANT-008).
+4. Search across stores and products near the customer, in Arabic and English (T-CATALOG-006, built, in review).
+5. Store logo and cover picture (T-MERCHANT-008, done), with removal of unsuitable pictures by staff (T-MERCHANT-010, done).
 6. Favourite stores, and "order again" at today's prices (T-MOBILE-011).
 
 **Wave 3: grow the number of stores.** Adding hundreds of stores by hand does not scale.

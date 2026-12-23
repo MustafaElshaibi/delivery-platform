@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@dp/api-client": "workspace:*",
+    "@dp/design-system": "workspace:*",
     "@tanstack/react-form": "1.33.5",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",

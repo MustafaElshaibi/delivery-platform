@@ -1,9 +1,21 @@
 import type { components } from '@dp/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CheckField,
+  Empty,
+  Loading,
+  Notice,
+  PageHead,
+  SelectField,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { type MembershipView, useMemberships } from '../../lib/branch';
@@ -49,7 +61,7 @@ function CouriersPage() {
   const { merchantId } = Route.useParams();
   const memberships = useMemberships();
 
-  if (memberships.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (memberships.isPending) return <Loading>{t.common.loading}</Loading>;
   if (memberships.isError) return <Alert>{t.home.loadFailed}</Alert>;
   if (!memberships.data.ok) return <Alert>{describe(memberships.data.error)}</Alert>;
   const membership = memberships.data.value.find((m) => m.merchantId === merchantId);
@@ -59,11 +71,11 @@ function CouriersPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/" className="text-sm underline">
-        {t.branch.back}
-      </Link>
-      <h1 className="text-2xl font-semibold">{t.couriers.title(membership.merchantName)}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.couriers.intro}</p>
+      <PageHead
+        back={{ to: '/', label: t.branch.back }}
+        title={t.couriers.title(membership.merchantName)}
+        intro={t.couriers.intro}
+      />
       <CourierList membership={membership} />
       <Nominations membership={membership} />
       <NominateCard membership={membership} />
@@ -90,14 +102,14 @@ function CourierList({ membership }: { membership: MembershipView }) {
           <Notice>{ended}</Notice>
         </div>
       )}
-      {couriers.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {couriers.isPending && <Loading>{t.common.loading}</Loading>}
       {couriers.isError && <Alert>{t.couriers.loadFailed}</Alert>}
       {couriers.data && !couriers.data.ok && <Alert>{describe(couriers.data.error)}</Alert>}
       {couriers.data?.ok && couriers.data.value.length === 0 && (
-        <p className="text-sm text-slate-500">{t.couriers.none}</p>
+        <Empty icon="bike">{t.couriers.none}</Empty>
       )}
       {couriers.data?.ok && couriers.data.value.length > 0 && (
-        <ul className="divide-y divide-slate-100" data-testid="couriers">
+        <ul className="divide-y divide-border" data-testid="couriers">
           {couriers.data.value.map((c) => (
             <CourierRow key={c.courierId} courier={c} membership={membership} onEnded={setEnded} />
           ))}
@@ -142,43 +154,45 @@ function CourierRow({
   });
 
   return (
-    <li className="space-y-2 py-3 text-sm" data-testid={`courier-${courier.courierId}`}>
+    <li className="space-y-2 py-3 ws-body-sm" data-testid={`courier-${courier.courierId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="font-medium">
           <bdi>{name}</bdi>
         </span>
-        <bdi dir="ltr" className="font-mono text-slate-600">
+        <bdi dir="ltr" className="ws-num text-text-muted">
           {courier.phone ?? '—'}
         </bdi>
         <span data-testid="courier-state" data-status={state}>
           <Badge tone={stateTone(state)}>{t.couriers.state[state] ?? state}</Badge>
         </span>
         {state === 'APPROVED' && (
-          <span className="text-slate-500">
+          <span className="text-text-muted">
             {courier.availability === 'AVAILABLE' ? t.couriers.online : t.couriers.offline}
           </span>
         )}
         {courier.holdsDelivery && <Badge tone="amber">{t.couriers.onDelivery}</Badge>}
-        <span className="text-slate-500">
+        <span className="text-text-muted">
           {t.couriers.vehicles[courier.vehicleType] ?? courier.vehicleType}
         </span>
-        <span className="text-slate-500">{branchList(courier, membership.stores, t.couriers)}</span>
+        <span className="text-text-muted">
+          {branchList(courier, membership.stores, t.couriers)}
+        </span>
         {canEnd(courier) && (
-          <Button variant="ghost" className="ms-auto" onClick={() => setOpen((v) => !v)}>
+          <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setOpen((v) => !v)}>
             {open ? t.common.close : t.couriers.end}
           </Button>
         )}
       </div>
       {open && canEnd(courier) && (
         <form
-          className="space-y-3 rounded-lg bg-slate-50 p-4"
+          className="space-y-3 rounded-control bg-surface-sunken p-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
             end.mutate();
           }}
         >
-          <p className="text-slate-700">{t.couriers.endWarning(name)}</p>
+          <p className="text-text">{t.couriers.endWarning(name)}</p>
           {courier.holdsDelivery && <Alert>{t.couriers.endBlocked}</Alert>}
           <TextField
             label={t.couriers.endReason}
@@ -225,20 +239,20 @@ function Nominations({ membership }: { membership: MembershipView }) {
   return (
     <Card title={t.couriers.nominations}>
       {revoke.data && !revoke.data.ok && <Alert>{describe(revoke.data.error)}</Alert>}
-      {nominations.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {nominations.isPending && <Loading>{t.common.loading}</Loading>}
       {nominations.isError && <Alert>{t.couriers.loadFailed}</Alert>}
       {nominations.data && !nominations.data.ok && (
         <Alert>{describe(nominations.data.error)}</Alert>
       )}
       {nominations.data?.ok && nominations.data.value.length === 0 && (
-        <p className="text-sm text-slate-500">{t.couriers.noNominations}</p>
+        <p className="ws-body-sm text-text-muted">{t.couriers.noNominations}</p>
       )}
       {nominations.data?.ok && nominations.data.value.length > 0 && (
-        <ul className="divide-y divide-slate-100" data-testid="nominations">
+        <ul className="divide-y divide-border" data-testid="nominations">
           {nominations.data.value.map((n) => (
             <li
               key={n.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 ws-body-sm"
               data-testid={`nomination-${n.id}`}
             >
               {n.displayName && (
@@ -246,23 +260,26 @@ function Nominations({ membership }: { membership: MembershipView }) {
                   <bdi>{n.displayName}</bdi>
                 </span>
               )}
-              <span className="font-mono text-slate-600">{phoneOf(n)}</span>
+              <span className="ws-num text-text-muted">{phoneOf(n)}</span>
               <span data-status={n.status} data-testid="nomination-status">
                 <Badge tone={n.status === 'PENDING' ? 'amber' : 'slate'}>
                   {t.couriers.nominationStatus[n.status] ?? n.status}
                 </Badge>
               </span>
-              <span className="text-slate-500">
+              <span className="text-text-muted">
                 {t.couriers.vehicles[n.vehicleType] ?? n.vehicleType}
               </span>
-              <span className="text-slate-500">{branchList(n, membership.stores, t.couriers)}</span>
+              <span className="text-text-muted">
+                {branchList(n, membership.stores, t.couriers)}
+              </span>
               {n.status === 'PENDING' && (
                 <>
-                  <span className="text-xs text-slate-500">
+                  <span className="ws-caption text-text-muted">
                     {t.couriers.expires(when(n.expiresAt))}
                   </span>
                   <Button
                     variant="ghost"
+                    size="sm"
                     className="ms-auto"
                     disabled={!hydrated || revoke.isPending}
                     onClick={() => {
@@ -320,7 +337,7 @@ function NominateCard({ membership }: { membership: MembershipView }) {
   return (
     <Card title={t.couriers.nominateTitle}>
       {stores.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.couriers.noBranches}</p>
+        <p className="ws-body-sm text-text-muted">{t.couriers.noBranches}</p>
       ) : (
         <form
           className="space-y-4"
@@ -354,35 +371,31 @@ function NominateCard({ membership }: { membership: MembershipView }) {
               ))}
             </SelectField>
           </div>
-          <fieldset className="space-y-2 text-sm">
-            <legend className="mb-1 font-medium text-slate-700">{t.couriers.branches}</legend>
+          <fieldset className="space-y-2 ws-body-sm">
+            <legend className="mb-1 font-medium text-text">{t.couriers.branches}</legend>
             {membership.allBranches && (
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={everyBranch}
-                  onChange={(e) => setEveryBranch(e.target.checked)}
-                />
-                {t.couriers.allBranchesFuture}
-              </label>
+              <CheckField
+                label={t.couriers.allBranchesFuture}
+                checked={everyBranch}
+                onChange={(e) => setEveryBranch(e.target.checked)}
+              />
             )}
             {!allBranches &&
               stores.map((s) => (
-                <label key={s.id} className="ms-6 flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(s.id)}
-                    onChange={(e) =>
-                      setChosen(
-                        e.target.checked ? [...chosen, s.id] : chosen.filter((id) => id !== s.id),
-                      )
-                    }
-                  />
-                  {s.name}
-                </label>
+                <CheckField
+                  key={s.id}
+                  className="ms-8"
+                  label={s.name}
+                  checked={chosen.includes(s.id)}
+                  onChange={(e) =>
+                    setChosen(
+                      e.target.checked ? [...chosen, s.id] : chosen.filter((id) => id !== s.id),
+                    )
+                  }
+                />
               ))}
             {!allBranches && chosen.length === 0 && (
-              <p className="text-xs text-slate-500">{t.couriers.chooseBranches}</p>
+              <p className="ws-caption text-text-muted">{t.couriers.chooseBranches}</p>
             )}
           </fieldset>
           {nominate.data && !nominate.data.ok && <Alert>{describe(nominate.data.error)}</Alert>}

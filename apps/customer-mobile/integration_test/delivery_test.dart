@@ -26,7 +26,7 @@ void main() {
     await customer.openCheckout();
     await customer.placeOrder();
     await waitFor(tester, find.text(s.orderPlacedTitle));
-    expect(find.text('1 × ${shop.productName}'), findsOneWidget);
+    expect(find.text(shop.productName), findsOneWidget);
 
     final orders = (await control.call('orders', {'phone': phone}))['orders']!;
     expect(orders, hasLength(1));

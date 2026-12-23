@@ -1,3 +1,5 @@
+import { BackLink, Loading } from '../../components/ui';
+import { useFormatTime } from '../../components/support';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
@@ -27,6 +29,7 @@ export const Route = createFileRoute('/_authed/finance/payouts/$payoutId')({
 });
 
 function PayoutDetail() {
+  const formatTime = useFormatTime();
   const t = useT();
   const describe = useDescribeError();
   const { payoutId } = Route.useParams();
@@ -37,28 +40,24 @@ function PayoutDetail() {
     queryFn: () => fetchOne({ data: { payoutId } }),
     staleTime: 0,
   });
-  if (query.isPending) return <p className="text-sm text-slate-500">{t.finance.common.loading}</p>;
+  if (query.isPending) return <Loading>{t.finance.common.loading}</Loading>;
   if (!query.data?.ok) {
     return (
       <div className="space-y-3">
         <Alert>{query.data ? describe(query.data.error) : t.finance.common.notFound}</Alert>
-        <Link to="/finance/payouts" className="underline">
-          {t.finance.common.back}
-        </Link>
+        <BackLink to="/finance/payouts" label={t.finance.common.back} />
       </div>
     );
   }
   const p = query.data.value;
   return (
     <div className="space-y-5">
-      <Link to="/finance/payouts" className="text-sm underline">
-        {t.finance.common.back}
-      </Link>
+      <BackLink to="/finance/payouts" label={t.finance.common.back} />
       <Card>
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-semibold">{t.finance.method[p.method] ?? p.method}</h2>
+          <h2 className="ws-title">{t.finance.method[p.method] ?? p.method}</h2>
           <StatusBadge status={p.status} label={t.finance.payoutStatus[p.status] ?? p.status} />
-          <span className="text-lg" data-testid="payout-amount">
+          <span className="ws-title" data-testid="payout-amount">
             <Money minor={p.amountMinor} currency={p.currency} />
           </span>
         </div>
@@ -90,7 +89,7 @@ function PayoutDetail() {
           </Field>
           {p.expiresAt && p.status === 'PREPARED' && (
             <Field label={t.finance.payouts.expires}>
-              <bdi dir="ltr">{new Date(p.expiresAt).toLocaleString()}</bdi>
+              <bdi>{formatTime(p.expiresAt)}</bdi>
             </Field>
           )}
           {p.externalReference && (
@@ -119,7 +118,7 @@ function PayoutDetail() {
               <Link
                 to="/finance/payouts/$payoutId"
                 params={{ payoutId: p.retryOfPayoutId }}
-                className="underline"
+                className="link"
               >
                 <IdRef id={p.retryOfPayoutId} />
               </Link>
@@ -127,16 +126,16 @@ function PayoutDetail() {
           )}
         </dl>
         <div className="mt-4">
-          <h3 className="mb-2 text-sm font-medium">{t.finance.payouts.allocations}</h3>
-          <ul className="space-y-1 text-sm" data-testid="allocations">
+          <h3 className="mb-2 ws-body-sm font-medium">{t.finance.payouts.allocations}</h3>
+          <ul className="space-y-1 ws-body-sm" data-testid="allocations">
             {p.allocations.map((a) => (
-              <li key={a.statementId} className="flex gap-3">
+              <li key={a.statementId} className="flex flex-wrap gap-3">
                 <Link
                   to="/finance/statements/$statementId"
                   params={{ statementId: a.statementId }}
-                  className="underline"
+                  className="link"
                 >
-                  <bdi dir="ltr" className="font-mono text-xs">
+                  <bdi dir="ltr" className="font-mono ws-caption">
                     {a.statementId.slice(0, 8)}
                   </bdi>
                 </Link>
@@ -189,15 +188,15 @@ function Actions({
   return (
     <Card title={t.finance.statements.actions}>
       {p.status === 'APPROVED' && p.method !== 'PROVIDER' && (
-        <p className="mb-3 text-sm text-slate-600">{t.finance.payouts.manualNote}</p>
+        <p className="mb-3 ws-body-sm text-text-muted">{t.finance.payouts.manualNote}</p>
       )}
       {p.status === 'PROCESSING' && p.method !== 'PROVIDER' && p.executedBy === viewerId && (
-        <p className="mb-3 text-sm text-slate-600" data-testid="waiting-confirm">
+        <p className="mb-3 ws-body-sm text-text-muted" data-testid="waiting-confirm">
           {t.finance.payouts.waitingConfirm}
         </p>
       )}
       {actions.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.finance.statements.noActions}</p>
+        <p className="ws-body-sm text-text-muted">{t.finance.statements.noActions}</p>
       ) : (
         <div className="flex flex-wrap items-start gap-3">
           {actions.map((a) => (
@@ -254,17 +253,15 @@ function CasesCard({ payout }: { payout: Payout }) {
   const t = useT();
   return (
     <Card title={t.finance.payouts.cases}>
-      <ul className="space-y-2 text-sm" data-testid="payout-cases">
+      <ul className="space-y-2 ws-body-sm" data-testid="payout-cases">
         {payout.cases.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-3">
             <span>{t.finance.caseKind[c.kind] ?? c.kind}</span>
-            <span className="text-slate-500">
+            <span className="text-text-muted">
               {t.finance.cases.checks}: {c.checks}
             </span>
             {c.escalatedAt && (
-              <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">
-                {t.finance.cases.escalated}
-              </span>
+              <span className="ws-badge ws-badge--danger">{t.finance.cases.escalated}</span>
             )}
             {c.observedAmountMinor && c.observedCurrency && (
               <span>

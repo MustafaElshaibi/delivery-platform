@@ -56,7 +56,7 @@ test('the owner opens a ticket, reads the reply and answers it', async ({ page }
   });
 
   await test.step('the ticket is on the list', async () => {
-    await page.getByRole('link', { name: '← All tickets' }).click();
+    await page.getByRole('link', { name: 'All tickets' }).click();
     await expect(page.getByTestId('tickets')).toContainText('Change the branch phone');
   });
 });

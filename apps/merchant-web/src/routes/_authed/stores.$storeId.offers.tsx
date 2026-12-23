@@ -3,7 +3,18 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CheckField,
+  Loading,
+  Notice,
+  SelectField,
+  TextField,
+  Waiting,
+} from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { catalogKey, type StoreView, useBranch } from '../../lib/branch';
@@ -39,7 +50,7 @@ type Move = 'activate' | 'pause' | 'resume' | 'end';
 type Action = Move | 'raise';
 
 const offersKey = (storeId: string) => ['offers', storeId] as const;
-const TONES = { DRAFT: 'slate', ACTIVE: 'green', PAUSED: 'amber', ENDED: 'red' } as const;
+const TONES = { DRAFT: 'slate', ACTIVE: 'green', PAUSED: 'amber', ENDED: 'slate' } as const;
 
 function OffersPage() {
   const t = useT();
@@ -71,15 +82,15 @@ function OffersPage() {
 
   return (
     <div className="space-y-4">
-      <p className="max-w-3xl text-sm text-slate-600">{t.offers.intro}</p>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.offers.intro}</p>
       {message && (message.ok ? <Notice>{message.text}</Notice> : <Alert>{message.text}</Alert>)}
       <Card title={t.offers.title}>
-        {offers.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {offers.isPending && <Loading>{t.common.loading}</Loading>}
         {offers.isError && <Alert>{offers.error.message || t.offers.loadFailed}</Alert>}
         {offers.data && items.length === 0 && (
-          <p className="text-sm text-slate-500">{t.offers.none}</p>
+          <p className="ws-body-sm text-text-muted">{t.offers.none}</p>
         )}
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border">
           {items.map((offer) => (
             <OfferRow key={offer.id} offer={offer} store={branch} onMessage={setMessage} />
           ))}
@@ -167,7 +178,7 @@ function OfferRow({
   return (
     <li className="space-y-2 py-4" data-testid="offer" data-offer={offer.name}>
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="font-semibold">
+        <h3 className="ws-title-sm">
           <bdi>{locale === 'ar' ? (offer.nameAr ?? offer.name) : offer.name}</bdi>
         </h3>
         <Badge tone={TONES[offer.status as keyof typeof TONES] ?? 'slate'}>
@@ -175,11 +186,9 @@ function OfferRow({
         </Badge>
       </div>
       {offer.pausedByStaff && (
-        <p className="rounded bg-amber-50 px-3 py-2 text-sm" data-testid="paused-by-staff">
-          {t.offers.pausedByStaff}
-        </p>
+        <Waiting data-testid="paused-by-staff">{t.offers.pausedByStaff}</Waiting>
       )}
-      <p className="text-sm">
+      <p className="ws-body-sm">
         {[
           terms,
           offer.productIds?.length
@@ -192,10 +201,10 @@ function OfferRow({
           .filter(Boolean)
           .join(' · ')}
       </p>
-      <p className="text-sm text-slate-600">
+      <p className="ws-body-sm text-text-muted">
         <bdi>{t.offers.period(when(offer.startsAt), when(offer.endsAt))}</bdi>
       </p>
-      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+      <dl className="flex flex-wrap gap-x-6 gap-y-1 ws-body-sm">
         {(
           [
             ['reserved', t.offers.reserved, money(offer.reservedMinor)],
@@ -208,7 +217,7 @@ function OfferRow({
           ] as const
         ).map(([key, label, value]) => (
           <div key={key} className="flex gap-1">
-            <dt className="text-slate-500">{label}:</dt>
+            <dt className="text-text-muted">{label}:</dt>
             <dd data-testid={`offer-${key}`}>
               <bdi>{value}</bdi>
             </dd>
@@ -216,8 +225,8 @@ function OfferRow({
         ))}
       </dl>
       {asked ? (
-        <div className="space-y-2 rounded-md bg-slate-50 p-3" data-testid="offer-confirm">
-          <p className="text-sm">{t.offers.confirm[asked]}</p>
+        <div className="space-y-2 rounded-card bg-surface-sunken p-3" data-testid="offer-confirm">
+          <p className="ws-body-sm">{t.offers.confirm[asked]}</p>
           {asked === 'raise' && (
             <div className="max-w-xs">
               <TextField
@@ -255,7 +264,7 @@ function OfferRow({
             <Button
               key={action}
               variant="ghost"
-              className="border border-slate-300"
+              size="sm"
               disabled={!hydrated}
               onClick={() => {
                 setProblem(null);
@@ -354,7 +363,7 @@ function NewOffer({ store }: { store: StoreView }) {
           create.mutate(made.body);
         }}
       >
-        <p className="text-sm text-slate-600">{t.offers.create.fixedTerms}</p>
+        <p className="ws-body-sm text-text-muted">{t.offers.create.fixedTerms}</p>
         <div className="grid gap-4 md:grid-cols-2">
           {input('name', 'name', t.offers.create.name)}
           <TextField
@@ -394,10 +403,10 @@ function NewOffer({ store }: { store: StoreView }) {
           {input('budgetMinor', 'budget', t.offers.create.budget(code))}
           {input('perCustomerLimit', 'perCustomer', t.offers.create.perCustomer)}
         </div>
-        <p className="text-xs text-slate-500">{t.offers.create.timezone(store.timezone)}</p>
+        <p className="ws-caption text-text-muted">{t.offers.create.timezone(store.timezone)}</p>
         {!form.wholeStore && (
-          <fieldset className="space-y-1 text-sm">
-            <legend className="font-medium">{t.offers.create.productsPick}</legend>
+          <fieldset className="space-y-1 ws-body-sm">
+            <legend className="ws-field__label mb-2">{t.offers.create.productsPick}</legend>
             {catalog.data?.ok &&
               catalog.data.value
                 .flatMap((c) => c.products)
@@ -419,20 +428,17 @@ function NewOffer({ store }: { store: StoreView }) {
                   </label>
                 ))}
             {errors('productIds').map((message) => (
-              <p key={message} className="text-xs text-red-600">
+              <p key={message} className="ws-field__error">
                 {message}
               </p>
             ))}
           </fieldset>
         )}
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.firstOrderOnly}
-            onChange={(e) => set('firstOrderOnly', e.target.checked)}
-          />
-          {t.offers.create.firstOrder}
-        </label>
+        <CheckField
+          checked={form.firstOrderOnly}
+          onChange={(e) => set('firstOrderOnly', e.target.checked)}
+          label={t.offers.create.firstOrder}
+        />
         {create.data && !create.data.ok && <Alert>{describe(create.data.error)}</Alert>}
         {create.data?.ok && <Notice>{t.offers.create.saved}</Notice>}
         <Button type="submit" disabled={!hydrated || create.isPending}>

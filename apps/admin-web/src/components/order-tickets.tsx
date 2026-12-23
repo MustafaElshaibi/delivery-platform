@@ -11,7 +11,7 @@ import {
   TICKET_PRIORITIES,
 } from '../server/support.functions';
 import { TicketPriorityBadge, TicketStatusBadge } from './support';
-import { Alert, Button, Card, TextField } from './ui';
+import { Alert, Button, Card, Notice, TextField } from './ui';
 
 /**
  * The support tickets of one order, and a form for a new ticket or note (T-WEB-009). Opening a
@@ -40,20 +40,20 @@ export function OrderTickets({
 
   return (
     <Card title={s.orderPanel}>
-      <div className="space-y-3 text-sm" data-testid="order-tickets">
-        {tickets.isPending && <p className="text-slate-500">{t.common.loading}</p>}
+      <div className="space-y-3 ws-body-sm" data-testid="order-tickets">
+        {tickets.isPending && <p className="text-text-muted">{t.common.loading}</p>}
         {tickets.data && !tickets.data.ok && <Alert>{describe(tickets.data.error)}</Alert>}
         {tickets.data?.ok && tickets.data.value.items.length === 0 && (
-          <p className="text-slate-500">{s.noOrderTickets}</p>
+          <p className="text-text-muted">{s.noOrderTickets}</p>
         )}
         {tickets.data?.ok && tickets.data.value.items.length > 0 && (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-border">
             {tickets.data.value.items.map((ticket) => (
               <li key={ticket.id} className="flex flex-wrap items-center gap-3 py-2">
                 <Link
                   to="/support/$ticketId"
                   params={{ ticketId: ticket.id }}
-                  className="font-mono font-semibold underline"
+                  className="link font-mono"
                   dir="ltr"
                 >
                   {ticket.number}
@@ -65,11 +65,7 @@ export function OrderTickets({
             ))}
           </ul>
         )}
-        {notice && (
-          <p role="status" className="text-green-700">
-            {notice}
-          </p>
-        )}
+        {notice && <Notice>{notice}</Notice>}
         {canManage && !writing && (
           <Button
             variant="ghost"
@@ -154,11 +150,11 @@ function NewTicketForm({
     },
   });
   const ready = form.subject.trim().length >= 3 && form.body.trim().length >= 1;
-  const select = 'rounded-md border border-slate-300 px-3 py-2';
+  const select = 'ws-input';
 
   return (
     <form
-      className="space-y-3 border-t border-slate-200 pt-3"
+      className="space-y-3 border-t border-border pt-3"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -166,8 +162,8 @@ function NewTicketForm({
       }}
     >
       <div className="flex flex-wrap gap-3">
-        <label className="block">
-          <span className="mb-1 block font-medium text-slate-700">{s.audience}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{s.audience}</span>
           <select
             className={select}
             value={form.audience}
@@ -178,8 +174,8 @@ function NewTicketForm({
             <option value="CUSTOMER">{s.forCustomer}</option>
           </select>
         </label>
-        <label className="block">
-          <span className="mb-1 block font-medium text-slate-700">{s.categoryFilter}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{s.categoryFilter}</span>
           <select
             className={select}
             value={form.category}
@@ -192,8 +188,8 @@ function NewTicketForm({
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="mb-1 block font-medium text-slate-700">{s.priorityFilter}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{s.priorityFilter}</span>
           <select
             className={select}
             value={form.priority}
@@ -217,11 +213,11 @@ function NewTicketForm({
       />
       {forCustomer && (
         <>
-          <p className="text-amber-700">{s.subjectVisible}</p>
+          <p className="text-warning">{s.subjectVisible}</p>
           <fieldset>
-            <legend className="mb-1 font-medium text-slate-700">{s.kindLabel}</legend>
+            <legend className="ws-field__label">{s.kindLabel}</legend>
             {(['INTERNAL', 'PUBLIC'] as const).map((choice) => (
-              <label key={choice} className="me-4 inline-flex items-center gap-2">
+              <label key={choice} className="ws-choice me-4 inline-flex">
                 <input
                   type="radio"
                   name="new-visibility"
@@ -235,10 +231,10 @@ function NewTicketForm({
           </fieldset>
         </>
       )}
-      <label className="block">
-        <span className="mb-1 block font-medium text-slate-700">{s.body}</span>
+      <label className="ws-field">
+        <span className="ws-field__label">{s.body}</span>
         <textarea
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className="ws-input"
           rows={3}
           maxLength={4000}
           dir="auto"
@@ -248,7 +244,7 @@ function NewTicketForm({
         />
       </label>
       {create.data && !create.data.ok && <Alert>{describe(create.data.error)}</Alert>}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <Button
           type="submit"
           disabled={!hydrated || create.isPending || !ready}

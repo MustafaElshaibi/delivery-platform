@@ -81,7 +81,7 @@ sequenceDiagram
 **Tests:**
 
 - `apps/admin-web/tests/unit` (Vitest): cookie sealing and tamper rejection, refresh timing, refresh de-duplication, MFA routing.
-- `tests/e2e/admin-console.spec.ts` (Playwright, real API and test DB): the complete staff journey.
+- `tests/e2e/admin-console.spec.ts` (Playwright, real API and test DB): the complete staff journey. `shell.spec.ts` covers the menu and small screens.
 - Run with `pnpm --filter @dp/admin-web test:e2e`. It needs the infrastructure up and must not run at the same time as the API integration tests.
 
 ## merchant-web (T-WEB-001, T-WEB-004, implemented)
@@ -111,7 +111,9 @@ The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refre
 - **customer app:** where a nominee answers (ADR-0041). While a nomination waits for the account's verified phone, home shows an entry to the list, with accept and decline; after accepting it says that Operations must approve and that they then sign in to the courier app with the same phone. Nothing shows while loading, when there is none or when the request fails. Home carries the entry (the account area added by T-MOBILE-008 repeats it).
 - **courier app:** a signed-in courier already has a profile, so the work screen shows an entry only while a nomination waits, to decline it, and says why it cannot be accepted. On the store leg the employer is named, no pay amount is shown and the cash goes to the employer; earnings and statements say store deliveries are not counted there.
 
-**Customer home by kind (T-MOBILE-010):** home shows the delivery address, the order on its way (from `GET /orders`; nothing on failure), a grid of the kinds `GET /store-types` returns for the address, and what is open now. With one kind the grid is skipped and its stores show directly, with filters. `/kinds/:code` lists one kind with "Open now" and "4 stars and more", pages while scrolling and refreshes on pull. Order, open state and next opening come from the server. A store shows an icon from its type's icon key (a plain storefront for an unknown key); there are no store pictures yet.
+**Look (T-DESIGN-004):** [design-system.md](design-system.md), "In the merchant portal".
+
+**Customer home by kind (T-MOBILE-010):** home shows the delivery address, the order on its way (from `GET /orders`; nothing on failure), a grid of the kinds `GET /store-types` returns for the address, and what is open now. With one kind the grid is skipped and its stores show directly, with filters. `/kinds/:code` lists one kind with "Open now" and "4 stars and more", pages while scrolling and refreshes on pull. Order, open state and next opening come from the server. A store shows its cover and logo, or an icon from its type's icon key (a plain storefront for an unknown key).
 
 **Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
 
@@ -187,6 +189,8 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 **Courier app (session 21, T-MOBILE-005):**
 
 - **Screens:** sign-in (COURIER_APP), password reset and a work screen with name, status, vehicle and the online/offline switch. Accounts that are not approved couriers are told why.
+- **Look (T-DESIGN-003):** Work, My earnings and Account are tabs of one `StatefulShellRoute` (`shared/widgets/app_shell.dart`); every other screen opens above the bar. The answer to an offer and the next step of a delivery are in `features/jobs/job_action_bar.dart`, below the scrolling part. While there is a job, the online/offline header shrinks to one line. Today's pay is read from `GET /courier/earnings`; if that fails, the card is hidden. There is no "cash with you" figure, because the courier API has none.
+- **Notification icon:** `drawable/ic_notification`, named only from Dart, so `res/raw/keep.xml` keeps it in release builds.
 - **Going online** takes a location fix first (permission, GPS), then sets AVAILABLE and sends that fix at once. Without a location the courier stays offline: online but invisible to dispatch would be worse.
 - **While online and in the foreground** a position goes every 15 s; dispatch ignores positions older than 2 minutes (D-008). Sharing stops when the courier goes offline, signs out or leaves the app. On return the profile is fetched again (Operations may have changed it) and sharing restarts if still online.
 - **`COURIER_NOT_ON_DUTY`** on a send means the server no longer sees the courier online: the profile is reloaded and sharing stops.
@@ -194,7 +198,7 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 - **Background sharing** (screen off, other app in front) is T-MOBILE-007.
 - **Verified on an Android 14 phone:** sign-in, online, 5 positions in about a minute, offline, sign-out.
 
-**Earnings (session 24, T-DELIVERY-010):** the work screen's pay icon opens **My earnings**: today or the last 7 days (from local midnight), the total, the number of deliveries (Arabic number agreement) and each delivered order with its pay. Only orders handed to the customer count.
+**Earnings (session 24, T-DELIVERY-010):** the bottom bar opens **My earnings**: today or the last 7 days (from local midnight), the total, the number of deliveries (Arabic number agreement) and each delivered order with its pay. Only orders handed to the customer count.
 
 **Photos of a failed delivery (T-DELIVERY-014, D-066; no phone or Android/iOS build tried yet):**
 
@@ -248,6 +252,8 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
   - **`QUOTE_ALREADY_USED`:** opens my orders.
   - **Unverified phone:** goes to `/verify-phone?next=/checkout`.
   - **Grocery stores** ask what to do with missing items (D-015).
+- **Look (T-DESIGN-002):** theme, logo and shared colours from `package:dp_mobile_core/design.dart` ([`design-system.md`](design-system.md)). Home, search, orders and account are tabs of one `StatefulShellRoute` (`shared/widgets/app_shell.dart`); every other screen opens above the bar. Shared pieces are in `shared/widgets/ui.dart`.
+- **Search (T-DESIGN-006, T-CATALOG-006):** the Search tab asks `GET /search` 400 ms after typing stops (2 letters or more) and pages while scrolling; `features/search/search_provider.dart` drops an older answer. A product opens in its store, "more matches" opens the store with its menu searched. A product found only through its description shows it. Recent searches stay on the device. The tab stays alive behind the others, so another delivery address searches again. A store's own menu is filtered on the phone, descriptions included; `core/l10n/text_search.dart` folds Arabic spelling (أ/ا, ة/ه, ى/ي, vowel marks, digits) for that.
 - **Orders:** an order screen and my orders, with pull-to-refresh.
 - **Where the order is (T-MOBILE-004):** while `PICKED_UP`/`EN_ROUTE`, `features/orders/order_tracking.dart` reads `GET /orders/:orderId/tracking` and follows `delivery.location_updated`. With a tile provider on (`GET /maps/tiles`, platform value) it draws a `flutter_map` 8.4.0 map (courier, address, attribution; never mirrored); otherwise the text only (approximate straight-line distance, age). The map is the shared base above (not kept inside `bounds`: it frames the courier and the address). A position is greyed at half of `staleAfterSeconds` and hidden at the limit. It refetches on status events and reconnects, polls no faster than `minIntervalSeconds` (30 s while live) and not while the screen is unseen. Map tiles are stored only as the policy's `cacheTtlSeconds` allows. The courier app says on the active delivery that the customer sees the position (wording: D-062). Not done: push while the app is closed (needs Firebase) and a check on a real phone.
 - **Money:** formatted from minor-unit strings with `BigInt` and the store currency's exponent (0, 2 or 3 digits), never a floating-point number. ASCII digits inside a left-to-right isolate, so amounts read correctly in Arabic text.
@@ -260,7 +266,7 @@ API and rules: [ADR-0040](adr/0040-support-tickets.md). Requesters list, open, r
 
 - **Both Flutter apps:** the repository, texts (ar/en) and screens are shared in mobile-core (`package:dp_mobile_core/support.dart`); each app adds routes `/support`, `/support/new?orderId=` and `/support/:ticketId`. One Idempotency-Key per content, kept on retry. The list and thread refetch on a live `SUPPORT_*` notification for that app and on reconnect (a half-typed reply is kept). The in-app notification list shows the two support types and opens the ticket.
   - **Customer:** account area (`/account`, from the home app bar) and "Support" on an order, which names it.
-  - **Courier:** a button on the work screen and "Support" on the current delivery, which names its order (`orderId` on `GET /courier/deliveries/current`). A courier without the courier role (suspended or not approved) cannot sign in to the app, so writes from the customer app instead.
+  - **Courier:** an entry in the Account tab and "Support" on the current delivery, which names its order (`orderId` on `GET /courier/deliveries/current`). A courier without the courier role (suspended or not approved) cannot sign in to the app, so writes from the customer app instead.
 - **merchant-web:** `/support` and `/support/:ticketId`, for every signed-in member (`support.own`; the API lists the member's own tickets opened from the portal). "Ask support about this order" on the order panel names the order. No notification list: the pages refetch on the live event.
 
 ## Courier application (T-MOBILE-008)

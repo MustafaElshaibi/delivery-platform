@@ -21,9 +21,10 @@ void main() {
           .state
           .matchedLocation;
 
-  testWidgets('Arabic: the work screen opens support', (tester) async {
+  testWidgets('Arabic: the account tab opens support', (tester) async {
     final (backend, _, _) = await launch(tester);
     FakeSupport(backend);
+    await tapKey(tester, 'open-account');
     await tapKey(tester, 'open-support');
     expect(find.text(arS.empty), findsOneWidget);
     expect(

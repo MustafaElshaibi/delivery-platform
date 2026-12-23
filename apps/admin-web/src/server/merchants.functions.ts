@@ -15,7 +15,7 @@ import {
  * market/city rule, status transitions and invitation rules; the BFF only forwards the session.
  */
 
-type Result<T> = ({ ok: true } & T) | { ok: false; error: ApiFailure };
+export type Result<T> = ({ ok: true } & T) | { ok: false; error: ApiFailure };
 
 async function authenticated<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -332,6 +332,32 @@ export const removeStorePicture = createServerFn({ method: 'POST' })
           params: { path: { storeId, slot } },
           body,
         });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+/** Takes down a product's picture that breaks the rules (T-MERCHANT-010). */
+export const removeProductPicture = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      storeId: z.uuid(),
+      productId: z.uuid(),
+      fileId: z.uuid(),
+      reason: z.string().trim().min(3).max(300),
+    }),
+  )
+  .handler(async ({ data: { storeId, productId, ...body } }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST(
+          '/api/v1/admin/stores/{storeId}/products/{productId}/picture-removal',
+          { params: { path: { storeId, productId } }, body },
+        );
         if (!res.data) {
           handleUnauthorized(res.response.status);
           return { ok: false, error: failureFrom(res.error) };

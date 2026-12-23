@@ -202,6 +202,9 @@ importers:
       '@dp/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client-ts
+      '@dp/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
       '@tanstack/react-form':
         specifier: 1.33.5
         version: 1.33.5(@tanstack/react-start@1.169.7(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(supports-color@10.2.2)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -468,6 +471,9 @@ importers:
       '@dp/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client-ts
+      '@dp/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
       '@tanstack/react-form':
         specifier: 1.33.5
         version: 1.33.5(@tanstack/react-start@1.169.7(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(supports-color@10.2.2)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -554,6 +560,16 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+
+  packages/design-system:
+    dependencies:
+      '@fontsource-variable/readex-pro':
+        specifier: 5.3.1
+        version: 5.3.1
+    devDependencies:
+      prettier:
+        specifier: 3.10.1
+        version: 3.10.1
 
 packages:
 
@@ -936,6 +952,9 @@ packages:
   '@firebase/util@1.15.4':
     resolution: {integrity: sha512-gH8uzWK4Iar/utbiSDqYTaCFVI9rGDGgbGt6eebInKmobQ+jm5aWvDPsFG8YJ9aP+rk/gOYNWa7XFSTS1+aXbA==}
     engines: {node: '>=24.12.0'}
+
+  '@fontsource-variable/readex-pro@5.3.1':
+    resolution: {integrity: sha512-tYuNncdsbfN/r/LyeiU7Qytq7TmNsEVBI1sjUPvEvYdUgUxrWYt9HDNWZMZuY9uBluQN2pV3g89U2xzhb1lBWw==}
 
   '@google-cloud/firestore-api@0.7.1':
     resolution: {integrity: sha512-CM6Xm8P/eU59AgH94whcJxA4jaUUgH8Lj4Ki425yFlICEsOaw7Sc6XuezvrZGoXec+W5iVsQgPrZHnwF5g98Kg==}
@@ -6115,6 +6134,8 @@ snapshots:
   '@firebase/util@1.15.4':
     dependencies:
       tslib: 2.9.1
+
+  '@fontsource-variable/readex-pro@5.3.1': {}
 
   '@google-cloud/firestore-api@0.7.1(supports-color@10.2.2)':
     dependencies:

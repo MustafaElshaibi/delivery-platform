@@ -46,10 +46,8 @@ void main() {
 
       expect(find.byKey(const Key('offer-card')), findsOneWidget);
       expect(find.text('Aden Demo Kitchen'), findsOneWidget);
-      expect(
-        find.text('${j.toStore}: ${j.km('0.5')} · ${j.trip}: ${j.km('2.3')}'),
-        findsOneWidget,
-      );
+      expect(find.text('${j.toStore}: ${j.km('0.5')}'), findsOneWidget);
+      expect(find.text('${j.trip}: ${j.km('2.3')}'), findsOneWidget);
       expect(find.text(j.straightLine), findsOneWidget);
       expect(find.textContaining('1,700.00 YER'), findsOneWidget);
       expect(find.text(j.secondsLeft(40)), findsOneWidget);

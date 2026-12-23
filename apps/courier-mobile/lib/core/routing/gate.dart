@@ -9,6 +9,7 @@ abstract final class Routes {
   static const resetPassword = '/reset-password';
   static const work = '/work';
   static const earnings = '/earnings';
+  static const account = '/account';
   static const statements = '/earnings/statements';
   static const notifications = '/notifications';
   static const nominations = '/nominations';

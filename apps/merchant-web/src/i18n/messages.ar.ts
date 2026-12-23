@@ -205,6 +205,7 @@ export const ar: Messages = {
     signingIn: 'جارٍ تسجيل الدخول…',
     forgot: 'نسيت كلمة المرور؟',
     haveInvitation: 'لديك رمز دعوة؟ انضم إلى تاجر',
+    promise: 'استقبل الطلبات، وأدر قائمتك، واعرف مستحقاتك.',
     addStore:
       'متجر جديد؟ افتح حسابك في تطبيق الزبون واختر «أضف متجرك»، ثم سجّل الدخول هنا بالبريد الذي أضفته هناك.',
   },
@@ -281,6 +282,7 @@ export const ar: Messages = {
   days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
 
   shell: {
+    pages: 'الصفحات',
     myBranches: 'فروعي',
   },
 
@@ -440,14 +442,12 @@ export const ar: Messages = {
     noPicture: 'لا صورة',
     uploadPicture: 'رفع صورة',
     removePicture: 'إزالة الصورة',
-    pictureUploading: 'جارٍ الرفع…',
-    pictureWrongType: 'استخدم صورة PNG أو JPEG أو WebP.',
     pictureTooLarge: 'حجم الصورة أكبر من 5 ميغابايت.',
-    pictureUploadFailed: 'تعذّر رفع الصورة. حاول مرة أخرى.',
     loading: 'جارٍ تحميل القائمة…',
     loadFailed: 'تعذّر تحميل القائمة. حاول مرة أخرى.',
     noCategories: 'لا توجد أقسام بعد.',
-    noCategoriesAddAbove: 'لا توجد أقسام بعد: أضف قسمًا من الأعلى.',
+    noCategoriesAddFirst: 'لا توجد أقسام بعد: أضف أول قسم.',
+    goToForms: 'أضف إلى القائمة',
     newCategory: 'قسم جديد',
     categoryName: 'اسم القسم',
     arabicCategoryName: 'اسم القسم بالعربية',
@@ -571,6 +571,7 @@ export const ar: Messages = {
     leftToAccept: (time: string) => `متبقٍ ${time} للقبول`,
     items: (n: number) => plural(n, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا'),
     confirmReturnLink: 'أكّد عند عودة البضاعة',
+    details: 'التفاصيل',
     detailsReject: 'التفاصيل / الرفض',
     loadOrderFailed: 'تعذّر تحميل الطلب.',
     orderLabel: (ref: string) => `الطلب ${ref}`,
@@ -622,7 +623,7 @@ export const ar: Messages = {
   branch: {
     reviews: 'التقييمات',
     loadFailed: 'تعذّر تحميل الفرع. حاول مرة أخرى.',
-    back: '→ فروعي',
+    back: 'العودة إلى فروعي',
     sections: 'أقسام الفرع',
     orders: 'الطلبات',
     branchAndHours: 'الفرع وأوقات العمل',

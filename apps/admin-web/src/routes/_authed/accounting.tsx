@@ -58,8 +58,8 @@ function AccountingPage() {
   };
   return (
     <div dir={ar ? 'rtl' : 'ltr'} className="space-y-5">
-      <h1 className="text-2xl font-bold">{label('Accounting reports', 'التقارير المحاسبية')}</h1>
-      <p>
+      <h1 className="ws-title-lg">{label('Accounting reports', 'التقارير المحاسبية')}</h1>
+      <p className="ws-body-sm ws-muted">
         {label(
           'Development reports for accounting review; not a compliance claim.',
           'تقارير تطويرية للمراجعة المحاسبية؛ ليست إقراراً بالامتثال.',
@@ -67,7 +67,7 @@ function AccountingPage() {
       </p>
       <Card title={label('Report scope', 'نطاق التقرير')}>
         {/* Disabled until React has hydrated: earlier input and clicks would be lost. */}
-        <fieldset disabled={!hydrated} className="space-y-3">
+        <fieldset disabled={!hydrated} className="grid gap-3 sm:grid-cols-2">
           <TextField
             label={label('Market ID', 'معرف السوق')}
             value={marketId}
@@ -90,11 +90,11 @@ function AccountingPage() {
             value={to}
             onChange={(e) => setTo(e.target.value)}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button onClick={search} disabled={busy}>
               {label('Run trial balance', 'عرض ميزان المراجعة')}
             </Button>
-            <Button onClick={download}>
+            <Button variant="ghost" onClick={download}>
               {label('Download general ledger CSV', 'تنزيل دفتر الأستاذ CSV')}
             </Button>
           </div>
@@ -119,52 +119,54 @@ function AccountingPage() {
               {moneyText(balance.totalCreditMinor, balance.currency, digits.get(balance.currency))}
             </bdi>
           </p>
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                <th>{label('Account', 'الحساب')}</th>
-                <th>{label('Debit', 'مدين')}</th>
-                <th>{label('Credit', 'دائن')}</th>
-                <th>{label('Balance', 'الرصيد')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {balance.accounts.map((account) => (
-                <tr key={`${account.code}:${account.ownerId ?? ''}`}>
-                  <td>
-                    {ar ? account.nameAr : account.nameEn} ({account.code})
-                  </td>
-                  <td>
-                    <bdi dir="ltr">
-                      {moneyText(
-                        account.debitMinor,
-                        balance.currency,
-                        digits.get(balance.currency),
-                      )}
-                    </bdi>
-                  </td>
-                  <td>
-                    <bdi dir="ltr">
-                      {moneyText(
-                        account.creditMinor,
-                        balance.currency,
-                        digits.get(balance.currency),
-                      )}
-                    </bdi>
-                  </td>
-                  <td>
-                    <bdi dir="ltr">
-                      {moneyText(
-                        account.balanceMinor,
-                        balance.currency,
-                        digits.get(balance.currency),
-                      )}
-                    </bdi>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="ws-table">
+              <thead>
+                <tr>
+                  <th>{label('Account', 'الحساب')}</th>
+                  <th>{label('Debit', 'مدين')}</th>
+                  <th>{label('Credit', 'دائن')}</th>
+                  <th>{label('Balance', 'الرصيد')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {balance.accounts.map((account) => (
+                  <tr key={`${account.code}:${account.ownerId ?? ''}`}>
+                    <td>
+                      {ar ? account.nameAr : account.nameEn} ({account.code})
+                    </td>
+                    <td>
+                      <bdi dir="ltr">
+                        {moneyText(
+                          account.debitMinor,
+                          balance.currency,
+                          digits.get(balance.currency),
+                        )}
+                      </bdi>
+                    </td>
+                    <td>
+                      <bdi dir="ltr">
+                        {moneyText(
+                          account.creditMinor,
+                          balance.currency,
+                          digits.get(balance.currency),
+                        )}
+                      </bdi>
+                    </td>
+                    <td>
+                      <bdi dir="ltr">
+                        {moneyText(
+                          account.balanceMinor,
+                          balance.currency,
+                          digits.get(balance.currency),
+                        )}
+                      </bdi>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
     </div>

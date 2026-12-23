@@ -251,7 +251,7 @@ void main() {
     final (_, api, _) = await launch(tester);
     await tapText(tester, ar.goOnline);
 
-    await tapText(tester, ar.signOut);
+    await signOut(tester);
 
     expect(api.log, contains('PUT false'));
     expect(

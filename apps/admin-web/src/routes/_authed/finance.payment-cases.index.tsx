@@ -44,7 +44,7 @@ function PaymentCasesPage() {
     void navigate({ search: { marketId, status, kind, sort, ...next } });
   return (
     <div className="space-y-5">
-      <p className="max-w-3xl text-sm text-slate-600">{t.refunds.cases.intro}</p>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.refunds.cases.intro}</p>
       <Card>
         <div className="grid gap-3 sm:grid-cols-4">
           <MarketSelect
@@ -52,10 +52,10 @@ function PaymentCasesPage() {
             optional={t.refunds.common.allMarkets}
             onChange={(id) => setSearch({ marketId: id })}
           />
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.refunds.common.status}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.refunds.common.status}</span>
             <select
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
               value={status ?? ''}
               onChange={(e) =>
                 setSearch({ status: (e.target.value || undefined) as typeof status })
@@ -70,10 +70,10 @@ function PaymentCasesPage() {
               ))}
             </select>
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.refunds.cases.kindLabel}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.refunds.cases.kindLabel}</span>
             <select
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
               value={kind ?? ''}
               onChange={(e) => setSearch({ kind: (e.target.value || undefined) as typeof kind })}
               data-testid="case-kind-filter"
@@ -86,10 +86,10 @@ function PaymentCasesPage() {
               ))}
             </select>
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.refunds.cases.sortLabel}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.refunds.cases.sortLabel}</span>
             <select
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
               value={sort ?? 'newest'}
               onChange={(e) => setSearch({ sort: e.target.value as typeof sort })}
               data-testid="case-sort"
@@ -104,11 +104,11 @@ function PaymentCasesPage() {
         </div>
       </Card>
       <Card title={t.refunds.cases.title}>
-        <ul className="divide-y divide-slate-100" data-testid="payment-cases">
+        <ul className="divide-y divide-border" data-testid="payment-cases">
           {cases.items.map((c) => (
             <li
               key={c.id}
-              className="space-y-1 py-3 text-sm"
+              className="space-y-1 py-3 ws-body-sm"
               data-testid={`payment-case-${c.id}`}
               data-kind={c.kind}
               data-order={c.orderId ?? ''}
@@ -117,7 +117,7 @@ function PaymentCasesPage() {
                 <Link
                   to="/finance/payment-cases/$caseId"
                   params={{ caseId: c.id }}
-                  className="font-medium underline"
+                  className="link"
                 >
                   {t.refunds.cases.kind[c.kind] ?? c.kind}
                 </Link>
@@ -131,7 +131,7 @@ function PaymentCasesPage() {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="ws-caption text-text-muted">
                 {t.refunds.cases.firstSeen}: <When at={c.firstSeenAt} /> · {t.refunds.cases.checks}:{' '}
                 <bdi>{c.checkCount}</bdi>
                 {c.status !== 'RESOLVED' && (
@@ -152,8 +152,8 @@ function PaymentCasesPage() {
         </ul>
         <ListState list={cases} empty={t.refunds.cases.empty} />
       </Card>
-      <p className="text-sm">
-        <Link to="/finance/refunds" className="underline">
+      <p className="ws-body-sm">
+        <Link to="/finance/refunds" className="link">
           {t.refunds.links.refunds}
         </Link>
       </p>

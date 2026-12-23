@@ -1,9 +1,18 @@
 import type { components } from '@dp/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import {
+  Alert,
+  BackLink,
+  Button,
+  Card,
+  Loading,
+  Notice,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { shortRef } from '../../lib/delivery-labels';
@@ -56,24 +65,18 @@ function OrderPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/orders" className="text-sm text-slate-600 underline">
-        {t.orders.back}
-      </Link>
-      {order.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      <BackLink to="/orders" label={t.orders.back} />
+      {order.isPending && <Loading>{t.common.loading}</Loading>}
       {order.data && !order.data.ok && <Alert>{describe(order.data.error)}</Alert>}
       {order.data?.ok && (
         <>
-          {notice && (
-            <p role="status" className="text-sm text-green-700">
-              {notice}
-            </p>
-          )}
+          {notice && <Notice>{notice}</Notice>}
           {refusal && <Alert>{refusal}</Alert>}
           <OrderDetail order={order.data.value} />
           {order.data.value.delivery &&
             hasPermission(profile, 'deliveries.manage') &&
             canGiveToPlatform(order.data.value.delivery) && (
-              <div className="text-sm">
+              <div className="ws-body-sm">
                 <PlatformLegForm
                   deliveryId={order.data.value.delivery.deliveryId}
                   orderId={order.data.value.id}
@@ -127,17 +130,19 @@ function OrderDetail({ order }: { order: Order }) {
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-4">
-        <h1 className="font-mono text-2xl font-semibold" dir="ltr">
+        <h1 className="ws-title-lg" dir="ltr">
           {shortRef(order.id)}
         </h1>
-        <span data-status={order.status} data-testid="order-status" className="text-lg">
-          {t.orders.status[order.status] ?? order.status}
+        <span data-status={order.status} data-testid="order-status">
+          <StatusTag status={order.status}>
+            {t.orders.status[order.status] ?? order.status}
+          </StatusTag>
         </span>
-        <bdi className="text-slate-600">{order.storeName}</bdi>
+        <bdi className="text-text-muted">{order.storeName}</bdi>
       </div>
       <div className="grid gap-6 md:grid-cols-2">
         <Card title={t.orders.customer}>
-          <dl className="space-y-1 text-sm">
+          <dl className="space-y-1 ws-body-sm">
             <div>
               <dt className="inline font-medium">{t.orders.contact}: </dt>
               <dd className="inline">
@@ -167,9 +172,11 @@ function OrderDetail({ order }: { order: Order }) {
         </Card>
         <Card title={t.orders.delivery}>
           {order.delivery ? (
-            <dl className="space-y-1 text-sm">
+            <dl className="space-y-1 ws-body-sm">
               <div data-status={order.delivery.status} data-testid="delivery-status">
-                {t.orders.deliveryStatus[order.delivery.status] ?? order.delivery.status}
+                <StatusTag status={order.delivery.status}>
+                  {t.orders.deliveryStatus[order.delivery.status] ?? order.delivery.status}
+                </StatusTag>
               </div>
               <div data-testid="delivery-leg" data-leg={order.delivery.leg}>
                 <dt className="inline font-medium">{t.merchantCouriers.legLabel}: </dt>
@@ -188,12 +195,12 @@ function OrderDetail({ order }: { order: Order }) {
               {order.delivery.pinRequired && <div>{t.orders.pinRequired}</div>}
             </dl>
           ) : (
-            <p className="text-sm text-slate-600">{t.orders.noDelivery}</p>
+            <p className="ws-body-sm text-text-muted">{t.orders.noDelivery}</p>
           )}
         </Card>
       </div>
       <Card title={t.orders.items}>
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="divide-y divide-border ws-body-sm">
           {order.items.map((i, n) => (
             <li key={n} className="flex justify-between py-2">
               <bdi>
@@ -205,7 +212,7 @@ function OrderDetail({ order }: { order: Order }) {
           ))}
         </ul>
         {order.discount && (
-          <dl className="mt-3 space-y-1 border-t border-slate-200 pt-3 text-sm">
+          <dl className="mt-3 space-y-1 border-t border-border pt-3 ws-body-sm">
             <div className="flex justify-between">
               <dt>{t.promotions.order.items}</dt>
               <dd dir="ltr">{money(order.totals.itemsSubtotalMinor)}</dd>
@@ -230,22 +237,22 @@ function OrderDetail({ order }: { order: Order }) {
             </div>
           </dl>
         )}
-        <div className="mt-3 flex justify-between border-t border-slate-200 pt-3 font-semibold">
+        <div className="mt-3 flex justify-between border-t border-border pt-3 font-semibold">
           <span>{t.orders.total}</span>
           <span dir="ltr">{money(order.totals.payableMinor)}</span>
         </div>
         {order.payment && (
-          <p className="mt-2 text-sm text-slate-600" data-testid="payment-status">
+          <p className="mt-2 ws-body-sm text-text-muted" data-testid="payment-status">
             {t.orders.payment}:{' '}
             {t.orders.paymentStatus[order.payment.status] ?? order.payment.status}
           </p>
         )}
       </Card>
       <Card title={t.orders.history}>
-        <ol className="space-y-1 text-sm">
+        <ol className="space-y-1 ws-body-sm">
           {order.history.map((h, n) => (
             <li key={n}>
-              <span className="text-slate-500">{when(h.createdAt as string)}</span> ·{' '}
+              <span className="text-text-muted">{when(h.createdAt as string)}</span> ·{' '}
               {t.orders.status[h.toStatus] ?? h.toStatus} ·{' '}
               {t.orders.actor[h.actorType] ?? h.actorType}
               {h.reasonCode ? ` · ${t.orders.reason[h.reasonCode] ?? h.reasonCode}` : ''}
@@ -268,7 +275,7 @@ function CancellationCard({ order }: { order: Order }) {
   const c = order.cancellation!;
   return (
     <Card title={t.orders.cancellation}>
-      <ul className="space-y-1 text-sm" data-testid="cancellation">
+      <ul className="space-y-1 ws-body-sm" data-testid="cancellation">
         <li>
           {t.orders.reason[c.reasonCode] ?? c.reasonCode} · <bdi>“{c.note}”</bdi>
         </li>
@@ -279,7 +286,7 @@ function CancellationCard({ order }: { order: Order }) {
         <li>
           {t.orders.responsible}: {t.orders.party[c.responsibleParty] ?? c.responsibleParty}
         </li>
-        {c.compensationReview && <li className="text-amber-700">{t.orders.compensationReview}</li>}
+        {c.compensationReview && <li className="text-warning">{t.orders.compensationReview}</li>}
       </ul>
     </Card>
   );
@@ -321,18 +328,18 @@ function CancelForm({ order, onCancelled }: { order: Order; onCancelled: (m: str
   return (
     <Card title={t.orders.cancelTitle}>
       <form
-        className="space-y-3 text-sm"
+        className="space-y-3 ws-body-sm"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           cancel.mutate();
         }}
       >
-        <p className="text-slate-600">{t.orders.cancelHelp}</p>
-        <label className="block">
-          <span className="mb-1 block font-medium text-slate-700">{t.orders.reasonLabel}</span>
+        <p className="text-text-muted">{t.orders.cancelHelp}</p>
+        <label className="ws-field">
+          <span className="ws-field__label">{t.orders.reasonLabel}</span>
           <select
-            className="rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
             value={reasonCode}
             onChange={(e) => setReasonCode(e.target.value as Reason | '')}
             data-testid="cancel-reason"
@@ -351,11 +358,11 @@ function CancelForm({ order, onCancelled }: { order: Order; onCancelled: (m: str
           onChange={(e) => setNote(e.target.value)}
         />
         <fieldset>
-          <legend className="mb-1 font-medium text-slate-700">{t.orders.inventoryLabel}</legend>
+          <legend className="ws-field__label">{t.orders.inventoryLabel}</legend>
           {order.inventoryChoiceNeeded ? (
             <div className="space-y-1">
               {(['RELEASE', 'WRITE_OFF'] as const).map((choice) => (
-                <label key={choice} className="flex items-center gap-2">
+                <label key={choice} className="ws-choice">
                   <input
                     type="radio"
                     name="inventory"
@@ -368,7 +375,7 @@ function CancelForm({ order, onCancelled }: { order: Order; onCancelled: (m: str
               ))}
             </div>
           ) : (
-            <p className="text-slate-600">{t.orders.releaseOnly}</p>
+            <p className="text-text-muted">{t.orders.releaseOnly}</p>
           )}
         </fieldset>
         {cancel.data && !cancel.data.ok && <Alert>{describe(cancel.data.error)}</Alert>}

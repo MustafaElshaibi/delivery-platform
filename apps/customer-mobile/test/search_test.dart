@@ -1,24 +1,47 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:dp_customer/core/l10n/text_search.dart';
 import 'package:dp_customer/features/search/recent_searches.dart';
+import 'package:dp_customer/features/search/search_screen.dart';
+import 'package:dp_customer/features/shop_providers.dart';
 import 'package:dp_customer/features/stores/store_card.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart' show MemoryValueStore;
 import 'package:dp_mobile_core/testing.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/harness.dart';
 import 'support/shop_api.dart';
 
-/// T-CATALOG-006: the home's search field and the search screen, on the real Dio, router and
+/// T-CATALOG-006: the search tab and the search inside one store's menu, on the real Dio, router and
 /// screens against a scripted API.
 void main() {
+  test('Arabic is found however it is spelled', () {
+    for (final (query, name) in [
+      ('بقاله', 'بقالة الحي'),
+      ('احمد', 'مطعم أحمد'),
+      ('مشاوى', 'مشاوي المعلا'),
+      ('الزربيان', 'بيت زربيان'),
+      ('زربيان بيت', 'بيت الزربيان'),
+      ('وصل', 'وصّــل'),
+      ('7', 'سوق ٧'),
+      ('ZURB', 'Zurbian House'),
+      ('  ', 'أي متجر'),
+    ]) {
+      expect(matchesSearch(query, [name]), isTrue, reason: '$query in $name');
+    }
+    expect(matchesSearch('زربيان بقالة', ['بيت الزربيان']), isFalse);
+    expect(matchesSearch('house', [null, 'Zurbian House']), isTrue);
+  });
+
   Map<String, Object?> found(
     String id,
     String name, {
     bool prescription = false,
     bool more = false,
+    String? description,
   }) => {
     'store': {...ShopApi.store(id), 'name': name, 'nameAr': null},
     'products': [
@@ -26,6 +49,7 @@ void main() {
         'id': ShopApi.productId,
         'name': 'Zurbian',
         'nameAr': 'زربيان',
+        'description': description,
         'priceMinor': '200000',
         'imageUrl': null,
         'requiresPrescription': prescription,
@@ -93,6 +117,16 @@ void main() {
     expect(query, containsPair('q', 'zurb'));
     expect(query, containsPair('lat', 12.7797));
     expect(find.text(en.noSearchResults), findsOneWidget);
+  });
+
+  testWidgets('a product found by its description shows it', (tester) async {
+    await open(
+      tester,
+      (_) => page([found(other(1), 'Grill', description: 'With tamarind')]),
+    );
+    await type(tester, 'tamarind');
+    expect(find.text('Zurbian'), findsOneWidget);
+    expect(find.text('With tamarind'), findsOneWidget);
   });
 
   testWidgets('an older answer never replaces a newer one', (tester) async {
@@ -215,5 +249,93 @@ void main() {
 
     expect(find.byType(StoreCard), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  /// The store's menu with a second product.
+  void withTea(FakeBackend backend) =>
+      backend.overrides['/api/v1/stores/${ShopApi.storeId}/products'] = (_) =>
+          reply(
+            200,
+            ok([
+              ShopApi.product(),
+              {
+                ...ShopApi.product(),
+                'id': 'tea',
+                'name': 'Aden tea',
+                'nameAr': 'شاي عدني',
+                'description': null,
+              },
+            ]),
+          );
+
+  testWidgets('more matches open the store with its menu searched', (
+    tester,
+  ) async {
+    withTea(
+      await open(
+        tester,
+        (_) => page([found(ShopApi.storeId, 'Corner', more: true)]),
+        locale: const Locale('ar'),
+      ),
+    );
+    await type(tester, 'rice');
+    await tapText(tester, ar.moreMatches);
+    expect(find.widgetWithText(TextField, 'rice'), findsOneWidget);
+    expect(find.text('زربيان'), findsOneWidget);
+    expect(find.text('شاي عدني'), findsNothing);
+  });
+
+  testWidgets('another delivery address searches again', (tester) async {
+    final backend = await open(tester, (_) => page([]));
+    await type(tester, 'zurbian');
+    expect(searches(backend), hasLength(1));
+
+    backend.overrides['/api/v1/me/addresses'] = (_) => reply(
+      200,
+      ok([
+        {
+          ...ShopApi.address('addr-1', 'Home', isDefault: true),
+          'location': {'lat': 13.5, 'lng': 44.0},
+        },
+      ]),
+    );
+    ProviderScope.containerOf(tester.element(find.byType(SearchScreen)))
+        .invalidate(addressesProvider);
+    await settle(tester);
+    expect(searches(backend), hasLength(2));
+    expect(searches(backend).last.queryParameters['lat'], 13.5);
+  });
+
+  testWidgets('without an address, search asks for one', (tester) async {
+    final backend = FakeBackend(refreshDelay: Duration.zero);
+    ShopApi(backend, withAddress: false);
+    await launch(tester, backend: backend, store: signedInStore());
+    await tapKey(tester, 'open-search');
+    expect(find.text(ar.noAddressTitle), findsOneWidget);
+  });
+
+  testWidgets('a menu is searched; back returns to the whole menu', (
+    tester,
+  ) async {
+    final backend = await open(
+      tester,
+      (_) => page([]),
+      locale: const Locale('ar'),
+      openSearch: false,
+    );
+    withTea(backend);
+    await tapText(tester, 'بيت الزربيان');
+    await tapKey(tester, 'search-menu');
+    await type(tester, 'شاى');
+    expect(find.text('شاي عدني'), findsOneWidget);
+    expect(find.text('زربيان'), findsNothing);
+    await type(tester, 'بيتزا');
+    expect(find.text(ar.noProductFound), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byKey(const Key('search-input')), findsNothing);
+    expect(find.byKey(const Key('search-menu')), findsOneWidget);
+    expect(find.text('زربيان'), findsOneWidget);
   });
 }

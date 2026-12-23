@@ -1,3 +1,4 @@
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart' show RealtimeStatus;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,28 +32,40 @@ class ActiveOrderCard extends ConsumerWidget {
     final order = ref.watch(activeOrderProvider).value;
     if (order == null) return const SizedBox.shrink();
     final s = AppStrings.of(context);
+    final theme = Theme.of(context);
+    final palette = context.palette;
     final waits = order.customerStatus == actionRequired;
-    return Card(
-      key: const Key('active-order'),
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      child: ListTile(
-        leading: waits
-            ? Icon(
-                Icons.error_outline,
-                key: const Key('active-order-action-required'),
-                color: Theme.of(context).colorScheme.error,
-              )
-            : const Icon(Icons.delivery_dining),
-        title: Text(s.activeOrder),
-        subtitle: Text(
-          '${order.storeName} · ${s.orderStatus(order.customerStatus)}',
-          style: waits ? const TextStyle(fontWeight: FontWeight.bold) : null,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Material(
+        key: const Key('active-order'),
+        color: palette.deep,
+        borderRadius: BorderRadius.circular(WasselRadius.card),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          iconColor: palette.onDeep,
+          textColor: palette.onDeep,
+          leading: waits
+              ? const Icon(
+                  Icons.error_rounded,
+                  key: Key('active-order-action-required'),
+                  size: 32,
+                )
+              : const Icon(Icons.delivery_dining_rounded, size: 32),
+          title: Text(
+            s.activeOrder,
+            style: theme.textTheme.titleMedium?.copyWith(color: palette.onDeep),
+          ),
+          subtitle: Text(
+            '${order.storeName} · ${s.orderStatus(order.customerStatus)}',
+            style: waits ? const TextStyle(fontWeight: FontWeight.bold) : null,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            await context.push(Routes.order(order.id));
+            if (context.mounted) ref.invalidate(activeOrderProvider);
+          },
         ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () async {
-          await context.push(Routes.order(order.id));
-          if (context.mounted) ref.invalidate(activeOrderProvider);
-        },
       ),
     );
   }

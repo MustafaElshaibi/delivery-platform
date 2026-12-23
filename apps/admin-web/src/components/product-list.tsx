@@ -1,5 +1,5 @@
-import { type FormEvent, useState } from 'react';
-import { Button, TextField } from './ui';
+import { type FormEvent, type ReactNode, useState } from 'react';
+import { Badge, Button, TextField } from './ui';
 
 export interface ProductRow {
   id: string;
@@ -10,6 +10,7 @@ export interface ProductRow {
   categoryNameAr: string | null;
   isActive: boolean;
   requiresPrescription: boolean;
+  imageFileId: string | null;
   imageUrl: string | null;
 }
 
@@ -34,6 +35,7 @@ export function ProductList({
   busy,
   texts,
   onChange,
+  pictureAction,
 }: {
   products: ProductRow[];
   locale: string;
@@ -41,6 +43,8 @@ export function ProductList({
   texts: ProductListTexts;
   /** `required` is the new state of the mark. */
   onChange: (productId: string, required: boolean, reason: string) => Promise<boolean>;
+  /** What staff can do with a product's picture. */
+  pictureAction?: (product: ProductRow) => ReactNode;
 }) {
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -55,7 +59,7 @@ export function ProductList({
   };
 
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-border">
       {products.map((p) => {
         const action = p.requiresPrescription ? texts.clear : texts.mark;
         const category = locale === 'ar' ? (p.categoryNameAr ?? p.categoryName) : p.categoryName;
@@ -63,9 +67,13 @@ export function ProductList({
           <li key={p.id} className="py-3" data-testid={`admin-product-${p.name}`}>
             <div className="flex items-start gap-3">
               {p.imageUrl ? (
-                <img src={p.imageUrl} alt="" className="h-14 w-14 rounded object-cover" />
+                <img
+                  src={p.imageUrl}
+                  alt=""
+                  className="size-14 flex-none rounded-control border border-border bg-white object-cover"
+                />
               ) : (
-                <span className="flex h-14 w-14 items-center justify-center rounded border border-dashed border-slate-300 text-center text-xs text-slate-400">
+                <span className="flex size-14 flex-none items-center justify-center rounded-control border border-dashed border-border text-center ws-caption text-text-muted">
                   {texts.noPicture}
                 </span>
               )}
@@ -73,32 +81,26 @@ export function ProductList({
                 <p className="flex flex-wrap items-center gap-2">
                   <bdi className="font-medium">{p.name}</bdi>
                   {p.nameAr && (
-                    <bdi dir="rtl" className="text-slate-500">
+                    <bdi dir="rtl" className="text-text-muted">
                       {p.nameAr}
                     </bdi>
                   )}
-                  {p.requiresPrescription && (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-                      {texts.marked}
-                    </span>
-                  )}
-                  {!p.isActive && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                      {texts.inactive}
-                    </span>
-                  )}
+                  {p.requiresPrescription && <Badge tone="warn">{texts.marked}</Badge>}
+                  {!p.isActive && <Badge>{texts.inactive}</Badge>}
                 </p>
-                <p className="text-slate-500">
+                <p className="text-text-muted">
                   <bdi>{category}</bdi>
                 </p>
                 {p.description && (
-                  <p className="text-slate-600">
+                  <p className="text-text-muted">
                     <bdi>{p.description}</bdi>
                   </p>
                 )}
+                {p.imageUrl && pictureAction?.(p)}
               </div>
               {openFor !== p.id && (
                 <Button
+                  size="sm"
                   variant="ghost"
                   aria-label={`${action}: ${p.name}`}
                   disabled={busy}
@@ -113,14 +115,14 @@ export function ProductList({
             </div>
             {openFor === p.id && (
               <form
-                className="mt-2 flex items-end gap-2"
+                className="mt-2 flex flex-wrap items-end gap-2"
                 noValidate
                 onSubmit={(e) => void submit(e, p)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') close();
                 }}
               >
-                <div className="flex-1">
+                <div className="min-w-64 flex-1">
                   <TextField
                     label={texts.reason}
                     value={reason}

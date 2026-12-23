@@ -20,7 +20,7 @@ export const supportEn = {
   askAboutOrder: 'Ask support about this order',
   number: (n: string) => `No. ${n}`,
   updated: (when: string) => `Last message ${when}`,
-  back: '← All tickets',
+  back: 'All tickets',
   conversation: 'Conversation',
   you: 'You',
   support: 'Support',

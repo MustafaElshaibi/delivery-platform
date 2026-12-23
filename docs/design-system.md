@@ -1,0 +1,83 @@
+# Design system
+
+> **Status:** package and preview **[Implemented]**; the look is **[Approved, D-073a]**, the logo is the bag **[Approved, D-073d]**. The customer and courier apps (T-DESIGN-002, 003, not yet seen on a phone) the merchant portal (T-DESIGN-004) and the admin console (T-DESIGN-005) use it.
+
+`packages/design-system` (`@dp/design-system`) holds the look of all four clients.
+
+| File                                                     | Purpose                                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `tokens/tokens.json`                                     | The only place where a colour, size or duration is written                                                |
+| `css/tokens.css`, `css/tailwind.css`                     | Generated: CSS variables (`--ws-*`, light and dark) and a Tailwind 4 theme (`bg-surface`, `rounded-card`) |
+| `packages/mobile-core/lib/src/design/wassel_tokens.dart` | Generated: the same values for Flutter (`package:dp_mobile_core/design.dart`)                             |
+| `css/fonts.css`, `css/components.css`                    | Self-hosted font; component classes (`ws-btn`, `ws-store`, `ws-track`…)                                   |
+| `assets/sprite.svg`                                      | Brand mark, icons (`i-*`)                                                                                 |
+| `preview/preview.html`, `preview/images/`                | The preview page and its sample pictures (not for the apps, see below)                                    |
+
+```bash
+pnpm --filter @dp/design-system generate   # after editing tokens.json
+pnpm --filter @dp/design-system build      # dist/index.html, opens without a server
+pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colours, left/right
+```
+
+## Rules
+
+- **Colour by job.** Use semantic names (`primary`, `success`, `text-muted`), never a ramp step or a hex value. `accent` (honey) is for offers and the rating star only.
+- **The dashboard's brand colour wins.** `primary` reads `--brand-primary` (T-BRAND-002) and falls back to deep orange `#D13B00`; the bright header (`#FF5A00`) follows the dashboard colour too, once one is set. Dark mode reads `--brand-primary-dark`, which the branding policy does not have yet. The contrast tests cover the default palette, not a colour typed in the dashboard.
+- **Two oranges, two jobs.** Bright `#FF5A00` (`header`) is for large areas; white on it reaches only 3.1:1, so it carries icons and text of 19 px bold or more. Deep `#D13B00` (`primary`) is for buttons and links (4.8:1).
+- **The tile (`ws-tile`) starts everything people can go into:** a service, a store, a dish. Photos fill it; cut-out pictures (`data-cutout`) sit on its warm ground.
+- **Round what is pressed, square off what is read.** Buttons, search and chips are pills; cards and tiles are 20 px; fields 14 px.
+- **State in words.** A badge always has a label; colour supports it. Mark state with real attributes (`aria-pressed`, `aria-current`, `disabled`); the styles read them.
+- **Arabic first.** Logical properties only. Directional icons take `ws-flip`. Codes stay left to right. Money and times in tabular digits.
+- **Touch targets** are 44 px or more; text contrast is 4.5:1 or more in both themes; reduced motion stops all animation.
+- **One primary button** per view.
+
+## Identity
+
+- Warm orange, burgundy and cream, close to talabat, at the owner's request of 2026-12-23. This replaces the first proposal (cobalt with arched tiles), which the owner rejected.
+- Wassel keeps its own name, mark and font. talabat's logo, wordmark, typeface and artwork are not used. The colour is close to a competitor's, so a trademark check is advised before launch (D-073a).
+- Logo: the bag with the road wordmark, chosen by the owner on 2026-12-23 (D-073d) from the five proposals in `assets/logos.svg`. A trademark check is still needed before it is printed or published.
+- Font: Readex Pro (SIL OFL 1.1), one family for Arabic and Latin.
+
+## In the Flutter apps
+
+- `WasselTheme.light(branding)` and `.dark(branding)` build the Material theme; `context.palette` has the colours Material has no role for (header, tiles, success, warning).
+- **Courier app:** `WasselTheme.light(branding, ClientApp.courier)` has a burgundy header and honey accents instead of orange, so the two apps are never confused (T-BRAND-003). For the same reason it follows the dashboard's accent colour, not the primary one, and its logo carries the word "Courier".
+- Shared pieces without text of their own (`Panel`, `Notice`, `StatusPill`, `IconTile`, `ActionBar`, `HeaderBand`, `EmptyPanel`) are in `src/design/wassel_widgets.dart`.
+- **Dashboard colour:** an app keeps this palette while the branding still has the platform's default primary colour (teal), which nobody chose. Any other colour replaces `primary` and the header, in readable shades. A dashboard set to exactly that teal is therefore read as not set; the Branding page says so.
+- `WasselLogo` and `WasselMark` draw the logo. The drawing is a copy of `assets/logos.svg`: change both. Each app writes the name out once the dashboard renames the app.
+- Readex Pro is bundled in `packages/mobile-core/fonts` with its licence, so no font is downloaded.
+- `StoreLogo` and `StoreCover` (customer app) show a store's own pictures (T-MERCHANT-008). Without a logo, or when it does not load, the icon tile of its kind stands in; without a cover the store is a row, not an empty photo. Logos are square on white, covers 2:1.
+
+## In the merchant portal
+
+- `src/styles.css` imports the tokens, the Tailwind theme and the component classes; `<body class="ws">` switches them on. Shared parts are in `src/components`: `ui.tsx`, `icon.tsx` (the sprite, as a separate file), `dialog.tsx` (native `<dialog>`: a drawer or a box) and `auth-page.tsx`.
+- **Theme:** `<html data-theme>` is the dashboard's default theme. `system` follows the device.
+- **Colour:** `src/lib/brand-colours.ts` returns nothing for the platform default, so Wassel orange stays. Any other colour is moved to a shade with 4.5:1 contrast in each theme and set as `--brand-primary` and `--brand-primary-dark`.
+- **Width:** pages are at most 72rem wide. A page with `data-wide` on its root (the order board) uses the whole window.
+- **Dates in Arabic:** put them in a plain `<bdi>`. `dir="ltr"` breaks their order, because the browser's Arabic format has its own direction marks. Amounts and codes do need `dir="ltr"`.
+
+## In the admin console
+
+- Built like the merchant portal; `dialog.tsx`, `icon.tsx`, `auth-page.tsx` and `brand-colours.ts` are copies, so change both.
+- **Links:** `src/components/side-nav.tsx` holds every link, its group and the permissions that show it. Add new pages there.
+- **Status colours:** `src/lib/status-tone.ts` decides the colour of a status code: green is settled, yellow waits for a person, red failed, blue is under way, and anything else stays plain. Use `StatusTag` instead of choosing a colour on a page.
+- **Red buttons** only on the step that does it, in the form that asks for the reason. In lists the same action is an outlined button.
+
+## Where it came from
+
+- **Figma file** "Talabat Mobile UI Design System, Starter Kit (ICA Lab 03, GIU)": the three wireframes (home, food delivery, store page) set the screen structure, and its 3D category pictures and food photos are the sample pictures. Its brand logos are not used.
+- **The sample pictures have no known owner or licence.** They stay inside `preview/`; real store photos replace them before anything ships.
+- **talabat's sites** (UAE home, corporate, UAE partner page), read on 2026-12-22 and 23: colours `#FF5A00`, `#D13B00`, `#411517`, `#F4EDE3`, taken from their page source; and the store card (wide photo, time and delivery fee on it, logo tile over the corner), from the app picture on their home page.
+- Press reports for the subscription and advertising figures, through search summaries.
+
+## talabat compared with Wassel
+
+| Feature                                                                       | Wassel today                                                           | Proposal                                                  |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
+| Search and filters                                                            | Customer app: stores and products at the address, a store's own menu, open now and 4 stars and more (T-CATALOG-006, T-DESIGN-006, T-MOBILE-010) | Cuisine tags |
+| Bottom bar                                                                    | Home, Search, Orders, Account (T-DESIGN-002) | Built |
+| Store logo and cover                                                          | Both, set by the merchant (T-MERCHANT-008) | Built |
+| Reorder, favourites                                                           | None                                                                   | Reorder re-checks price and stock                         |
+| Merchant sign-up                                                              | Application in the customer app, reviewed by staff (T-MERCHANT-009) | Built |
+| Merchant sales summary                                                        | Orders and statements                                                  | Daily sales, top items, rejections                        |
+| Offers, subscription, promoted stores, tips, more services, wallet and points | None                                                                   | Owner decision first (D-073): each changes money or scope |

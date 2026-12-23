@@ -4,11 +4,11 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../lib/zod';
 import { useHydrated } from '../lib/use-hydrated';
+import { AuthPage } from '../components/auth-page';
 import { Alert, Button, Card, errorMessages, TextField } from '../components/ui';
-import { LanguageSwitch, useDescribeError, useT } from '../i18n/i18n';
+import { useDescribeError, useT } from '../i18n/i18n';
 import { getAuthState, login } from '../server/auth.functions';
 import { nextStepFor } from '../lib/auth-flow';
-import { BrandMark } from '../components/brand-mark';
 
 export const Route = createFileRoute('/login')({
   beforeLoad: async () => {
@@ -46,14 +46,14 @@ function LoginPage() {
   });
 
   return (
-    <main className="mx-auto mt-24 max-w-sm px-4">
-      <div className="mb-4">
-        <BrandMark size="lg" />
-      </div>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t.login.title}</h1>
-        <LanguageSwitch />
-      </div>
+    <AuthPage
+      title={t.login.title}
+      footer={
+        <Link to="/reset-password" className="link">
+          {t.login.forgot}
+        </Link>
+      }
+    >
       <Card>
         <form
           className="space-y-4"
@@ -104,11 +104,6 @@ function LoginPage() {
           </form.Subscribe>
         </form>
       </Card>
-      <p className="mt-4 text-center text-sm">
-        <Link to="/reset-password" className="underline">
-          {t.login.forgot}
-        </Link>
-      </p>
-    </main>
+    </AuthPage>
   );
 }

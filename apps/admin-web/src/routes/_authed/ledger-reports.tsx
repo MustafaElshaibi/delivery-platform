@@ -224,8 +224,8 @@ function LedgerReportsPage() {
 
   return (
     <div dir={ar ? 'rtl' : 'ltr'} className="space-y-5">
-      <h1 className="text-2xl font-bold">{label('Ledger reports', 'تقارير دفتر الأستاذ')}</h1>
-      <p>
+      <h1 className="ws-title-lg">{label('Ledger reports', 'تقارير دفتر الأستاذ')}</h1>
+      <p className="ws-body-sm ws-muted">
         {label(
           'Read-only reports from posted ledger entries. One market and one currency per report.',
           'تقارير للقراءة فقط من قيود الدفتر المرحّلة. كل تقرير لسوق واحد وعملة واحدة.',
@@ -233,12 +233,10 @@ function LedgerReportsPage() {
       </p>
       <Card title={label('Report scope', 'نطاق التقرير')}>
         <div className="space-y-3">
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">
-              {label('Report', 'التقرير')}
-            </span>
+          <label className="ws-field">
+            <span className="ws-field__label">{label('Report', 'التقرير')}</span>
             <select
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value as Kind);
@@ -293,12 +291,10 @@ function LedgerReportsPage() {
             />
           )}
           {isBalance && (
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium text-slate-700">
-                {label('Owner type', 'نوع المالك')}
-              </span>
+            <label className="ws-field">
+              <span className="ws-field__label">{label('Owner type', 'نوع المالك')}</span>
               <select
-                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                className="ws-input"
                 value={ownerType}
                 onChange={(e) => setOwnerType(e.target.value)}
               >
@@ -321,7 +317,7 @@ function LedgerReportsPage() {
             />
           )}
           {isBalance && (
-            <label className="flex items-center gap-2 text-sm">
+            <label className="ws-choice">
               <input
                 type="checkbox"
                 checked={includeZero}
@@ -330,7 +326,7 @@ function LedgerReportsPage() {
               {label('Include zero balances', 'تضمين الأرصدة الصفرية')}
             </label>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={() => void search()}>{label('Run report', 'عرض التقرير')}</Button>
             <Button variant="ghost" onClick={() => void download()} disabled={downloading}>
               {label('Download CSV', 'تنزيل CSV')}
@@ -352,7 +348,7 @@ function LedgerReportsPage() {
             {label('Currency', 'العملة')}: {result.data.currency}
           </p>
           {isEmptyReport(result.data) && (
-            <p className="text-sm text-slate-500" data-testid="report-empty">
+            <p className="ws-body-sm text-text-muted" data-testid="report-empty">
               {label(
                 'No posted entries match this report.',
                 'لا توجد قيود مرحّلة تطابق هذا التقرير.',
@@ -394,30 +390,32 @@ function LedgerReportsPage() {
                 {label('Rows', 'عدد الصفوف')}: {result.data.totalCount} ·{' '}
                 {label('Total', 'الإجمالي')}: {money(result.data.totalBalanceMinor)}
               </p>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr>
-                    <th>{label('Account', 'الحساب')}</th>
-                    <th>{label('Owner', 'المالك')}</th>
-                    <th>{label('Debit', 'مدين')}</th>
-                    <th>{label('Credit', 'دائن')}</th>
-                    <th>{label('Balance', 'الرصيد')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.data.items.map((item) => (
-                    <tr key={item.accountId}>
-                      <td>{ar ? item.nameAr : item.nameEn}</td>
-                      <td>
-                        <bdi>{item.ownerId ?? '-'}</bdi>
-                      </td>
-                      <td>{money(item.debitMinor)}</td>
-                      <td>{money(item.creditMinor)}</td>
-                      <td>{money(item.balanceMinor)}</td>
+              <div className="overflow-x-auto">
+                <table className="ws-table">
+                  <thead>
+                    <tr>
+                      <th>{label('Account', 'الحساب')}</th>
+                      <th>{label('Owner', 'المالك')}</th>
+                      <th>{label('Debit', 'مدين')}</th>
+                      <th>{label('Credit', 'دائن')}</th>
+                      <th>{label('Balance', 'الرصيد')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {result.data.items.map((item) => (
+                      <tr key={item.accountId}>
+                        <td>{ar ? item.nameAr : item.nameEn}</td>
+                        <td>
+                          <bdi>{item.ownerId ?? '-'}</bdi>
+                        </td>
+                        <td>{money(item.debitMinor)}</td>
+                        <td>{money(item.creditMinor)}</td>
+                        <td>{money(item.balanceMinor)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
           {result.kind === 'suspense' && (
@@ -455,28 +453,30 @@ function SummaryTable({
   money: Money;
 }) {
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr>
-          <th>{ar ? 'الحساب' : 'Account'}</th>
-          <th>{ar ? 'افتتاحي' : 'Opening'}</th>
-          <th>{ar ? 'مدين' : 'Debit'}</th>
-          <th>{ar ? 'دائن' : 'Credit'}</th>
-          <th>{ar ? 'ختامي' : 'Closing'}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {accounts.map((a) => (
-          <tr key={a.accountId}>
-            <td>{ar ? a.nameAr : a.nameEn}</td>
-            <td>{money(a.openingMinor)}</td>
-            <td>{money(a.periodDebitMinor)}</td>
-            <td>{money(a.periodCreditMinor)}</td>
-            <td>{money(a.closingMinor)}</td>
+    <div className="overflow-x-auto">
+      <table className="ws-table">
+        <thead>
+          <tr>
+            <th>{ar ? 'الحساب' : 'Account'}</th>
+            <th>{ar ? 'افتتاحي' : 'Opening'}</th>
+            <th>{ar ? 'مدين' : 'Debit'}</th>
+            <th>{ar ? 'دائن' : 'Credit'}</th>
+            <th>{ar ? 'ختامي' : 'Closing'}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {accounts.map((a) => (
+            <tr key={a.accountId}>
+              <td>{ar ? a.nameAr : a.nameEn}</td>
+              <td>{money(a.openingMinor)}</td>
+              <td>{money(a.periodDebitMinor)}</td>
+              <td>{money(a.periodCreditMinor)}</td>
+              <td>{money(a.closingMinor)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -490,35 +490,37 @@ function EntryTable({
   money: Money;
 }) {
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr>
-          <th>{ar ? 'التاريخ' : 'Date'}</th>
-          <th>{ar ? 'المعاملة' : 'Transaction'}</th>
-          <th>{ar ? 'المصدر' : 'Source'}</th>
-          <th>{ar ? 'الوصف' : 'Description'}</th>
-          <th>{ar ? 'مدين' : 'Debit'}</th>
-          <th>{ar ? 'دائن' : 'Credit'}</th>
-          <th>{ar ? 'الرصيد' : 'Balance'}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {entries.map((e) => (
-          <tr key={e.entryId}>
-            <td>
-              <bdi>{e.occurredAt}</bdi>
-            </td>
-            <td>
-              <bdi>{e.transactionId}</bdi>
-            </td>
-            <td>{e.sourceType}</td>
-            <td>{e.description}</td>
-            <td>{money(e.debitMinor)}</td>
-            <td>{money(e.creditMinor)}</td>
-            <td>{money(e.runningBalanceMinor)}</td>
+    <div className="overflow-x-auto">
+      <table className="ws-table">
+        <thead>
+          <tr>
+            <th>{ar ? 'التاريخ' : 'Date'}</th>
+            <th>{ar ? 'المعاملة' : 'Transaction'}</th>
+            <th>{ar ? 'المصدر' : 'Source'}</th>
+            <th>{ar ? 'الوصف' : 'Description'}</th>
+            <th>{ar ? 'مدين' : 'Debit'}</th>
+            <th>{ar ? 'دائن' : 'Credit'}</th>
+            <th>{ar ? 'الرصيد' : 'Balance'}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {entries.map((e) => (
+            <tr key={e.entryId}>
+              <td>
+                <bdi>{e.occurredAt}</bdi>
+              </td>
+              <td>
+                <bdi>{e.transactionId}</bdi>
+              </td>
+              <td>{e.sourceType}</td>
+              <td>{e.description}</td>
+              <td>{money(e.debitMinor)}</td>
+              <td>{money(e.creditMinor)}</td>
+              <td>{money(e.runningBalanceMinor)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

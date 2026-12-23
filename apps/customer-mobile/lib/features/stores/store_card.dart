@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,15 +10,16 @@ import '../../core/routing/gate.dart';
 import '../reviews/rating_label.dart';
 import 'store_pictures.dart';
 
-/// A store in a list: whether it takes orders, rating, preparation time and minimum order, all
-/// as the server computed them. A list that already says the kind or that its stores are open
-/// leaves that out of the card.
+/// A store in a list: its cover above the facts when it has one, or a row with its logo. What it
+/// says about taking orders is what the server computed. A list that already says the kind or
+/// that its stores are open leaves that out of the card.
 class StoreCard extends StatelessWidget {
   const StoreCard({
     super.key,
     required this.store,
     this.showKind = true,
     this.showOpen = true,
+    this.showCover = true,
     this.onOpen,
   });
 
@@ -27,6 +29,9 @@ class StoreCard extends StatelessWidget {
   /// False where the list is of open stores. A closed store always says so.
   final bool showOpen;
 
+  /// False where the card heads something else, as in search results.
+  final bool showCover;
+
   /// Told when the customer opens the store from this card.
   final VoidCallback? onOpen;
 
@@ -34,34 +39,63 @@ class StoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
-    final minimum = store.minimumOrderMinor;
-    final details = [
-      s.prepTime(store.prepTimeMinutes.toInt()),
-      if (minimum != null && !isZeroMinor(minimum))
-        s.minimumOrder(
-          // The amount and its currency never break apart.
-          formatMoney(
-            minimum,
-            exponent: store.currency.exponent.toInt(),
-            currency: store.currency.code,
-          ).replaceAll(' ', '\u00a0'),
-        ),
-    ];
-    final opens = store.openNow.open ? null : store.opensNext;
-    final facts = [
-      if (showOpen || !store.openNow.open) OpenLabel(openNow: store.openNow),
-      if (opens != null)
-        Text(
-          s.opensAt(
-            inDays: opens.inDays.toInt(),
-            dayOfWeek: opens.dayOfWeek.toInt(),
-            time: opens.time,
+    final cover = showCover ? store.coverUrl : null;
+    final iconKey = store.type.icon.toJson();
+    final open = store.openNow.open;
+    final opens = open ? null : store.opensNext;
+    final facts = Padding(
+      padding: const EdgeInsets.all(WasselSpace.s3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (cover == null || store.logoUrl != null) ...[
+            StoreLogo(
+              url: store.logoUrl,
+              iconKey: iconKey,
+              size: !showCover || cover != null ? 56 : 84,
+            ),
+            SizedBox(width: cover == null ? WasselSpace.s4 : WasselSpace.s3),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  localizedName(s, store.name, store.nameAr),
+                  style: theme.textTheme.titleMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                StoreFacts(store: store, showKind: showKind),
+                if (showOpen || !open) ...[
+                  const SizedBox(height: WasselSpace.s2),
+                  Wrap(
+                    spacing: WasselSpace.s2,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OpenBadge(openNow: store.openNow),
+                      if (opens != null)
+                        Text(
+                          s.opensAt(
+                            inDays: opens.inDays.toInt(),
+                            dayOfWeek: opens.dayOfWeek.toInt(),
+                            time: opens.time,
+                          ),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
-      if (showKind) Text(localizedName(s, store.type.name, store.type.nameAr)),
-      if (store.rating case final rating?) RatingLabel(rating: rating),
-    ];
+        ],
+      ),
+    );
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Semantics(
         button: true,
@@ -70,77 +104,71 @@ class StoreCard extends StatelessWidget {
             onOpen?.call();
             context.push(Routes.store(store.id));
           },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                StoreLogo(
-                  url: store.logoUrl,
-                  iconKey: store.type.icon.toJson(),
+          child: cover == null
+              ? facts
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    StoreCover(coverUrl: cover, iconKey: iconKey),
+                    facts,
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        localizedName(s, store.name, store.nameAr),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      if (facts.isNotEmpty)
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 2,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: facts,
-                        ),
-                      Text(details.join(' · ')),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
   }
 }
 
-String _openLabel(AppStrings s, OpenNowDto openNow) => switch (openNow.reason) {
-  _ when openNow.open => s.storeOpen,
-  OpenNowDtoReason.busy => s.storeBusy,
-  OpenNowDtoReason.outsideHours => s.storeClosedNow,
-  OpenNowDtoReason.temporarilyClosed => s.storeTemporarilyClosed,
-  _ => s.storeUnavailableShort,
-};
+/// Rating, kind, preparation time and minimum order of a store, on as many lines as they need.
+class StoreFacts extends StatelessWidget {
+  const StoreFacts({super.key, required this.store, this.showKind = true});
 
-Color _openColor(BuildContext context, bool open) {
-  final scheme = Theme.of(context).colorScheme;
-  return open ? scheme.primaryContainer : scheme.surfaceContainerHighest;
-}
-
-/// The small form of [OpenBadge], for a line of a card.
-class OpenLabel extends StatelessWidget {
-  const OpenLabel({super.key, required this.openNow});
-
-  final OpenNowDto openNow;
+  final PublicStoreDto store;
+  final bool showKind;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: _openColor(context, openNow.open),
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Text(
-        _openLabel(AppStrings.of(context), openNow),
-        style: Theme.of(context).textTheme.labelMedium,
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final theme = Theme.of(context);
+    final minimum = store.minimumOrderMinor;
+    return DefaultTextStyle.merge(
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
       ),
-    ),
-  );
+      child: Wrap(
+        spacing: WasselSpace.s3,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (store.rating case final rating?) RatingLabel(rating: rating),
+          if (showKind)
+            Text(localizedName(s, store.type.name, store.type.nameAr)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.schedule_rounded,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Flexible(child: Text(s.prepTime(store.prepTimeMinutes.toInt()))),
+            ],
+          ),
+          if (minimum != null && !isZeroMinor(minimum))
+            Text(
+              s.minimumOrder(
+                // The amount and its currency never break apart.
+                formatMoney(
+                  minimum,
+                  exponent: store.currency.exponent.toInt(),
+                  currency: store.currency.code,
+                ).replaceAll(' ', '\u00a0'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Whether a store takes orders now, as the server computed it (hours in the store's zone).
@@ -150,8 +178,21 @@ class OpenBadge extends StatelessWidget {
   final OpenNowDto openNow;
 
   @override
-  Widget build(BuildContext context) => Chip(
-    label: Text(_openLabel(AppStrings.of(context), openNow)),
-    backgroundColor: _openColor(context, openNow.open),
-  );
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return StatusPill(
+      tone: openNow.open
+          ? Tone.good
+          : openNow.reason == OpenNowDtoReason.busy
+          ? Tone.waiting
+          : Tone.neutral,
+      label: switch (openNow.reason) {
+        _ when openNow.open => s.storeOpen,
+        OpenNowDtoReason.busy => s.storeBusy,
+        OpenNowDtoReason.outsideHours => s.storeClosedNow,
+        OpenNowDtoReason.temporarilyClosed => s.storeTemporarilyClosed,
+        _ => s.storeUnavailableShort,
+      },
+    );
+  }
 }

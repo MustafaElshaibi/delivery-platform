@@ -59,11 +59,11 @@ void main() {
       await open(tester, locale, logoUrl: logo);
 
       expect(find.byType(StoreTypeTile), findsOneWidget);
-      expect(find.byIcon(Icons.restaurant), findsOneWidget);
+      expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
       expect(tester.getSize(find.byType(StoreCard)), plain);
       expect(
         decodedWidth(tester, StoreLogo),
-        (48 * tester.view.devicePixelRatio).round(),
+        (84 * tester.view.devicePixelRatio).round(),
       );
       expect(tester.takeException(), isNull);
     });
@@ -75,14 +75,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(StoreCover), findsOneWidget);
-      expect(tester.getSize(find.byType(StoreCover)).height, 120);
+      // Twice as wide as high, so nothing moves when it arrives.
       expect(
-        find.descendant(
-          of: find.byType(StoreCover),
-          matching: find.byType(StoreLogo),
-        ),
-        findsOneWidget,
+        tester.getSize(find.byType(StoreCover)).aspectRatio,
+        closeTo(2, 0.01),
       );
+      expect(find.byType(StoreLogo), findsOneWidget);
       expect(decodedWidth(tester, StoreCover), isPositive);
       // Decoration: nothing is announced for the pictures.
       for (final image in tester.widgetList<Image>(find.byType(Image))) {
@@ -101,13 +99,13 @@ void main() {
     expect(find.byType(StoreLogo), findsOneWidget);
   });
 
-  testWidgets('without pictures the store page is as before', (tester) async {
+  testWidgets('without pictures the store page shows the kind', (tester) async {
     await open(tester, const Locale('en'));
     await tester.tap(find.byType(StoreCard));
     await tester.pumpAndSettle();
 
     expect(find.byType(StoreCover), findsNothing);
-    expect(find.byType(StoreLogo), findsNothing);
+    expect(find.byType(StoreTypeTile), findsOneWidget);
   });
 
   testWidgets('the picture replaces the icon once it has loaded', (
@@ -118,7 +116,9 @@ void main() {
     final context = tester.element(find.byType(Image));
     const picture = Placeholder();
 
-    expect(image.frameBuilder!(context, picture, 0, false), same(picture));
+    // On white, so a transparent logo reads in the dark theme.
+    final shown = image.frameBuilder!(context, picture, 0, false);
+    expect((shown as ColoredBox).child, same(picture));
     expect(
       image.frameBuilder!(context, picture, null, false),
       isA<StoreTypeTile>(),

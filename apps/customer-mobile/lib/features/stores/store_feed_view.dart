@@ -1,3 +1,4 @@
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -63,7 +64,7 @@ class _StoreFeedViewState extends ConsumerState<StoreFeedView> {
           if (!widget.openNowOnly)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -125,16 +126,19 @@ class _StoreFeedViewState extends ConsumerState<StoreFeedView> {
         ],
       AsyncData(value: final feed) => [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           sliver: SliverList.builder(
             itemCount: feed.stores.length + (feed.nextCursor == null ? 0 : 1),
             itemBuilder: (context, i) => i < feed.stores.length
-                ? StoreCard(
-                    store: feed.stores[i],
-                    // The home's open list names each kind but not "open"; a list of one
-                    // kind the other way round.
-                    showKind: widget.openNowOnly,
-                    showOpen: !widget.openNowOnly,
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: WasselSpace.s3),
+                    child: StoreCard(
+                      store: feed.stores[i],
+                      // The home's open list names each kind but not "open"; a list of one
+                      // kind the other way round.
+                      showKind: widget.openNowOnly,
+                      showOpen: !widget.openNowOnly,
+                    ),
                   )
                 : _more(s, query, feed),
           ),

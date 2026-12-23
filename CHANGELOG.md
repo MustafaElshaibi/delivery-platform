@@ -4,6 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
+
+- `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.
+- Migration `20270202100000_search_descriptions` (generated `products.search_details`, index moved to it). It rewrites `products` and locks it meanwhile: about 7 seconds for 100,000 products.
+
+### Added (2026-12-23): Operations remove unsuitable product pictures (T-MERCHANT-010)
+
+- In a branch's product list in the admin console, staff who manage merchants delete a product's picture with a reason, as they already do a logo or cover. It leaves every product that shows it and cannot be used again. The branch is not told.
+- API: `POST /admin/stores/:storeId/products/:productId/picture-removal`; the staff product list carries `imageFileId`. No migration.
+
 ### Added (2026-12-23): answering a changed order (T-ORDER-013)
 
 - Customer app: an order with a pending change shows what the store cannot supply, the new total and discount, the deadline and what happens without an answer, with "Accept the change" and "Decline and cancel the order". The order list and home card mark such orders; the two amendment notifications are now listed.
@@ -77,6 +87,45 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Customer and courier apps: an account with a second factor signs in with the authenticator or a recovery code. No enrolment in the apps.
 - The holder is told when a second factor is added or turned off (in-app and email, or SMS without one), and in the app when recovery codes are replaced.
 - New: `POST /me/mfa/recovery-codes`, `DELETE /me/mfa/totp`, `POST /admin/users/:userId/mfa/reset` (`users.mfa_reset`, super admin). `GET /me` adds `mfaState` and `mfaRequired`.
+
+### Changed (2026-12-23): admin console redesign (T-DESIGN-005)
+
+- New look in both languages. The links across the top are now a sidebar in groups (operations, people and stores, money, prices and rules, platform, administration), or a menu on a small screen. Each person still sees only what their permissions allow.
+- The first page counts what waits for staff: deliveries without a courier, handovers waiting for a code, and failed deliveries to resolve. It adds three requests when the page opens.
+- Statuses have one set of colours on every page. Red is kept for the step that rejects or stops something, not for every row that offers it.
+- The console follows the dashboard's default theme and main colour, like the merchant portal. The Branding page previews the colour that is really used and says that the default teal means Wassel orange.
+- Fixed: Arabic dates on statements were shown in the wrong order, policy values had the unit before the number in Arabic, some dates ignored the chosen language, and a city with many overlapping areas made its page several screens wide.
+
+### Changed (2026-12-23): merchant portal redesign (T-DESIGN-004)
+
+- New look in both languages. My branches, Support and Account security are beside the page, or at the bottom on a phone. Each branch on the first page has a button straight to its orders.
+- An order opens in a panel at the side of the board, with accept and reject always in reach. New orders are outlined and show the time left.
+- The menu comes first and the forms for new products beside it. Stock can be counted on a phone without scrolling sideways.
+- The portal follows the dashboard's default theme (light, dark or the device's), which it ignored before, and the dashboard's main colour when that is not the platform default, in a shade that stays readable. The secondary and accent colours no longer appear in the portal.
+- Fixed: Arabic dates on statements were shown in the wrong order.
+- The web image now needs `packages/design-system`; the Dockerfile copies it.
+
+### Changed (2026-12-23): courier app redesign (T-DESIGN-003)
+
+- New look in light and dark: burgundy with a honey bag, so it is not mistaken for the orange customer app. A bottom bar has Work, My earnings and Account; security, support and signing out moved from the top bar to Account.
+- The offer shows the pay first, then distances and cash. Accept and Decline, or the next step of the delivery, stay at the bottom in reach without scrolling. The work screen shows today's pay between jobs, which adds one earnings request at start and after each delivery.
+- The app follows the phone's dark setting. It uses the dashboard's accent colour only when that is not the platform default.
+- App icon and Android launch screen show the bag. Notifications have their own flat icon, because Android cannot show the new launcher icon there.
+
+### Added (2026-12-23): search in the customer app (T-DESIGN-006)
+
+- Search is a tab of its own, with a shortcut on home, and a store's menu can be searched too, descriptions included. Common Arabic spelling differences do not matter. The tab uses `GET /search` (T-CATALOG-006).
+
+### Changed (2026-12-23): customer app redesign (T-DESIGN-002)
+
+- New look in light and dark, the bag logo (D-073d), Readex Pro, and a bottom bar (Home, Search, Orders, Account). Checkout keeps the total, and that it changed, beside the order button. An order shows its four steps.
+- The app follows the phone's dark setting. It uses the dashboard's colour only when that is not the platform default.
+- Fixed: an order that was ready showed a raw code (`READY_FINDING_COURIER`, `READY_COURIER_ASSIGNED`) instead of words.
+- App icon and Android launch screen of the customer app show the bag.
+
+### Added (2026-12-22): design system (T-DESIGN-001)
+
+- `@dp/design-system`: one token file that generates CSS variables, a Tailwind theme and Dart constants (`package:dp_mobile_core/design.dart`), component styles, icons and a preview page (`docs/design-system.md`). No app uses it yet, so nothing looks different.
 
 ### Fixed (2026-12-23): first database start (T-OPS-011)
 

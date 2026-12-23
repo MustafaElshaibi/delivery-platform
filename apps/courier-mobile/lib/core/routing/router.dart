@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/account/account_screen.dart';
 import '../../features/account/security_page.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/second_factor_page.dart';
@@ -15,6 +16,7 @@ import '../../features/earnings/statements/statement_detail_screen.dart';
 import '../../features/earnings/statements/statements_screen.dart';
 import '../../features/work/duty_controller.dart';
 import '../../features/work/work_screen.dart';
+import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/splash_screen.dart';
 import '../providers.dart';
 import 'gate.dart';
@@ -45,8 +47,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.resetPassword,
         builder: (_, _) => const ResetPasswordScreen(),
       ),
-      GoRoute(path: Routes.work, builder: (_, _) => const WorkScreen()),
-      GoRoute(path: Routes.earnings, builder: (_, _) => const EarningsScreen()),
+      // The bottom bar. The work screen stays alive under the other tabs.
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => AppShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: Routes.work, builder: (_, _) => const WorkScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.earnings,
+                builder: (_, _) => const EarningsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.account,
+                builder: (_, _) => const AccountScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(
         path: Routes.statements,
         builder: (_, _) => const StatementsScreen(),

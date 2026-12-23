@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
@@ -49,40 +50,40 @@ function DestinationsPage() {
       </Card>
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="destinations-table">
-            <thead className="text-slate-500">
+          <table className="ws-table" data-testid="destinations-table">
+            <thead>
               <tr>
-                <th className="py-2 text-start font-medium">{t.finance.common.party}</th>
-                <th className="py-2 text-start font-medium">{t.finance.common.method}</th>
-                <th className="py-2 text-start font-medium">{t.finance.destinations.details}</th>
-                <th className="py-2 text-start font-medium">{t.finance.common.status}</th>
-                <th className="py-2 text-start font-medium">{t.finance.destinations.proposedBy}</th>
-                <th className="py-2 text-start font-medium">{t.finance.statements.actions}</th>
+                <th>{t.finance.common.party}</th>
+                <th>{t.finance.common.method}</th>
+                <th>{t.finance.destinations.details}</th>
+                <th>{t.finance.common.status}</th>
+                <th>{t.finance.destinations.proposedBy}</th>
+                <th>{t.finance.statements.actions}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {list.items.map((d) => (
-                <tr key={d.id} data-testid={`destination-${d.id}`} className="align-top">
-                  <td className="py-2">
+                <tr key={d.id} data-testid={`destination-${d.id}`}>
+                  <td>
                     <PartyRef id={d.partyId} name={d.partyName} />
                   </td>
-                  <td className="py-2">{t.finance.method[d.method] ?? d.method}</td>
-                  <td className="py-2">
+                  <td>{t.finance.method[d.method] ?? d.method}</td>
+                  <td>
                     <bdi dir="ltr" data-testid="masked">
                       {d.maskedDetails}
                     </bdi>{' '}
                     (v{d.version})
                   </td>
-                  <td className="py-2">
+                  <td>
                     <StatusBadge
                       status={d.status}
                       label={t.finance.destinationStatus[d.status] ?? d.status}
                     />
                   </td>
-                  <td className="py-2">
+                  <td>
                     <Actor id={d.proposedBy} viewerId={profile.id} />
                   </td>
-                  <td className="py-2">
+                  <td>
                     {canManage && (
                       <div className="flex flex-wrap gap-2">
                         {d.status === 'PENDING_VERIFICATION' && (
@@ -162,9 +163,7 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
     return (
       <div className="space-y-2">
         {done && (
-          <p role="status" className="text-sm text-emerald-700" data-testid="destination-proposed">
-            {t.finance.destinations.proposed}
-          </p>
+          <Notice data-testid="destination-proposed">{t.finance.destinations.proposed}</Notice>
         )}
         <Button
           data-testid="act-destination.propose"
@@ -205,12 +204,12 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
         }}
       >
         <MarketSelect value={marketId} onChange={setMarketId} />
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t.finance.destinations.partyType}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{t.finance.destinations.partyType}</span>
           <select
             value={partyType}
             onChange={(e) => setPartyType(e.target.value as (typeof PARTY_TYPES)[number])}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             {PARTY_TYPES.map((p) => (
               <option key={p} value={p}>
@@ -225,12 +224,12 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
           value={partyId}
           onChange={(e) => setPartyId(e.target.value)}
         />
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t.finance.common.method}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{t.finance.common.method}</span>
           <select
             value={method}
             onChange={(e) => setMethod(e.target.value as (typeof METHODS)[number])}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             {METHODS.map((m) => (
               <option key={m} value={m}>
@@ -272,7 +271,9 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
           onChange={set('phone')}
           autoComplete="off"
         />
-        <p className="text-xs text-slate-500 sm:col-span-2">{t.finance.destinations.writeOnly}</p>
+        <p className="ws-caption text-text-muted sm:col-span-2">
+          {t.finance.destinations.writeOnly}
+        </p>
         {(localError || act.error) && (
           <div className="sm:col-span-2">
             <Alert>{localError || act.error}</Alert>

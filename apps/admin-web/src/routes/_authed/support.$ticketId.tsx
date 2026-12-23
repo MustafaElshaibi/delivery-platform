@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { IdRef, PartyRef } from '../../components/party-ref';
 import { TicketPriorityBadge, TicketStatusBadge, useFormatTime } from '../../components/support';
-import { Alert, Button, Card } from '../../components/ui';
+import { Alert, BackLink, Button, Card, Loading } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { shortRef } from '../../lib/delivery-labels';
 import { hasPermission } from '../../lib/permissions';
@@ -48,10 +48,8 @@ function TicketPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/support" className="text-sm text-slate-600 underline">
-        {t.support.back}
-      </Link>
-      {ticket.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      <BackLink to="/support" label={t.support.back} />
+      {ticket.isPending && <Loading>{t.common.loading}</Loading>}
       {ticket.data && !ticket.data.ok && <Alert>{describe(ticket.data.error)}</Alert>}
       {ticket.data?.ok && (
         <>
@@ -81,18 +79,18 @@ function Summary({
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{s.ticket(ticket.number)}</h1>
+        <h1 className="ws-title-lg">{s.ticket(ticket.number)}</h1>
         <TicketStatusBadge status={ticket.status} />
         <TicketPriorityBadge priority={ticket.priority} />
-        <span className="text-sm text-slate-500">
+        <span className="ws-body-sm text-text-muted">
           {s.category[ticket.category] ?? ticket.category}
         </span>
       </div>
       <Card>
-        <h2 className="mb-3 text-lg font-semibold">
+        <h2 className="mb-3 ws-title">
           <bdi>{ticket.subject}</bdi>
         </h2>
-        <dl className="space-y-2 text-sm">
+        <dl className="space-y-2 ws-body-sm">
           <div className="flex flex-wrap items-center gap-2">
             <dt className="font-medium">{s.requester}:</dt>
             <dd className="flex flex-wrap items-center gap-2">
@@ -100,7 +98,7 @@ function Summary({
                 <>
                   <PartyRef id={requesterId} name={ticket.requesterName} />
                   {ticket.requesterApp && (
-                    <span className="text-slate-500">{s.app[ticket.requesterApp]}</span>
+                    <span className="text-text-muted">{s.app[ticket.requesterApp]}</span>
                   )}
                   {ticket.requesterApp === 'CUSTOMER_APP' &&
                     can('users.read') &&
@@ -108,7 +106,7 @@ function Summary({
                       <Link
                         to="/customers/$customerId"
                         params={{ customerId: requesterId }}
-                        className="underline"
+                        className="link"
                       >
                         {s.customerProfile}
                       </Link>
@@ -119,7 +117,7 @@ function Summary({
                       <Link
                         to="/courier-directory/$courierId"
                         params={{ courierId: requesterId }}
-                        className="underline"
+                        className="link"
                       >
                         {s.courierProfile}
                       </Link>
@@ -138,7 +136,7 @@ function Summary({
                   <Link
                     to="/orders/$orderId"
                     params={{ orderId: ticket.orderId }}
-                    className="font-mono underline"
+                    className="link font-mono"
                     dir="ltr"
                     data-testid="ticket-order"
                   >
@@ -167,7 +165,7 @@ function Summary({
               <dt className="font-medium">{s.resolution}:</dt>
               <dd data-testid="resolution-note">
                 <bdi className="whitespace-pre-wrap">{ticket.resolutionNote}</bdi>
-                <span className="block text-slate-500">
+                <span className="block text-text-muted">
                   {s.resolvedBy} <bdi>{ticket.resolvedByName ?? '—'}</bdi>
                   {ticket.resolvedAt ? ` · ${formatTime(ticket.resolvedAt)}` : ''}
                 </span>
@@ -186,7 +184,7 @@ function Conversation({ ticket }: { ticket: SupportTicket }) {
   const formatTime = useFormatTime();
   return (
     <Card title={s.conversation}>
-      <ol className="space-y-3 text-sm" data-testid="thread">
+      <ol className="space-y-3 ws-body-sm" data-testid="thread">
         {ticket.messages.map((m) => {
           const internal = m.visibility === 'INTERNAL';
           return (
@@ -195,17 +193,17 @@ function Conversation({ ticket }: { ticket: SupportTicket }) {
               data-visibility={m.visibility}
               className={
                 internal
-                  ? 'rounded-md border border-dashed border-amber-400 bg-amber-50 p-3'
-                  : 'rounded-md border border-slate-200 p-3'
+                  ? 'rounded-control border border-dashed border-warning bg-warning-soft p-3'
+                  : 'rounded-control border border-border p-3'
               }
             >
-              <p className="mb-1 flex flex-wrap gap-x-2 text-xs text-slate-500">
-                <span className="font-medium text-slate-700">
+              <p className="mb-1 flex flex-wrap gap-x-2 ws-caption text-text-muted">
+                <span className="font-medium text-text">
                   <bdi>{m.authorName ?? s.author[m.authorType] ?? m.authorType}</bdi>
                 </span>
                 <span>{s.author[m.authorType] ?? m.authorType}</span>
                 <span>{formatTime(m.createdAt)}</span>
-                <span className={internal ? 'font-semibold text-amber-800' : ''}>
+                <span className={internal ? 'font-semibold text-warning' : ''}>
                   {internal ? s.internalBadge : s.publicBadge}
                 </span>
               </p>
@@ -265,7 +263,7 @@ function WriteForm({ ticket }: { ticket: SupportTicket }) {
   return (
     <Card title={s.writeTitle}>
       <form
-        className="space-y-3 text-sm"
+        className="space-y-3 ws-body-sm"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -273,9 +271,9 @@ function WriteForm({ ticket }: { ticket: SupportTicket }) {
         }}
       >
         <fieldset>
-          <legend className="mb-1 font-medium text-slate-700">{s.kindLabel}</legend>
+          <legend className="ws-field__label">{s.kindLabel}</legend>
           {(['INTERNAL', 'PUBLIC'] as const).map((choice) => (
-            <label key={choice} className="me-4 inline-flex items-center gap-2">
+            <label key={choice} className="ws-choice me-4 inline-flex">
               <input
                 type="radio"
                 name="visibility"
@@ -288,16 +286,18 @@ function WriteForm({ ticket }: { ticket: SupportTicket }) {
             </label>
           ))}
           {!canReply && (
-            <p className="mt-1 text-slate-500">{closed ? s.noReplyClosed : s.noReplyNoRequester}</p>
+            <p className="mt-1 text-text-muted">
+              {closed ? s.noReplyClosed : s.noReplyNoRequester}
+            </p>
           )}
         </fieldset>
-        <label className="block">
-          <span className="mb-1 block font-medium text-slate-700">
+        <label className="ws-field">
+          <span className="ws-field__label">
             {visibility === 'PUBLIC' ? s.replyLabel : s.noteLabel}
           </span>
           <textarea
-            className={`w-full rounded-md border px-3 py-2 ${
-              visibility === 'PUBLIC' ? 'border-slate-300' : 'border-amber-400 bg-amber-50'
+            className={`ws-input ${
+              visibility === 'PUBLIC' ? '' : 'border-warning bg-warning-soft'
             }`}
             rows={4}
             maxLength={4000}
@@ -360,13 +360,13 @@ function Actions({ ticket, myId }: { ticket: SupportTicket; myId: string }) {
   if (ticket.status === 'CLOSED') {
     return (
       <Card title={s.actions}>
-        <p className="text-sm text-slate-600">{s.closedNote}</p>
+        <p className="ws-body-sm text-text-muted">{s.closedNote}</p>
       </Card>
     );
   }
   return (
     <Card title={s.actions}>
-      <div className="space-y-4 text-sm">
+      <div className="space-y-4 ws-body-sm">
         <div className="flex flex-wrap items-center gap-3">
           {ticket.assigneeId !== myId && (
             <Button
@@ -392,10 +392,10 @@ function Actions({ ticket, myId }: { ticket: SupportTicket; myId: string }) {
           )}
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="block">
-            <span className="mb-1 block font-medium text-slate-700">{s.priorityFilter}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{s.priorityFilter}</span>
             <select
-              className="rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
               value={priority || ticket.priority}
               onChange={(e) => setPriority(e.target.value as Priority)}
               data-testid="ticket-priority"
@@ -420,7 +420,7 @@ function Actions({ ticket, myId }: { ticket: SupportTicket; myId: string }) {
           </Button>
         </div>
         <form
-          className="space-y-3 border-t border-slate-200 pt-3"
+          className="space-y-3 border-t border-border pt-3"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -436,10 +436,10 @@ function Actions({ ticket, myId }: { ticket: SupportTicket; myId: string }) {
             );
           }}
         >
-          <label className="block">
-            <span className="mb-1 block font-medium text-slate-700">{s.statusLabel}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{s.statusLabel}</span>
             <select
-              className="rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
               data-testid="ticket-next-status"
@@ -453,10 +453,10 @@ function Actions({ ticket, myId }: { ticket: SupportTicket; myId: string }) {
             </select>
           </label>
           {status === 'RESOLVED' && (
-            <label className="block">
-              <span className="mb-1 block font-medium text-slate-700">{s.resolutionLabel}</span>
+            <label className="ws-field">
+              <span className="ws-field__label">{s.resolutionLabel}</span>
               <textarea
-                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                className="ws-input"
                 rows={2}
                 maxLength={1000}
                 dir="auto"
@@ -467,10 +467,10 @@ function Actions({ ticket, myId }: { ticket: SupportTicket; myId: string }) {
             </label>
           )}
           {reopening && (
-            <label className="block">
-              <span className="mb-1 block font-medium text-slate-700">{s.reasonLabel}</span>
+            <label className="ws-field">
+              <span className="ws-field__label">{s.reasonLabel}</span>
               <input
-                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                className="ws-input"
                 maxLength={1000}
                 dir="auto"
                 value={reason}
@@ -500,10 +500,10 @@ function History({ ticket }: { ticket: SupportTicket }) {
   };
   return (
     <Card title={s.history}>
-      <ol className="space-y-1 text-sm" data-testid="ticket-history">
+      <ol className="space-y-1 ws-body-sm" data-testid="ticket-history">
         {ticket.events.map((e) => (
           <li key={e.id}>
-            <span className="text-slate-500">{formatTime(e.createdAt)}</span> ·{' '}
+            <span className="text-text-muted">{formatTime(e.createdAt)}</span> ·{' '}
             {s.eventKind[e.kind] ?? e.kind}: <bdi>{value(e.kind, e.from)}</bdi>
             {' → '}
             <bdi>{value(e.kind, e.to)}</bdi> ·{' '}

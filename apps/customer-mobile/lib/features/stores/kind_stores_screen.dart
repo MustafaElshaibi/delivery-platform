@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
-import '../home/home_screen.dart' show CartButton;
+import '../home/home_screen.dart' show CartBar;
 import '../shop_providers.dart';
 import 'store_feed_view.dart';
 import 'store_repository.dart';
@@ -30,7 +30,7 @@ class KindStoresScreen extends ConsumerWidget {
               : localizedName(s, found.name, found.nameAr),
         ),
       ),
-      floatingActionButton: const CartButton(),
+      bottomNavigationBar: const CartBar(),
       body: StoreFeedView(
         kind: kind,
         onRefresh: () async {

@@ -61,8 +61,8 @@ function PayoutsPage() {
             optional={t.finance.payouts.allMarkets}
             onChange={(id) => void navigate({ search: { ...search, marketId: id } })}
           />
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.finance.common.status}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.finance.common.status}</span>
             <select
               value={search.status ?? ''}
               onChange={(e) =>
@@ -73,7 +73,7 @@ function PayoutsPage() {
                   },
                 })
               }
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.finance.common.allStatuses}</option>
               {STATUSES.map((s) => (
@@ -87,33 +87,31 @@ function PayoutsPage() {
       </Card>
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="payouts-table">
-            <thead className="text-slate-500">
+          <table className="ws-table" data-testid="payouts-table">
+            <thead>
               <tr>
-                <th className="py-2 text-start font-medium">{t.finance.common.party}</th>
-                <th className="py-2 text-start font-medium">{t.finance.common.method}</th>
-                <th className="py-2 text-start font-medium">
-                  {t.finance.payouts.maskedDestination}
-                </th>
-                <th className="py-2 text-start font-medium">{t.finance.common.status}</th>
-                <th className="py-2 text-end font-medium">{t.finance.payouts.amount}</th>
+                <th>{t.finance.common.party}</th>
+                <th>{t.finance.common.method}</th>
+                <th>{t.finance.payouts.maskedDestination}</th>
+                <th>{t.finance.common.status}</th>
+                <th className="ws-end">{t.finance.payouts.amount}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {list.items.map((p) => (
                 <tr key={p.id} data-testid={`payout-${p.id}`}>
-                  <td className="py-2">
+                  <td>
                     <PartyRef id={p.partyId} name={p.partyName} />
                   </td>
-                  <td className="py-2">{t.finance.method[p.method] ?? p.method}</td>
-                  <td className="py-2">
+                  <td>{t.finance.method[p.method] ?? p.method}</td>
+                  <td>
                     <bdi dir="ltr">{p.maskedDestination}</bdi>
                   </td>
-                  <td className="py-2">
+                  <td>
                     <Link
                       to="/finance/payouts/$payoutId"
                       params={{ payoutId: p.id }}
-                      className="underline"
+                      className="link"
                     >
                       <StatusBadge
                         status={p.status}
@@ -121,7 +119,7 @@ function PayoutsPage() {
                       />
                     </Link>
                   </td>
-                  <td className="py-2 text-end">
+                  <td className="ws-end whitespace-nowrap">
                     <Money minor={p.amountMinor} currency={p.currency} />
                   </td>
                 </tr>

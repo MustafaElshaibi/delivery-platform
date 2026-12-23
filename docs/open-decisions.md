@@ -525,6 +525,17 @@ D-061a to D-061c were approved on 2026-12-23 and are built as far as their rows 
 
 **Open (T-MERCHANT-009):** an applicant has a phone account, and the merchant console signs in with email and password (D-002). The app therefore asks them to add and confirm an email first. Should the console also accept a verified phone number?
 
+### Raised with the design system (session 55, [`design-system.md`](design-system.md)): **OPEN**
+
+Called D-068a to D-068d in commits before 2026-12-24; renumbered because D-068 is the kinds of store.
+
+| ID | Question | Recommendation |
+|---|---|---|
+| **D-073a** Look | **Approved by the owner (2026-12-23):** warm orange (`#FF5A00`, `#D13B00`), burgundy and cream, the font Readex Pro and rounded photo tiles, after the first proposal (cobalt) was rejected | The customer app uses it without a dashboard setting (T-DESIGN-002). Have the closeness to talabat's orange checked for trademark risk before launch |
+| **D-073d** Logo | **DECIDED (owner, 2026-12-23): the bag**, with the road wordmark | Trademark check before anything is printed or published (T-BRAND-003) |
+| **D-073b** New features without new money rules | Search in the app, store logo and cover, reorder, favourites, public merchant application, merchant sales summary? | **Search and store pictures: approved by the owner and built** (T-DESIGN-006, T-CATALOG-006, T-MERCHANT-008, T-MERCHANT-010). Merchant applications are built (T-MERCHANT-009); reorder and favourites are approved in D-070. Only the **merchant sales summary** is open; recommended: yes |
+| **D-073c** New features with money or scope | Offers and vouchers (who pays), subscription, promoted stores, courier tips, more services, wallet and points? | Offers are decided in D-071 and built, more kinds of store in D-068; there is no wallet (D-070). Subscription, promoted stores, tips and points are open; recommended: after launch |
+
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
 | ID | Decision |

@@ -28,7 +28,7 @@ import {
   type Result,
 } from '../server/finance.functions';
 import { policySubjects, policyView } from '../server/policies.functions';
-import { Alert, Button, Card, TextField } from './ui';
+import { Alert, Button, Card, Loading, StatusTag, TextField } from './ui';
 
 /** Key prefix of every finance query: a successful write refreshes them all. */
 export const FIN = 'fin';
@@ -129,7 +129,7 @@ export function EvidenceUpload({
     }
   };
   return (
-    <div className="space-y-1 text-sm" data-testid="evidence-upload">
+    <div className="space-y-1 ws-body-sm" data-testid="evidence-upload">
       {name ? (
         <p>
           <span data-testid="evidence-attached">
@@ -137,7 +137,7 @@ export function EvidenceUpload({
           </span>{' '}
           <button
             type="button"
-            className="underline"
+            className="link"
             onClick={() => {
               setName(null);
               onChange(null);
@@ -147,7 +147,7 @@ export function EvidenceUpload({
           </button>
         </p>
       ) : (
-        <label className="block cursor-pointer underline">
+        <label className="link block cursor-pointer">
           {busy
             ? t.finance.evidence.uploading
             : required
@@ -168,9 +168,9 @@ export function EvidenceUpload({
           />
         </label>
       )}
-      <p className="text-xs text-slate-500">{t.finance.evidence.rules}</p>
+      <p className="ws-caption text-text-muted">{t.finance.evidence.rules}</p>
       {error && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="ws-caption text-danger">
           {error}
         </p>
       )}
@@ -195,42 +195,10 @@ export function Money({
   );
 }
 
-const TONES: Record<string, string> = {
-  good: 'bg-emerald-50 text-emerald-800',
-  warn: 'bg-amber-50 text-amber-800',
-  bad: 'bg-red-50 text-red-700',
-  plain: 'bg-slate-100 text-slate-700',
-};
-const TONE_OF: Record<string, string> = {
-  APPROVED: 'good',
-  PAID: 'good',
-  SUCCEEDED: 'good',
-  VERIFIED: 'good',
-  CONFIRMED: 'good',
-  PENDING_APPROVAL: 'warn',
-  PREPARED: 'warn',
-  PROPOSED: 'warn',
-  RECORDED: 'warn',
-  PENDING_VERIFICATION: 'warn',
-  PROCESSING: 'warn',
-  PAYOUT_PROCESSING: 'warn',
-  PARTIALLY_PAID: 'warn',
-  UNKNOWN: 'bad',
-  PAYOUT_UNKNOWN: 'bad',
-  FAILED: 'bad',
-  PAYOUT_FAILED: 'bad',
-  REJECTED: 'bad',
-  RETURNED: 'bad',
-};
-
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   return (
-    <span
-      data-testid="status"
-      data-status={status}
-      className={`rounded px-2 py-0.5 text-xs font-medium ${TONES[TONE_OF[status] ?? 'plain']}`}
-    >
-      {label}
+    <span data-testid="status" data-status={status}>
+      <StatusTag status={status}>{label}</StatusTag>
     </span>
   );
 }
@@ -244,7 +212,7 @@ export function Actor({ id, viewerId }: { id?: string | null; viewerId: string }
   return id === viewerId ? (
     <span>{t.finance.common.you}</span>
   ) : (
-    <bdi dir="ltr" className="font-mono text-xs" title={id}>
+    <bdi dir="ltr" className="font-mono ws-caption" title={id}>
       {shortId(id)}
     </bdi>
   );
@@ -253,8 +221,8 @@ export function Actor({ id, viewerId }: { id?: string | null; viewerId: string }
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="text-sm">{children}</dd>
+      <dt className="ws-caption text-text-muted">{label}</dt>
+      <dd className="ws-body-sm">{children}</dd>
     </div>
   );
 }
@@ -274,7 +242,7 @@ export function MarketSelect({
   const markets = useMarketSubjects();
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+      <label htmlFor={id} className="ws-field__label">
         {t.finance.common.market}
       </label>
       {markets.data && !markets.data.ok ? (
@@ -284,7 +252,7 @@ export function MarketSelect({
           id={id}
           value={value ?? ''}
           onChange={(e) => onChange(e.target.value || undefined)}
-          className="w-full max-w-md rounded-md border border-slate-300 px-3 py-2"
+          className="ws-input max-w-md"
         >
           <option value="">{optional ?? t.finance.common.chooseMarket}</option>
           {markets.data?.ok &&
@@ -377,7 +345,7 @@ export function useFinReport<T>(
 /** Loading and failure of a report; nothing once it is shown. */
 export function ReportState({ report }: { report: ReturnType<typeof useFinReport> }) {
   const t = useT();
-  if (report.loading) return <p className="text-sm text-slate-500">{t.finance.common.loading}</p>;
+  if (report.loading) return <Loading>{t.finance.common.loading}</Loading>;
   if (!report.error) return null;
   return (
     <div className="space-y-2">
@@ -402,7 +370,7 @@ export interface FinListState {
 /** The list footer shared by every finance list. */
 export function ListState({ list, empty }: { list: FinListState; empty: string }) {
   const t = useT();
-  if (list.loading) return <p className="text-sm text-slate-500">{t.finance.common.loading}</p>;
+  if (list.loading) return <Loading>{t.finance.common.loading}</Loading>;
   if (list.error) {
     return (
       <div className="space-y-2">
@@ -413,7 +381,7 @@ export function ListState({ list, empty }: { list: FinListState; empty: string }
       </div>
     );
   }
-  if (list.items.length === 0) return <p className="text-sm text-slate-500">{empty}</p>;
+  if (list.items.length === 0) return <p className="ws-body-sm text-text-muted">{empty}</p>;
   return list.hasMore ? (
     <Button variant="ghost" onClick={list.loadMore} disabled={list.loadingMore}>
       {t.finance.common.loadMore}
@@ -521,7 +489,7 @@ export function ActionButton({
     return (
       <div data-testid={`four-eyes-${spec.action}`} className="space-y-1">
         <Button disabled>{label}</Button>
-        <p role="note" className="max-w-sm text-xs text-amber-700">
+        <p role="note" className="max-w-sm ws-caption text-warning">
           {t.finance.fourEyes[spec.action] ?? t.finance.waiting.approval}
         </p>
       </div>
@@ -530,7 +498,8 @@ export function ActionButton({
   if (!open) {
     return (
       <Button
-        variant={spec.danger ? 'danger' : 'primary'}
+        // Red is for the step that does it, not for every row that offers it.
+        variant={spec.danger ? 'ghost' : 'primary'}
         data-testid={`act-${spec.action}`}
         onClick={() => setOpen(true)}
       >
@@ -567,14 +536,14 @@ export function ActionButton({
   };
   return (
     <form
-      className="space-y-2 rounded-md border border-slate-200 p-3"
+      className="space-y-2 rounded-control border border-border p-3"
       data-testid={`form-${spec.action}`}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <p className="text-sm font-medium">{label}</p>
+      <p className="ws-body-sm font-medium">{label}</p>
       {need.reason && (
         <TextField
           label={t.finance.payouts.reasonLabel}
@@ -605,7 +574,7 @@ export function ActionButton({
         />
       )}
       {(localError || mutation.error) && <Alert>{localError || mutation.error}</Alert>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           type="submit"
           variant={spec.danger ? 'danger' : 'primary'}
@@ -638,21 +607,22 @@ export function Position({
   return (
     <span>
       <Money minor={owes ? net : net.slice(1)} currency={currency} exponent={exponent} />{' '}
-      <span className="text-xs text-slate-500">
+      <span className="ws-caption text-text-muted">
         {owes ? t.finance.statements.platformOwes : t.finance.statements.partyOwes}
       </span>
     </span>
   );
 }
 
+/** Each date on its own: a direction forced on both breaks the order of the Arabic ones. */
 export function Period({ start, end }: { start?: string | null; end: string }) {
   const t = useT();
   const locale = useLocale();
   const fmt = (iso: string) => new Date(iso).toLocaleDateString(locale === 'ar' ? 'ar' : 'en-GB');
   return (
-    <bdi dir="ltr">
-      {start ? fmt(start) : t.finance.statements.firstStatement} → {fmt(end)}
-    </bdi>
+    <span>
+      <bdi>{start ? fmt(start) : t.finance.statements.firstStatement}</bdi> – <bdi>{fmt(end)}</bdi>
+    </span>
   );
 }
 

@@ -3,7 +3,9 @@ import { APP_ENV } from '../../src/config/config.module.js';
 import type { AppEnv } from '../../src/config/env.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { setupStorage } from '../../src/platform/storage/storage-setup.js';
+import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { runFileRemovals } from '../helpers/file-removal.js';
 import { type Auth, marketplace } from '../helpers/marketplace.js';
 
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
@@ -71,6 +73,8 @@ describe('Product images (real API + PostgreSQL + storage)', () => {
   let world: ReturnType<typeof marketplace>;
   let shop: { storeId: string; owner: Auth };
   let other: { storeId: string; owner: Auth };
+  let ops: Auth;
+  let categoryId: string;
   let productId: string;
   const http = () => world.http();
 
@@ -109,7 +113,7 @@ describe('Product images (real API + PostgreSQL + storage)', () => {
     if (keys.length) await redis.client.del(...keys);
     await setupStorage(app.get<AppEnv>(APP_ENV));
     world = marketplace(app);
-    const ops = await world.staff('OPS_ADMIN');
+    ops = await world.staff('OPS_ADMIN');
     const geo = await world.geography(ops);
     shop = await world.merchantWithStore(ops, geo);
     other = await world.merchantWithStore(ops, geo);
@@ -118,10 +122,11 @@ describe('Product images (real API + PostgreSQL + storage)', () => {
       .set(shop.owner)
       .send({ name: 'Mains' })
       .expect(201);
+    categoryId = cat.body.data.id as string;
     const product = await http()
       .post(`/api/v1/merchant/stores/${shop.storeId}/products`)
       .set(shop.owner)
-      .send({ categoryId: cat.body.data.id, name: 'Mandi', priceMinor: '250000' })
+      .send({ categoryId, name: 'Mandi', priceMinor: '250000' })
       .expect(201);
     productId = product.body.data.id as string;
   });
@@ -200,5 +205,98 @@ describe('Product images (real API + PostgreSQL + storage)', () => {
     await http().delete(`/api/v1/files/${fileId}`).set(shop.owner).expect(200);
     const detail = await http().get(`/api/v1/products/${productId}`).expect(200);
     expect(detail.body.data.imageUrl).toBeNull();
+  });
+
+  describe('staff take a picture down (T-MERCHANT-010)', () => {
+    const takeDown = (auth: Auth, storeId: string, id: string, body: Record<string, unknown>) =>
+      http()
+        .post(`/api/v1/admin/stores/${storeId}/products/${id}/picture-removal`)
+        .set(auth)
+        .send(body);
+    const audited = (resourceId: string) =>
+      app.get(PrismaService).auditLog.findMany({
+        where: { action: 'catalog.product_picture_removed', resourceId },
+      });
+
+    it('it leaves every product that shows it, is deleted for good and is audited', async () => {
+      const { fileId, body: done } = await upload(shop.owner, photo());
+      const url = (done.data as { url: string }).url;
+      await setImage(shop.owner, shop.storeId, fileId).expect(200);
+      const second = await http()
+        .post(`/api/v1/merchant/stores/${shop.storeId}/products`)
+        .set(shop.owner)
+        .send({ categoryId, name: 'Fahsa', priceMinor: '180000' })
+        .expect(201);
+      const secondId = second.body.data.id as string;
+      await http()
+        .patch(`/api/v1/merchant/stores/${shop.storeId}/products/${secondId}`)
+        .set(shop.owner)
+        .send({ imageFileId: fileId })
+        .expect(200);
+      const body = { fileId, reason: 'Picture of another brand' };
+
+      await takeDown(shop.owner, shop.storeId, productId, body).expect(403);
+      const support = await world.staff('SUPPORT');
+      await takeDown(support, shop.storeId, productId, body).expect(403);
+      await takeDown(ops, shop.storeId, productId, { fileId }).expect(400);
+      await takeDown(ops, shop.storeId, productId, { fileId, reason: '    ' }).expect(400);
+      await takeDown(ops, other.storeId, productId, body).expect(404); // not that branch's product
+      const listed = await http()
+        .get(`/api/v1/admin/stores/${shop.storeId}/products`)
+        .set(ops)
+        .expect(200);
+      expect(listed.body.data).toContainEqual(
+        expect.objectContaining({ id: productId, imageFileId: fileId, imageUrl: url }),
+      );
+
+      await takeDown(ops, shop.storeId, productId, body).expect(200);
+      const menu = await http().get(`/api/v1/stores/${shop.storeId}/products`).expect(200);
+      expect((menu.body.data as { imageUrl: string | null }[]).map((p) => p.imageUrl)).toEqual([
+        null,
+        null,
+      ]);
+      await runFileRemovals(app, fileId);
+      expect((await fetch(url)).status).toBe(404);
+      const again = await setImage(shop.owner, shop.storeId, fileId).expect(400);
+      expect(again.body.error.code).toBe('IMAGE_NOT_USABLE');
+      for (const id of [productId, secondId]) {
+        const [entry, ...more] = await audited(id);
+        expect(more).toEqual([]);
+        expect(entry!.metadata).toMatchObject({
+          storeId: shop.storeId,
+          fileId,
+          reason: 'Picture of another brand',
+        });
+      }
+    });
+
+    it('a picture the merchant replaced meanwhile stays', async () => {
+      const old = await upload(shop.owner, photo());
+      const next = await upload(shop.owner, photo());
+      await setImage(shop.owner, shop.storeId, next.fileId).expect(200);
+      const stale = await takeDown(ops, shop.storeId, productId, {
+        fileId: old.fileId,
+        reason: 'Looked at the old one',
+      }).expect(409);
+      expect(stale.body.error.code).toBe('PRODUCT_PICTURE_CHANGED');
+      const detail = await http().get(`/api/v1/products/${productId}`).expect(200);
+      expect(detail.body.data.imageUrl).toBe((next.body.data as { url: string }).url);
+    });
+
+    it('two staff at once: one removes it, the other is told it is gone', async () => {
+      const { fileId } = await upload(shop.owner, photo());
+      await setImage(shop.owner, shop.storeId, fileId).expect(200);
+      const before = (await audited(productId)).length;
+      const results = await Promise.all(
+        ['First', 'Second'].map((reason) =>
+          takeDown(ops, shop.storeId, productId, { fileId, reason }),
+        ),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([200, 404]);
+      expect(results.find((r) => r.status === 404)!.body.error.code).toBe(
+        'PRODUCT_PICTURE_NOT_FOUND',
+      );
+      expect(await audited(productId)).toHaveLength(before + 1);
+    });
   });
 });

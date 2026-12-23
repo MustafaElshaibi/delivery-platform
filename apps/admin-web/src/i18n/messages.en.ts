@@ -142,6 +142,8 @@ export const en = {
     ...promotionErrorsEn,
     STORE_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
     STORE_PICTURE_NOT_FOUND: 'This picture was already removed. Reload the page.',
+    PRODUCT_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
+    PRODUCT_PICTURE_NOT_FOUND: 'This picture was already removed. Reload the page.',
     PRESCRIPTION_NOT_MARKED: 'This product is no longer marked.',
     PRESCRIPTION_ALREADY_MARKED: 'This product is already marked.',
     PRODUCT_NOT_FOUND: 'This product no longer exists.',
@@ -330,6 +332,7 @@ export const en = {
     enterPassword: 'Enter your password',
     signingIn: 'Signing in…',
     forgot: 'Forgot your password, or setting it for the first time?',
+    promise: 'Keep every order moving and every rial accounted for.',
   },
 
   mfa: {
@@ -412,6 +415,22 @@ export const en = {
     branding: 'Branding',
     maps: 'Maps',
     communications: 'Messaging',
+    paymentProviders: 'Payment providers',
+    accounting: 'Accounting reports',
+    ledgerReports: 'Ledger reports',
+    /** Names the list of pages for screen readers; `menu` opens it on a small screen. */
+    pages: 'Pages',
+    menu: 'Menu',
+    closeMenu: 'Close the menu',
+    groups: {
+      operations: 'Operations',
+      people: 'People and stores',
+      money: 'Money',
+      offers: 'Offers',
+      rules: 'Prices and rules',
+      platform: 'Platform',
+      administration: 'Administration',
+    },
   },
 
   staff: {
@@ -618,6 +637,7 @@ export const en = {
     marked: 'Needs a prescription',
     inactive: 'Inactive',
     noPicture: 'No picture',
+    pictureOf: (product: string) => `picture of ${product}`,
     mark: 'Mark',
     clear: 'Remove mark',
     reason: 'Reason (kept in the audit log)',
@@ -646,7 +666,7 @@ export const en = {
   },
   merchant: {
     loadFailed: 'Could not load the merchant. Try again.',
-    back: '← All merchants',
+    back: 'All merchants',
     onboarding: 'Onboarding status',
     statusLabel: 'Status:',
     approve: 'Approve',
@@ -1595,6 +1615,8 @@ export const en = {
       'The one Wassel brand shown in the apps, portals, emails and receipts. Changes apply at once; apps keep the last branding they received until they refresh.',
     names: 'Names and description',
     look: 'Colours and theme',
+    colourNote:
+      'While the primary colour is #0F766E, the apps and portals use Wassel orange. Any other colour replaces it, a little darker or lighter where that is needed to read it.',
     logos: 'Logos',
     logosHint: 'PNG, JPEG or WebP, up to 2 MB. The file is checked before it can be used.',
     contact: 'Support, links and company',
@@ -1668,6 +1690,8 @@ export const en = {
     open: 'Open',
     choose: 'Choose…',
     notSet: 'Not set',
+    /** Between the steps of a list, in reading direction. */
+    then: ' → ',
     noLimit: 'No limit',
     optionalHint: 'Leave a field empty for no limit.',
     setHere: 'Set here',
@@ -1733,7 +1757,7 @@ export const en = {
   },
 
   city: {
-    back: '← All cities',
+    back: 'All cities',
     inactiveNote:
       'This city is inactive: none of its areas are served until it is activated on the cities page.',
     areas: 'Service areas',
@@ -1966,8 +1990,11 @@ export const en = {
     twoFactor: 'Two-factor',
     enabled: 'Enabled',
     notEnabled: 'Not enabled',
-    comingLater:
-      'Orders, dispatch, merchants and finance screens arrive with their backend modules.',
+    attention: 'Needs attention',
+    waitingCourier: 'Waiting for a courier',
+    waitingCode: 'Waiting for a code',
+    toResolve: 'Failed, to resolve',
+    seeAll: 'Work on these',
   },
 };
 

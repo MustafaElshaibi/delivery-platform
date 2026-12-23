@@ -235,7 +235,7 @@ void main() {
       store: signedInStore(),
       locale: const Locale('en'),
     );
-    await tester.tap(find.byTooltip(en.myOrders));
+    await tapKey(tester, 'open-orders');
     await settle(tester);
     await tapText(tester, 'Zurbian House');
 
@@ -291,6 +291,11 @@ void main() {
 
     expect(find.byKey(const Key('store-offers')), findsOneWidget);
     // The category buttons grow with the text instead of cutting it.
+    await tester.scrollUntilVisible(
+      find.widgetWithText(ChoiceChip, ar.allCategories),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     final chip = find.byType(ChoiceChip).first;
     final label = find.descendant(of: chip, matching: find.byType(Text));
     expect(
@@ -322,7 +327,7 @@ void main() {
         store: signedInStore(),
         locale: Locale(language),
       );
-      await tester.tap(find.byTooltip(strings.myOrders));
+      await tapKey(tester, 'open-orders');
       await settle(tester);
       await tapText(tester, 'Zurbian House');
 

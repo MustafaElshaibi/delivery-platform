@@ -35,7 +35,7 @@ export function CustodyCard({ order, onMoved }: { order: Order; onMoved: OnMoved
     <>
       {transfers.length > 0 && (
         <Card title={t.orders.custody.history}>
-          <ol className="space-y-2 text-sm" data-testid="custody-history">
+          <ol className="space-y-2 ws-body-sm" data-testid="custody-history">
             {transfers.map((x) => (
               <li key={x.id}>
                 {t.orders.custody.from} <bdi>{x.fromCourierName}</bdi> {t.orders.custody.to}{' '}
@@ -100,7 +100,7 @@ function ReassignForm({
   return (
     <Card title={t.orders.custody.title}>
       <form
-        className="space-y-3 text-sm"
+        className="space-y-3 ws-body-sm"
         noValidate
         data-testid="reassign-form"
         onSubmit={(e) => {
@@ -108,22 +108,22 @@ function ReassignForm({
           move.mutate();
         }}
       >
-        <p className="text-slate-600">{t.orders.custody.help}</p>
+        <p className="text-text-muted">{t.orders.custody.help}</p>
         {/* After pickup the delivery cannot change leg: couriers of this leg only. */}
-        <p className="text-slate-600" data-testid="picker-fits">
+        <p className="text-text-muted" data-testid="picker-fits">
           {t.merchantCouriers.fits[leg === 'PLATFORM' ? 'PLATFORM' : 'STORE_CUSTODY']}
         </p>
         {candidates.data && !candidates.data.ok && <Alert>{describe(candidates.data.error)}</Alert>}
         {candidates.data?.ok && list.length === 0 && (
-          <p className="text-slate-600">
+          <p className="text-text-muted">
             {leg === 'STORE' ? t.merchantCouriers.noStoreCourier : t.deliveries.noneAssignable}
           </p>
         )}
         {list.length > 0 && (
           <fieldset>
-            <legend className="mb-2 font-medium text-slate-700">{t.deliveries.nearestFirst}</legend>
+            <legend className="ws-field__label">{t.deliveries.nearestFirst}</legend>
             {list.map((c) => (
-              <label key={c.courierId} className="flex items-center gap-2">
+              <label key={c.courierId} className="ws-choice">
                 <input
                   type="radio"
                   name="new-courier"
@@ -133,7 +133,7 @@ function ReassignForm({
                 />
                 <bdi>{c.displayName || t.deliveries.unnamed}</bdi>
                 {c.employerName && (
-                  <bdi className="text-slate-600">
+                  <bdi className="text-text-muted">
                     {t.merchantCouriers.worksFor(c.employerName)}
                   </bdi>
                 )}

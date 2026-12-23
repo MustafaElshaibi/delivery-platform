@@ -3,11 +3,11 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../lib/zod';
+import { AuthPage } from '../components/auth-page';
 import { Alert, Button, Card, errorMessages, TextField } from '../components/ui';
-import { LanguageSwitch, useDescribeError, useT } from '../i18n/i18n';
+import { useDescribeError, useT } from '../i18n/i18n';
 import { useHydrated } from '../lib/use-hydrated';
 import { confirmPasswordReset, requestPasswordReset } from '../server/password-reset.functions';
-import { BrandMark } from '../components/brand-mark';
 
 export const Route = createFileRoute('/reset-password')({
   component: ResetPasswordPage,
@@ -20,19 +20,19 @@ function ResetPasswordPage() {
   const [done, setDone] = useState(false);
 
   return (
-    <main className="mx-auto mt-24 max-w-sm px-4">
-      <div className="mb-4">
-        <BrandMark size="lg" />
-      </div>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t.reset.title}</h1>
-        <LanguageSwitch />
-      </div>
+    <AuthPage
+      title={t.reset.title}
+      footer={
+        <Link to="/login" className="link">
+          {t.common.backToSignIn}
+        </Link>
+      }
+    >
       <Card>
         {done ? (
-          <div className="space-y-4 text-sm">
+          <div className="space-y-4 ws-body-sm">
             <p role="status">{t.reset.done}</p>
-            <Link to="/login" className="font-medium underline">
+            <Link to="/login" className="link">
               {t.common.signIn}
             </Link>
           </div>
@@ -42,12 +42,7 @@ function ResetPasswordPage() {
           <RequestStep onRequested={setRequestId} />
         )}
       </Card>
-      <p className="mt-4 text-center text-sm">
-        <Link to="/login" className="underline">
-          {t.common.backToSignIn}
-        </Link>
-      </p>
-    </main>
+    </AuthPage>
   );
 }
 
@@ -77,7 +72,7 @@ function RequestStep({ onRequested }: { onRequested: (requestId: string) => void
         void form.handleSubmit();
       }}
     >
-      <p className="text-sm text-slate-600">{t.reset.requestIntro}</p>
+      <p className="ws-body-sm text-text-muted">{t.reset.requestIntro}</p>
       {error && <Alert>{error}</Alert>}
       <form.Field name="email">
         {(field) => (
@@ -143,7 +138,7 @@ function ConfirmStep({ requestId, onDone }: { requestId: string; onDone: () => v
         void form.handleSubmit();
       }}
     >
-      <p className="text-sm text-slate-600">{t.reset.confirmIntro}</p>
+      <p className="ws-body-sm text-text-muted">{t.reset.confirmIntro}</p>
       {error && <Alert>{error}</Alert>}
       <form.Field name="code">
         {(field) => (
@@ -187,7 +182,7 @@ function ConfirmStep({ requestId, onDone }: { requestId: string; onDone: () => v
           />
         )}
       </form.Field>
-      <p className="text-xs text-slate-500">{t.reset.passwordHint}</p>
+      <p className="ws-caption text-text-muted">{t.reset.passwordHint}</p>
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
           <Button type="submit" className="w-full" disabled={!hydrated || submitting}>

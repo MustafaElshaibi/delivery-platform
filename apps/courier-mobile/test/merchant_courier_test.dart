@@ -158,7 +158,7 @@ void main() {
         expect(find.text(s.handCashTo('Crater Grill')), findsOneWidget);
         expect(find.byKey(const Key('offer-pay')), findsNothing);
         // The platform shows no amount for the pay.
-        expect(find.textContaining('${strings.job.yourPay}:'), findsNothing);
+        expect(find.text(strings.job.yourPay), findsNothing);
       });
     }
 

@@ -14,6 +14,7 @@ abstract final class Routes {
   static const newAddress = '/addresses/new';
   static const cart = '/cart';
   static const checkout = '/checkout';
+  static const search = '/search';
   static const orders = '/orders';
   static const notifications = '/notifications';
 
@@ -38,8 +39,9 @@ abstract final class Routes {
 
   static String store(String storeId) => '/stores/$storeId';
 
-  /// Search across stores and products (T-CATALOG-006).
-  static const search = '/search';
+  /// A store with its menu already searched.
+  static String storeSearch(String storeId, String query) =>
+      '${store(storeId)}?q=${Uri.encodeQueryComponent(query)}';
 
   /// A store page with one product opened.
   static String storeProduct(String storeId, String productId) =>

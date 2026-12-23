@@ -21,6 +21,7 @@ ARG APP=admin-web
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/${APP}/package.json apps/${APP}/
 COPY packages/api-client-ts/package.json packages/api-client-ts/
+COPY packages/design-system/package.json packages/design-system/
 RUN pnpm install --frozen-lockfile --filter "@dp/${APP}..."
 
 # ── Build: typed API client from the committed contract, then the app ────────
@@ -29,6 +30,7 @@ ARG APP=admin-web
 COPY tsconfig.base.json ./
 COPY packages/api-spec/openapi.json packages/api-spec/
 COPY packages/api-client-ts packages/api-client-ts
+COPY packages/design-system packages/design-system
 COPY apps/${APP} apps/${APP}
 RUN pnpm --filter @dp/api-client build \
  && pnpm --filter "@dp/${APP}" build \

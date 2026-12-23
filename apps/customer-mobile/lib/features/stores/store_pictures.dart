@@ -1,5 +1,4 @@
-import 'dart:math' as math;
-
+import 'package:dp_mobile_core/design.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'store_type_icon.dart';
@@ -25,7 +24,7 @@ class StoreLogo extends StatelessWidget {
     final url = this.url;
     if (url == null) return tile;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(WasselRadius.control),
       child: Image.network(
         url,
         width: size,
@@ -34,61 +33,44 @@ class StoreLogo extends StatelessWidget {
         // Decoded at the size shown, not at the size uploaded.
         cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
         excludeFromSemantics: true,
+        // A logo can be transparent, and dark on nothing cannot be read in the dark theme.
         frameBuilder: (_, child, frame, synchronous) =>
-            frame == null && !synchronous ? tile : child,
+            frame == null && !synchronous
+            ? tile
+            : ColoredBox(color: Colors.white, child: child),
         errorBuilder: (_, _, _) => tile,
       ),
     );
   }
 }
 
-/// The top of a store's page: the cover with the logo on it. Its height is set before anything
-/// loads; a plain box stands in for a cover that is loading or cannot be fetched.
+/// A store's cover, twice as wide as it is high. Its height is set before anything loads; the
+/// kind's colour stands in for a cover that is loading or cannot be fetched.
 class StoreCover extends StatelessWidget {
-  const StoreCover({
-    super.key,
-    required this.coverUrl,
-    required this.logoUrl,
-    required this.iconKey,
-  });
+  const StoreCover({super.key, required this.coverUrl, required this.iconKey});
 
   final String coverUrl;
-  final String? logoUrl;
   final String iconKey;
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    // Lower on short screens, so the menu keeps its room.
-    final height = math.min(128.0, media.size.height * 0.2);
     final placeholder = ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: storeTypeColor(context, iconKey),
+      child: const SizedBox.expand(),
     );
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          LayoutBuilder(
-            builder: (_, constraints) => Image.network(
-              coverUrl,
-              fit: BoxFit.cover,
-              cacheWidth: (constraints.maxWidth * media.devicePixelRatio)
-                  .round(),
-              excludeFromSemantics: true,
-              frameBuilder: (_, child, frame, synchronous) =>
-                  frame == null && !synchronous ? placeholder : child,
-              errorBuilder: (_, _, _) => placeholder,
-            ),
-          ),
-          if (logoUrl != null)
-            PositionedDirectional(
-              start: 16,
-              bottom: 8,
-              child: StoreLogo(url: logoUrl, iconKey: iconKey, size: 56),
-            ),
-        ],
+    return AspectRatio(
+      aspectRatio: 2,
+      child: Image.network(
+        coverUrl,
+        fit: BoxFit.cover,
+        cacheWidth:
+            (MediaQuery.sizeOf(context).width *
+                    MediaQuery.devicePixelRatioOf(context))
+                .round(),
+        excludeFromSemantics: true,
+        frameBuilder: (_, child, frame, synchronous) =>
+            frame == null && !synchronous ? placeholder : child,
+        errorBuilder: (_, _, _) => placeholder,
       ),
     );
   }

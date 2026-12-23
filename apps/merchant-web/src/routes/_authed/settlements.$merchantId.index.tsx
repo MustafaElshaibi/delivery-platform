@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { Alert, Badge, Button, Card } from '../../components/ui';
+import { Alert, Badge, Button, Card, Empty, Loading, PageHead } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { useMemberships } from '../../lib/branch';
 import { signedMoney } from '../../lib/settlements';
@@ -39,60 +39,65 @@ function StatementsPage() {
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale === 'ar' ? 'ar' : 'en-GB');
   return (
     <div className="space-y-6">
-      <Link to="/" className="text-sm underline">
-        {t.settlements.backHome}
-      </Link>
-      <h1 className="text-2xl font-semibold">
-        {membership?.merchantName} · {t.settlements.title}
-      </h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.settlements.intro}</p>
-      {query.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      <PageHead
+        back={{ to: '/', label: t.branch.back }}
+        title={
+          <>
+            {membership?.merchantName} · {t.settlements.title}
+          </>
+        }
+        intro={t.settlements.intro}
+      />
+      {query.isPending && <Loading>{t.common.loading}</Loading>}
       {query.isError && <Alert>{query.error.message || t.settlements.loadFailed}</Alert>}
       {query.isSuccess && items.length === 0 && (
-        <p className="text-sm text-slate-500" data-testid="settlements-empty">
-          {t.settlements.empty}
-        </p>
+        <Card>
+          <Empty icon="cash" data-testid="settlements-empty">
+            {t.settlements.empty}
+          </Empty>
+        </Card>
       )}
       {items.length > 0 && (
         <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="settlements-table">
-              <thead className="text-slate-500">
+          <div className="-mx-4 overflow-x-auto sm:mx-0">
+            <table className="ws-table" data-testid="settlements-table">
+              <thead className="text-text-muted">
                 <tr>
-                  <th className="py-2 text-start font-medium">{t.settlements.period}</th>
-                  <th className="py-2 text-start font-medium">{t.settlements.status}</th>
-                  <th className="py-2 text-end font-medium">{t.settlements.payable}</th>
-                  <th className="py-2 text-end font-medium">{t.settlements.receivable}</th>
-                  <th className="py-2 text-end font-medium">{t.settlements.paid}</th>
+                  <th>{t.settlements.period}</th>
+                  <th>{t.settlements.status}</th>
+                  <th className="ws-end whitespace-nowrap">{t.settlements.payable}</th>
+                  <th className="ws-end whitespace-nowrap">{t.settlements.receivable}</th>
+                  <th className="ws-end whitespace-nowrap">{t.settlements.paid}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {items.map((s) => (
                   <tr key={s.id} data-testid={`settlement-${s.id}`}>
-                    <td className="py-2">
+                    <td>
                       <Link
                         to="/settlements/$merchantId/$statementId"
                         params={{ merchantId, statementId: s.id }}
-                        className="underline"
+                        className="link"
                       >
-                        <bdi dir="ltr">
-                          {s.periodStart ? day(s.periodStart) : t.settlements.firstStatement} →{' '}
-                          {day(s.periodEnd)}
+                        <bdi>
+                          {s.periodStart ? day(s.periodStart) : t.settlements.firstStatement}
                         </bdi>
+                        {' – '}
+                        <bdi>{day(s.periodEnd)}</bdi>
                       </Link>
                     </td>
-                    <td className="py-2">
+                    <td>
                       <Badge tone={s.status === 'PAID' ? 'green' : 'slate'}>
                         {t.settlements.statusNames[s.status] ?? s.status}
                       </Badge>
                     </td>
-                    <td className="py-2 text-end">
+                    <td className="ws-end whitespace-nowrap">
                       <bdi dir="ltr">{signedMoney(s.payableMinor, s.exponent, s.currency)}</bdi>
                     </td>
-                    <td className="py-2 text-end">
+                    <td className="ws-end whitespace-nowrap">
                       <bdi dir="ltr">{signedMoney(s.receivableMinor, s.exponent, s.currency)}</bdi>
                     </td>
-                    <td className="py-2 text-end">
+                    <td className="ws-end whitespace-nowrap">
                       <bdi dir="ltr">{signedMoney(s.paidMinor, s.exponent, s.currency)}</bdi>
                     </td>
                   </tr>

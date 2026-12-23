@@ -40,7 +40,7 @@ export function CsvDownloadLink({
     <>
       <button
         type="button"
-        className="text-sm underline disabled:opacity-50"
+        className="link ws-body-sm disabled:opacity-50"
         disabled={!hydrated || busy}
         onClick={() => void download()}
         data-testid={testId}

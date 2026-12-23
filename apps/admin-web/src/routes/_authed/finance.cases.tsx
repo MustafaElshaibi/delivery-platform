@@ -1,6 +1,7 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { Card, IdRef, ListState, Money, StatusBadge, useFinList } from '../../components/finance';
+import { useFormatTime } from '../../components/support';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { finPayouts, type Payout } from '../../server/finance.functions';
@@ -14,6 +15,7 @@ export const Route = createFileRoute('/_authed/finance/cases')({
 
 /** Payouts whose outcome is not settled: UNKNOWN, still PROCESSING, or with a case of their own. */
 function CasesPage() {
+  const formatTime = useFormatTime();
   const t = useT();
   const fetchFn = useServerFn(finPayouts);
   const unknown = useFinList(['cases', 'UNKNOWN'], (cursor) =>
@@ -31,58 +33,52 @@ function CasesPage() {
     unknown.loading || processing.loading ? unknown : unknown.error ? unknown : processing;
   return (
     <div className="space-y-5">
-      <p className="max-w-3xl text-sm text-slate-600">{t.finance.cases.intro}</p>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.finance.cases.intro}</p>
       <Card title={t.finance.cases.title}>
-        <p className="mb-3 text-xs text-slate-500">{t.finance.cases.readOnly}</p>
+        <p className="mb-3 ws-caption text-text-muted">{t.finance.cases.readOnly}</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="cases-table">
-            <thead className="text-slate-500">
+          <table className="ws-table" data-testid="cases-table">
+            <thead>
               <tr>
-                <th className="py-2 text-start font-medium">{t.finance.cases.payout}</th>
-                <th className="py-2 text-start font-medium">{t.finance.common.status}</th>
-                <th className="py-2 text-start font-medium">{t.finance.cases.kind}</th>
-                <th className="py-2 text-end font-medium">{t.finance.cases.checks}</th>
-                <th className="py-2 text-start font-medium">{t.finance.cases.nextCheck}</th>
-                <th className="py-2 text-end font-medium">{t.finance.payouts.amount}</th>
+                <th>{t.finance.cases.payout}</th>
+                <th>{t.finance.common.status}</th>
+                <th>{t.finance.cases.kind}</th>
+                <th className="ws-end">{t.finance.cases.checks}</th>
+                <th>{t.finance.cases.nextCheck}</th>
+                <th className="ws-end">{t.finance.payouts.amount}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {rows.map((p) => {
                 const c = p.cases[0];
                 return (
                   <tr key={p.id} data-testid={`case-${p.id}`}>
-                    <td className="py-2">
+                    <td>
                       <Link
                         to="/finance/payouts/$payoutId"
                         params={{ payoutId: p.id }}
-                        className="underline"
+                        className="link"
                       >
                         <IdRef id={p.id} />
                       </Link>
                     </td>
-                    <td className="py-2">
+                    <td>
                       <StatusBadge
                         status={p.status}
                         label={t.finance.payoutStatus[p.status] ?? p.status}
                       />
                     </td>
-                    <td className="py-2">
+                    <td>
                       {c ? (t.finance.caseKind[c.kind] ?? c.kind) : '—'}
                       {c?.escalatedAt && (
-                        <span className="ms-2 rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">
+                        <span className="ms-2 ws-badge ws-badge--danger">
                           {t.finance.cases.escalated}
                         </span>
                       )}
                     </td>
-                    <td className="py-2 text-end">{c?.checks ?? 0}</td>
-                    <td className="py-2">
-                      {c?.nextCheckAt ? (
-                        <bdi dir="ltr">{new Date(c.nextCheckAt).toLocaleString()}</bdi>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="py-2 text-end">
+                    <td className="ws-end whitespace-nowrap">{c?.checks ?? 0}</td>
+                    <td>{c?.nextCheckAt ? <bdi>{formatTime(c.nextCheckAt)}</bdi> : '—'}</td>
+                    <td className="ws-end whitespace-nowrap">
                       <Money minor={p.amountMinor} currency={p.currency} />
                     </td>
                   </tr>

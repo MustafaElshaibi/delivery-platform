@@ -25,7 +25,7 @@ void main() {
       TextDirection.rtl,
     );
     expect(find.text('مطعم'), findsOneWidget);
-    expect(find.byIcon(Icons.restaurant), findsOneWidget);
+    expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
   });
 
   testWidgets('required fields, confirmation, then the application waits', (

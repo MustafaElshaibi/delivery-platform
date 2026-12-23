@@ -2,8 +2,8 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Badge, Filter, LoadMore, useYesNo } from '../../components/directory';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Filter, LoadMore, useYesNo } from '../../components/directory';
+import { Alert, Badge, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -44,7 +44,7 @@ function CustomersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.directory.customersTitle}</h1>
+      <h1 className="ws-title-lg">{t.directory.customersTitle}</h1>
       <Card>
         <form
           className="grid gap-3 sm:grid-cols-4"
@@ -95,29 +95,25 @@ function CustomersPage() {
         </form>
       </Card>
       <Card>
-        {pages.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {pages.isPending && <Loading>{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {pages.data && !failed && rows.length === 0 && (
-          <p className="text-sm text-slate-500">{t.directory.none}</p>
+          <p className="ws-body-sm text-text-muted">{t.directory.none}</p>
         )}
-        <ul className="divide-y divide-slate-100" data-testid="customer-directory">
+        <ul className="divide-y divide-border" data-testid="customer-directory">
           {rows.map((c) => (
             <li
               key={c.userId}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 ws-body-sm"
               data-testid={`customer-row-${c.userId}`}
             >
-              <Link
-                to="/customers/$customerId"
-                params={{ customerId: c.userId }}
-                className="font-medium underline"
-              >
+              <Link to="/customers/$customerId" params={{ customerId: c.userId }} className="link">
                 {c.displayName || t.couriers.unnamed}
               </Link>
-              <bdi dir="ltr" className="font-mono text-slate-600">
+              <bdi dir="ltr" className="font-mono text-text-muted">
                 {c.phoneMasked ?? '—'}
               </bdi>
-              <bdi dir="ltr" className="text-slate-600">
+              <bdi dir="ltr" className="text-text-muted">
                 {c.emailMasked ?? ''}
               </bdi>
               <Badge>{c.phoneVerified ? t.users.verified : t.users.unverified}</Badge>

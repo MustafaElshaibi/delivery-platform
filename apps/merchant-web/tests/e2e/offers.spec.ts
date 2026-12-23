@@ -64,6 +64,7 @@ test('the owner drafts an offer, activates it and sees it on an order', async ({
       .click();
     await expect(page.getByTestId('discount-store')).toContainText('−');
     await expect(page.getByTestId('discount-platform')).toHaveCount(0);
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
     await page.getByRole('link', { name: 'Offers' }).click();
     await page.reload();
     await expect(offer.getByTestId('offer-reserved')).toHaveText('150.00 YER');

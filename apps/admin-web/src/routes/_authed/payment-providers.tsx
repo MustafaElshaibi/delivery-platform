@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Badge, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useLocale } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import {
@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_authed/payment-providers')({
   },
   component: PaymentProvidersPage,
 });
-const selectStyle = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm';
+const selectStyle = 'ws-input';
 function PaymentProvidersPage() {
   const ar = useLocale() === 'ar';
   const label = (en: string, arabic: string) => (ar ? arabic : en);
@@ -50,8 +50,8 @@ function PaymentProvidersPage() {
   const mutationFailure = mutation.data && !mutation.data.ok ? mutation.data.error : undefined;
   return (
     <div className="space-y-6" dir={ar ? 'rtl' : 'ltr'}>
-      <h1 className="text-2xl font-bold">{label('Payment providers', 'مزودو الدفع')}</h1>
-      <p className="text-sm">
+      <h1 className="ws-title-lg">{label('Payment providers', 'مزودو الدفع')}</h1>
+      <p className="ws-body-sm">
         {label(
           'Configure payment methods and ordered providers. Credentials are never shown again.',
           'إعداد طرق الدفع والمزودين بالترتيب. لا تُعرض بيانات الاعتماد مرة أخرى.',
@@ -66,19 +66,23 @@ function PaymentProvidersPage() {
               {data.providers.map((p) => (
                 <li
                   key={p.id}
-                  className="border-b pb-3"
+                  className="space-y-3 border-b border-border pb-4 last:border-b-0 last:pb-0"
                   data-testid={`payment-provider-${p.providerKey}`}
                 >
                   <div className="flex flex-wrap gap-3 items-center">
-                    <bdi>{p.providerKey}</bdi>
+                    <bdi className="ws-title-sm">{p.providerKey}</bdi>
                     <span>{p.mode}</span>
-                    <span>{p.enabled ? label('Enabled', 'مفعّل') : label('Disabled', 'معطّل')}</span>
+                    <Badge tone={p.enabled ? 'good' : 'plain'}>
+                      {p.enabled ? label('Enabled', 'مفعّل') : label('Disabled', 'معطّل')}
+                    </Badge>
                     <span>
                       {p.hasCredentials
                         ? label('Credentials saved', 'بيانات الاعتماد محفوظة')
                         : label('No credentials', 'لا توجد بيانات اعتماد')}
                     </span>
                     <Button
+                      size="sm"
+                      variant="ghost"
                       disabled={mutation.isPending}
                       onClick={() =>
                         mutation.mutate(() => updateFn({ data: { id: p.id, enabled: !p.enabled } }))
@@ -87,19 +91,21 @@ function PaymentProvidersPage() {
                       {p.enabled ? label('Disable', 'تعطيل') : label('Enable', 'تفعيل')}
                     </Button>
                     <Button
+                      size="sm"
+                      variant="ghost"
                       disabled={mutation.isPending}
                       onClick={() => testFn({ data: { id: p.id } }).then(() => overview.refetch())}
                     >
                       {label('Test connection', 'اختبار الاتصال')}
                     </Button>
                   </div>
-                  <p className="text-sm">
+                  <p className="ws-body-sm">
                     {label('Health', 'الحالة')}: {p.healthStatus} · {label('Webhook', 'الإشعار')}:{' '}
                     {p.webhookStatus} · {label('Reconciliation', 'المطابقة')}:{' '}
                     {p.reconciliationStatus}
                   </p>
                   <form
-                    className="flex gap-2"
+                    className="flex flex-wrap items-end gap-2"
                     onSubmit={(e) => {
                       e.preventDefault();
                       mutation.mutate(() =>
@@ -124,14 +130,14 @@ function PaymentProvidersPage() {
           </Card>
           <Card title={label('Add provider', 'إضافة مزود')}>
             <form
-              className="grid gap-3 sm:grid-cols-3"
+              className="grid items-end gap-3 sm:grid-cols-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 mutation.mutate(() => createFn({ data: { providerKey: key, mode } }));
               }}
             >
-              <label>
-                {label('Adapter', 'المحول')}
+              <label className="ws-field">
+                <span className="ws-field__label">{label('Adapter', 'المحول')}</span>
                 <select
                   className={selectStyle}
                   value={key}
@@ -145,8 +151,8 @@ function PaymentProvidersPage() {
                   ))}
                 </select>
               </label>
-              <label>
-                {label('Mode', 'الوضع')}
+              <label className="ws-field">
+                <span className="ws-field__label">{label('Mode', 'الوضع')}</span>
                 <select
                   className={selectStyle}
                   value={mode}
@@ -156,7 +162,11 @@ function PaymentProvidersPage() {
                   <option>PRODUCTION</option>
                 </select>
               </label>
-              <Button type="submit" disabled={!key || mutation.isPending}>
+              <Button
+                type="submit"
+                className="justify-self-start"
+                disabled={!key || mutation.isPending}
+              >
                 {label('Add', 'إضافة')}
               </Button>
             </form>
@@ -171,7 +181,7 @@ function PaymentProvidersPage() {
               ))}
             </ul>
             <form
-              className="grid gap-3 sm:grid-cols-3"
+              className="grid items-end gap-3 sm:grid-cols-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 mutation.mutate(() =>
@@ -207,8 +217,10 @@ function PaymentProvidersPage() {
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value.toUpperCase())}
               />
-              <label>
-                {label('Ordered providers', 'المزودون بالترتيب')}
+              <label className="ws-field">
+                <span className="ws-field__label">
+                  {label('Ordered providers', 'المزودون بالترتيب')}
+                </span>
                 <select
                   className={selectStyle}
                   multiple
@@ -224,7 +236,7 @@ function PaymentProvidersPage() {
                   ))}
                 </select>
               </label>
-              <Button type="submit" disabled={mutation.isPending}>
+              <Button type="submit" className="justify-self-start" disabled={mutation.isPending}>
                 {label('Save route', 'حفظ المسار')}
               </Button>
             </form>

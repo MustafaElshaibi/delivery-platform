@@ -30,7 +30,7 @@ void main() {
       final api = await online(tester, before: (api) => api.offering = true);
       expect(find.byKey(const Key('offer-pay')), findsOneWidget);
       expect(find.textContaining('600.00 YER'), findsOneWidget);
-      expect(find.textContaining('${j.yourPay}: '), findsOneWidget);
+      expect(find.text(j.yourPay), findsOneWidget);
 
       await tapKey(tester, 'offer-accept');
       expect(api.keys['accept'], hasLength(1));
@@ -39,7 +39,7 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('delivery-pay'))).data,
         contains('600.00 YER'),
       );
-      expect(find.textContaining('${j.yourPay}: '), findsOneWidget);
+      expect(find.text(j.yourPay), findsOneWidget);
     },
   );
 
@@ -124,7 +124,9 @@ void main() {
       expect(find.text(j.deliveries(2)), findsOneWidget);
       expect(find.text('Crater Grocery'), findsOneWidget);
       expect(find.text(j.payNotSet), findsOneWidget);
-      final today = DateTime.parse(api.earningsSince.single).toLocal();
+      // Once for the work screen and again for the tab, both from local midnight.
+      expect(api.earningsSince.toSet(), hasLength(1));
+      final today = DateTime.parse(api.earningsSince.last).toLocal();
       final now = DateTime.now();
       expect(today, DateTime(now.year, now.month, now.day));
 

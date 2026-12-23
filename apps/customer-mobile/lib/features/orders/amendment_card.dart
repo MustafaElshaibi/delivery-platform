@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,10 +69,10 @@ class AmendmentRefusedNotice extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Semantics(
         liveRegion: true,
-        child: Text(
-          text,
+        child: Notice(
           key: const Key('amendment-refused'),
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+          tone: Tone.bad,
+          message: text,
         ),
       ),
     );

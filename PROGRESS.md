@@ -6,19 +6,21 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. Session 55 is the redesign on pull request 47. [Note](docs/sessions/2026-12-23-session-56.md)
+- **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
+- **55** (2026-12-22, on pull request 47): design system, warm look and bag logo chosen by the owner; customer and courier apps, merchant portal and admin console redesigned; `main` with session 56 merged into it. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-173 of 204 tasks are done, 22 in progress, 7 to do, 2 blocked. The total grew by 15 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
+178 of 211 tasks are done, 24 in progress, 7 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
 | Business policies | 5/5 | – |
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
+| Design system | 4/6 | Customer and courier apps on a phone (T-DESIGN-002, 003) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 24/25 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
@@ -30,11 +32,13 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 8/13 | Store types, customer home by category, prescription products, search, store pictures, store applications, offers and answering a changed order done; order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 9/14 | Store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
-Local gate of 2026-12-23, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 785 passed, 3 skipped (no Stripe key); API e2e passed; integration 109 of 109 files, 1677 passed, 2 skipped; web unit 131 admin and 62 merchant; Flutter core 77, customer 226, courier 134; Playwright 39/39 admin and 14/14 merchant; all four mobile journey sets. The owner server's CI did not decide this merge (session 56 note). Details are in the session 56 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
+Pull request 47 with `main` merged, 2026-12-23: API unit 788, e2e 18, integration 1,683 passed with 2 storage tests that need the real storage server, web unit 140 admin and 69 merchant, Playwright 41 admin and 14 merchant on the production builds, Flutter core 77, customer 289, courier 151, all four mobile journey sets. Details are in the session 55 note.
+
+Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 785 passed, 3 skipped (no Stripe key); API e2e passed; integration 109 of 109 files, 1677 passed, 2 skipped; web unit 131 admin and 62 merchant; Flutter core 77, customer 226, courier 134; Playwright 39/39 admin and 14/14 merchant; all four mobile journey sets. The owner server's CI did not decide this merge (session 56 note). Details are in the session 56 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 
 ## Open issues
 
@@ -70,6 +74,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
 9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
+10. **Design:** a merchant sales summary, courier tips, subscription and promoted stores (D-073b, D-073c).
 
 ## Next recommended tasks
 

@@ -14,6 +14,7 @@ const product = (patch: Partial<ProductRow>): ProductRow => ({
   categoryNameAr: 'خزانة',
   isActive: true,
   requiresPrescription: false,
+  imageFileId: null,
   imageUrl: null,
   ...patch,
 });

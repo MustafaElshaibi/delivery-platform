@@ -19,7 +19,7 @@ import { ProductSearch, type StoreProducts } from '../application/product-search
 export class SearchQueryDto extends StorePointQueryDto {
   @ApiProperty({
     description:
-      '2 to 60 characters and at most 6 words after normalising (400 SEARCH_QUERY_INVALID). Every word must appear in the name, in any order; %, _ and \\ are plain characters',
+      '2 to 60 characters and at most 6 words after normalising (400 SEARCH_QUERY_INVALID). Every word must appear in the name of a store, or in the name or description of a product, in any order; %, _ and \\ are plain characters',
   })
   @IsString()
   @Length(1, 200)
@@ -50,6 +50,12 @@ export class SearchProductDto {
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Only when the names alone do not match: why the product is listed',
+  })
+  description!: string | null;
+  @ApiProperty({
     description: "Minor units of the branch's currency; with variants, the cheapest available",
   })
   priceMinor!: string;
@@ -63,7 +69,10 @@ export class SearchProductDto {
 export class SearchResultDto {
   @ApiProperty({ type: PublicStoreDto, description: 'The card of the store list' })
   store!: PublicStoreDto;
-  @ApiProperty({ type: [SearchProductDto], description: 'Up to 3 products whose name matches' })
+  @ApiProperty({
+    type: [SearchProductDto],
+    description: 'Up to 3 matching products, those matching by name first',
+  })
   products!: SearchProductDto[];
   @ApiProperty({ description: 'More products of this branch match' }) moreProducts!: boolean;
 }
@@ -83,7 +92,7 @@ export class PublicSearchController {
   @Get()
   @ApiOperation({
     summary:
-      'Branches of the one market serving a point that match by name or sell a matching product, by the rules of GET /stores: open first, then quality of match, then nearest, then id. Arabic spelling forms and letter case are ignored. 409 MARKET_AMBIGUOUS as GET /stores; 503 SEARCH_TIMEOUT',
+      'Branches of the one market serving a point that match by name or sell a matching product, by the rules of GET /stores: open first, then quality of match (store name, product name, product description), then nearest, then id. Arabic spelling forms and letter case are ignored. 409 MARKET_AMBIGUOUS as GET /stores; 503 SEARCH_TIMEOUT',
   })
   @ApiEnvelopedResponse(SearchResultDto, { isArray: true, paged: 'opaque' })
   async find(@Query() query: SearchQueryDto) {

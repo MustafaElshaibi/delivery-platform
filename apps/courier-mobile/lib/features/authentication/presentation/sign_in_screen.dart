@@ -1,3 +1,4 @@
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -62,15 +63,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         ref.watch(sessionStateProvider).value ==
         const SignedOut(SignOutReason.sessionEnded);
     return FormPage(
+      welcome: true,
       title: s.signInTitle,
       children: [
         if (ended)
-          Card(
-            key: const Key('session-ended'),
-            color: Theme.of(context).colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(s.sessionEndedNotice),
+          Padding(
+            padding: const EdgeInsets.only(bottom: WasselSpace.s4),
+            child: Notice(
+              key: const Key('session-ended'),
+              message: s.sessionEndedNotice,
+              tone: Tone.bad,
             ),
           ),
         Text(s.signInIntro),

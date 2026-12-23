@@ -61,6 +61,25 @@ class AppStrings {
   String get mfaNotSupported => _t(_K.mfaNotSupported);
   String welcome(String name) => _t(_K.welcome).replaceAll('{name}', name);
 
+  // The redesign (T-DESIGN-002).
+  String get navHome => _t(_K.navHome);
+  String get navOrders => _t(_K.navOrders);
+  String get navSearch => _t(_K.navSearch);
+  String get searchMenu => _t(_K.searchMenu);
+  String get clearSearch => _t(_K.clearSearch);
+  String get noResultsTitle => _t(_K.noResultsTitle);
+  String get noProductFound => _t(_K.noProductFound);
+  String fromPrice(String amount) =>
+      _t(_K.fromPriceTpl).replaceAll('{amount}', amount);
+  String get increase => _t(_K.increase);
+  String get decrease => _t(_K.decrease);
+  String get orderItems => _t(_K.orderItems);
+  String get orderSummary => _t(_K.orderSummary);
+  String get stepSent => _t(_K.stepSent);
+  String get stepPreparing => _t(_K.stepPreparing);
+  String get stepOnTheWay => _t(_K.stepOnTheWay);
+  String get stepDelivered => _t(_K.stepDelivered);
+
   String get later => _t(_K.later);
   String get verifyBanner => _t(_K.verifyBanner);
   String get verifyNow => _t(_K.verifyNow);
@@ -85,7 +104,6 @@ class AppStrings {
   String get searchPrompt => _t(_K.searchPrompt);
   String get recentSearches => _t(_K.recentSearches);
   String get clearRecentSearches => _t(_K.clearRecentSearches);
-  String get clearSearch => _t(_K.clearSearch);
   String get noSearchResults => _t(_K.noSearchResults);
   String get moreMatches => _t(_K.moreMatches);
 
@@ -484,6 +502,8 @@ class AppStrings {
   String orderStatus(String customerStatus) => switch (customerStatus) {
     'WAITING_FOR_STORE' => _t(_K.stWaitingForStore),
     'BEING_PREPARED' => _t(_K.stBeingPrepared),
+    'READY_FINDING_COURIER' => _t(_K.stReadyFinding),
+    'READY_COURIER_ASSIGNED' => _t(_K.stReadyAssigned),
     'ON_THE_WAY' => _t(_K.stOnTheWay),
     'DELIVERED' => _t(_K.stDelivered),
     'CANCELLED' => _t(_K.stCancelled),
@@ -591,6 +611,24 @@ enum _K {
   errOffline,
   errSessionEnded,
   errGeneric,
+  navHome,
+  navOrders,
+  navSearch,
+  searchMenu,
+  clearSearch,
+  noResultsTitle,
+  noProductFound,
+  fromPriceTpl,
+  increase,
+  decrease,
+  orderItems,
+  orderSummary,
+  stReadyFinding,
+  stReadyAssigned,
+  stepSent,
+  stepPreparing,
+  stepOnTheWay,
+  stepDelivered,
   later,
   verifyBanner,
   verifyNow,
@@ -824,7 +862,6 @@ enum _K {
   searchPrompt,
   recentSearches,
   clearRecentSearches,
-  clearSearch,
   noSearchResults,
   moreMatches,
   errSearchQuery,
@@ -933,6 +970,24 @@ const _ar = <_K, String>{
   _K.errOffline: 'لا يوجد اتصال بالإنترنت. تحقق من اتصالك ثم حاول مجددًا.',
   _K.errSessionEnded: 'انتهت الجلسة. سجّل الدخول مجددًا.',
   _K.errGeneric: 'حدث خطأ غير متوقع.',
+  _K.navHome: 'الرئيسية',
+  _K.navOrders: 'الطلبات',
+  _K.navSearch: 'البحث',
+  _K.searchMenu: 'ابحث في القائمة',
+  _K.clearSearch: 'مسح البحث',
+  _K.noResultsTitle: 'لا توجد نتائج',
+  _K.noProductFound: 'لا يوجد صنف بهذا الاسم في هذا المتجر. جرّب كلمة أخرى.',
+  _K.fromPriceTpl: 'من {amount}',
+  _K.increase: 'زيادة الكمية',
+  _K.decrease: 'إنقاص الكمية',
+  _K.orderItems: 'الأصناف',
+  _K.orderSummary: 'ملخص المبلغ',
+  _K.stReadyFinding: 'طلبك جاهز ونبحث عن مندوب',
+  _K.stReadyAssigned: 'طلبك جاهز والمندوب في طريقه إلى المتجر',
+  _K.stepSent: 'أُرسل',
+  _K.stepPreparing: 'التحضير',
+  _K.stepOnTheWay: 'في الطريق',
+  _K.stepDelivered: 'وصل',
   _K.later: 'لاحقًا',
   _K.verifyBanner: 'أكّد رقم جوالك لتتمكن من الطلب.',
   _K.verifyNow: 'تأكيد الرقم',
@@ -952,10 +1007,9 @@ const _ar = <_K, String>{
   _K.activeOrder: 'طلب جارٍ',
   _K.loadingMore: 'جارٍ تحميل المزيد',
   _K.searchHint: 'ابحث عن متجر أو منتج',
-  _K.searchPrompt: 'اكتب حرفين على الأقل من اسم المتجر أو المنتج.',
+  _K.searchPrompt: 'اكتب حرفين على الأقل من اسم المتجر أو المنتج أو وصفه.',
   _K.recentSearches: 'عمليات البحث الأخيرة',
   _K.clearRecentSearches: 'مسح',
-  _K.clearSearch: 'مسح النص',
   _K.noSearchResults: 'لا توجد نتائج تطابق بحثك عند هذا العنوان.',
   _K.moreMatches: 'منتجات أخرى مطابقة في المتجر',
   _K.errSearchQuery: 'جرّب بحثًا أقصر: من حرفين، وست كلمات على الأكثر.',
@@ -1283,6 +1337,24 @@ const _en = <_K, String>{
   _K.errOffline: 'No internet connection. Check it and try again.',
   _K.errSessionEnded: 'Your session ended. Sign in again.',
   _K.errGeneric: 'Something went wrong.',
+  _K.navHome: 'Home',
+  _K.navOrders: 'Orders',
+  _K.navSearch: 'Search',
+  _K.searchMenu: 'Search the menu',
+  _K.clearSearch: 'Clear search',
+  _K.noResultsTitle: 'No results',
+  _K.noProductFound: 'Nothing with this name in this store. Try another word.',
+  _K.fromPriceTpl: 'From {amount}',
+  _K.increase: 'Increase quantity',
+  _K.decrease: 'Decrease quantity',
+  _K.orderItems: 'Items',
+  _K.orderSummary: 'Payment summary',
+  _K.stReadyFinding: 'Ready, finding a courier',
+  _K.stReadyAssigned: 'Ready, the courier is on the way to the store',
+  _K.stepSent: 'Sent',
+  _K.stepPreparing: 'Preparing',
+  _K.stepOnTheWay: 'On the way',
+  _K.stepDelivered: 'Delivered',
   _K.later: 'Later',
   _K.verifyBanner: 'Confirm your number to place orders.',
   _K.verifyNow: 'Confirm number',
@@ -1303,10 +1375,10 @@ const _en = <_K, String>{
   _K.activeOrder: 'Order in progress',
   _K.loadingMore: 'Loading more',
   _K.searchHint: 'Search stores and products',
-  _K.searchPrompt: 'Type at least two letters of a store or product name.',
+  _K.searchPrompt:
+      'Type at least two letters of a store, a product or its description.',
   _K.recentSearches: 'Recent searches',
   _K.clearRecentSearches: 'Clear',
-  _K.clearSearch: 'Clear the text',
   _K.noSearchResults: 'Nothing at this address matches your search.',
   _K.moreMatches: 'More matching products in this store',
   _K.errSearchQuery: 'Try another search: 2 letters or more, 6 words at most.',

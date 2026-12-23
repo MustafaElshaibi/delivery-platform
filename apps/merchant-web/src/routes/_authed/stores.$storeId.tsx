@@ -1,13 +1,12 @@
-import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
-import { Alert, Badge } from '../../components/ui';
+import { createFileRoute, Link, Outlet, useLocation } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
+import { Icon } from '../../components/icon';
+import { Alert, Badge, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { useBranch } from '../../lib/branch';
 
 /** One branch: header and tabs. Each tab loads what it needs; the API scopes every call. */
 export const Route = createFileRoute('/_authed/stores/$storeId')({ component: BranchLayout });
-
-const tab = 'rounded-md px-3 py-1.5 text-sm hover:bg-slate-100';
-const activeTab = 'bg-slate-900 text-white hover:bg-slate-900';
 
 function BranchLayout() {
   const t = useT();
@@ -15,8 +14,17 @@ function BranchLayout() {
   const describe = useDescribeError();
   const { storeId } = Route.useParams();
   const { store, membership, can } = useBranch(storeId);
+  const { pathname } = useLocation();
+  const tabs = useRef<HTMLElement>(null);
+  const ready = store.isSuccess;
+  // On a phone the tabs scroll sideways: keep the open one in view.
+  useEffect(() => {
+    tabs.current
+      ?.querySelector('[aria-current]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [pathname, ready]);
 
-  if (store.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (store.isPending) return <Loading>{t.common.loading}</Loading>;
   if (store.isError) return <Alert>{t.branch.loadFailed}</Alert>;
   if (!store.data.ok) return <Alert>{describe(store.data.error)}</Alert>;
   const s = store.data.value;
@@ -26,78 +34,59 @@ function BranchLayout() {
 
   return (
     <div className="space-y-6">
-      <Link to="/" className="text-sm underline">
-        {t.branch.back}
-      </Link>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">
+        <h1 className="ws-title-lg">
           <bdi>{main}</bdi>
-          {second && <bdi className="ms-3 text-slate-500">{second}</bdi>}
+          {second && <bdi className="ms-3 font-normal text-text-muted">{second}</bdi>}
         </h1>
-        <Badge tone={s.openNow.open ? 'green' : 'slate'}>
+        <Badge tone={s.openNow.open ? 'green' : 'amber'}>
           <span data-testid="open-now">{t.openReason[s.openNow.reason] ?? s.openNow.reason}</span>
         </Badge>
         {membership && (
-          <span className="text-sm text-slate-500">
+          <span className="ws-body-sm text-text-muted">
             {membership.merchantName} · {t.roles[membership.role] ?? membership.role}
           </span>
         )}
       </div>
-      <nav className="flex gap-2" aria-label={t.branch.sections}>
+      <nav
+        ref={tabs}
+        className="ws-row -mx-4 px-4 pb-1 sm:mx-0 sm:px-0"
+        aria-label={t.branch.sections}
+      >
         {can('orders.handle') && (
-          <Link
-            to="/stores/$storeId/orders"
-            params={{ storeId }}
-            className={tab}
-            activeProps={{ className: activeTab }}
-          >
+          <Link to="/stores/$storeId/orders" params={{ storeId }} className="tab">
+            <Icon name="receipt" small />
             {t.branch.orders}
           </Link>
         )}
         <Link
           to="/stores/$storeId"
           params={{ storeId }}
-          className={tab}
+          className="tab"
           activeOptions={{ exact: true }}
-          activeProps={{ className: activeTab }}
         >
+          <Icon name="clock" small />
           {t.branch.branchAndHours}
         </Link>
         {can('reviews.view') && (
-          <Link
-            to="/stores/$storeId/reviews"
-            params={{ storeId }}
-            className={tab}
-            activeProps={{ className: activeTab }}
-          >
+          <Link to="/stores/$storeId/reviews" params={{ storeId }} className="tab">
+            <Icon name="star" small />
             {t.branch.reviews}
           </Link>
         )}
         {can('offers.manage') && (
-          <Link
-            to="/stores/$storeId/offers"
-            params={{ storeId }}
-            className={tab}
-            activeProps={{ className: activeTab }}
-          >
+          <Link to="/stores/$storeId/offers" params={{ storeId }} className="tab">
+            <Icon name="tag" small />
             {t.offers.tab}
           </Link>
         )}
-        <Link
-          to="/stores/$storeId/catalog"
-          params={{ storeId }}
-          className={tab}
-          activeProps={{ className: activeTab }}
-        >
+        <Link to="/stores/$storeId/catalog" params={{ storeId }} className="tab">
+          <Icon name="pot" small />
           {t.branch.menu}
         </Link>
         {s.inventoryMode === 'TRACKED' && (
-          <Link
-            to="/stores/$storeId/stock"
-            params={{ storeId }}
-            className={tab}
-            activeProps={{ className: activeTab }}
-          >
+          <Link to="/stores/$storeId/stock" params={{ storeId }} className="tab">
+            <Icon name="bag" small />
             {t.branch.stock}
           </Link>
         )}

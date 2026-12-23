@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { type FormEvent, useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, TextField } from '../../components/ui';
 import { intlLocale } from '../../i18n/locale';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { deviceLabel, passwordErrorField } from '../../lib/account';
@@ -22,7 +22,7 @@ function AccountPage() {
   const t = useT();
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.account.title}</h1>
+      <h1 className="ws-title-lg">{t.account.title}</h1>
       <PasswordCard />
       <SessionsCard />
     </div>
@@ -85,14 +85,10 @@ function PasswordCard() {
   const listed = (message?: string) => (message ? [message] : []);
   return (
     <Card title={t.account.password}>
-      <p className="mb-4 text-sm text-slate-600">{t.account.passwordIntro}</p>
+      <p className="mb-4 ws-body-sm text-text-muted">{t.account.passwordIntro}</p>
       <form className="max-w-sm space-y-4" noValidate method="post" onSubmit={submit}>
         {errors.form && <Alert>{errors.form}</Alert>}
-        {done && (
-          <p role="status" className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            {t.account.passwordChanged}
-          </p>
-        )}
+        {done && <Notice>{t.account.passwordChanged}</Notice>}
         <TextField
           label={t.account.currentPassword}
           autoComplete="current-password"
@@ -139,22 +135,22 @@ function SessionsCard() {
     timeStyle: 'short',
   });
 
-  if (sessions.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (sessions.isPending) return <Loading>{t.common.loading}</Loading>;
   if (sessions.isError) return <Alert>{t.account.loadFailed}</Alert>;
   if (!sessions.data.ok) return <Alert>{describe(sessions.data.error)}</Alert>;
   const list = sessions.data.sessions;
 
   return (
     <Card title={t.account.devices}>
-      <p className="mb-4 text-sm text-slate-600">{t.account.devicesIntro}</p>
+      <p className="mb-4 ws-body-sm text-text-muted">{t.account.devicesIntro}</p>
       {end.data && !end.data.ok && <Alert>{describe(end.data.error)}</Alert>}
       {end.isError && <Alert>{t.account.loadFailed}</Alert>}
-      <ul className="divide-y divide-slate-200" data-testid="sessions">
+      <ul className="divide-y divide-border" data-testid="sessions">
         {list.map((s) => (
           <li
             key={s.id}
             data-current={s.current}
-            className="flex items-center justify-between gap-4 py-3 text-sm"
+            className="flex items-center justify-between gap-4 py-3 ws-body-sm"
           >
             <div>
               <p className="font-medium">
@@ -166,16 +162,14 @@ function SessionsCard() {
                   </>
                 )}
               </p>
-              <p className="text-slate-500">
+              <p className="text-text-muted">
                 {t.account.lastUsed}: <bdi>{when.format(new Date(s.lastRefreshedAt))}</bdi>
                 {' · '}
                 {t.account.signedIn}: <bdi>{when.format(new Date(s.createdAt))}</bdi>
               </p>
             </div>
             {s.current ? (
-              <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-                {t.account.thisDevice}
-              </span>
+              <span className="ws-badge ws-badge--success">{t.account.thisDevice}</span>
             ) : (
               <Button
                 type="button"

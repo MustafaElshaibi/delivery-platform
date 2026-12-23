@@ -738,6 +738,7 @@ void main() {
 
     expect(find.text(ar.errOffline), findsOneWidget);
     online = true;
+    await tester.ensureVisible(find.text(ar.retry));
     await tapText(tester, ar.retry);
     expect(find.text('بيت الزربيان'), findsOneWidget);
   });

@@ -1,12 +1,13 @@
+import { useMutation } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { useEffect, useState } from 'react';
 import { useDescribeError, useT } from '../i18n/i18n';
 import { type StoreView, useStoreCache } from '../lib/branch';
-import { PICTURE_TYPES, type PictureType, pictureProblem, putPicture } from '../lib/picture';
+import { storeTile } from '../lib/store-tile';
 import { useHydrated } from '../lib/use-hydrated';
-import { completeUpload, startPictureUpload } from '../server/files.functions';
 import { setStorePicture } from '../server/portal.functions';
-import { Alert, Card } from './ui';
+import { Icon } from './icon';
+import { PicturePicker, usePictureUpload } from './picture-upload';
+import { Alert, Button, buttonClass, Card, Waiting } from './ui';
 
 type Slot = 'logo' | 'cover';
 
@@ -25,13 +26,11 @@ export function StorePicturesCard({
   const editable = canEdit && !awaitingApproval;
   return (
     <Card title={t.pictures.title}>
-      <p className="mb-4 text-sm text-slate-600">{t.pictures.intro}</p>
-      {canEdit && awaitingApproval && (
-        <p className="mb-4 text-sm text-amber-700">{t.pictures.afterApproval}</p>
-      )}
-      <div className="flex flex-wrap items-start gap-8">
-        <PictureSlot store={store} slot="logo" canEdit={editable} />
+      <p className="mb-4 ws-body-sm text-text-muted">{t.pictures.intro}</p>
+      {canEdit && awaitingApproval && <Waiting>{t.pictures.afterApproval}</Waiting>}
+      <div className="grid max-w-lg gap-5">
         <PictureSlot store={store} slot="cover" canEdit={editable} />
+        <PictureSlot store={store} slot="logo" canEdit={editable} />
       </div>
     </Card>
   );
@@ -43,124 +42,72 @@ function PictureSlot({ store, slot, canEdit }: { store: StoreView; slot: Slot; c
   const describe = useDescribeError();
   const hydrated = useHydrated();
   const cache = useStoreCache(store.id);
-  const startFn = useServerFn(startPictureUpload);
-  const completeFn = useServerFn(completeUpload);
   const saveFn = useServerFn(setStorePicture);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<number | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
-
+  const save = useMutation({
+    mutationFn: (fileId: string | null) => saveFn({ data: { storeId: store.id, slot, fileId } }),
+    onSuccess: (r) => {
+      if (r.ok) cache.put(r.value);
+    },
+  });
   const texts = t.pictures[slot];
+  const { busy, progress, preview, error, upload } = usePictureUpload(
+    slot === 'logo' ? 'STORE_LOGO' : 'STORE_COVER',
+    texts.tooLarge,
+    save.mutateAsync,
+  );
   const url = slot === 'logo' ? store.logoUrl : store.coverUrl;
-  const shape = slot === 'logo' ? 'h-24 w-24' : 'aspect-[5/2] w-72 max-w-full';
-
-  async function save(fileId: string | null) {
-    const saved = await saveFn({ data: { storeId: store.id, slot, fileId } });
-    if (!saved.ok) return setError(describe(saved.error));
-    cache.put(saved.value);
-  }
-
-  async function run(work: () => Promise<void>) {
-    setError(null);
-    setBusy(true);
-    try {
-      await work();
-    } catch {
-      setError(t.pictures.failed);
-    } finally {
-      setBusy(false);
-      setProgress(null);
-      setPreview(null);
-    }
-  }
-
-  function upload(file: File) {
-    const purpose = slot === 'logo' ? 'STORE_LOGO' : 'STORE_COVER';
-    const problem = pictureProblem(purpose, file);
-    if (problem === 'type') return setError(t.pictures.wrongType);
-    if (problem === 'size') return setError(texts.tooLarge);
-    void run(async () => {
-      setPreview(URL.createObjectURL(file));
-      setProgress(0);
-      const ticket = await startFn({
-        data: {
-          purpose,
-          contentType: file.type as PictureType,
-          sizeBytes: file.size,
-          fileName: file.name,
-        },
-      });
-      if (!ticket.ok) return setError(describe(ticket.error));
-      const stored = await putPicture(
-        ticket.value.uploadUrl,
-        ticket.value.headers['Content-Type'],
-        file,
-        setProgress,
-      );
-      if (!stored) return setError(t.pictures.failed);
-      const done = await completeFn({ data: { fileId: ticket.value.fileId } });
-      if (!done.ok) return setError(describe(done.error));
-      await save(done.value.id);
-    });
-  }
-
   const shown = preview ?? url;
+  const shape = slot === 'logo' ? 'size-24' : 'aspect-[2/1] w-full';
+  // A refused upload is already told by `error`.
+  const refused = save.data && !save.data.ok && save.variables === null ? save.data.error : null;
   return (
-    <div className="space-y-2" data-testid={`store-${slot}`}>
-      <h3 className="text-sm font-medium text-slate-700">{texts.label}</h3>
+    <div
+      className={slot === 'logo' ? 'flex flex-wrap items-center gap-4' : 'grid gap-3'}
+      data-testid={`store-${slot}`}
+    >
       {shown ? (
-        <img
-          src={shown}
-          alt={texts.label}
-          className={`${shape} rounded-lg border border-slate-200 object-cover`}
-        />
+        <img src={shown} alt={texts.label} className={`${shape} rounded-card object-cover`} />
       ) : (
         <span
-          className={`${shape} flex items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400`}
+          className={`ws-tile ${shape} rounded-card text-deep dark:text-on-accent`}
+          title={t.pictures.none}
         >
-          {t.pictures.none}
+          <Icon name={storeTile(store.type.icon).icon} />
+          <span className="sr-only">{t.pictures.none}</span>
         </span>
       )}
-      <p className="max-w-72 text-xs text-slate-500">{texts.hint}</p>
-      {canEdit && (
-        <div className="flex gap-4 text-sm">
-          <label className="cursor-pointer underline">
-            {url ? t.pictures.replace : t.pictures.upload}
-            <input
-              type="file"
-              className="sr-only"
-              aria-label={`${t.pictures.upload}: ${texts.label}`}
-              accept={PICTURE_TYPES.join(',')}
-              disabled={!hydrated || busy}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) upload(file);
-                e.target.value = '';
-              }}
-            />
-          </label>
-          {url && (
-            <button
-              type="button"
-              className="text-slate-500 underline"
-              aria-label={`${t.pictures.remove}: ${texts.label}`}
-              disabled={!hydrated || busy}
-              onClick={() => void run(() => save(null))}
-            >
-              {t.pictures.remove}
-            </button>
-          )}
+      <div className="grid gap-2">
+        <div>
+          <h3 className="ws-title-sm">{texts.label}</h3>
+          {canEdit && <p className="ws-caption text-text-muted">{texts.hint}</p>}
         </div>
-      )}
-      {progress !== null && (
-        <p role="status" className="text-xs text-slate-600">
-          <progress max={100} value={progress} className="block w-48" />
-          {t.pictures.uploading(progress)}
-        </p>
-      )}
-      {error && <Alert>{error}</Alert>}
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <PicturePicker
+              label={url ? t.pictures.replace : t.pictures.upload}
+              name={texts.label}
+              className={buttonClass({ variant: 'ghost', size: 'sm' })}
+              progress={progress}
+              disabled={save.isPending}
+              onPick={upload}
+            />
+            {url && (
+              <Button
+                variant="quiet"
+                size="sm"
+                aria-label={`${t.pictures.remove}: ${texts.label}`}
+                disabled={!hydrated || busy || save.isPending}
+                onClick={() => save.mutate(null)}
+              >
+                {t.pictures.remove}
+              </Button>
+            )}
+          </div>
+        )}
+        {error && <Alert>{error}</Alert>}
+        {refused && <Alert>{describe(refused)}</Alert>}
+        {save.isError && <Alert>{t.pictures.failed}</Alert>}
+      </div>
     </div>
   );
 }

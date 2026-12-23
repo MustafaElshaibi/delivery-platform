@@ -38,7 +38,7 @@ class AddressesScreen extends ConsumerWidget {
         data: (addresses) => addresses.isEmpty
             ? EmptyPanel(message: s.noAddressBody)
             : ListView(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                 children: [
                   for (final a in addresses)
                     Card(
@@ -353,21 +353,25 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
                 if (r.name case AddressFieldRuleDtoNameKnown(
                   value: AddressFieldRuleDtoNameValue(value: final name),
                 ))
-                  TextFormField(
-                    key: Key(name),
-                    controller: _field(name),
-                    maxLength: name == 'postalCode' ? 20 : 80,
-                    decoration: InputDecoration(
-                      labelText: r.required2
-                          ? s.addressField(name)
-                          : '${s.addressField(name)} (${s.optionalField})',
-                      counterText: '',
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 8),
+                    child: TextFormField(
+                      key: Key(name),
+                      controller: _field(name),
+                      maxLength: name == 'postalCode' ? 20 : 80,
+                      decoration: InputDecoration(
+                        labelText: r.required2
+                            ? s.addressField(name)
+                            : '${s.addressField(name)} (${s.optionalField})',
+                        counterText: '',
+                      ),
+                      validator: (v) =>
+                          r.required2 && (v == null || v.trim().isEmpty)
+                          ? s.required
+                          : null,
                     ),
-                    validator: (v) =>
-                        r.required2 && (v == null || v.trim().isEmpty)
-                        ? s.required
-                        : null,
                   ),
+              const SizedBox(height: 8),
               TextFormField(
                 key: const Key('details'),
                 controller: _details,
@@ -378,6 +382,7 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
                 validator: (v) =>
                     (v == null || v.trim().length < 5) ? s.detailsRule : null,
               ),
+              const SizedBox(height: 8),
               TextFormField(
                 key: const Key('notes'),
                 controller: _notes,

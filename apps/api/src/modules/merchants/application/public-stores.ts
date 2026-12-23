@@ -84,11 +84,14 @@ export interface SearchFilter extends Omit<NearFilter, 'q'> {
   cursor?: string | undefined;
 }
 
-/** Of these branches, the ones selling a product that matches (the catalog's rule). */
+/**
+ * Of these branches, the ones selling a product that matches (the catalog's rule), and whether
+ * by a product's name or only with its description.
+ */
 export type ProductStoreMatcher = (
   db: TransactionClient,
   storeIds: string[],
-) => Promise<ReadonlySet<string>>;
+) => Promise<ReadonlyMap<string, { byName: boolean }>>;
 
 /** The most search results one page holds, and what a request without `limit` gets. */
 export const SEARCH_PAGE_MAX = 20;
@@ -188,7 +191,9 @@ export class PublicStores {
     const ids = [...serving.keys()];
     const ranks = await withStatementTimeout(this.prisma, async (db) => {
       const named = await this.nameRanks(db, ids, filter.terms);
-      for (const id of await sellsMatch(db, ids)) if (!named.has(id)) named.set(id, 2);
+      for (const [id, { byName }] of await sellsMatch(db, ids)) {
+        if (!named.has(id)) named.set(id, byName ? 2 : 3);
+      }
       return named;
     });
     const at = feedInstant(cursor, new Date());

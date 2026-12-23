@@ -1,5 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
-import { randomInt } from 'node:crypto';
+import { expect, test } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
 import {
   api,
@@ -13,8 +12,8 @@ import {
   unusedPhone,
   withDb,
 } from './delivery-seed';
-import { ADMIN_EMAIL, ADMIN_PASSWORD } from './env';
-import { signIn } from './helpers';
+import { ADMIN_PASSWORD } from './env';
+import { operationsSignIn, staffAccount } from './staff';
 
 /**
  * Merchant couriers and delivery legs (T-DELIVERY-011) through the real stack: the owner
@@ -23,25 +22,6 @@ import { signIn } from './helpers';
  * The staff accounts are this file's own, so it runs alone or after the console journeys.
  */
 test.describe.configure({ mode: 'serial' });
-
-/** A staff account with one role, sharing the bootstrap administrator's test password. */
-async function staffAccount(role: 'SUPER_ADMIN' | 'OPS_ADMIN'): Promise<string> {
-  const email = `courier-staff-${randomInt(0, 1e9)}@example.test`;
-  await withDb(async (db) => {
-    const created = await db.query<{ id: string }>(
-      `INSERT INTO users (id, email, password_hash, display_name, status, email_verified_at, updated_at)
-       SELECT gen_random_uuid(), $1, password_hash, 'Courier journey staff', 'ACTIVE', now(), now()
-         FROM users WHERE email = $2
-       RETURNING id`,
-      [email, ADMIN_EMAIL],
-    );
-    await db.query('INSERT INTO user_roles (user_id, role) VALUES ($1, $2)', [
-      created.rows[0]!.id,
-      role,
-    ]);
-  });
-  return email;
-}
 
 /** A super administrator's API session for seeding: enrols MFA on this file's own account. */
 async function seedingToken(): Promise<string> {
@@ -60,18 +40,6 @@ async function seedingToken(): Promise<string> {
   const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
   await api('POST', '/me/mfa/totp/activate', { code: totp.generate() }, login.accessToken);
   return login.accessToken;
-}
-
-async function operationsSignIn(page: Page, email: string): Promise<void> {
-  await signIn(page, email, ADMIN_PASSWORD);
-  await expect(page).toHaveURL(/\/mfa\/setup$/);
-  await page.getByRole('button', { name: 'Start setup' }).click();
-  const secret = (await page.getByTestId('mfa-secret').textContent())?.trim() ?? '';
-  const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
-  await page.getByLabel('6-digit code from the app').fill(totp.generate());
-  await page.getByRole('button', { name: 'Activate' }).click();
-  await page.getByRole('link', { name: /continue/ }).click();
-  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
 }
 
 test('Operations approves a nominated store courier and moves a delivery to the platform', async ({

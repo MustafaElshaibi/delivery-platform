@@ -3,7 +3,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { DocumentsCard } from '../../components/documents-card';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, BackLink, Button, Card, Loading, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { hasPermission } from '../../lib/permissions';
@@ -45,7 +45,7 @@ function ApplicationPage() {
     },
   });
 
-  if (application.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (application.isPending) return <Loading>{t.common.loading}</Loading>;
   if (application.isError) return <Alert>{t.applications.loadFailed}</Alert>;
   if (!application.data.ok) return <Alert>{describe(application.data.error)}</Alert>;
   const a = application.data.application;
@@ -82,45 +82,39 @@ function ApplicationPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/applications" className="text-sm underline">
-        {t.applications.back}
-      </Link>
-      <h1 className="text-2xl font-semibold">
+      <BackLink to="/applications" label={t.applications.back} />
+      <h1 className="ws-title-lg">
         <bdi>{a.name}</bdi>
         {a.nameAr && (
-          <bdi dir="rtl" className="ms-3 text-slate-500">
+          <bdi dir="rtl" className="ms-3 text-text-muted">
             {a.nameAr}
           </bdi>
         )}
       </h1>
 
       <Card>
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 ws-body-sm">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">
-              <dt className="text-slate-500">{label}</dt>
+              <dt className="text-text-muted">{label}</dt>
               <dd>{value}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-sm">
-          <Link
-            to="/merchants/$merchantId"
-            params={{ merchantId: a.merchantId }}
-            className="underline"
-          >
+        <p className="mt-4 ws-body-sm">
+          <Link to="/merchants/$merchantId" params={{ merchantId: a.merchantId }} className="link">
             {t.applications.openMerchant}
           </Link>
         </p>
       </Card>
 
       <Card title={t.applications.decision}>
-        <p className="mb-3 text-sm">
-          <strong data-testid="application-status" data-status={a.state}>
-            {t.applications.state[a.state] ?? a.state}
-          </strong>
+        <p className="mb-3 ws-body-sm">
+          <span data-testid="application-status" data-status={a.state}>
+            <StatusTag status={a.state}>{t.applications.state[a.state] ?? a.state}</StatusTag>
+          </span>
           {a.decisionReason && (
-            <span className="ms-2 text-slate-500">
+            <span className="ms-2 text-text-muted">
               (<bdi>{a.decisionReason}</bdi>
               {a.decidedByName && <>, {a.decidedByName}</>})
             </span>
@@ -128,7 +122,7 @@ function ApplicationPage() {
         </p>
         {decide.data && !decide.data.ok && <Alert>{describe(decide.data.error)}</Alert>}
         {a.documents.length > 0 && (
-          <ul className="mb-3 text-sm" data-testid="required-documents">
+          <ul className="mb-3 ws-body-sm" data-testid="required-documents">
             {a.documents.map((d) => (
               <li key={d.type}>
                 {t.documents.type[d.type as keyof typeof t.documents.type]}:{' '}
@@ -140,14 +134,14 @@ function ApplicationPage() {
           </ul>
         )}
         {a.state === 'PENDING_REVIEW' && (
-          <div className="flex items-end gap-3">
-            <div className="flex-1">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-64 flex-1">
               <TextField
                 label={t.merchant.auditReason}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
-              <p className="mt-1 text-xs text-slate-500">{t.applications.reasonShown}</p>
+              <p className="mt-1 ws-caption text-text-muted">{t.applications.reasonShown}</p>
             </div>
             <Button
               disabled={!hydrated || decide.isPending || reason.trim().length < 3}
