@@ -12,6 +12,7 @@ import { PublicStores } from './application/public-stores.js';
 import { StoreCourierRegistry } from './application/store-courier-port.js';
 import { MembershipService } from './application/membership.service.js';
 import { StoreRatingModule } from './application/store-rating-port.js';
+import { StoreImageRemoval } from './application/store-image-removal.js';
 import { StoreService } from './application/store.service.js';
 import { StoreCoverageService } from './application/store-coverage.service.js';
 import { AdminMerchantsController } from './presentation/admin-merchants.controller.js';
@@ -44,6 +45,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     StoreCoverageService,
     MerchantDocumentService,
     StoreCourierRegistry,
+    StoreImageRemoval,
   ],
   exports: [
     MembershipAccess,

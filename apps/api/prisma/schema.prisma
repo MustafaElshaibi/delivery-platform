@@ -742,6 +742,10 @@ model Store {
   coverageMode      StoreCoverageMode     @default(SELECTED_AREAS) @map("coverage_mode")
   /// Optional straight-line limit from the branch, on top of the areas (metres).
   maxDeliveryMeters Int?                  @map("max_delivery_meters")
+  /// Pictures customers see (T-MERCHANT-007): READY STORE_IMAGE files. No foreign key, like
+  /// products.image_file_id: a removed file simply no longer shows.
+  logoFileId        String?               @map("logo_file_id") @db.Uuid
+  coverFileId       String?               @map("cover_file_id") @db.Uuid
   version           Int                   @default(0)
   createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -2748,6 +2752,7 @@ enum FilePurpose {
   PAYOUT_EVIDENCE
   LEDGER_ADJUSTMENT_EVIDENCE
   INCIDENT_EVIDENCE
+  STORE_IMAGE
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at

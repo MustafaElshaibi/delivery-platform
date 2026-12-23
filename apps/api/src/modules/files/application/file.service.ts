@@ -67,6 +67,9 @@ const notFound = () => new DomainError('NOT_FOUND', 'FILE_NOT_FOUND', 'File not 
 const forbidden = () =>
   new DomainError('FORBIDDEN', 'FORBIDDEN', 'You do not have permission to do this.');
 
+/** Pictures of a merchant's products and branches: their use decides who may remove them. */
+const MERCHANT_PICTURES: ReadonlySet<string> = new Set(['PRODUCT_IMAGE', 'STORE_IMAGE']);
+
 /** Purposes that only their owning module reads; kept, never removed here. */
 const MODULE_OWNED: ReadonlySet<string> = new Set([
   'MERCHANT_DOCUMENT',
@@ -120,7 +123,9 @@ export class FileService {
       case 'COURIER_DOCUMENT':
         return principal.permissions.has(Permission.COURIER_WORK);
       case 'PRODUCT_IMAGE':
-        // Attaching it to a product checks the branch and catalog.manage (CatalogService).
+      case 'STORE_IMAGE':
+        // Attaching it checks the branch and the member's capability: catalog.manage for a
+        // product (CatalogService), store.settings for the branch itself (StoreService).
         return principal.permissions.has(Permission.MERCHANT_PORTAL);
       case 'MERCHANT_DOCUMENT':
         // Attaching it to a merchant checks ownership (MerchantDocumentService).
@@ -152,6 +157,7 @@ export class FileService {
         if (f.ownerId === principal.userId) return 'own';
         return principal.permissions.has(Permission.COURIERS_MANAGE) ? 'staff' : null;
       case 'PRODUCT_IMAGE':
+      case 'STORE_IMAGE':
         return f.ownerId === principal.userId ? 'own' : null; // public at its URL anyway
       case 'MERCHANT_DOCUMENT':
       case 'REFUND_EVIDENCE':
@@ -374,12 +380,12 @@ export class FileService {
     const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
     // Verification documents are kept (D-022 retention): nobody removes them here.
     if (!f || f.status !== 'READY' || MODULE_OWNED.has(f.purpose)) throw notFound();
-    // A product picture also needs a portal session and whatever its use requires.
+    // A product's or branch's picture also needs a portal session and whatever its use requires.
     const allowed =
       f.purpose === 'BRANDING_ASSET'
         ? principal.permissions.has(Permission.BRANDING_MANAGE)
         : f.ownerId === principal.userId &&
-          (f.purpose !== 'PRODUCT_IMAGE' ||
+          (!MERCHANT_PICTURES.has(f.purpose) ||
             (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
               (await this.removal.allows(f.purpose, f.id, principal.userId))));
     if (!allowed) throw accessRefusal(notFound());

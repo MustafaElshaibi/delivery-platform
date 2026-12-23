@@ -96,7 +96,9 @@ export class MerchantPortalController {
   }
 
   @Patch('stores/:storeId')
-  @ApiOperation({ summary: 'Branch settings: names, phone, prep time, minimum order' })
+  @ApiOperation({
+    summary: 'Branch settings: names, phone, prep time, minimum order, logo and cover',
+  })
   @ApiEnvelopedResponse(StoreDto)
   async settings(
     @CurrentPrincipal() principal: Principal,

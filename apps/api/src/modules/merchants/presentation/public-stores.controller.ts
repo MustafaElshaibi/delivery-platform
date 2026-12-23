@@ -64,6 +64,10 @@ export class PublicStoreDto {
   minimumOrderMinor!: string | null;
   @ApiProperty({ type: [StoreHoursDto] }) hours!: StoreHoursDto[];
   @ApiProperty({ type: OpenNowDto }) openNow!: OpenNowDto;
+  @ApiProperty({ type: String, nullable: true, description: 'Square; null while there is none' })
+  logoUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Wide; null while there is none' })
+  coverUrl!: string | null;
   @ApiProperty({
     type: StoreRatingDto,
     nullable: true,

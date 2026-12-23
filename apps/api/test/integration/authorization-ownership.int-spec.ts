@@ -856,6 +856,22 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       expect(file.status).toBe('READY');
     });
 
+    it("a manager moved to another branch cannot delete the old branch's logo; staff set none", async () => {
+      const mover = await member(ids.merchantA!, 'MANAGER', [ids.storeA!]);
+      const fileId = await upload(mover.auth, 'STORE_IMAGE', 'image/png', PNG);
+      await send(mover.auth, 'patch', `/merchant/stores/${ids.storeA}`, {
+        logoFileId: fileId,
+      }).expect(200);
+      await world.prisma.merchantMemberStore.deleteMany({ where: { memberId: mover.memberId } });
+      expect((await outcome(mover.auth, 'delete', `/files/${fileId}`)).status).toBe(404);
+
+      const clerk = await member(ids.merchantA!, 'STAFF', [ids.storeA!]);
+      const own = await upload(clerk.auth, 'STORE_IMAGE', 'image/png', PNG);
+      await send(clerk.auth, 'patch', `/merchant/stores/${ids.storeA}`, {
+        coverFileId: own,
+      }).expect(403);
+    });
+
     it('the uploader who still manages the branch can delete it', async () => {
       const fileId = await productImage(auths.managerA!);
       await send(auths.managerA!, 'delete', `/files/${fileId}`).expect(200);

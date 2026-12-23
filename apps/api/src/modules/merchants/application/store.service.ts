@@ -5,6 +5,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { FileQueries } from '../../files/files.public.js';
 import { CityQueries, MarketQueries } from '../../geo/geo.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import {
@@ -49,6 +50,11 @@ export interface StoreView {
   hours: { dayOfWeek: number; opens: string; closes: string }[];
   closures: { id: string; startsAt: Date; endsAt: Date; reason: string }[];
   openNow: { open: boolean; reason: OpenReason };
+  /** Pictures customers see: the file, and its public URL while the file is there. */
+  logoFileId: string | null;
+  logoUrl: string | null;
+  coverFileId: string | null;
+  coverUrl: string | null;
 }
 
 export interface CreateStoreInput {
@@ -71,6 +77,9 @@ export interface MerchantStoreSettings {
   phone?: string | null;
   prepTimeMinutes?: number;
   minimumOrderMinor?: string | null;
+  /** READY STORE_IMAGE files the same member uploaded; null removes the picture. */
+  logoFileId?: string | null;
+  coverFileId?: string | null;
 }
 
 export interface Actor {
@@ -88,6 +97,7 @@ export class StoreService {
     private readonly markets: MarketQueries,
     private readonly audit: AuditLogService,
     private readonly coverage: StoreCoverageService,
+    private readonly files: FileQueries,
   ) {}
 
   async view(
@@ -107,6 +117,11 @@ export class StoreService {
     const city = await this.cities.get(s.cityId, db);
     const timezone = city?.timezone ?? 'UTC';
     const market = await this.markets.get(s.merchant.marketId, db);
+    const pictures = await this.files.publicFiles(
+      'STORE_IMAGE',
+      [s.logoFileId, s.coverFileId].filter((id) => id !== null),
+    );
+    const urlOf = (id: string | null) => (id && pictures.get(id)?.url) || null;
     return {
       id: s.id,
       merchantId: s.merchantId,
@@ -147,6 +162,10 @@ export class StoreService {
         },
         at,
       ),
+      logoFileId: s.logoFileId,
+      logoUrl: urlOf(s.logoFileId),
+      coverFileId: s.coverFileId,
+      coverUrl: urlOf(s.coverFileId),
     };
   }
 
@@ -307,6 +326,8 @@ export class StoreService {
       phone?: string | null;
       prepTimeMinutes?: number;
       minimumOrderMinor?: bigint | null;
+      logoFileId?: string | null;
+      coverFileId?: string | null;
     } = {};
     if (input.name !== undefined) data.name = cleanText(input.name, 'name', 1, 150);
     if (input.nameAr !== undefined)
@@ -316,6 +337,19 @@ export class StoreService {
       data.prepTimeMinutes = validatePrepTime(input.prepTimeMinutes);
     if (input.minimumOrderMinor !== undefined)
       data.minimumOrderMinor = parseMinimumOrder(input.minimumOrderMinor);
+    for (const field of ['logoFileId', 'coverFileId'] as const) {
+      const fileId = input[field];
+      if (fileId === undefined) continue;
+      if (
+        fileId !== null &&
+        !(await this.files.isAttachable('STORE_IMAGE', fileId, actor.principal.userId))
+      ) {
+        throw new DomainError('INVALID_INPUT', 'IMAGE_NOT_USABLE', 'This picture cannot be used.', [
+          { field, issue: 'a finished store image you uploaded' },
+        ]);
+      }
+      data[field] = fileId;
+    }
     if (Object.keys(data).length === 0) throw nothingToUpdate();
     return this.prisma.$transaction(async (tx) => {
       await tx.store.update({

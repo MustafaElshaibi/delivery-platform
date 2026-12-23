@@ -10,7 +10,8 @@ export type FilePurposeValue =
   | 'REFUND_EVIDENCE'
   | 'PAYOUT_EVIDENCE'
   | 'LEDGER_ADJUSTMENT_EVIDENCE'
-  | 'INCIDENT_EVIDENCE';
+  | 'INCIDENT_EVIDENCE'
+  | 'STORE_IMAGE';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -88,6 +89,13 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 10 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
     folder: 'incident-evidence',
+  },
+  // A branch's logo or cover photo (T-MERCHANT-007): shown to every customer.
+  STORE_IMAGE: {
+    isPublic: true,
+    maxBytes: 5 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
+    folder: 'store-images',
   },
 };
 

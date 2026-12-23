@@ -24,6 +24,8 @@ export interface PublicStoreView {
   minimumOrderMinor: string | null;
   hours: { dayOfWeek: number; opens: string; closes: string }[];
   openNow: { open: boolean; reason: string };
+  logoUrl: string | null;
+  coverUrl: string | null;
 }
 
 /** A store card or page: with its public rating, null while there is none to show. */
@@ -226,5 +228,7 @@ function toPublic(s: StoreView): PublicStoreView {
     minimumOrderMinor: s.minimumOrderMinor,
     hours: s.hours,
     openNow: s.openNow,
+    logoUrl: s.logoUrl,
+    coverUrl: s.coverUrl,
   };
 }
