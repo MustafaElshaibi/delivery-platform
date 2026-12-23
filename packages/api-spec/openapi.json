@@ -59427,6 +59427,11 @@
       "OrderItemDto": {
         "type": "object",
         "properties": {
+          "orderItemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Names the line in amendments and refunds"
+          },
           "productId": {
             "type": "string",
             "format": "uuid",
@@ -59469,6 +59474,7 @@
           }
         },
         "required": [
+          "orderItemId",
           "productId",
           "variantId",
           "productName",

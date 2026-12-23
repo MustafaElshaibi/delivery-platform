@@ -33,6 +33,8 @@ class OrderItemOptionDto {
 }
 
 class OrderItemDto {
+  @ApiProperty({ format: 'uuid', description: 'Names the line in amendments and refunds' })
+  orderItemId!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) productId!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) variantId!: string | null;
   @ApiProperty() productName!: string;

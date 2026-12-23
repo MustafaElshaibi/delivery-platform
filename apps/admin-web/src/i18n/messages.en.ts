@@ -6,9 +6,11 @@
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
 import { refundErrorsEn, refundsEn } from './refunds.en';
+import { promotionErrorsEn, promotionsEn } from './promotions.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
+  promotions: promotionsEn,
   finance: financeEn,
   outgoing: outgoingEn,
   refunds: refundsEn,
@@ -127,6 +129,7 @@ export const en = {
   },
 
   errors: {
+    ...promotionErrorsEn,
     PRESCRIPTION_NOT_MARKED: 'This product is no longer marked.',
     PRESCRIPTION_ALREADY_MARKED: 'This product is already marked.',
     PRODUCT_NOT_FOUND: 'This product no longer exists.',

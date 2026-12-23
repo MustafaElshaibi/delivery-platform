@@ -50,6 +50,16 @@ function AuthedLayout() {
               {t.nav.storeTypes}
             </Link>
           )}
+          {hasPermission(profile, 'promotions.read') && (
+            <Link to="/promo-codes" activeProps={active}>
+              {t.promotions.nav.codes}
+            </Link>
+          )}
+          {hasPermission(profile, 'promotions.read') && (
+            <Link to="/store-offers" activeProps={active}>
+              {t.promotions.nav.offers}
+            </Link>
+          )}
           {hasPermission(profile, 'couriers.manage') && (
             <Link to="/couriers" activeProps={active}>
               {t.nav.couriers}

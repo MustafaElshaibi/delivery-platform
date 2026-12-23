@@ -2,6 +2,7 @@ import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
 import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
+import { promotionErrorsAr, promotionsAr } from './promotions.ar';
 import type { Messages } from './messages.en';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
@@ -14,6 +15,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
+  promotions: promotionsAr,
   finance: financeAr,
   outgoing: outgoingAr,
   refunds: refundsAr,
@@ -131,6 +133,7 @@ export const ar: Messages = {
   },
 
   errors: {
+    ...promotionErrorsAr,
     PRESCRIPTION_NOT_MARKED: 'لم تعد على هذا المنتج علامة.',
     PRESCRIPTION_ALREADY_MARKED: 'على هذا المنتج علامة من قبل.',
     PRODUCT_NOT_FOUND: 'هذا المنتج لم يعد موجودًا.',

@@ -67,6 +67,7 @@ export interface OrderView {
     }[];
   } | null;
   items: {
+    orderItemId: string;
     productId: string | null;
     variantId: string | null;
     productName: string;
@@ -599,6 +600,7 @@ export class OrderService {
           }
         : null,
       items: o.items.map((i) => ({
+        orderItemId: i.id,
         productId: i.productId,
         variantId: i.variantId,
         productName: i.productName,
