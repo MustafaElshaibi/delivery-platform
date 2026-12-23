@@ -12,7 +12,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-164 of 203 tasks are done, 24 in progress, 13 to do, 2 blocked. The total grew by 14 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
+165 of 203 tasks are done, 23 in progress, 13 to do, 2 blocked. The total grew by 14 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -20,7 +20,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
-| P2 Identity and access | 23/25 | Second factor for store owners in progress (T-AUTH-022). Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
+| P2 Identity and access | 24/25 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
 | P3 Geography, merchants, catalog | 22/22 | – |
 | P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
