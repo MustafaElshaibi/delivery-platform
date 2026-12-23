@@ -89,6 +89,10 @@ class NotificationsScreen extends ConsumerWidget {
       unawaited(context.push(Routes.courierApplication));
       return;
     }
+    if (n.type.startsWith('MERCHANT_APPLICATION_')) {
+      unawaited(context.push(Routes.merchantApplication));
+      return;
+    }
     final orderId = n.data['orderId'];
     if (orderId != null) unawaited(context.push(Routes.order(orderId)));
   }
