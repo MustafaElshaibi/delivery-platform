@@ -2,7 +2,11 @@
  * Public contract of the merchants module (AGENTS.md §2): membership/branch-scope checks for
  * catalog, inventory and orders, and branch read models (open status, settings).
  */
-export { MembershipAccess, type MemberContext } from './application/membership-access.js';
+export {
+  MembershipAccess,
+  type MemberContext,
+  type MemberPrincipal,
+} from './application/membership-access.js';
 export { StoreService, type StoreView } from './application/store.service.js';
 export { MerchantQueries, type StoreContext } from './application/merchant-queries.js';
 export {
@@ -26,5 +30,7 @@ export {
   StoreRatingModule,
   StoreRatingRegistry,
 } from './application/store-rating-port.js';
+export { StoreTypeQueries, type StoreTypeFacts } from './application/store-types.queries.js';
+export { coarsePoint, HIDDEN_PICKUP_RADIUS_METERS } from './domain/store-types.js';
 export { effectiveMinimumOrder, type MerchantCapability } from './domain/merchant-rules.js';
 export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';

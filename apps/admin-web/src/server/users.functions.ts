@@ -78,6 +78,33 @@ export const endUserSessions = createServerFn({ method: 'POST' })
     ),
   );
 
+const IDENTITY_CHECKS = ['IN_PERSON', 'KNOWN_MANAGER', 'ONBOARDING_DOCUMENTS'] as const;
+
+/** Removes a lost second factor (D-061c). The API allows only super administrators. */
+export const resetUserMfa = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      userId: z.uuid(),
+      reason: z.string().trim().min(3).max(500),
+      identityCheck: z.enum(IDENTITY_CHECKS),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/users/{userId}/mfa/reset', {
+          params: { path: { userId: data.userId } },
+          body: { reason: data.reason, identityCheck: data.identityCheck },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
 export const activateUser = createServerFn({ method: 'POST' })
   .validator(z.object({ userId: z.uuid() }))
   .handler(async ({ data }): Promise<Result<object>> =>

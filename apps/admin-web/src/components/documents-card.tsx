@@ -15,13 +15,22 @@ import {
   listDocuments,
   reviewDocument,
   startDocumentUpload,
+  withdrawDocument,
 } from '../server/files.functions';
 import { Alert, Button, Card, TextField } from './ui';
 
 type FileContentType = (typeof DOCUMENT_FILE_TYPES)[number];
 
 /** Verification documents of one merchant: list, open, upload and review. */
-export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; readOnly: boolean }) {
+export function DocumentsCard({
+  merchantId,
+  readOnly,
+  onBranchesPaused,
+}: {
+  merchantId: string;
+  readOnly: boolean;
+  onBranchesPaused: () => Promise<void>;
+}) {
   const t = useT();
   const locale = useLocale();
   const describe = useDescribeError();
@@ -33,9 +42,12 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
   const addFn = useServerFn(addDocument);
   const linkFn = useServerFn(documentLink);
   const reviewFn = useServerFn(reviewDocument);
+  const withdrawFn = useServerFn(withdrawDocument);
   const [reason, setReason] = useState('');
   const [type, setType] = useState<DocumentType>('COMMERCIAL_REGISTRATION');
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [paused, setPaused] = useState<number | null>(null);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const key = ['merchant-documents', merchantId];
   const documents = useQuery({ queryKey: key, queryFn: () => listFn({ data: { merchantId } }) });
@@ -89,6 +101,18 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
     },
   });
 
+  const withdraw = useMutation({
+    mutationFn: (documentId: string) => withdrawFn({ data: { merchantId, documentId, reason } }),
+    onSuccess: async (result) => {
+      if (!result.ok) return setError(describe(result.error));
+      setReason('');
+      setConfirming(null);
+      setPaused(result.value.pausedBranches);
+      await refresh();
+      await onBranchesPaused();
+    },
+  });
+
   const list = documents.data?.ok ? documents.data.value : [];
 
   return (
@@ -125,6 +149,16 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
                     {t.documents.getLink}
                   </Button>
                 )}
+                {d.status === 'ACCEPTED' && !readOnly && (
+                  <Button
+                    variant="ghost"
+                    aria-label={`${t.documents.withdraw}: ${name}`}
+                    disabled={!hydrated || withdraw.isPending || reason.trim().length < 3}
+                    onClick={() => setConfirming(d.id)}
+                  >
+                    {t.documents.withdraw}
+                  </Button>
+                )}
                 {d.status === 'SUBMITTED' &&
                   (['ACCEPTED', 'REJECTED'] as const).map((decision) => (
                     <Button
@@ -138,14 +172,38 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
                     </Button>
                   ))}
               </span>
+              {confirming === d.id && (
+                <div role="alert" className="flex w-full flex-wrap items-center gap-2">
+                  <p className="text-amber-800">{t.documents.withdrawWarning}</p>
+                  <Button
+                    variant="danger"
+                    disabled={withdraw.isPending || reason.trim().length < 3}
+                    onClick={() => withdraw.mutate(d.id)}
+                  >
+                    {t.documents.confirmWithdraw}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirming(null)}>
+                    {t.documents.keep}
+                  </Button>
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
-      {list.some((d) => d.status === 'SUBMITTED') && (
+      {paused !== null && paused > 0 && (
+        <p className="text-sm text-amber-800" role="status">
+          {t.documents.paused(paused)}
+        </p>
+      )}
+      {list.some((d) => d.status !== 'REJECTED') && (
         <div className="mt-3">
           <TextField
-            label={t.documents.reviewReason}
+            label={
+              list.some((d) => d.status === 'SUBMITTED')
+                ? t.documents.reviewReason
+                : t.documents.withdrawReason
+            }
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />

@@ -44,7 +44,9 @@ export const getAuthState = createServerFn({ method: 'GET' }).handler(async () =
       }
       return {
         authenticated: true as const,
-        mfa: readSession()?.mfa ?? 'PENDING_VERIFICATION',
+        // Asked of the API every time, not read from the cookie: the requirement can appear on an
+        // open session (a member who becomes owner or staff member).
+        mfa: data.data.mfaState,
         profile: data.data,
       };
     });

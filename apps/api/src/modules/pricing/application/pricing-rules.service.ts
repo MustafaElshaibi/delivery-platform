@@ -9,7 +9,7 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import { CityQueries, MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
-import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { MerchantQueries, StoreTypeQueries } from '../../merchants/merchants.public.js';
 import { Money } from '../domain/money.js';
 import {
   type BusinessCategory,
@@ -106,6 +106,7 @@ export class PricingRulesService {
     private readonly cities: CityQueries,
     private readonly areas: ServiceAreaQueries,
     private readonly merchants: MerchantQueries,
+    private readonly types: StoreTypeQueries,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -179,6 +180,10 @@ export class PricingRulesService {
       throw invalid('validUntil', 'a promotion needs an end date; other rules are retired instead');
     }
     return this.prisma.$transaction(async (tx) => {
+      // D-068: a category is an active store type (enabled in the market or not yet).
+      if (storeKind !== null && (await this.types.byCode(storeKind, tx))?.status !== 'ACTIVE') {
+        throw invalid('storeKind', 'not an active store type');
+      }
       const { marketId, version, validFrom } = await this.prepare(tx, 'commission_rules', input);
       if (input.validUntil && input.validUntil <= validFrom) {
         throw invalid('validUntil', 'must be after validFrom');

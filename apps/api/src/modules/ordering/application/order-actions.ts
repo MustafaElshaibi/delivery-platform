@@ -113,7 +113,7 @@ export class OrderActions {
       select: { storeId: true, version: true },
     });
     if (!order) throw orderNotFound();
-    await this.access.forStore(principal.userId, order.storeId, 'orders.handle', {
+    await this.access.forStore(principal, order.storeId, 'orders.handle', {
       write: true,
       notFound: orderNotFound,
     });
@@ -203,7 +203,7 @@ export class OrderActions {
     });
     if (!order) throw orderNotFound();
     // Same answer (404) for another merchant's order and for an unknown id.
-    await this.access.forStore(principal.userId, order.storeId, 'orders.handle', {
+    await this.access.forStore(principal, order.storeId, 'orders.handle', {
       write: true,
       notFound: orderNotFound,
     });
@@ -238,7 +238,7 @@ export class OrderActions {
     storeId: string,
     status?: OrderStatus,
   ): Promise<MerchantOrderSummary[]> {
-    await this.access.forStore(principal.userId, storeId, 'orders.handle', { write: false });
+    await this.access.forStore(principal, storeId, 'orders.handle', { write: false });
     const rows = await this.prisma.order.findMany({
       where: { storeId, ...(status ? { status } : {}) },
       orderBy: { createdAt: 'desc' },
@@ -282,7 +282,7 @@ export class OrderActions {
       },
     });
     if (!o) throw orderNotFound();
-    await this.access.forStore(principal.userId, o.storeId, 'orders.handle', {
+    await this.access.forStore(principal, o.storeId, 'orders.handle', {
       write: false,
       notFound: orderNotFound,
     });

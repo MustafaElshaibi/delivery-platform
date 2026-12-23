@@ -299,6 +299,11 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((v) => v === 'true'),
+    /** Merchant OWNERs need a second factor to use owner rights (D-061a). */
+    MERCHANT_OWNER_MFA_REQUIRED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     DEFAULT_PHONE_REGION: z
       .string()
       .regex(/^[A-Z]{2}$/)
@@ -412,6 +417,13 @@ export const envSchema = z
         code: 'custom',
         path: ['ADMIN_MFA_REQUIRED'],
         message: 'admin MFA cannot be disabled outside development/test',
+      });
+    }
+    if (deployed && !env.MERCHANT_OWNER_MFA_REQUIRED) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MERCHANT_OWNER_MFA_REQUIRED'],
+        message: 'merchant owner MFA cannot be disabled outside development/test',
       });
     }
     if (deployed && /change-me|dev-only/i.test(env.OTP_HMAC_SECRET + env.MFA_ENCRYPTION_KEY)) {

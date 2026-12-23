@@ -16,6 +16,7 @@ import {
 } from '../../identity/identity.public.js';
 import {
   MembershipAccess,
+  type MemberPrincipal,
   MerchantQueries,
   type MemberContext,
 } from '../../merchants/merchants.public.js';
@@ -133,7 +134,7 @@ export class MerchantCourierService {
     },
     actor: Actor,
   ): Promise<NominationView> {
-    const member = await this.member(actor.principal.userId, merchantId, true);
+    const member = await this.member(actor.principal, merchantId, true);
     const scope = { allBranches: input.allBranches, storeIds: [...new Set(input.storeIds)] };
     assertScopeShape(scope);
     await this.assertOwnBranches(member, merchantId, scope);
@@ -182,8 +183,8 @@ export class MerchantCourierService {
     return this.nominationView(row);
   }
 
-  async nominations(userId: string, merchantId: string): Promise<NominationView[]> {
-    const member = await this.member(userId, merchantId, false);
+  async nominations(who: MemberPrincipal, merchantId: string): Promise<NominationView[]> {
+    const member = await this.member(who, merchantId, false);
     const rows = await this.prisma.merchantCourierNomination.findMany({
       where: { merchantId },
       orderBy: { createdAt: 'desc' },
@@ -195,7 +196,7 @@ export class MerchantCourierService {
   }
 
   async revoke(merchantId: string, nominationId: string, actor: Actor): Promise<NominationView> {
-    const member = await this.member(actor.principal.userId, merchantId, true);
+    const member = await this.member(actor.principal, merchantId, true);
     await this.prisma.$transaction(async (tx) => {
       const n = await this.lockNomination(tx, nominationId);
       if (!n || n.merchantId !== merchantId || !withinMemberScope(member, n)) {
@@ -217,8 +218,8 @@ export class MerchantCourierService {
     return this.nominationView(row);
   }
 
-  async couriers(userId: string, merchantId: string): Promise<MerchantCourierView[]> {
-    const member = await this.member(userId, merchantId, false);
+  async couriers(who: MemberPrincipal, merchantId: string): Promise<MerchantCourierView[]> {
+    const member = await this.member(who, merchantId, false);
     const profiles = await this.prisma.courierProfile.findMany({
       where: { employerMerchantId: merchantId },
       include: { stores: { select: { storeId: true } } },
@@ -237,7 +238,7 @@ export class MerchantCourierService {
     reason: string,
     actor: Actor,
   ): Promise<MerchantCourierView> {
-    const member = await this.member(actor.principal.userId, merchantId, true);
+    const member = await this.member(actor.principal, merchantId, true);
     const trimmed = reason.trim();
     if (trimmed.length < 3) {
       throw new DomainError('INVALID_INPUT', 'REASON_REQUIRED', 'A reason is required.');
@@ -434,8 +435,8 @@ export class MerchantCourierService {
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
-  private member(userId: string, merchantId: string, write: boolean): Promise<MemberContext> {
-    return this.access.forMerchant(userId, merchantId, 'couriers.manage', { write });
+  private member(who: MemberPrincipal, merchantId: string, write: boolean): Promise<MemberContext> {
+    return this.access.forMerchant(who, merchantId, 'couriers.manage', { write });
   }
 
   /** Every named branch is the merchant's and within the member's own branches. */

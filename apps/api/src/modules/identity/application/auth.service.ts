@@ -136,10 +136,10 @@ export class AuthService {
       ? await this.hasher.hash(input.password)
       : undefined;
     return this.prisma.$transaction(async (tx) => {
-      const mfa = this.sessions.mfaState({
-        mfaVerifiedAt: null,
-        user: { ...user, roles: user.roles },
-      });
+      const mfa = await this.sessions.mfaState(
+        { userId: user.id, clientType: input.clientType, mfaVerifiedAt: null, user },
+        tx,
+      );
       // The failure counter is only cleared once the login is COMPLETE. With MFA pending it
       // stays, so MFA failures accumulate across sessions (cleared by MfaService on success).
       const complete = mfa !== 'PENDING_VERIFICATION';

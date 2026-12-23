@@ -18,6 +18,7 @@ import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, marketplace, PASSWORD, rand } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 
 /**
  * T-SUPPORT-001 against the real API and PostgreSQL: the requester and staff sides, what never
@@ -371,7 +372,7 @@ describe('Support tickets (real API + PostgreSQL)', () => {
           .post('/api/v1/auth/login')
           .send({ identifier: email, password: PASSWORD, clientType: 'MERCHANT_WEB' })
           .expect(200);
-        return { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+        return await secondFactor(app, email, login.body.data);
       };
       expect(await refused(await staffOf(second), orderId)).toEqual(NOT_FOUND);
       await open(await staffOf(priced.shop.storeId), { orderId });

@@ -57,6 +57,8 @@ export const en = {
     type: {
       COMMERCIAL_REGISTRATION: 'Commercial registration',
       OWNER_ID: 'Owner ID',
+      ACTIVITY_LICENCE: 'Activity licence',
+      FOOD_SAFETY: 'Food safety document',
       TAX_CERTIFICATE: 'Tax certificate',
       OTHER: 'Other',
     },
@@ -98,6 +100,14 @@ export const en = {
     endSession: 'Sign out this device',
     endOthers: 'Sign out all other devices',
     endOthersOnMfa: 'Also sign out my other devices',
+    mfaTitle: 'Two-factor authentication',
+    mfaOff: 'Add a code from an authenticator app to your sign-in. Owners of a shop must have it.',
+    mfaSetUp: 'Set up two-factor authentication',
+    mfaOn: 'Two-factor authentication is on.',
+    mfaRequired: 'Two-factor authentication is on. It is required for this account.',
+    newCodes: 'Get new recovery codes',
+    mfaTurnOff: 'Turn off two-factor authentication',
+    mfaTurnOffConfirm: 'Yes, turn it off',
     apps: {
       CUSTOMER_APP: 'Customer app',
       COURIER_APP: 'Courier app',
@@ -134,6 +144,8 @@ export const en = {
     RATE_LIMITED: 'Too many attempts. Please wait a few minutes and try again.',
     MFA_CODE_INVALID: 'The authentication code is not valid.',
     MFA_REQUIRED: 'Complete two-factor authentication first.',
+    MFA_CANNOT_BE_DISABLED: 'Two-factor authentication is required for this account.',
+    MFA_NOT_ENABLED: 'Two-factor authentication is not on for this account.',
     FORBIDDEN: 'Your role in this merchant does not allow this.',
     VERIFICATION_FAILED: 'The code is wrong or has expired. Request a new one.',
     WEAK_PASSWORD:
@@ -260,8 +272,6 @@ export const en = {
     BUSY: 'Busy: not taking new orders',
     OUTSIDE_HOURS: 'Outside opening hours',
   } as Record<string, string>,
-
-  storeKind: { GROCERY: 'Grocery', RESTAURANT: 'Restaurant' } as Record<string, string>,
 
   /** 0 = Sunday, as the API defines dayOfWeek. */
   days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],

@@ -118,6 +118,8 @@ const me = {
   'emailVerified': false,
   'roles': ['CUSTOMER'],
   'mfaEnabled': false,
+  'mfaState': 'SATISFIED',
+  'mfaRequired': false,
   'permissions': ['orders.own', 'addresses.own'],
 };
 
@@ -149,13 +151,17 @@ class RecordingStore implements TokenStore {
 }
 
 /// A session the device already holds, with generation [n] tokens.
-StoredSession heldSession(int n, {required DateTime expiresAt}) =>
-    StoredSession(
-      sessionId: '0b7c8a52-4d5e-4f60-8a71-000000000001',
-      accessToken: 'access-$n',
-      accessTokenExpiresAt: expiresAt,
-      refreshToken: 'refresh-$n',
-    );
+StoredSession heldSession(
+  int n, {
+  required DateTime expiresAt,
+  bool secondFactorPending = false,
+}) => StoredSession(
+  secondFactorPending: secondFactorPending,
+  sessionId: '0b7c8a52-4d5e-4f60-8a71-000000000001',
+  accessToken: 'access-$n',
+  accessTokenExpiresAt: expiresAt,
+  refreshToken: 'refresh-$n',
+);
 
 /// Waits for a fire-and-forget request (sign-out revocation) to reach the backend.
 Future<void> eventually(bool Function() condition) async {

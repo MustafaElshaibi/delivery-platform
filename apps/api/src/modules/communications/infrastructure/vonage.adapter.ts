@@ -124,7 +124,7 @@ export class VonageAdapter implements ProviderAdapter {
     credentials?: Record<string, string>,
     options?: SendOptions,
   ): Promise<ProviderResult> {
-    if (!('code' in message)) return { outcome: 'REJECTED', errorClass: 'CHANNEL_NOT_SUPPORTED' };
+    if ('template' in message) return { outcome: 'REJECTED', errorClass: 'CHANNEL_NOT_SUPPORTED' };
     const { apiKey, apiSecret, from, signatureSecret } = credentials ?? {};
     if (!apiKey || !apiSecret || !from) {
       return { outcome: 'REJECTED', errorClass: 'NO_CREDENTIALS' };

@@ -11,6 +11,8 @@ import 'api_failure.dart';
 ///   see [SessionManager.refresh]) and retries once with the new token. A request that fails
 ///   with 401 again ends the session; there is no refresh loop.
 /// - `INVALID_CREDENTIALS` is the exception: it refuses the password sent, not the token.
+/// - 403 `MFA_REQUIRED` with a factor to verify turns the session into
+///   [SecondFactorRequired]; the call still fails.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor(this._session, this._dio);
 
@@ -21,6 +23,7 @@ class AuthInterceptor extends Interceptor {
 
   static const _sentToken = 'dp.auth.sentToken';
   static const _retried = 'dp.auth.retried';
+  static const _sentSession = 'dp.auth.sessionId';
 
   static bool isPublic(RequestOptions options) {
     final security = options.extra['openapi.security'];
@@ -44,6 +47,7 @@ class AuthInterceptor extends Interceptor {
     }
     options.headers['Authorization'] = 'Bearer $token';
     options.extra[_sentToken] = token;
+    options.extra[_sentSession] = _session.currentSessionId;
     handler.next(options);
   }
 
@@ -54,6 +58,10 @@ class AuthInterceptor extends Interceptor {
   ) async {
     final options = err.requestOptions;
     final response = err.response;
+    final sessionId = options.extra[_sentSession];
+    if (response != null && sessionId is String && _needsFactor(response)) {
+      await _session.requireSecondFactor(sessionId);
+    }
     if (response?.statusCode != 401 || isPublic(options)) {
       return handler.next(err);
     }
@@ -89,6 +97,15 @@ class AuthInterceptor extends Interceptor {
     } on DioException catch (error) {
       handler.reject(error);
     }
+  }
+
+  static bool _needsFactor(Response<dynamic> response) {
+    if (response.statusCode != 403) return false;
+    final rejection = rejectionFrom(response);
+    return rejection?.code == 'MFA_REQUIRED' &&
+        rejection!.details.any(
+          (d) => d.field == 'mfa' && d.issue == 'PENDING_VERIFICATION',
+        );
   }
 
   static DioException _wrap(

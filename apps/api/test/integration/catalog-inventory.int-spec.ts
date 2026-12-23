@@ -7,8 +7,10 @@ import { InventoryService } from '../../src/modules/inventory/inventory.public.j
 import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
+import { offerStoreTypes } from '../helpers/store-types.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { newRegion } from '../helpers/hierarchy.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 
 const PASSWORD = 'merchant long passphrase';
 const rand = () => randomInt(0, 1e9);
@@ -73,7 +75,7 @@ describe('Catalog and inventory (real API + PostgreSQL)', () => {
       .send({ identifier: email, password: PASSWORD, clientType: 'MERCHANT_WEB' })
       .expect(200);
     void merchantId;
-    return { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    return await secondFactor(app, email, login.body.data);
   }
 
   /** Active merchant with a restaurant (availability-only) and a grocery (tracked) branch. */
@@ -148,6 +150,7 @@ describe('Catalog and inventory (real API + PostgreSQL)', () => {
         })
         .expect(201)
     ).body.data.id as string;
+    await offerStoreTypes(app, ops, marketId);
     cityId = (
       await http()
         .post('/api/v1/admin/geo/cities')

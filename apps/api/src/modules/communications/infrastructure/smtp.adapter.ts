@@ -44,6 +44,10 @@ export class SmtpAdapter implements ProviderAdapter {
     // A database hiccup here means nothing was sent yet, so it may be tried again.
     const brand = await this.policies.require('platform.branding', {}).catch(() => undefined);
     if (!brand) return { outcome: 'RETRYABLE', errorClass: 'BRANDING_UNAVAILABLE' };
+    // A text notice is for phones.
+    if (!('template' in message) && !('code' in message)) {
+      return { outcome: 'REJECTED', errorClass: 'CHANNEL_NOT_SUPPORTED' };
+    }
     const template: EmailTemplate =
       'template' in message
         ? message.template

@@ -246,9 +246,9 @@ void main() {
       },
     );
 
-    test('an account that needs MFA keeps no session and the partial one is revoked', () async {
+    test('an account that must enrol MFA keeps no session and the partial one is revoked', () async {
       backend.overrides['/api/v1/auth/login'] = (_) =>
-          reply(200, ok(tokens(1, mfa: 'PENDING_VERIFICATION')));
+          reply(200, ok(tokens(1, mfa: 'ENROLLMENT_REQUIRED')));
       final store = MemoryTokenStore();
       final api = await signedInApi(store);
 

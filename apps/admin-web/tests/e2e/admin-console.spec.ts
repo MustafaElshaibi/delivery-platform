@@ -112,6 +112,29 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
     expect(me.status()).toBe(401);
   });
 
+  await test.step('a super admin resets a lost second factor after checking who it is', async () => {
+    const login = await api.post('/api/v1/auth/login', {
+      data: { identifier: phone, password: 'meadow passphrase one', clientType: 'CUSTOMER_APP' },
+    });
+    const token = ((await login.json()).data as { accessToken: string }).accessToken;
+    const headers = { Authorization: `Bearer ${token}` };
+    const enrolled = await api.post('/api/v1/me/mfa/totp/enroll', { headers });
+    const secret = ((await enrolled.json()).data as { secret: string }).secret;
+    const code = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+    const activated = await api.post('/api/v1/me/mfa/totp/activate', { headers, data: { code } });
+    expect(activated.status()).toBe(200);
+
+    await page.reload();
+    const section = page.getByTestId('mfa-reset');
+    const reset = section.getByRole('button', { name: 'Reset second factor' });
+    await section.getByLabel(/Reason/).fill('E2E lost authenticator');
+    await expect(reset).toBeDisabled(); // no identity check chosen yet
+    await section.getByLabel('How you checked who they are').selectOption('IN_PERSON');
+    await reset.click();
+    await expect(section.getByRole('status')).toContainText('removed');
+    expect((await api.get('/api/v1/me', { headers })).status()).toBe(401);
+  });
+
   let serverFnUrl = '';
   await test.step('staff suspend the customer; the API cuts the customer off at once', async () => {
     await page.getByRole('link', { name: 'Users' }).click();
@@ -536,6 +559,15 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
   // D-022: Operations onboards a merchant in the same market.
   const ownerEmail = `owner-${randomInt(0, 1e9)}@example.test`;
   let invitationToken = '';
+
+  await test.step('switches restaurants on: a new market offers no store type', async () => {
+    await page.getByRole('link', { name: 'Store types' }).click();
+    const card = page.getByTestId('store-type-RESTAURANT');
+    await card.getByRole('button', { name: /^Markets/ }).click();
+    const box = card.getByTestId(`type-market-${code}-yer`).getByRole('checkbox');
+    await box.click();
+    await expect(box).toBeChecked();
+  });
 
   await test.step('creates and approves a merchant, adds a branch, invites the owner', async () => {
     await page.getByRole('link', { name: 'Merchants' }).click();
@@ -1007,15 +1039,15 @@ test('Finance sees which commission applies to a branch and runs a promotion', a
   const effective = page.getByTestId('commission-effective');
   await expect(effective).toContainText('Whole market');
 
-  await page.getByLabel('Applies to').selectOption({ label: 'Restaurants' });
+  await page.getByLabel('Applies to').selectOption({ label: 'Restaurant' });
   await page.getByLabel('Percent (0 to 100)').fill('7.5');
   const end = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16);
   await page.getByLabel(/Promotion ends/).fill(end);
   await page.getByRole('button', { name: 'Save as new version' }).click();
   await expect(page.getByTestId('commission-added')).toContainText('version 1');
-  await expect(effective).toContainText('7.5% — Business category: Restaurants (promotion until');
+  await expect(effective).toContainText('7.5% — Business category: Restaurant (promotion until');
 
-  const row = page.getByRole('row', { name: /Business category: Restaurants/ });
+  const row = page.getByRole('row', { name: /Business category: Restaurant/ });
   await row.getByRole('button', { name: 'End now' }).click();
   await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'ENDED');
   await expect(effective).toContainText('Whole market');

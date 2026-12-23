@@ -56,6 +56,8 @@ export const en = {
     type: {
       COMMERCIAL_REGISTRATION: 'Commercial registration',
       OWNER_ID: 'Owner ID',
+      ACTIVITY_LICENCE: 'Activity licence',
+      FOOD_SAFETY: 'Food safety document',
       TAX_CERTIFICATE: 'Tax certificate',
       OTHER: 'Other',
     },
@@ -73,6 +75,13 @@ export const en = {
     getLink: 'View',
     openFile: 'Open file',
     reviewReason: 'Reason (shown to the owners)',
+    withdraw: 'Withdraw acceptance',
+    withdrawReason: 'Reason for withdrawing an acceptance',
+    withdrawWarning:
+      'Open branches that need this document will be paused until another one is accepted.',
+    confirmWithdraw: 'Confirm withdrawal',
+    keep: 'Cancel',
+    paused: (n: number) => `${n} branch(es) paused.`,
     decide: { ACCEPTED: 'Accept', REJECTED: 'Reject' },
   },
 
@@ -118,6 +127,13 @@ export const en = {
   },
 
   errors: {
+    STORE_TYPE_CODE_TAKEN: 'A store type with this code already exists.',
+    STORE_TYPE_VERSION_CONFLICT: 'Someone else changed this type. Check it and try again.',
+    STORE_TYPE_NOT_FOUND: 'This store type does not exist.',
+    STORE_TYPE_NOT_AVAILABLE: 'This kind of store is not offered in this market.',
+    STORE_DOCUMENTS_REQUIRED:
+      'Accept the documents this kind of store needs before opening the branch.',
+    DOCUMENT_NOT_ACCEPTED: 'This document is not accepted.',
     ...financeErrorsEn,
     ...outgoingErrorsEn,
     ...refundErrorsEn,
@@ -197,6 +213,7 @@ export const en = {
     VALIDATION_FAILED: 'Some fields are not valid.',
     INVALID_INPUT: 'Some fields are not valid.',
     MFA_REQUIRED: 'Complete two-factor authentication first.',
+    MFA_NOT_ENABLED: 'This account has no second factor.',
     CITY_CODE_TAKEN: 'A city with this code already exists.',
     INVALID_CITY: 'Use a code of lowercase letters, digits or dashes (for example sanaa).',
     INVALID_TIMEZONE: 'Use an exact IANA time zone name, for example Asia/Aden.',
@@ -343,6 +360,7 @@ export const en = {
   } as Record<string, string>,
 
   nav: {
+    storeTypes: 'Store types',
     reviews: 'Reviews',
     support: 'Support',
     auditLog: 'Audit log',
@@ -391,6 +409,20 @@ export const en = {
   } as Record<string, string>,
 
   users: {
+    mfaReset: 'Lost second factor',
+    mfaResetIntro:
+      'Removes the authenticator and recovery codes and signs the account out everywhere. The person is told, and signs in with their password.',
+    identityCheck: 'How you checked who they are',
+    chooseIdentityCheck: 'Choose…',
+    identityChecks: {
+      IN_PERSON: 'Seen in person',
+      KNOWN_MANAGER: 'Confirmed by their known manager',
+      ONBOARDING_DOCUMENTS: 'Checked against the onboarding documents',
+    },
+    mfaResetReason: 'Reason (recorded in the audit log)',
+    mfaResetHint: 'Do not write identity document numbers or other personal details here.',
+    mfaResetAction: 'Reset second factor',
+    mfaResetDone: 'The second factor was removed and every session was ended.',
     sessions: 'Sessions',
     endSessionsIntro: 'Signs this account out of every device without suspending it.',
     sessionsReason: 'Why are you ending them? (audited)',
@@ -441,8 +473,6 @@ export const en = {
     CLOSED: 'Closed',
   } as Record<string, string>,
 
-  storeKind: { RESTAURANT: 'Restaurant', GROCERY: 'Grocery' } as Record<string, string>,
-
   deliveryMode: {
     PLATFORM_ONLY: 'Platform couriers only',
     STORE_ONLY: 'Store couriers only',
@@ -459,6 +489,52 @@ export const en = {
     BUSY: 'Busy',
     OUTSIDE_HOURS: 'Outside opening hours',
   } as Record<string, string>,
+
+  storeTypes: {
+    title: 'Store types',
+    intro:
+      'The kinds of shop on the platform. A type is offered only in the markets where it is switched on.',
+    failed: 'Could not load the store types. Try again.',
+    addTitle: 'Add a store type',
+    add: 'Add type',
+    save: 'Save changes',
+    edit: 'Edit',
+    close: 'Close',
+    markets: 'Offered in',
+    offeredCount: (n: number) => `Markets (on in ${n})`,
+    approvalReason: 'Reason (needed to switch on a regulated type; kept in the audit log)',
+    changeReason:
+      'Reason (needed to deactivate a type in use, loosen regulation or show hidden addresses)',
+    code: 'Code (capital letters; never changes)',
+    name: 'Name',
+    nameAr: 'Arabic name',
+    icon: 'Icon',
+    sortOrder: 'Order in lists',
+    defaultStock: 'Stock for new branches',
+    availabilityOnly: 'Availability only',
+    tracked: 'Tracked quantities',
+    asksMissingItems: 'Ask what to do if an item is missing',
+    hidesAddress: 'Hide the exact address from customers',
+    regulated: 'Regulated: documents are checked on every order',
+    requiredDocuments: 'Documents needed before a branch opens',
+    badCode: 'Use 2 to 32 capital letters, digits or underscores, starting with a letter.',
+    namesNeeded: 'Enter the name in English and Arabic.',
+    badOrder: 'Enter a whole number from 0 to 100000.',
+    branches: (n: number) => `${n} branch(es)`,
+    status: { ACTIVE: 'Active', INACTIVE: 'Inactive' },
+    icons: {
+      restaurant: 'Plate',
+      grocery: 'Basket',
+      supermarket: 'Trolley',
+      shop: 'Shop front',
+      pharmacy: 'Pharmacy',
+      home_kitchen: 'Home kitchen',
+      bakery: 'Bread',
+      flowers: 'Flowers',
+      electronics: 'Electronics',
+      other: 'Other',
+    },
+  },
 
   merchants: {
     title: 'Merchants',
@@ -522,8 +598,6 @@ export const en = {
     addBranch: 'Add a branch',
     branchCreated: (name: string) => `Branch ${name} created (paused until the merchant opens it).`,
     branchName: 'Branch name',
-    restaurantKind: 'Restaurant (availability only)',
-    groceryKind: 'Grocery (tracked stock)',
     city: 'City',
     chooseCity: 'Choose a city…',
     deliveryMode: 'Delivery mode',
@@ -531,6 +605,7 @@ export const en = {
     latitude: 'Latitude',
     longitude: 'Longitude',
     prepTime: 'Preparation time (minutes)',
+    noStoreTypes: 'No store type is switched on in this market. Switch one on under Store types.',
     createBranch: 'Create branch',
     inviteTitle: 'Invite a member',
     memberEmail: 'Member email',
@@ -854,7 +929,6 @@ export const en = {
       CATEGORY: 'Business category',
       MARKET: 'Whole market',
     } as Record<string, string>,
-    kind: { RESTAURANT: 'Restaurants', GROCERY: 'Groceries' } as Record<string, string>,
     stateLabel: {
       CURRENT: 'In force',
       SHADOWED: 'Replaced for now',

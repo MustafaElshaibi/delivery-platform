@@ -14,6 +14,7 @@ class StoredSession {
     required this.accessToken,
     required this.accessTokenExpiresAt,
     required this.refreshToken,
+    this.secondFactorPending = false,
   });
 
   factory StoredSession.fromJson(Map<String, Object?> json) => StoredSession(
@@ -24,6 +25,7 @@ class StoredSession {
       isUtc: true,
     ),
     refreshToken: json['refreshToken']! as String,
+    secondFactorPending: json['secondFactorPending'] == true,
   );
 
   final String sessionId;
@@ -31,11 +33,24 @@ class StoredSession {
   final DateTime accessTokenExpiresAt;
   final String refreshToken;
 
+  /// The server still waits for the account's second factor: until then these tokens open the
+  /// code screen and nothing else. Kept so an app restart returns there.
+  final bool secondFactorPending;
+
+  StoredSession withSecondFactorPending(bool pending) => StoredSession(
+    sessionId: sessionId,
+    accessToken: accessToken,
+    accessTokenExpiresAt: accessTokenExpiresAt,
+    refreshToken: refreshToken,
+    secondFactorPending: pending,
+  );
+
   Map<String, Object?> toJson() => {
     'sessionId': sessionId,
     'accessToken': accessToken,
     'accessTokenExpiresAt': accessTokenExpiresAt.toUtc().millisecondsSinceEpoch,
     'refreshToken': refreshToken,
+    if (secondFactorPending) 'secondFactorPending': true,
   };
 }
 

@@ -18,11 +18,12 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { STORE_TYPE_CODE } from '../domain/store-types.js';
+import { StoreTypeSummaryDto } from './store-type.dto.js';
 
 const MERCHANT_ROLES = ['OWNER', 'MANAGER', 'STAFF'] as const;
 const MERCHANT_STATUSES = ['PENDING_REVIEW', 'ACTIVE', 'SUSPENDED', 'REJECTED'] as const;
 const STORE_STATUSES = ['ACTIVE', 'PAUSED', 'CLOSED', 'SUSPENDED'] as const;
-const STORE_KINDS = ['RESTAURANT', 'GROCERY'] as const;
 const DELIVERY_MODES = ['PLATFORM_ONLY', 'STORE_ONLY', 'STORE_FIRST_THEN_PLATFORM'] as const;
 const INVENTORY_MODES = ['AVAILABILITY_ONLY', 'TRACKED'] as const;
 const HHMM = /^([01][0-9]|2[0-4]):[0-5][0-9]$/;
@@ -75,7 +76,13 @@ export class CreateStoreDto {
   @IsString()
   @Length(1, 150)
   nameAr?: string | null;
-  @ApiProperty({ enum: STORE_KINDS }) @IsIn(STORE_KINDS) kind!: (typeof STORE_KINDS)[number];
+  @ApiProperty({
+    example: 'RESTAURANT',
+    description: "An active store type enabled in the merchant's market (GET /admin/store-types)",
+  })
+  @IsString()
+  @Matches(STORE_TYPE_CODE)
+  kind!: string;
   @ApiProperty({ format: 'uuid' }) @IsUUID() cityId!: string;
   @ApiProperty() @IsString() @Length(5, 500) addressText!: string;
   @ApiProperty({ type: StoreLocationDto })
@@ -92,7 +99,7 @@ export class CreateStoreDto {
   deliveryMode!: (typeof DELIVERY_MODES)[number];
   @ApiPropertyOptional({
     enum: INVENTORY_MODES,
-    description: 'Default: restaurants AVAILABILITY_ONLY, grocery TRACKED (D-010)',
+    description: "Default: the store type's (D-010)",
   })
   @IsOptional()
   @IsIn(INVENTORY_MODES)
@@ -330,7 +337,8 @@ export class StoreDto {
   @ApiProperty({ type: StoreCurrencyDto }) currency!: StoreCurrencyDto;
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
-  @ApiProperty({ enum: STORE_KINDS }) kind!: string;
+  @ApiProperty({ description: 'Store type code' }) kind!: string;
+  @ApiProperty({ type: StoreTypeSummaryDto }) type!: StoreTypeSummaryDto;
   @ApiProperty() addressText!: string;
   @ApiProperty({ type: StoreLocationDto }) location!: StoreLocationDto;
   @ApiProperty({ type: String, nullable: true }) phone!: string | null;

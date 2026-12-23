@@ -1,3 +1,4 @@
+import * as OTPAuth from 'otpauth';
 import { randomInt, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { API_URL, apiTestEnv } from './env';
@@ -31,6 +32,19 @@ export async function api<T>(
   return json.data;
 }
 
+/** A new market offers no store type until one is enabled (ADR-0046). */
+async function offerStoreTypes(marketId: string, token: string): Promise<void> {
+  const types = await api<{ id: string; code: string }[]>(
+    'GET',
+    '/admin/store-types',
+    undefined,
+    token,
+  );
+  for (const type of types.filter((t) => ['RESTAURANT', 'GROCERY'].includes(t.code))) {
+    await api('PUT', `/admin/store-types/${type.id}/markets/${marketId}`, { enabled: true }, token);
+  }
+}
+
 /** D-004 hierarchy: Yemen is seeded INACTIVE; activate it once and create a region for this run. */
 /**
  * D-004 readiness: a market is activated only once configured. Development fixture pricing
@@ -38,6 +52,7 @@ export async function api<T>(
  * fees add newer rule versions, which win.
  */
 async function activateConfigured(marketId: string, token: string): Promise<void> {
+  await offerStoreTypes(marketId, token);
   await api(
     'POST',
     '/admin/pricing/delivery-fee-rules',
@@ -277,6 +292,10 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     clientType: 'MERCHANT_WEB',
   });
   const ot = owner.accessToken;
+  // A merchant owner needs a second factor before using owner rights (D-061a).
+  const { secret } = await api<{ secret: string }>('POST', '/me/mfa/totp/enroll', {}, ot);
+  const ownerCode = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+  await api('POST', '/me/mfa/totp/activate', { code: ownerCode }, ot);
   const allWeek = Array.from({ length: 7 }, (_, dayOfWeek) => ({
     dayOfWeek,
     opens: '00:00',

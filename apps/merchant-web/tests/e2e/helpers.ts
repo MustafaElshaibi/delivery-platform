@@ -1,4 +1,5 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
+import * as OTPAuth from 'otpauth';
 import pg from 'pg';
 import { expect, type Page } from '@playwright/test';
 import { adminToken, api } from './admin-session';
@@ -17,12 +18,26 @@ async function activateYemen(token: string): Promise<void> {
   }
 }
 
+/** A new market offers no store type until one is enabled (ADR-0046). */
+async function offerStoreTypes(marketId: string, token: string): Promise<void> {
+  const types = await api<{ id: string; code: string }[]>(
+    'GET',
+    '/admin/store-types',
+    undefined,
+    token,
+  );
+  for (const type of types.filter((t) => ['RESTAURANT', 'GROCERY'].includes(t.code))) {
+    await api('PUT', `/admin/store-types/${type.id}/markets/${marketId}`, { enabled: true }, token);
+  }
+}
+
 /**
  * D-004 readiness: a market is activated only once configured. Development fixture pricing
  * (never production) and a fixture courier cash limit, then activation. Seeds that need other
  * fees add newer rule versions, which win.
  */
 async function activateConfigured(marketId: string, token: string): Promise<void> {
+  await offerStoreTypes(marketId, token);
   await activateYemen(token);
   await api(
     'POST',
@@ -252,6 +267,58 @@ export async function signIn(page: Page, email: string, password: string): Promi
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+  // Signed in (or sent on to the second factor), or refused on the same page.
+  await Promise.race([
+    page.waitForURL((url) => url.pathname !== '/login'),
+    page.getByRole('alert').waitFor(),
+  ]);
+  const { pathname } = new URL(page.url());
+  if (pathname === '/mfa/setup') await setUpSecondFactor(page, email);
+  if (pathname === '/mfa/verify') await verifySecondFactor(page, email);
+}
+
+/** Unused recovery codes of the accounts enrolled in this file (a TOTP step works only once). */
+const recoveryCodes = new Map<string, string[]>();
+
+/** A merchant owner's first sign-in (D-061a): enrol an authenticator, keep the recovery codes. */
+async function setUpSecondFactor(page: Page, email: string): Promise<void> {
+  await page.getByRole('button', { name: 'Start setup' }).click();
+  const secret = (await page.getByTestId('mfa-secret').innerText()).trim();
+  const code = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+  await page.getByLabel('6-digit code from the app').fill(code);
+  await page.getByRole('button', { name: 'Activate' }).click();
+  const shown = page.getByTestId('recovery-codes').getByRole('listitem');
+  await expect(shown.first()).toBeVisible();
+  recoveryCodes.set(email, await shown.allInnerTexts());
+  await page.getByRole('link', { name: 'I have saved them, continue' }).click();
+}
+
+/** One of the codes kept at enrolment; each can be used once. */
+export function takeRecoveryCode(email: string): string {
+  const recoveryCode = recoveryCodes.get(email)?.pop();
+  if (!recoveryCode) throw new Error(`No recovery code left for ${email}`);
+  return recoveryCode;
+}
+
+async function verifySecondFactor(page: Page, email: string): Promise<void> {
+  const recoveryCode = takeRecoveryCode(email);
+  await page.getByRole('button', { name: 'Use a recovery code' }).click();
+  await page.getByLabel('Recovery code').fill(recoveryCode);
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.waitForURL((url) => url.pathname !== '/mfa/verify');
+}
+
+/** The same enrolment through the API, for an owner that seeding signs in. */
+async function enrolSecondFactor(token: string, email: string): Promise<void> {
+  const { secret } = await api<{ secret: string }>('POST', '/me/mfa/totp/enroll', {}, token);
+  const code = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+  const { recoveryCodes: codes } = await api<{ recoveryCodes: string[] }>(
+    'POST',
+    '/me/mfa/totp/activate',
+    { code },
+    token,
+  );
+  recoveryCodes.set(email, codes);
 }
 
 /** Crater, Aden: inside the service area the ordering seed creates. */
@@ -386,6 +453,7 @@ export async function seedOrderingBranch(
     clientType: 'MERCHANT_WEB',
   });
   const ot = owner.accessToken;
+  await enrolSecondFactor(ot, ownerEmail);
   const allWeek = Array.from({ length: 7 }, (_, dayOfWeek) => ({
     dayOfWeek,
     opens: '00:00',

@@ -11,6 +11,20 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `pnpm mobile:integration` and `pnpm disk-full:drill` (`docs/testing.md`).
 - Customer app: cancel an order before the store accepts it, without a fee (D-007). When the store accepted in the meantime, the app says so and points to support. No API change.
 
+### Changed (2026-12-23): store types are managed data (T-MERCHANT-007, D-068, ADR-0046)
+
+- Store types replace the RESTAURANT/GROCERY enum; administrators add and switch them per market (`/admin/store-types`, admin page "Store types"). New public `GET /store-types`; stores carry `type`; `kind`, `storeKind` and `type=` are plain codes. New document types `ACTIVITY_LICENCE` and `FOOD_SAFETY`, and an accepted document can be withdrawn.
+- **Behaviour change:** a market created from now on offers no store type until one is enabled. A branch opens only when its type is offered and its required documents are accepted.
+- Migrations `20270124100000_store_types`, `20270124100100_store_types_table`.
+
+### Security (2026-12-23): second factor for merchant owners (T-AUTH-022, ADR-0047)
+
+- **Behaviour change:** merchant owners must set up TOTP. Until they have, the merchant console shows only the set-up, and owner memberships are refused (403 `MFA_REQUIRED`) from every application. New `MERCHANT_OWNER_MFA_REQUIRED` (default true; must be true when deployed). Managers and staff may turn a factor on and off.
+- **Behaviour change:** enrolment and phone or email changes answer 403 `RECENT_AUTH_REQUIRED` without a recent confirmation. The former contact is told.
+- Customer and courier apps: an account with a second factor signs in with the authenticator or a recovery code. No enrolment in the apps.
+- The holder is told when a second factor is added or turned off (in-app and email, or SMS without one), and in the app when recovery codes are replaced.
+- New: `POST /me/mfa/recovery-codes`, `DELETE /me/mfa/totp`, `POST /admin/users/:userId/mfa/reset` (`users.mfa_reset`, super admin). `GET /me` adds `mfaState` and `mfaRequired`.
+
 ### Fixed (2026-12-23): first database start (T-OPS-011)
 
 - The PostgreSQL health check connects over TCP to the application database, so it no longer passes on the temporary server a first start runs for its init scripts. The runbook starts the data services with `up -d --wait` before `migrate`. An existing server recreates the `postgres` container at its next `up -d` (short restart).

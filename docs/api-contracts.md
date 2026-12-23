@@ -65,18 +65,21 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/auth/password-reset/request` | public, auth rate limit | Always 202 `{requestId}` (no enumeration) |
 | POST | `/auth/password-reset/confirm` | public, auth rate limit | `{requestId, code, newPassword}`. 422 `VERIFICATION_FAILED`, 400 `WEAK_PASSWORD`. |
 | POST | `/auth/mfa/verify` | bearer (MFA pending) | `{code}` or `{recoveryCode}`. 422 `MFA_CODE_INVALID`. |
-| GET / PATCH | `/me` | bearer | Profile, including `permissions` (effective permissions computed by the server, for UI only). PATCH updates `displayName`. |
+| GET / PATCH | `/me` | bearer | Profile, including `permissions` (effective permissions computed by the server, for UI only), `mfaEnabled`, `mfaState` (of this session, computed now) and `mfaRequired` (platform staff and merchant owners). PATCH updates `displayName`. |
 | GET | `/me/sessions` | bearer | Own active sessions |
 | DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404) |
 | POST | `/me/password` | bearer | Current password required; signs out other sessions. A wrong current password (here, on phone or email change and on password step-up) is 401 `INVALID_CREDENTIALS` and counts toward the sign-in lockout; a locked account gets the same answer and keeps its sessions. Clients must not treat this 401 as a lost session |
 | POST | `/me/phone/verification`, `/me/email/verification` | bearer | 202 `{challengeId}`. 429 `OTP_RESEND_TOO_SOON` / `OTP_LIMIT_REACHED`, 409 `ALREADY_VERIFIED`. |
-| POST | `/me/phone/change`, `/me/email/change` | bearer | `{value, currentPassword}`, then confirm the code |
+| POST | `/me/phone/change`, `/me/email/change` | bearer, recent auth (D-061b) | `{value, currentPassword}`, then confirm the code. 403 `RECENT_AUTH_REQUIRED`. The former contact is told afterwards |
 | POST | `/me/verifications/:challengeId/confirm` | bearer | `{code}` |
-| POST | `/me/mfa/totp/enroll`, `/me/mfa/totp/activate` | bearer (MFA pending) | Activation returns the recovery codes once; `endOtherSessions: true` also ends every other session |
+| POST | `/me/mfa/totp/enroll`, `/me/mfa/totp/activate` | bearer (enrolment may be required), recent auth (D-061b) | Activation returns the recovery codes once; `endOtherSessions: true` also ends every other session. Other sessions that stay must verify the new factor |
+| POST | `/me/mfa/recovery-codes` | bearer, recent auth with the second factor | Replaces all recovery codes and returns them once. 409 `MFA_NOT_ENABLED` |
+| DELETE | `/me/mfa/totp` | bearer, recent auth with the second factor | Turns the factor off and ends the other sessions. 422 `MFA_CANNOT_BE_DISABLED` for platform staff and merchant owners; 409 `MFA_NOT_ENABLED` |
 | POST | `/admin/staff` | `roles.platform.manage` | Creates a staff account; the person sets a password through password reset |
 | GET | `/admin/users/:userId` | `users.read` | Access is audited |
 | POST | `/admin/users/:userId/suspend`, `/admin/users/:userId/activate` | `users.suspend` | Suspension revokes all sessions |
 | POST | `/admin/users/:userId/sessions/revoke` | `users.suspend`, step-up | `{reason}` (audited). Ends every session without suspending; realtime sockets and push tokens of those sessions follow. Not your own account; platform staff need `roles.platform.manage` |
+| POST | `/admin/users/:userId/mfa/reset` | `users.mfa_reset` (super admin), step-up | `{reason, identityCheck: IN_PERSON\|KNOWN_MANAGER\|ONBOARDING_DOCUMENTS}` (audited; D-061c). Removes the factor and recovery codes, ends every session, tells the person. Never your own account (403); 409 `MFA_NOT_ENABLED`. Do not write identity document numbers in the reason |
 | POST / DELETE | `/admin/users/:userId/roles[/:role]` | depends on the role | Escalation rules in ADR-0006. DELETE also ends the sessions of every application the account may no longer use |
 | GET / PATCH | `/coverage`, `/admin/geo/markets/:marketId` | | **[Implemented]** Markets have `languages` (`ar`, `en`) and `defaultLanguage`; coverage returns both and Operations (`geo.manage`) set them. 422 `DEFAULT_LANGUAGE_NOT_OFFERED`. |
 | GET | `/address-rules/:country` | public | **[Implemented]** `[{name, required}]`: the typed fields that country's address form shows (ADR-0023). |
@@ -94,6 +97,17 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | DELETE | `/me/device-tokens/:deviceTokenId` | any session | **[Implemented]** Stops push on that device; revoking again is a no-op. Another account's device: 404 `DEVICE_TOKEN_NOT_FOUND` |
 | POST | `/me/notifications/read-all` | any session | **[Implemented]** `{updated}` |
 
+### Store types **[Implemented]** (T-MERCHANT-007, D-068, [ADR-0046](adr/0046-store-types-as-data.md))
+
+Admin (`store_types.manage`: Operations, super admins; audited):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/store-types` | Every type with its flags, `version`, `branchCount` and every market's switch and branch count |
+| POST | `/admin/store-types` | `{code, name, nameAr, icon, defaultInventoryMode, sortOrder?, status?, asksMissingItems?, hidesAddress?, regulated?, requiredDocuments?}`; 409 `STORE_TYPE_CODE_TAKEN` |
+| PATCH | `/admin/store-types/:storeTypeId` | `{expectedVersion, ...fields, reason?}` (never `code`); 409 `STORE_TYPE_VERSION_CONFLICT`. Deactivating a type with branches needs `reason`. Turning `hidesAddress` off when it has branches needs step-up and `reason`. Ending `regulated` or dropping a required document of a regulated type needs `markets.activate` (403 `ACTIVATION_NOT_PERMITTED`), step-up (403 `RECENT_AUTH_REQUIRED`) and `reason` |
+| PUT | `/admin/store-types/:storeTypeId/markets/:marketId` | `{enabled, reason?}`. Enabling a regulated type needs the same three |
+
 ### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)
 
 Admin (`merchants.manage`: Operations, super admins; audited):
@@ -103,16 +117,17 @@ Admin (`merchants.manage`: Operations, super admins; audited):
 | GET / POST | `/admin/merchants` | List (`?status=`), create `{name, nameAr?, contactEmail?, contactPhone?, marketId}` → `PENDING_REVIEW` |
 | GET | `/admin/merchants/:merchantId` | Detail with branches, members, pending invitations |
 | POST | `/admin/merchants/:merchantId/status` | `{status: ACTIVE \| SUSPENDED \| REJECTED, reason}`; 409 `MERCHANT_STATE_CONFLICT` |
-| POST | `/admin/merchants/:merchantId/stores` | Create branch `{name, nameAr?, kind, cityId, addressText, location, phone?, deliveryMode, inventoryMode?, prepTimeMinutes}`; 422 `STORE_CITY_OUTSIDE_MARKET` |
+| POST | `/admin/merchants/:merchantId/stores` | Create branch `{name, nameAr?, kind, cityId, addressText, location, phone?, deliveryMode, inventoryMode?, prepTimeMinutes}`; `kind` is a store type code, active and enabled in the merchant's market (422 `STORE_TYPE_NOT_AVAILABLE`); `inventoryMode` defaults to the type's; 422 `STORE_CITY_OUTSIDE_MARKET`. Store responses carry `type {code, name, nameAr, icon}` |
 | PATCH | `/admin/stores/:storeId/admin-settings` | `{deliveryMode}` |
 | PATCH | `/admin/stores/:storeId/inventory-mode` | `{inventoryMode}`; to TRACKED creates stock rows for existing units; 409 `INVENTORY_MODE_LOCKED` while stock is reserved |
 | POST | `/admin/stores/:storeId/suspension` | `{suspended, reason}` |
 | GET / PUT | `/admin/stores/:storeId/coverage` | **Session 29 (T-GEO-008).** Delivery coverage. PUT `{mode: CITY_WIDE \| SELECTED_AREAS, includedAreaIds? (SELECTED_AREAS), excludedAreaIds? (CITY_WIDE), maxDistanceMeters? (100–100000 or null), reason}` replaces it as a whole → `{storeId, cityId, mode, includedAreaIds, excludedAreaIds, maxDistanceMeters, areas[{id, name, active, kind}], servesAnyone}`. 400 `COVERAGE_INVALID` (shape, with details), 422 `COVERAGE_AREA_OUTSIDE_CITY`. Audited `merchant.store_coverage_changed` with the reason and before/after. New branches start `SELECTED_AREAS` with no areas |
 | POST | `/admin/merchants/:merchantId/invitations` | `{email, role, allBranches?, storeIds?}` → token returned **once**; recent sign-in (ADR-0027) |
 | DELETE | `/admin/merchants/:merchantId/members/:memberId` | Recent sign-in (ADR-0027); 422 `LAST_OWNER` |
-| GET / POST | `/admin/merchants/:merchantId/documents` | **Session 33 (T-MERCHANT-005).** Verification documents, newest first (up to 200); add `{fileId, type: COMMERCIAL_REGISTRATION \| OWNER_ID \| TAX_CERTIFICATE \| OTHER}` (own finished `MERCHANT_DOCUMENT` upload). 422 `FILE_NOT_ATTACHABLE`; 409 `DOCUMENT_ALREADY_ATTACHED`; 403 `MERCHANT_NOT_ACTIVE` (rejected merchant) |
+| GET / POST | `/admin/merchants/:merchantId/documents` | **Session 33 (T-MERCHANT-005).** Verification documents, newest first (up to 200); add `{fileId, type: COMMERCIAL_REGISTRATION \| OWNER_ID \| TAX_CERTIFICATE \| ACTIVITY_LICENCE \| FOOD_SAFETY \| OTHER}` (own finished `MERCHANT_DOCUMENT` upload). 422 `FILE_NOT_ATTACHABLE`; 409 `DOCUMENT_ALREADY_ATTACHED`; 403 `MERCHANT_NOT_ACTIVE` (rejected merchant) |
 | GET | `/admin/merchants/:merchantId/documents/:documentId/download` | `{url, expiresAt}` (5 min); audited (`merchant.document_viewed`) |
 | POST | `/admin/merchants/:merchantId/documents/:documentId/review` | `{decision: ACCEPTED \| REJECTED, reason}`, once; 409 `DOCUMENT_ALREADY_REVIEWED` |
+| POST | `/admin/merchants/:merchantId/documents/:documentId/withdrawal` | `{reason}`: an ACCEPTED document becomes REJECTED; 409 `DOCUMENT_NOT_ACCEPTED`; audited. If none of its type is left accepted, open branches that require it are paused; answers `pausedBranches` |
 | GET / POST, GET | `/merchant/merchants/:merchantId/documents`, `/merchant/merchants/:merchantId/documents/:documentId/download` | The same list, add and download for the merchant's OWNERs only (other members 403, outsiders 404); a suspended merchant is read-only |
 
 Merchant portal (`merchant.portal` + membership, branch scope and capability; outside scope → 404):
@@ -121,7 +136,7 @@ Merchant portal (`merchant.portal` + membership, branch scope and capability; ou
 |---|---|---|
 | GET | `/merchant/memberships` | – (own memberships, capabilities, visible branches) |
 | GET / PATCH | `/merchant/stores/:storeId` | `merchant.view` / `store.settings` (`name, nameAr, phone, prepTimeMinutes, minimumOrderMinor`). Every store response carries `timezone` (city) and `currency: {code, exponent}` (merchant market, D-004) so clients can show hours and amounts without assumptions. |
-| POST | `/merchant/stores/:storeId/status` | `store.settings` (`ACTIVE` / `PAUSED`; never lifts a suspension). **Session 29:** `ACTIVE` needs delivery coverage, else 422 `COVERAGE_MISSING` |
+| POST | `/merchant/stores/:storeId/status` | `store.settings` (`ACTIVE` / `PAUSED`; never lifts a suspension). **Session 29:** `ACTIVE` needs delivery coverage, else 422 `COVERAGE_MISSING`. T-MERCHANT-007: also a type offered in the market (422 `STORE_TYPE_NOT_AVAILABLE`) and an ACCEPTED document of each type it requires (422 `STORE_DOCUMENTS_REQUIRED`, details list the missing types) |
 | GET | `/merchant/stores/:storeId/coverage` | `merchant.view`; the branch's delivery coverage, read-only (set by Operations) |
 | PUT | `/merchant/stores/:storeId/hours` | `store.hours` (`{intervals: [{dayOfWeek, opens: "HH:MM", closes: "HH:MM"}]}`; 400 `INVALID_HOURS`) |
 | POST / DELETE | `/merchant/stores/:storeId/closures[/:closureId]` | `store.hours` |
@@ -168,7 +183,9 @@ Invitations:
 
 `geo.manage` is held by OPS_ADMIN and SUPER_ADMIN (D-017c). Geo routes accept JSON bodies up to 512 kB (detailed boundaries); every other route is limited to 100 kB (413 `PAYLOAD_TOO_LARGE`). Points elsewhere in the API stay `{lat, lng}` objects. Only GeoJSON uses `[lng, lat]` arrays.
 
-While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, every non-public route returns 403 `MFA_REQUIRED`. The exceptions are the routes marked "MFA may be pending".
+While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, every non-public route returns 403 `MFA_REQUIRED`. The exceptions are the routes marked "MFA may be pending" (and, while enrolment is required, the enrolment and step-up routes).
+
+**Merchant owners (D-061a, `MERCHANT_OWNER_MFA_REQUIRED`):** an owner signs in to the merchant console as `ENROLLMENT_REQUIRED` until they have a factor. Wherever owner rights are used, from any application, a membership of role `OWNER` counts only when the account has a factor and this session verified it; otherwise 403 `MFA_REQUIRED` with `details[{field:"mfa", issue:"ENROLLMENT_REQUIRED"|"PENDING_VERIFICATION"}]`, and the membership and its branches are left out of lists and realtime rooms. Managers and staff are not affected.
 
 ### Pricing rules (admin) **[Implemented]** (T-PRICING-003, D-011)
 
@@ -176,8 +193,8 @@ While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, 
 |---|---|---|---|
 | GET | `/admin/pricing/rules?marketId` | `pricing.manage` | All versions of delivery-fee and commission rules in a market |
 | POST | `/admin/pricing/delivery-fee-rules` | `pricing.manage` | `{scope, scopeId, originAreaId?, deliveryFeeMinor, validFrom?, fixture?, note?}`; the next version for that scope. Scope `ZONE_PAIR`: `scopeId` is the customer's zone, `originAreaId` (required) the branch's zone, both of one city. 404 `PRICING_SCOPE_NOT_FOUND`; 422 `PRICING_FIXTURE_NOT_ALLOWED` in production |
-| POST | `/admin/pricing/commission-rules` | `pricing.manage` | `{scope, scopeId, storeKind?, strategy: PERCENTAGE\|FIXED, rateBps?, fixedMinor?, promotional?, validUntil?, validFrom?, fixture?, note?}`. Scope `CATEGORY`: `scopeId` is the market and `storeKind` (`RESTAURANT\|GROCERY`) is required. A promotion needs `validUntil`; retiring it ends it early |
-| GET | `/admin/pricing/scopes?marketId` | `pricing.manage` | Currency, cities, areas, merchants and branches of the market |
+| POST | `/admin/pricing/commission-rules` | `pricing.manage` | `{scope, scopeId, storeKind?, strategy: PERCENTAGE\|FIXED, rateBps?, fixedMinor?, promotional?, validUntil?, validFrom?, fixture?, note?}`. Scope `CATEGORY`: `scopeId` is the market and `storeKind` (an active store type code) is required. A promotion needs `validUntil`; retiring it ends it early |
+| GET | `/admin/pricing/scopes?marketId` | `pricing.manage` | Currency, cities, areas, merchants and branches of the market, and every store type |
 | GET | `/admin/pricing/commission-effective?storeId&serviceAreaId?` | `pricing.manage` | The rule that applies to a branch now, each level with its versions (`CURRENT, SHADOWED, SCHEDULED, ENDED`) and the areas of the branch's city that have their own rule |
 | POST | `/admin/pricing/delivery-fee-rules/:id/retire`, `/admin/pricing/commission-rules/:id/retire` | `pricing.manage` | Sets `validUntil` once; values never change (new version instead) |
 
@@ -187,7 +204,8 @@ Scopes: `STORE > MERCHANT > ZONE_PAIR (delivery fee only) > SERVICE_AREA > CITY 
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver: a `STORE_ONLY` branch is listed only while an approved courier of its merchant covers it (T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours. `minimumOrderMinor` is the effective minimum a quote would require: the branch's own, or the platform's `order.minimum` for the delivery zone, city or market where higher |
+| GET | `/store-types?lat&lng&marketId` | public | T-MERCHANT-007: the types enabled and active in the market at the point that have a visible branch, in order: `{code, name, nameAr, icon, branchCount}`. Market resolution as `GET /stores` |
+| GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver: a `STORE_ONLY` branch is listed only while an approved courier of its merchant covers it (T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours. `type` is any store type code (unknown: `[]`). Each branch carries `kind` and `type {code, name, nameAr, icon, asksMissingItems}`; a type not offered in the market hides its branches. A type that hides the address answers `addressText: ""` and a location rounded to 2 decimals, here, on `GET /stores/:storeId` and as the tracking `store` point. Tracking also answers no courier position (`NOT_STARTED`) within 1,000 m of such a pickup point, and sends no live event. `minimumOrderMinor` is the effective minimum a quote would require: the branch's own, or the platform's `order.minimum` for the delivery zone, city or market where higher |
 | GET | `/coverage?lat&lng` | public | `{covered, ambiguous, markets: [{marketId, marketCode, marketName, currencyCode}]}`: the active markets delivering to the point (session 16) |
 | GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended, or the merchant or its market is not active. No delivery point, so `minimumOrderMinor` carries the city or market floor, not a zone's |
 | GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable`; `imageUrl` (public picture or null, session 29) |

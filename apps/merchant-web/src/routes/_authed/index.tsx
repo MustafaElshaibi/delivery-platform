@@ -3,7 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Badge, Button, Card, Notice, TextField } from '../../components/ui';
-import { useDescribeError, useT } from '../../i18n/i18n';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { membershipsKey, useMemberships } from '../../lib/branch';
 import { useHydrated } from '../../lib/use-hydrated';
 import { acceptInvitationSignedIn } from '../../server/portal.functions';
@@ -12,6 +12,7 @@ export const Route = createFileRoute('/_authed/')({ component: HomePage });
 
 function HomePage() {
   const t = useT();
+  const locale = useLocale();
   const describe = useDescribeError();
   const memberships = useMemberships();
 
@@ -84,7 +85,9 @@ function HomePage() {
                   >
                     {s.name}
                   </Link>
-                  <span className="text-slate-500">{t.storeKind[s.kind] ?? s.kind}</span>
+                  <span className="text-slate-500">
+                    {locale === 'ar' ? s.type.nameAr : s.type.name}
+                  </span>
                   <Badge tone={s.openNow.open ? 'green' : 'slate'}>
                     {t.openReason[s.openNow.reason] ?? s.openNow.reason}
                   </Badge>
