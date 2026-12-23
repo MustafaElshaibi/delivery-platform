@@ -90,7 +90,9 @@ void main() {
     final retry = find.widgetWithText(FilledButton, s.retry);
     await waitFor(tester, retry);
     await control.call('startApi');
-    await tap(tester, retry);
+    // The live connection may come back first and reload the screen by itself. Look and tap
+    // with no frame in between.
+    if (retry.evaluate().isNotEmpty) await tester.tap(retry);
     await waitFor(tester, find.text(s.noOrders));
 
     // The app started while the API is down, still signed in.
@@ -149,5 +151,33 @@ void main() {
       Directionality.of(tester.element(find.text(s.orderPlacedTitle))),
       TextDirection.rtl,
     );
+  });
+
+  journey('a customer cancels an order the store has not accepted', (
+    tester,
+  ) async {
+    final shop = await Shop.load(control);
+    final who = await account();
+    final customer = Customer(tester);
+    final s = customer.s;
+    await customer.launch();
+    await customer.signIn(who.phone, who.password);
+    await waitFor(tester, find.text('${s.deliverTo}: Home'));
+    await customer.fillCart(shop);
+    await customer.openCheckout();
+    await customer.placeOrder();
+    await waitFor(tester, find.text(s.orderPlacedTitle));
+
+    await tapKey(tester, 'cancel-order');
+    await waitFor(tester, find.text(s.cancelOrderNoFee));
+    await tapKey(tester, 'cancel-confirm');
+    await waitFor(tester, find.text(s.orderStatus('CANCELLED')));
+    expect(find.byKey(const Key('cancel-order')), findsNothing);
+
+    final placed = await control.call('orders', {'phone': who.phone});
+    expect((placed['orders']! as List<Object?>).single, {
+      'id': isNotEmpty,
+      'status': 'CANCELLED',
+    });
   });
 }
