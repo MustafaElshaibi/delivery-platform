@@ -12,7 +12,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-163 of 189 tasks are done, 22 in progress, 3 to do, 1 blocked.
+163 of 203 tasks are done, 25 in progress, 12 to do, 3 blocked. The total grew by 14 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -20,7 +20,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
-| P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
+| P2 Identity and access | 23/25 | Second factor for store owners in progress (T-AUTH-022). Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
 | P3 Geography, merchants, catalog | 22/22 | – |
 | P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
@@ -28,7 +28,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P7 Notifications and maps | 8/9 | Market on messages, real delivery tests (T-NOTIFY-007) |
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
-| P10 Performance, security, pilot | 1/11 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
+| P10 Performance, security, pilot | 1/12 | T-OPS-001 to 008, T-OPS-011 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
+| P11 Growth | 0/12 | Any kind of store: types as data in progress (T-MERCHANT-007); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
