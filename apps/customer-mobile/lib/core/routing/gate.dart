@@ -11,6 +11,7 @@ abstract final class Routes {
   static const newAddress = '/addresses/new';
   static const cart = '/cart';
   static const checkout = '/checkout';
+  static const search = '/search';
   static const orders = '/orders';
   static const notifications = '/notifications';
 

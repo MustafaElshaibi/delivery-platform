@@ -63,6 +63,15 @@ class AppStrings {
   // The redesign (T-DESIGN-002).
   String get navHome => _t(_K.navHome);
   String get navOrders => _t(_K.navOrders);
+  String get navSearch => _t(_K.navSearch);
+  String get searchStores => _t(_K.searchStores);
+  String get searchMenu => _t(_K.searchMenu);
+  String get clearSearch => _t(_K.clearSearch);
+  String get noResultsTitle => _t(_K.noResultsTitle);
+  String get noStoreFound => _t(_K.noStoreFound);
+  String get noProductFound => _t(_K.noProductFound);
+  String searchResults(int count) =>
+      _t(_K.searchResults).replaceFirst('{count}', '$count');
   String get storesHere => _t(_K.storesHere);
   String get restaurants => _t(_K.restaurants);
   String get groceries => _t(_K.groceries);
@@ -439,6 +448,14 @@ enum _K {
   errGeneric,
   navHome,
   navOrders,
+  navSearch,
+  searchStores,
+  searchMenu,
+  clearSearch,
+  noResultsTitle,
+  noStoreFound,
+  noProductFound,
+  searchResults,
   storesHere,
   restaurants,
   groceries,
@@ -703,6 +720,14 @@ const _ar = <_K, String>{
   _K.errGeneric: 'حدث خطأ غير متوقع.',
   _K.navHome: 'الرئيسية',
   _K.navOrders: 'الطلبات',
+  _K.navSearch: 'البحث',
+  _K.searchStores: 'ابحث عن متجر',
+  _K.searchMenu: 'ابحث في القائمة',
+  _K.clearSearch: 'مسح البحث',
+  _K.noResultsTitle: 'لا توجد نتائج',
+  _K.noStoreFound: 'لا يوجد متجر بهذا الاسم يوصّل إليك. للبحث عن صنف، افتح المتجر وابحث في قائمته.',
+  _K.noProductFound: 'لا يوجد صنف بهذا الاسم في هذا المتجر. جرّب كلمة أخرى.',
+  _K.searchResults: 'النتائج: {count}',
   _K.storesHere: 'متاجر توصّل إليك',
   _K.restaurants: 'مطاعم',
   _K.groceries: 'بقالات',
@@ -973,6 +998,14 @@ const _en = <_K, String>{
   _K.errGeneric: 'Something went wrong.',
   _K.navHome: 'Home',
   _K.navOrders: 'Orders',
+  _K.navSearch: 'Search',
+  _K.searchStores: 'Search stores',
+  _K.searchMenu: 'Search the menu',
+  _K.clearSearch: 'Clear search',
+  _K.noResultsTitle: 'No results',
+  _K.noStoreFound: 'No store with this name delivers to you. To find a dish, open a store and search its menu.',
+  _K.noProductFound: 'Nothing with this name in this store. Try another word.',
+  _K.searchResults: 'Results: {count}',
   _K.storesHere: 'Stores that deliver to you',
   _K.restaurants: 'Restaurants',
   _K.groceries: 'Groceries',

@@ -211,6 +211,7 @@ void main() {
       );
       for (final place in [
         Routes.home,
+        Routes.search,
         Routes.store(ShopApi.storeId),
         Routes.cart,
         Routes.checkout,
@@ -236,6 +237,10 @@ void main() {
         expect(tester.takeException(), isNull, reason: status);
       }
       routerOf(tester).go(Routes.store(ShopApi.storeId));
+      await settle(tester);
+      await tapKey(tester, 'search-menu');
+      expect(tester.takeException(), isNull, reason: 'menu search');
+      await tester.binding.handlePopRoute();
       await settle(tester);
       await tester.scrollUntilVisible(
         find.text(locale.languageCode == 'ar' ? 'زربيان' : 'Zurbian'),

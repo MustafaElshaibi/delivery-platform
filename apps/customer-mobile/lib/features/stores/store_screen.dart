@@ -9,8 +9,10 @@ import 'package:dp_mobile_core/formatting.dart';
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
+import '../../core/l10n/text_search.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
+import '../../shared/widgets/search_field.dart';
 import '../../shared/widgets/ui.dart';
 import '../home/home_screen.dart';
 import '../shop_providers.dart';
@@ -31,6 +33,22 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
   /// Whether the store's panel has scrolled away, so the bar names the store instead.
   bool _scrolled = false;
 
+  /// While the menu is searched, only the box and what it finds are shown.
+  bool _searching = false;
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _search(bool on) => setState(() {
+    _searching = on;
+    _scrolled = false;
+    _query.clear();
+  });
+
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis == Axis.vertical) {
       final scrolled = n.metrics.pixels > 90;
@@ -45,8 +63,51 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     final palette = context.palette;
     final store = ref.watch(storeProvider(widget.storeId));
     final loaded = store.value;
+    if (_searching && loaded != null) {
+      return PopScope(
+        // Back closes the search before it leaves the store.
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _search(false);
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            leading: BackButton(onPressed: () => _search(false)),
+            titleSpacing: 0,
+            toolbarHeight: 40 + MediaQuery.textScalerOf(context).scale(28),
+            title: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 16),
+              child: SearchField(
+                controller: _query,
+                hint: s.searchMenu,
+                autofocus: true,
+              ),
+            ),
+          ),
+          bottomNavigationBar: const CartBar(),
+          body: ValueListenableBuilder(
+            valueListenable: _query,
+            builder: (_, value, _) => CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                _Products(store: loaded, categoryId: null, query: value.text),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          if (loaded != null)
+            IconButton(
+              key: const Key('search-menu'),
+              tooltip: s.searchMenu,
+              onPressed: () => _search(true),
+              icon: const Icon(Icons.search_rounded),
+            ),
+        ],
         backgroundColor: palette.header,
         foregroundColor: palette.onHeader,
         systemOverlayStyle: SystemUiOverlayStyle.light,
@@ -222,26 +283,37 @@ class _PinnedBar extends SliverPersistentHeaderDelegate {
 }
 
 class _Products extends ConsumerWidget {
-  const _Products({required this.store, required this.categoryId});
+  const _Products({
+    required this.store,
+    required this.categoryId,
+    this.query = '',
+  });
 
   final PublicStoreDto store;
   final String? categoryId;
+  final String query;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
     final products = ref.watch(productsProvider(store.id));
     final all = products.value;
-    final shown = categoryId == null
-        ? all
-        : all?.where((p) => p.categoryId == categoryId).toList();
+    final shown = all
+        ?.where(
+          (p) =>
+              (categoryId == null || p.categoryId == categoryId) &&
+              matchesSearch(query, [p.name, p.nameAr, p.description]),
+        )
+        .toList();
     if (shown == null || shown.isEmpty || products.hasError) {
       return SliverFillRemaining(
         hasScrollBody: false,
         child: AsyncView(
           value: products,
           onRetry: () => ref.invalidate(productsProvider(store.id)),
-          data: (_) => EmptyPanel(message: s.noProducts),
+          data: (all) => all.isEmpty || query.isEmpty
+              ? EmptyPanel(message: s.noProducts)
+              : EmptyPanel(title: s.noResultsTitle, message: s.noProductFound),
         ),
       );
     }

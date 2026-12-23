@@ -17,6 +17,7 @@ import '../addresses/cart_address_check.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
 import '../reviews/rating_label.dart';
+import '../search/search_screen.dart';
 import '../shop_providers.dart';
 import '../stores/store_repository.dart';
 
@@ -26,7 +27,6 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = AppStrings.of(context);
     final me = ref.watch(profileProvider).value;
     final address = ref.watch(deliveryAddressProvider);
     return Scaffold(
@@ -60,20 +60,7 @@ class HomeScreen extends ConsumerWidget {
           if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
           const NominationsEntry(),
           Expanded(
-            child: AsyncView(
-              value: address,
-              onRetry: () => ref.invalidate(addressesProvider),
-              data: (a) => a == null
-                  ? EmptyPanel(
-                      title: s.noAddressTitle,
-                      message: s.noAddressBody,
-                      action: FilledButton(
-                        onPressed: () => context.push(Routes.newAddress),
-                        child: Text(s.addAddress),
-                      ),
-                    )
-                  : const _StoreList(),
-            ),
+            child: BrowseView(stores: (stores) => _StoreList(stores: stores)),
           ),
         ],
       ),
@@ -134,8 +121,86 @@ class _DeliverTo extends StatelessWidget {
   }
 }
 
+/// What browsing at the delivery address found: [stores] draws them when there are any, and every
+/// other answer (no address, not covered, several markets, none) looks the same on each screen.
+class BrowseView extends ConsumerWidget {
+  const BrowseView({super.key, required this.stores});
+
+  final Widget Function(List<PublicStoreDto> stores) stores;
+
+  /// Saves the choice on the address, so browsing, quote and order use the same market.
+  Future<void> _chooseMarket(
+    BuildContext context,
+    WidgetRef ref,
+    String marketId,
+  ) async {
+    final s = AppStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final address = await ref.read(deliveryAddressProvider.future);
+      if (address == null) return;
+      await ref.read(addressRepositoryProvider).setMarket(address.id, marketId);
+      ref.invalidate(addressesProvider);
+      if (context.mounted) {
+        await confirmCartFits(context, ref, address.id, canKeep: false);
+      }
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(failureMessage(error, s))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    return AsyncView(
+      value: ref.watch(deliveryAddressProvider),
+      onRetry: () => ref.invalidate(addressesProvider),
+      data: (address) => address == null
+          ? EmptyPanel(
+              title: s.noAddressTitle,
+              message: s.noAddressBody,
+              action: FilledButton(
+                onPressed: () => context.push(Routes.newAddress),
+                child: Text(s.addAddress),
+              ),
+            )
+          : AsyncView(
+              value: ref.watch(browseProvider),
+              onRetry: () => ref.invalidate(browseProvider),
+              data: (result) => switch (result) {
+                null => const SizedBox.shrink(),
+                NotCovered() => EmptyPanel(message: s.notCovered),
+                ChooseMarket(:final markets) => ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text(
+                      s.chooseMarket,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    for (final m in markets)
+                      Card(
+                        child: ListTile(
+                          title: Text(m.marketName),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _chooseMarket(context, ref, m.marketId),
+                        ),
+                      ),
+                  ],
+                ),
+                StoresHere(stores: final found) when found.isEmpty =>
+                  EmptyPanel(message: s.noStores),
+                StoresHere(stores: final found) => stores(found),
+              },
+            ),
+    );
+  }
+}
+
 class _StoreList extends ConsumerStatefulWidget {
-  const _StoreList();
+  const _StoreList({required this.stores});
+
+  final List<PublicStoreDto> stores;
 
   @override
   ConsumerState<_StoreList> createState() => _StoreListState();
@@ -145,60 +210,10 @@ class _StoreListState extends ConsumerState<_StoreList> {
   /// Show only stores of this kind; null shows all.
   PublicStoreDtoKind? _kind;
 
-  /// Saves the choice on the address, so browsing, quote and order use the same market.
-  Future<void> _chooseMarket(String marketId) async {
-    final s = AppStrings.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final address = await ref.read(deliveryAddressProvider.future);
-      if (address == null) return;
-      await ref.read(addressRepositoryProvider).setMarket(address.id, marketId);
-      ref.invalidate(addressesProvider);
-      if (mounted) {
-        await confirmCartFits(context, ref, address.id, canKeep: false);
-      }
-    } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(failureMessage(error, s))));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return AsyncView(
-      value: ref.watch(browseProvider),
-      onRetry: () => ref.invalidate(browseProvider),
-      data: (result) => switch (result) {
-        null => const SizedBox.shrink(),
-        NotCovered() => EmptyPanel(message: s.notCovered),
-        ChooseMarket(:final markets) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(s.chooseMarket, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            for (final m in markets)
-              Card(
-                child: ListTile(
-                  title: Text(m.marketName),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _chooseMarket(m.marketId),
-                ),
-              ),
-          ],
-        ),
-        StoresHere(:final stores) when stores.isEmpty => EmptyPanel(
-          message: s.noStores,
-        ),
-        StoresHere(:final stores) => _stores(context, s, stores),
-      },
-    );
-  }
-
-  Widget _stores(
-    BuildContext context,
-    AppStrings s,
-    List<PublicStoreDto> stores,
-  ) {
+    final stores = widget.stores;
     // A choice between kinds only where there are both.
     final both = stores.map((x) => x.kind).toSet().length > 1;
     final shown = both && _kind != null
@@ -209,6 +224,13 @@ class _StoreListState extends ConsumerState<_StoreList> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
+          _SearchShortcut(
+            onTap: () {
+              ref.read(searchFocusProvider).requestFocus();
+              context.go(Routes.search);
+            },
+          ),
+          const SizedBox(height: WasselSpace.s4),
           if (both) ...[
             Row(
               children: [
@@ -255,6 +277,51 @@ class _StoreListState extends ConsumerState<_StoreList> {
 
   void _pick(PublicStoreDtoKind kind) =>
       setState(() => _kind = _kind == kind ? null : kind);
+}
+
+/// Looks like the search box and opens the search tab.
+class _SearchShortcut extends StatelessWidget {
+  const _SearchShortcut({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: theme.colorScheme.surface,
+        shape: StadiumBorder(
+          side: BorderSide(color: theme.colorScheme.outline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const Key('home-search'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: WasselSpace.s3,
+              vertical: WasselSpace.s3,
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, color: muted),
+                const SizedBox(width: WasselSpace.s3),
+                Expanded(
+                  child: Text(
+                    AppStrings.of(context).searchStores,
+                    style: theme.textTheme.bodyLarge?.copyWith(color: muted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// One of the two services; tapping it again shows every store.

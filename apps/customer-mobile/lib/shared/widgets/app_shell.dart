@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../features/courier_application/courier_application_strings.dart';
 
-/// The bottom bar around the three main places. Everything else opens above it.
+/// The bottom bar around the four main places. Everything else opens above it.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.shell});
 
@@ -39,6 +39,11 @@ class AppShell extends StatelessWidget {
                 icon: const Icon(Icons.home_outlined),
                 selectedIcon: const Icon(Icons.home_rounded),
                 label: s.navHome,
+              ),
+              NavigationDestination(
+                key: const Key('open-search'),
+                icon: const Icon(Icons.search_rounded),
+                label: s.navSearch,
               ),
               NavigationDestination(
                 key: const Key('open-orders'),
