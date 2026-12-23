@@ -41,6 +41,8 @@ import { Route as AuthedStoreTypesRouteImport } from './routes/_authed/store-typ
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
 import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
 import { Route as MfaVerifyRouteImport } from './routes/mfa.verify'
+import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/applications.index'
+import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications.$applicationId'
 import { Route as AuthedCourierDirectoryIndexRouteImport } from './routes/_authed/courier-directory.index'
 import { Route as AuthedCourierDirectoryCourierIdRouteImport } from './routes/_authed/courier-directory.$courierId'
 import { Route as AuthedCustomersIndexRouteImport } from './routes/_authed/customers.index'
@@ -235,6 +237,17 @@ const MfaVerifyRoute = MfaVerifyRouteImport.update({
   path: '/mfa/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedApplicationsIndexRoute = AuthedApplicationsIndexRouteImport.update({
+  id: '/applications/',
+  path: '/applications/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedApplicationsApplicationIdRoute =
+  AuthedApplicationsApplicationIdRouteImport.update({
+    id: '/applications/$applicationId',
+    path: '/applications/$applicationId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedCourierDirectoryIndexRoute =
   AuthedCourierDirectoryIndexRouteImport.update({
     id: '/courier-directory/',
@@ -443,6 +456,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
+  '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/courier-directory/$courierId': typeof AuthedCourierDirectoryCourierIdRoute
   '/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/finance/adjustments': typeof AuthedFinanceAdjustmentsRoute
@@ -462,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
+  '/applications/': typeof AuthedApplicationsIndexRoute
   '/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
   '/customers/': typeof AuthedCustomersIndexRoute
   '/finance/': typeof AuthedFinanceIndexRoute
@@ -507,6 +522,7 @@ export interface FileRoutesByTo {
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/': typeof AuthedIndexRoute
+  '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/courier-directory/$courierId': typeof AuthedCourierDirectoryCourierIdRoute
   '/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/finance/adjustments': typeof AuthedFinanceAdjustmentsRoute
@@ -526,6 +542,7 @@ export interface FileRoutesByTo {
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
+  '/applications': typeof AuthedApplicationsIndexRoute
   '/courier-directory': typeof AuthedCourierDirectoryIndexRoute
   '/customers': typeof AuthedCustomersIndexRoute
   '/finance': typeof AuthedFinanceIndexRoute
@@ -574,6 +591,7 @@ export interface FileRoutesById {
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/_authed/courier-directory/$courierId': typeof AuthedCourierDirectoryCourierIdRoute
   '/_authed/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/_authed/finance/adjustments': typeof AuthedFinanceAdjustmentsRoute
@@ -593,6 +611,7 @@ export interface FileRoutesById {
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
+  '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
   '/_authed/customers/': typeof AuthedCustomersIndexRoute
   '/_authed/finance/': typeof AuthedFinanceIndexRoute
@@ -641,6 +660,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/mfa/setup'
     | '/mfa/verify'
+    | '/applications/$applicationId'
     | '/courier-directory/$courierId'
     | '/customers/$customerId'
     | '/finance/adjustments'
@@ -660,6 +680,7 @@ export interface FileRouteTypes {
     | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
     | '/api/settlement-lines/csv'
+    | '/applications/'
     | '/courier-directory/'
     | '/customers/'
     | '/finance/'
@@ -705,6 +726,7 @@ export interface FileRouteTypes {
     | '/mfa/setup'
     | '/mfa/verify'
     | '/'
+    | '/applications/$applicationId'
     | '/courier-directory/$courierId'
     | '/customers/$customerId'
     | '/finance/adjustments'
@@ -724,6 +746,7 @@ export interface FileRouteTypes {
     | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
     | '/api/settlement-lines/csv'
+    | '/applications'
     | '/courier-directory'
     | '/customers'
     | '/finance'
@@ -771,6 +794,7 @@ export interface FileRouteTypes {
     | '/mfa/setup'
     | '/mfa/verify'
     | '/_authed/'
+    | '/_authed/applications/$applicationId'
     | '/_authed/courier-directory/$courierId'
     | '/_authed/customers/$customerId'
     | '/_authed/finance/adjustments'
@@ -790,6 +814,7 @@ export interface FileRouteTypes {
     | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
     | '/api/settlement-lines/csv'
+    | '/_authed/applications/'
     | '/_authed/courier-directory/'
     | '/_authed/customers/'
     | '/_authed/finance/'
@@ -1042,6 +1067,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/mfa/verify'
       preLoaderRoute: typeof MfaVerifyRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authed/applications/': {
+      id: '/_authed/applications/'
+      path: '/applications'
+      fullPath: '/applications/'
+      preLoaderRoute: typeof AuthedApplicationsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/applications/$applicationId': {
+      id: '/_authed/applications/$applicationId'
+      path: '/applications/$applicationId'
+      fullPath: '/applications/$applicationId'
+      preLoaderRoute: typeof AuthedApplicationsApplicationIdRouteImport
+      parentRoute: typeof AuthedRoute
     }
     '/_authed/courier-directory/': {
       id: '/_authed/courier-directory/'
@@ -1341,12 +1380,14 @@ interface AuthedRouteChildren {
   AuthedStoreTypesRoute: typeof AuthedStoreTypesRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedApplicationsApplicationIdRoute: typeof AuthedApplicationsApplicationIdRoute
   AuthedCourierDirectoryCourierIdRoute: typeof AuthedCourierDirectoryCourierIdRoute
   AuthedCustomersCustomerIdRoute: typeof AuthedCustomersCustomerIdRoute
   AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute
   AuthedMerchantsMerchantIdRoute: typeof AuthedMerchantsMerchantIdRoute
   AuthedOrdersOrderIdRoute: typeof AuthedOrdersOrderIdRoute
   AuthedSupportTicketIdRoute: typeof AuthedSupportTicketIdRoute
+  AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
   AuthedCourierDirectoryIndexRoute: typeof AuthedCourierDirectoryIndexRoute
   AuthedCustomersIndexRoute: typeof AuthedCustomersIndexRoute
   AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute
@@ -1383,12 +1424,14 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedStoreTypesRoute: AuthedStoreTypesRoute,
   AuthedUsersRoute: AuthedUsersRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedApplicationsApplicationIdRoute: AuthedApplicationsApplicationIdRoute,
   AuthedCourierDirectoryCourierIdRoute: AuthedCourierDirectoryCourierIdRoute,
   AuthedCustomersCustomerIdRoute: AuthedCustomersCustomerIdRoute,
   AuthedGeoCityIdRoute: AuthedGeoCityIdRoute,
   AuthedMerchantsMerchantIdRoute: AuthedMerchantsMerchantIdRoute,
   AuthedOrdersOrderIdRoute: AuthedOrdersOrderIdRoute,
   AuthedSupportTicketIdRoute: AuthedSupportTicketIdRoute,
+  AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
   AuthedCourierDirectoryIndexRoute: AuthedCourierDirectoryIndexRoute,
   AuthedCustomersIndexRoute: AuthedCustomersIndexRoute,
   AuthedGeoIndexRoute: AuthedGeoIndexRoute,

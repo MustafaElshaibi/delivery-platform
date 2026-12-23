@@ -200,6 +200,8 @@ export const en = {
     signingIn: 'Signing in…',
     forgot: 'Forgot your password?',
     haveInvitation: 'Have an invitation code? Join a merchant',
+    addStore:
+      'New store? In the customer app open your account, choose “Add your store”, then sign in here with the email you added there.',
   },
 
   mfa: {
@@ -279,6 +281,22 @@ export const en = {
 
   shell: {
     myBranches: 'My branches',
+  },
+
+  application: {
+    state: {
+      PENDING_REVIEW: 'Waiting for review',
+      APPROVED: 'Approved',
+      REJECTED: 'Not approved',
+      CLOSED: 'Application closed',
+    } as Record<string, string>,
+    waiting:
+      'The platform team is reviewing your store. You can prepare the branch and its products meanwhile.',
+    needed: 'Upload these documents:',
+    nothingMissing: 'No document is missing.',
+    reason: 'Reason:',
+    applyAgain: 'You can send a new application from the customer app.',
+    limit: 'No new application can be sent for now.',
   },
 
   home: {

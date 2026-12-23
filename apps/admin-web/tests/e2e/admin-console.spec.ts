@@ -706,6 +706,71 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
   });
 });
 
+/** T-MERCHANT-009: a customer adds a store through the API; Operations approves it here. */
+test('Operations approves a store application', async ({ page }) => {
+  expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
+  const ops = opsAccount!;
+  setSeedToken(
+    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextCode(ADMIN_EMAIL, adminTotp!)),
+  );
+  // An active market and city that offer restaurants.
+  const branch = await seedDeliveryBranch();
+  const marketId = await withDb(async (db) => {
+    const city = await db.query<{ market_id: string }>(
+      'SELECT market_id FROM cities WHERE id = $1',
+      [branch.cityId],
+    );
+    return city.rows[0]!.market_id;
+  });
+  const api = await request.newContext({ baseURL: API_URL });
+  const registered = await api.post('/api/v1/auth/register', {
+    data: {
+      phone: await unusedPhone(),
+      password: 'harbour e2e passphrase',
+      displayName: 'Store Applicant',
+    },
+  });
+  expect(registered.status()).toBe(201);
+  const applicant = (await registered.json()).data as { userId: string; accessToken: string };
+  // The code is identity's journey; here only a verified phone matters.
+  await withDb((db) =>
+    db.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [applicant.userId]),
+  );
+  const headers = { Authorization: `Bearer ${applicant.accessToken}` };
+  const name = `Harbour Diner ${applicant.userId.slice(-8)}`;
+  const sent = await api.post('/api/v1/me/merchant-application', {
+    headers: { ...headers, 'Idempotency-Key': `e2e-application-${applicant.userId}` },
+    data: {
+      marketId,
+      cityId: branch.cityId,
+      storeType: 'RESTAURANT',
+      name,
+      addressText: 'Crater, harbour road',
+      location: { lat: 12.7797, lng: 45.0367 },
+    },
+  });
+  expect(sent.status()).toBe(201);
+
+  await signIn(page, ops.email, ops.password);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextCode(ops.email, ops.totp));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
+  await page.getByRole('link', { name: 'Applications' }).click();
+  await page.getByRole('link', { name }).click();
+  const state = page.getByTestId('application-status');
+  await expect(state).toHaveAttribute('data-status', 'PENDING_REVIEW');
+  await expect(page.getByText('Crater, harbour road')).toBeVisible();
+  const approve = page.getByRole('button', { name: 'Approve', exact: true });
+  await expect(approve).toBeDisabled();
+  await page.getByLabel('Reason (recorded in the audit log)').fill('Visited the shop');
+  await approve.click();
+  await expect(state).toHaveAttribute('data-status', 'APPROVED');
+  const mine = await api.get('/api/v1/me/merchant-application', { headers });
+  expect(((await mine.json()) as { data: { state: string } }).data.state).toBe('APPROVED');
+  await api.dispose();
+});
+
 /**
  * T-WEB-013: Operations approves a courier, assigns a delivery nobody accepted (D-008), and
  * resolves a failed delivery once the branch confirms the goods are back (D-009). The customer,

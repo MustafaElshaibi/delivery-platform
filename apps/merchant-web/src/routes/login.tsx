@@ -104,6 +104,9 @@ function LoginPage() {
           </form.Subscribe>
         </form>
       </Card>
+      <p className="mt-4 text-center text-sm text-slate-600" data-testid="add-your-store">
+        {t.login.addStore}
+      </p>
       <p className="mt-4 text-center text-sm">
         <Link to="/reset-password" className="underline">
           {t.login.forgot}

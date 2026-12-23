@@ -45,6 +45,11 @@ function AuthedLayout() {
               {t.nav.merchants}
             </Link>
           )}
+          {hasPermission(profile, 'merchants.manage') && (
+            <Link to="/applications" activeProps={active}>
+              {t.nav.applications}
+            </Link>
+          )}
           {hasPermission(profile, 'store_types.manage') && (
             <Link to="/store-types" activeProps={active}>
               {t.nav.storeTypes}

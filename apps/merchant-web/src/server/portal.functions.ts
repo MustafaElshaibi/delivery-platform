@@ -17,6 +17,10 @@ export const getMemberships = createServerFn({ method: 'GET' }).handler(async ()
   callApi((api) => api.GET('/api/v1/merchant/memberships')),
 );
 
+export const getMyApplications = createServerFn({ method: 'GET' }).handler(async () =>
+  callApi((api) => api.GET('/api/v1/merchant/applications')),
+);
+
 export const getStore = createServerFn({ method: 'GET' })
   .validator(storeRef)
   .handler(async ({ data }) =>

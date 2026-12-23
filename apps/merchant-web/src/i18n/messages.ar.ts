@@ -203,6 +203,8 @@ export const ar: Messages = {
     signingIn: 'جارٍ تسجيل الدخول…',
     forgot: 'نسيت كلمة المرور؟',
     haveInvitation: 'لديك رمز دعوة؟ انضم إلى تاجر',
+    addStore:
+      'متجر جديد؟ افتح حسابك في تطبيق الزبون واختر «أضف متجرك»، ثم سجّل الدخول هنا بالبريد الذي أضفته هناك.',
   },
 
   mfa: {
@@ -278,6 +280,21 @@ export const ar: Messages = {
 
   shell: {
     myBranches: 'فروعي',
+  },
+
+  application: {
+    state: {
+      PENDING_REVIEW: 'قيد المراجعة',
+      APPROVED: 'مقبول',
+      REJECTED: 'لم تتم الموافقة',
+      CLOSED: 'أُغلق الطلب',
+    } as Record<string, string>,
+    waiting: 'يراجع فريق المنصة متجرك. يمكنك في الأثناء تجهيز الفرع ومنتجاته.',
+    needed: 'ارفع هذه المستندات:',
+    nothingMissing: 'لا ينقص أي مستند.',
+    reason: 'السبب:',
+    applyAgain: 'يمكنك إرسال طلب جديد من تطبيق الزبون.',
+    limit: 'لا يمكن إرسال طلب جديد الآن.',
   },
 
   home: {
