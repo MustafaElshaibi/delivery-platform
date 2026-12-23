@@ -143,7 +143,7 @@ function TypeCard({
         <legend className="mb-1 font-medium">{t.storeTypes.markets}</legend>
         <ul className="flex flex-wrap gap-x-6 gap-y-1">
           {type.markets.map((m) => (
-            <li key={m.marketId}>
+            <li key={m.marketId} data-testid={`type-market-${m.code}`}>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"

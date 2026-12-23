@@ -1007,15 +1007,15 @@ test('Finance sees which commission applies to a branch and runs a promotion', a
   const effective = page.getByTestId('commission-effective');
   await expect(effective).toContainText('Whole market');
 
-  await page.getByLabel('Applies to').selectOption({ label: 'Restaurants' });
+  await page.getByLabel('Applies to').selectOption({ label: 'Restaurant' });
   await page.getByLabel('Percent (0 to 100)').fill('7.5');
   const end = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16);
   await page.getByLabel(/Promotion ends/).fill(end);
   await page.getByRole('button', { name: 'Save as new version' }).click();
   await expect(page.getByTestId('commission-added')).toContainText('version 1');
-  await expect(effective).toContainText('7.5% — Business category: Restaurants (promotion until');
+  await expect(effective).toContainText('7.5% — Business category: Restaurant (promotion until');
 
-  const row = page.getByRole('row', { name: /Business category: Restaurants/ });
+  const row = page.getByRole('row', { name: /Business category: Restaurant/ });
   await row.getByRole('button', { name: 'End now' }).click();
   await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'ENDED');
   await expect(effective).toContainText('Whole market');
