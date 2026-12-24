@@ -57,3 +57,19 @@ export function payoutWording(
       return 'sent';
   }
 }
+
+/**
+ * "14 Jan" for a `payableFrom` instant (D-074l). It is a local midnight of the market; half a day
+ * later is the same calendar date in UTC for any zone within 12 hours, whatever the viewer's zone.
+ */
+export function payableDate(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(Date.parse(iso) + 12 * 3_600_000));
+}
+
+/** True while the waiting time is still running. */
+export const isWaiting = (payableFrom: string | null | undefined, now: number): boolean =>
+  !!payableFrom && Date.parse(payableFrom) > now;

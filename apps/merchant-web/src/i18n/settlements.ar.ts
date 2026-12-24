@@ -43,6 +43,7 @@ export const settlementsAr: typeof settlementsEn = {
   sentAt: 'أُرسلت',
   outcomeAt: 'النتيجة',
   back: 'رجوع إلى الكشوف',
+  payableFrom: (date: string) => `الدفع ابتداءً من ${date} على أقرب تقدير`,
   backHome: 'رجوع',
   loadMore: 'عرض المزيد',
   showing: (shown: number, total: number) => `عرض ${shown} من ${total} بندًا`,

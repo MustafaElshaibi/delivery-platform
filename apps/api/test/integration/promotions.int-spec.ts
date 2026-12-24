@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
@@ -332,12 +331,13 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
   }
 
   /** Pricing as it was before D-074b: no store is known to use its own couriers. */
-  function beforeStoreCourierRule() {
+  function beforeStoreCourierRule(): () => void {
     const pricing = app.get(PromotionPricing);
     const choose = pricing.choose.bind(pricing);
-    return jest
-      .spyOn(pricing, 'choose')
-      .mockImplementation((db, query) => choose(db, { ...query, storeMayUseOwnCouriers: false }));
+    pricing.choose = (db, query) => choose(db, { ...query, storeMayUseOwnCouriers: false });
+    return () => {
+      pricing.choose = choose;
+    };
   }
 
   async function setUp(half: keyof typeof halves, priced?: Priced) {
@@ -404,7 +404,7 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
     it('cash with the merchant courier: the merchant keeps the cash and owes the difference', async () => {
       // A platform code is refused there now (D-074b); orders placed before still go through the
       // books, so for that half the order is placed as it was before the rule.
-      const before = half === 'platform' ? beforeStoreCourierRule() : null;
+      const restore = half === 'platform' ? beforeStoreCourierRule() : null;
       const { shop, code } = await setUp(half);
       const couriers = merchantCouriers(w.world);
       await couriers.setMode(w.ops, shop.shop.storeId, 'STORE_ONLY');
@@ -417,7 +417,7 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
         ],
         code,
       );
-      before?.mockRestore();
+      restore?.();
       expectMoney(half, t.view, t.quote);
       await deliver(shop, t.orderId, own);
       const due = x.commission + 50n;

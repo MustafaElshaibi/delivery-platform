@@ -273,6 +273,13 @@ export class PayoutDto {
   @NullableText() closeReason!: string | null;
   @NullableId() ledgerTransactionId!: string | null;
   @NullableId() retryOfPayoutId!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'A payout not sent yet waits until this instant (D-074l); otherwise null',
+  })
+  payableFrom!: string | null;
   @NullableText() providerKey!: string | null;
   @NullableText() providerRef!: string | null;
   @NullableTime() unknownSince!: string | null;

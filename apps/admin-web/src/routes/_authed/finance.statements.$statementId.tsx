@@ -19,7 +19,14 @@ import {
   useFinanceAct,
 } from '../../components/finance';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
-import { payableLeft, receivableLeft, statementActions } from '../../lib/finance';
+import { intlLocale } from '../../i18n/locale';
+import {
+  isWaiting,
+  payableDate,
+  payableLeft,
+  receivableLeft,
+  statementActions,
+} from '../../lib/finance';
 import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import {
@@ -41,6 +48,7 @@ export const Route = createFileRoute('/_authed/finance/statements/$statementId')
 
 function StatementDetail() {
   const t = useT();
+  const locale = useLocale();
   const [notice, setNotice] = useState('');
   const describe = useDescribeError();
   const { statementId } = Route.useParams();
@@ -135,6 +143,11 @@ function StatementDetail() {
             </bdi>
           </Field>
         </dl>
+        {s.payableFrom && left > 0n && (
+          <p className="mt-3 ws-body-sm font-medium" data-testid="payable-from">
+            {t.finance.statements.payableFrom(payableDate(s.payableFrom, intlLocale(locale)))}
+          </p>
+        )}
         {s.returnedReason && (
           <p className="mt-3 ws-body-sm text-warning">
             {t.finance.statements.returnedReason}: {s.returnedReason}
@@ -348,6 +361,7 @@ function PrepareButton({
   onDone: () => void;
 }) {
   const t = useT();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<(typeof METHODS)[number]>('BANK_TRANSFER');
   const [destinationId, setDestinationId] = useState('');
@@ -378,6 +392,7 @@ function PrepareButton({
       </Button>
     );
   }
+  const waiting = isWaiting(statement.payableFrom, Date.now());
   const submit = () => {
     setLocalError('');
     const minor = toMinor(amount, statement.exponent);
@@ -403,6 +418,13 @@ function PrepareButton({
       }}
     >
       <p className="ws-body-sm font-medium">{t.finance.payouts.prepareTitle}</p>
+      {waiting && (
+        <div className="ws-banner ws-banner--warning" data-testid="prepare-waiting">
+          <p className="ws-body-sm">
+            {t.finance.payouts.waiting(payableDate(statement.payableFrom!, intlLocale(locale)))}
+          </p>
+        </div>
+      )}
       <label className="ws-field">
         <span className="ws-field__label">{t.finance.payouts.methodLabel}</span>
         <select
@@ -456,7 +478,11 @@ function PrepareButton({
       </p>
       {(localError || act.error) && <Alert>{localError || act.error}</Alert>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={act.pending} data-testid="submit-payout.prepare">
+        <Button
+          type="submit"
+          disabled={act.pending || waiting}
+          data-testid="submit-payout.prepare"
+        >
           {t.finance.common.send}
         </Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>

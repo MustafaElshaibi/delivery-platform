@@ -18,6 +18,8 @@ export const financeErrorsEn = {
   PAYOUT_BELOW_MINIMUM: 'The amount is below the minimum payout.',
   PAYOUT_ABOVE_MAXIMUM: 'The amount is above the maximum for one payout.',
   PAYOUT_OVER_ALLOCATED: 'The amount is more than what is still payable on these statements.',
+  PAYOUT_WAITING_PERIOD:
+    'It is too early to pay this: the waiting time after the period closed has not passed.',
   PAYOUT_ALLOCATION_INVALID: 'The amounts per statement are not valid.',
   PAYOUT_ALLOCATION_MISMATCH: 'The amounts per statement do not add up to the payout.',
   PAYOUT_STATEMENT_NOT_PAYABLE: 'This statement cannot be paid now.',
@@ -265,6 +267,7 @@ export const financeEn = {
       'No statements yet for this market. Statements are built by the schedule or by a manual run.',
     period: 'Period',
     firstStatement: 'first statement',
+    payableFrom: (date: string) => `Can be paid from ${date}`,
     net: 'Position',
     payable: 'Payable',
     receivable: 'Receivable',
@@ -341,6 +344,8 @@ export const financeEn = {
     close: 'Closed because',
     retryOf: 'Retry of',
     maskedDestination: 'Destination',
+    waiting: (date: string) =>
+      `This cannot be paid yet. Stores are paid after a waiting time: from ${date}.`,
     prepareTitle: 'Prepare payout',
     methodLabel: 'Method',
     destinationLabel: 'Verified destination',

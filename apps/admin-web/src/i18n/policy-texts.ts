@@ -236,7 +236,8 @@ const AR: Record<string, PolicyTexts> = {
   },
   'settlement.merchant_schedule': {
     title: 'جدول تسوية التجار',
-    description: 'متى تُقفل فترة كشف تسوية التاجر ومتى يُنشأ الكشف. المنطقة الزمنية مطلوبة.',
+    description:
+      'متى تُقفل فترة كشف تسوية التاجر ومتى يُنشأ الكشف. المنطقة الزمنية مطلوبة. ومهلة الانتظار تؤخر دفع الكشف هذا العدد من الأيام بعد انتهاء فترته (D-074l).',
     appliesTo: 'مواعيد الإقفال من لحظة سريان التغيير. تحتفظ الدورات المنشأة سابقًا بمواعيدها.',
     fields: {
       frequency: 'التكرار',
@@ -246,6 +247,7 @@ const AR: Record<string, PolicyTexts> = {
       timeZone: 'المنطقة الزمنية',
       generationDelayMinutes: 'إنشاء الكشف بعد الإقفال بـ',
       minimumPayoutMinor: 'الحد الأدنى للدفع',
+      payoutWaitDays: 'الانتظار قبل دفع الكشف',
     },
   },
   'settlement.courier_schedule': {
@@ -260,6 +262,7 @@ const AR: Record<string, PolicyTexts> = {
       timeZone: 'المنطقة الزمنية',
       generationDelayMinutes: 'إنشاء الكشف بعد الإقفال بـ',
       minimumPayoutMinor: 'الحد الأدنى للدفع',
+      payoutWaitDays: 'الانتظار قبل دفع الكشف',
     },
   },
   'settlement.payouts': {

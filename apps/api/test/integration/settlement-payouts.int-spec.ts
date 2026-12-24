@@ -12,6 +12,8 @@ import {
   type PreparePayoutInput,
   PayoutService,
 } from '../../src/modules/settlement/application/payout.service.js';
+import { PayoutWaiting } from '../../src/modules/settlement/application/payout-waiting.service.js';
+import { SettlementReadService } from '../../src/modules/settlement/application/settlement-read.service.js';
 import { SettlementInvariantService } from '../../src/modules/settlement/application/settlement-invariant.service.js';
 import { StatementApprovalService } from '../../src/modules/settlement/application/statement-approval.service.js';
 import { StatementBuilderService } from '../../src/modules/settlement/application/statement-builder.service.js';
@@ -123,6 +125,40 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     });
   }
 
+  const DAY = 86_400_000;
+
+  /** A posting dated in the past, so a manual run can close a period that ended days ago. */
+  async function postAt(marketId: string, partyId: string, amountMinor: bigint, daysAgo: number) {
+    await inTx(async (tx) => {
+      const ensure = ([code, ownerType, ownerId]: Account) =>
+        ledger.ensureAccount(tx, {
+          code,
+          ownerType,
+          ownerId,
+          marketId,
+          currency: 'YER',
+          normalSide: DEBIT_NORMAL.has(code) ? 'DEBIT' : 'CREDIT',
+        });
+      const from = await ensure(CASH);
+      const to = await ensure(payableOf(partyId));
+      await tx.ledgerTransaction.create({
+        data: {
+          kind: 'test.settlement',
+          sourceType: 'settlement_test',
+          sourceId: randomUUID(),
+          marketId,
+          occurredAt: new Date(Date.now() - daysAgo * DAY),
+          entries: {
+            create: [
+              { accountId: from.id, direction: 'DEBIT', currency: 'YER', amountMinor },
+              { accountId: to.id, direction: 'CREDIT', currency: 'YER', amountMinor },
+            ],
+          },
+        },
+      });
+    });
+  }
+
   const statement = (id: string) =>
     prisma.settlementStatement.findUniqueOrThrow({
       where: { id },
@@ -143,12 +179,17 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
   }
 
   /** Builds and approves; returns the party's newest statement. */
-  async function approvedStatement(marketId: string, partyId: string, stream: Stream = 'MERCHANT') {
+  async function approvedStatement(
+    marketId: string,
+    partyId: string,
+    stream: Stream = 'MERCHANT',
+    cutoffAt?: Date,
+  ) {
     await sleep(5);
     await builder.requestManualRun({
       marketId,
       stream,
-      cutoffAt: new Date(),
+      cutoffAt: cutoffAt ?? new Date(),
       actorId: randomUUID(),
     });
     const id = (await statementsOf(partyId)).at(-1)!.id;
@@ -334,6 +375,137 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     expect((await statement(o.s.id)).status).toBe('PAID');
     expect((await statement(s2.id)).status).toBe('PAID');
     await consistent(o.m.id);
+  });
+
+  describe('the waiting time before a statement is paid (D-074l)', () => {
+    const setWait = (marketId: string, payoutWaitDays?: number) =>
+      ordering(world).setPolicy(finance, 'settlement.merchant_schedule', 'MARKET', marketId, {
+        frequency: 'WEEKLY',
+        weekday: 6,
+        cutoffLocalTime: '00:00',
+        timeZone: 'Asia/Aden',
+        generationDelayMinutes: 60,
+        ...(payoutWaitDays === undefined ? {} : { payoutWaitDays }),
+      });
+    const reads = () => app.get(SettlementReadService);
+    const payableFromOf = async (statementId: string) =>
+      (await reads().statement(statementId)).payableFrom;
+    const waiting = { code: 'PAYOUT_WAITING_PERIOD' };
+    const allocate = (o: Owed, statementId: string, amountMinor: bigint): PreparePayoutInput => ({
+      ...terms(o, 0n),
+      amountMinor: undefined,
+      allocations: [{ statementId, amountMinor }],
+    });
+
+    it('refuses a proposal before the date, by amount or by statement', async () => {
+      const o = await owed(1_000n);
+      expect(await payableFromOf(o.s.id)).toBeNull();
+      await setWait(o.m.id, 3);
+      const from = (await payableFromOf(o.s.id))!;
+      // Local midnight in Aden (UTC+3), 3 days after the local date of the period end.
+      expect(from.endsWith('T21:00:00.000Z')).toBe(true);
+      expect(Date.parse(from) - o.s.periodEnd.getTime()).toBeGreaterThan(2 * DAY);
+      expect(Date.parse(from) - o.s.periodEnd.getTime()).toBeLessThanOrEqual(3 * DAY);
+
+      for (const input of [terms(o, 1_000n), terms(o, 1n), allocate(o, o.s.id, 1_000n)]) {
+        await expect(prepare(input)).rejects.toMatchObject({
+          ...waiting,
+          details: [{ field: 'payableFrom', issue: from }],
+        });
+      }
+      await expect(prepare(terms(o, 1_001n))).rejects.toMatchObject({
+        code: 'PAYOUT_OVER_ALLOCATED',
+      });
+      expect((await statement(o.s.id)).reservedMinor).toBe(0n);
+
+      // The same rule without any waiting time: as before.
+      await setWait(o.m.id);
+      expect(await payableFromOf(o.s.id)).toBeNull();
+      await prepare(terms(o, 1_000n));
+    });
+
+    it('uses only the statements that may be paid already, oldest first', async () => {
+      const m = await market();
+      const partyId = randomUUID();
+      await setWait(m.id, 3);
+      await postAt(m.id, partyId, 600n, 11);
+      // A manual run follows the rule by its own period end.
+      const old = await approvedStatement(
+        m.id,
+        partyId,
+        'MERCHANT',
+        new Date(Date.now() - 10 * DAY),
+      );
+      const o = { m, partyId, s: old, destinationId: await destination(m.id, partyId) };
+      expect(Date.parse((await payableFromOf(old.id))!)).toBeLessThan(Date.now());
+      // A live payout keeps the old one from being carried into the new one.
+      const hold = await prepare(terms(o, 100n));
+      await post(m.id, CASH, payableOf(partyId), 400n);
+      const next = await approvedStatement(m.id, partyId);
+      const from = (await payableFromOf(next.id))!;
+
+      await expect(prepare(terms(o, 501n))).rejects.toMatchObject({
+        ...waiting,
+        details: [{ field: 'payableFrom', issue: from }],
+      });
+      await expect(prepare(allocate(o, next.id, 1n))).rejects.toMatchObject(waiting);
+      const id = await prepare(terms(o, 500n));
+      const allocations = await prisma.settlementPayoutAllocation.findMany({
+        where: { payoutId: id },
+      });
+      expect(allocations.map((a) => [a.statementId, a.amountMinor])).toEqual([[old.id, 500n]]);
+      expect((await app.get(PayoutReadService).payout(hold)).payableFrom).not.toBeNull();
+      await consistent(m.id);
+    });
+
+    it('a raised time also stops an earlier proposal at approval and sending, never a sent one', async () => {
+      const o = await owed(1_000n);
+      await setWait(o.m.id);
+      const proposed = await prepare(terms(o, 200n));
+      const approved = await prepare(terms(o, 300n));
+      await approve(approved);
+      const gone = await sent(o, 100n);
+      await setWait(o.m.id, 3);
+
+      await expect(approve(proposed)).rejects.toMatchObject(waiting);
+      await expect(send(approved)).rejects.toMatchObject(waiting);
+      expect((await payout(proposed)).status).toBe('PREPARED');
+      expect((await payout(approved)).status).toBe('APPROVED');
+      const view = await app.get(PayoutReadService).payout(approved);
+      expect(view.payableFrom).toBe(await payableFromOf(o.s.id));
+
+      // A retry is a new proposal and waits too.
+      await inTx(async (tx) =>
+        payouts.cancel(tx, { ...(await step(proposed)), reason: 'waiting' }, user(), true),
+      );
+      await expect(
+        prepare({ ...terms(o, 200n), retryOfPayoutId: proposed }),
+      ).rejects.toMatchObject(waiting);
+
+      expect((await app.get(PayoutReadService).payout(gone.id)).payableFrom).toBeNull();
+      await confirm(gone.id);
+      expect((await payout(gone.id)).status).toBe('SUCCEEDED');
+      await setWait(o.m.id, 0);
+      await send(approved);
+      await consistent(o.m.id);
+    });
+
+    it('never holds a collection from a store', async () => {
+      const m = await market();
+      const partyId = randomUUID();
+      await setWait(m.id, 60);
+      await post(m.id, receivableOf(partyId), CASH, 300n);
+      const s = await approvedStatement(m.id, partyId);
+      const id = await inTx((tx) =>
+        collections.record(
+          tx,
+          { statementId: s.id, amountMinor: 300n, channel: 'CASH', externalReference: 'RCPT-9' },
+          user(),
+        ),
+      );
+      await inTx((tx) => collections.confirm(tx, id, user()));
+      expect((await statement(s.id)).status).toBe('PAID');
+    });
   });
 
   it('lets only one of two parallel payouts exhaust a statement', async () => {
@@ -711,6 +883,7 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
       app.get(PolicyResolver),
       app.get(OutboxWriter),
       app.get(AuditLogService),
+      app.get(PayoutWaiting),
       env,
     );
     const input = { ...(await step(id)), externalReference: 'REF' };

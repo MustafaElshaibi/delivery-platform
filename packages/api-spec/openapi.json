@@ -58370,6 +58370,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "payableFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Not paid before this instant (D-074l); null when the market has no waiting time"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -58491,6 +58497,7 @@
           "exponent",
           "periodStart",
           "periodEnd",
+          "payableFrom",
           "status",
           "broughtForwardMinor",
           "periodNetMinor",
@@ -58947,6 +58954,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "payableFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "A payout not sent yet waits until this instant (D-074l); otherwise null"
+          },
           "providerKey": {
             "type": "string",
             "nullable": true
@@ -59028,6 +59041,7 @@
           "closeReason",
           "ledgerTransactionId",
           "retryOfPayoutId",
+          "payableFrom",
           "providerKey",
           "providerRef",
           "unknownSince",
@@ -60023,6 +60037,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "payableFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Not paid before this instant (D-074l); null when the market has no waiting time"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -60081,6 +60101,7 @@
           "exponent",
           "periodStart",
           "periodEnd",
+          "payableFrom",
           "status",
           "broughtForwardMinor",
           "periodNetMinor",

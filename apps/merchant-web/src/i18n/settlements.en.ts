@@ -42,6 +42,7 @@ export const settlementsEn = {
   outcomeAt: 'Outcome',
   back: 'Back to statements',
   backHome: 'Back',
+  payableFrom: (date: string) => `Payment from ${date} at the earliest`,
   loadMore: 'Load more',
   showing: (shown: number, total: number) => `Showing ${shown} of ${total} lines`,
   moreLines: 'More lines',

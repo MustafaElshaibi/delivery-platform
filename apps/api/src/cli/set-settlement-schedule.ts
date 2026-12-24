@@ -5,13 +5,20 @@ import { ConfigModule } from '../config/config.module.js';
 import { parseEnv } from '../config/env.js';
 import { loadLocalEnvFile } from '../config/load-env-file.js';
 import { ApprovedSettlementSchedules } from '../modules/configuration/application/approved-settlement-schedules.js';
-import { CityQueries, MarketQueries } from '../modules/geo/geo.public.js';
+import { PolicyResolver } from '../modules/configuration/configuration.public.js';
+import { CityQueries, MarketQueries, RegionQueries } from '../modules/geo/geo.public.js';
 import { LoggingModule } from '../platform/logging/logging.module.js';
 import { PlatformModule } from '../platform/platform.module.js';
 
 @Module({
   imports: [ConfigModule, LoggingModule.forService('worker'), PlatformModule],
-  providers: [MarketQueries, CityQueries, ApprovedSettlementSchedules],
+  providers: [
+    MarketQueries,
+    CityQueries,
+    RegionQueries,
+    PolicyResolver,
+    ApprovedSettlementSchedules,
+  ],
 })
 class ScheduleModule {}
 
@@ -35,6 +42,12 @@ async function main(): Promise<void> {
     const outcomes = await app.get(ApprovedSettlementSchedules).set(market, { apply });
     for (const o of outcomes) {
       process.stdout.write(`${market} ${o.key}: ${o.outcome}\n`);
+      if (o.waitMissing) {
+        process.stdout.write(
+          `${market} ${o.key}: it has no waiting time, so stores can be paid at once. ` +
+            'D-074l approves 3 days (payoutWaitDays): set it in the policy.\n',
+        );
+      }
     }
     if (!apply) process.stdout.write('Dry run: nothing was written. Add --apply to write.\n');
   } finally {

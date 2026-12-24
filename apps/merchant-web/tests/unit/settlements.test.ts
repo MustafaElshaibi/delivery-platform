@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ar } from '../../src/i18n/messages.ar';
 import { en } from '../../src/i18n/messages.en';
 import {
+  payableDate,
   payoutWording,
   position,
   signedMoney,
@@ -45,5 +46,12 @@ describe('statement helpers (T-WEB-005)', () => {
     expect(Object.keys(ar.settlements.statusNames).sort()).toEqual(
       Object.keys(en.settlements.statusNames).sort(),
     );
+  });
+  it('says the earliest date of a payment, never a promise (D-074l)', () => {
+    // Local midnight in Aden (UTC+3) of 14 January.
+    expect(payableDate('2035-01-13T21:00:00.000Z', 'en-GB')).toBe('14 Jan');
+    expect(payableDate('2035-01-14T05:00:00.000Z', 'en-GB')).toBe('14 Jan');
+    expect(en.settlements.payableFrom('14 Jan')).toBe('Payment from 14 Jan at the earliest');
+    expect(ar.settlements.payableFrom('14')).toContain('على أقرب تقدير');
   });
 });

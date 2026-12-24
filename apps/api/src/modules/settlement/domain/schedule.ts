@@ -161,3 +161,18 @@ export function latestDueCutoff(
   }
   return null;
 }
+
+/**
+ * The instant from which a statement may be paid (D-074l): local midnight of the local date of its
+ * period end plus `waitDays`, in the schedule's zone. Null = no waiting.
+ */
+export function payableFrom(
+  periodEnd: Date,
+  waitDays: number | undefined,
+  timeZone: string,
+): Date | null {
+  if (!waitDays) return null;
+  const local = wallTime(periodEnd.getTime(), timeZone);
+  const date = local - (((local % DAY) + DAY) % DAY);
+  return new Date(instantOf(date + waitDays * DAY, timeZone));
+}

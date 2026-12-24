@@ -249,6 +249,8 @@ const settlementSchedule = z
       .string()
       .regex(/^(0|[1-9][0-9]{0,14})$/, 'whole minor units, at most 15 digits')
       .optional(),
+    /** D-074l: days after the week closes before a statement may be paid; missing = no waiting. */
+    payoutWaitDays: int(0, 60).optional(),
   })
   .strict()
   .refine((v) => v.frequency !== 'WEEKLY' || v.weekday !== undefined, {
@@ -281,6 +283,15 @@ const settlementScheduleFields: readonly FieldSpec[] = [
     max: 1440,
   },
   { name: 'minimumPayoutMinor', label: 'Minimum payout', unit: 'minor_units', kind: 'text' },
+  {
+    name: 'payoutWaitDays',
+    label: 'Wait before paying a statement',
+    unit: 'days',
+    kind: 'int',
+    min: 0,
+    max: 60,
+    optional: true,
+  },
 ];
 
 const settlementSchedulePolicy = (key: string, family: PolicyFamily, title: string) =>
@@ -289,7 +300,7 @@ const settlementSchedulePolicy = (key: string, family: PolicyFamily, title: stri
     family,
     title,
     description:
-      'When statements are built from the ledger. Without a schedule a market has manual runs only (D-037); nothing is seeded. The minimum payout applies to payouts, not to statements.',
+      'When statements are built from the ledger. Without a schedule a market has manual runs only (D-037); nothing is seeded. The minimum payout applies to payouts, not to statements. A waiting time holds the payout of a statement until that many days after its period ends (D-074l).',
     scopes: ['PLATFORM', 'MARKET'],
     permission: 'policies.finance.manage',
     schedulable: true,

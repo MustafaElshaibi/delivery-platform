@@ -3,6 +3,7 @@ import {
   instantOf,
   latestCutoff,
   latestDueCutoff,
+  payableFrom,
   type Schedule,
   type ScheduleRevision,
 } from './schedule.js';
@@ -142,6 +143,28 @@ describe('the due cutoff', () => {
   });
 });
 
+describe('payableFrom (D-074l)', () => {
+  it.each([
+    // Saturday 00:00 in Aden, three days later: Tuesday 00:00 there.
+    ['Aden', '2035-01-05T21:00:00Z', 3, 'Asia/Aden', '2035-01-08T21:00:00.000Z'],
+    // Late on the local date still counts from that date.
+    ['Aden, late in the day', '2035-01-06T20:59:00Z', 3, 'Asia/Aden', '2035-01-08T21:00:00.000Z'],
+    ['month end', '2035-01-30T21:00:00Z', 1, 'Asia/Aden', '2035-01-31T21:00:00.000Z'],
+    ['leap day', '2036-02-27T21:00:00Z', 1, 'Asia/Aden', '2036-02-28T21:00:00.000Z'],
+    ['across spring forward', '2035-03-24T00:00:00Z', 3, 'Europe/London', '2035-03-26T23:00:00.000Z'],
+    ['across fall back', '2035-10-26T23:00:00Z', 3, 'Europe/London', '2035-10-30T00:00:00.000Z'],
+    // Midnight does not exist there that day: the first instant after it.
+    ['a midnight gap', '2035-09-01T12:00:00Z', 1, 'America/Santiago', '2035-09-02T04:00:00.000Z'],
+  ])('%s', (_name, periodEnd, days, zone, expected) => {
+    expect(payableFrom(at(periodEnd), days, zone)?.toISOString()).toBe(expected);
+  });
+
+  it('is null without a waiting time', () => {
+    expect(payableFrom(at('2035-01-05T21:00:00Z'), undefined, 'Asia/Aden')).toBeNull();
+    expect(payableFrom(at('2035-01-05T21:00:00Z'), 0, 'Asia/Aden')).toBeNull();
+  });
+});
+
 describe('the schedule policy', () => {
   const schema = POLICIES['settlement.merchant_schedule'].schema;
   const valid = { ...weekly, minimumPayoutMinor: '0' };
@@ -162,6 +185,9 @@ describe('the schedule policy', () => {
     ['time 24:00', { ...valid, cutoffLocalTime: '24:00' }],
     ['a delay over a day', { ...valid, generationDelayMinutes: 1441 }],
     ['a negative minimum', { ...valid, minimumPayoutMinor: '-1' }],
+    ['a negative wait', { ...valid, payoutWaitDays: -1 }],
+    ['a wait over 60 days', { ...valid, payoutWaitDays: 61 }],
+    ['a part of a day', { ...valid, payoutWaitDays: 1.5 }],
   ])('refuses %s', (_name, value) => {
     expect(schema.safeParse(value).success).toBe(false);
   });
