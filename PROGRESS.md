@@ -6,7 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **57** (2026-12-24): draft accounting review, eight choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
+- **57** (2026-12-24): draft accounting review, fourteen choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
 - **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
 - **55** (2026-12-22, on pull request 47): design system, warm look and bag logo chosen by the owner; customer and courier apps, merchant portal and admin console redesigned; `main` with session 56 merged into it. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
