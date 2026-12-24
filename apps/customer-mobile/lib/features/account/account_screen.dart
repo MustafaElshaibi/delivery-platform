@@ -103,6 +103,12 @@ class AccountScreen extends ConsumerWidget {
                   Routes.addresses,
                 ),
                 entry(
+                  'account-favourites',
+                  Icons.favorite_border_rounded,
+                  app.favourites,
+                  Routes.favourites,
+                ),
+                entry(
                   'account-security',
                   Icons.lock_outline_rounded,
                   SecurityStrings.of(context).title,

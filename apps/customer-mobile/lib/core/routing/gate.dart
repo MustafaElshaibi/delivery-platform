@@ -16,6 +16,9 @@ abstract final class Routes {
   static const checkout = '/checkout';
   static const search = '/search';
   static const orders = '/orders';
+
+  /// Favourite stores (T-MOBILE-011).
+  static const favourites = '/favourites';
   static const notifications = '/notifications';
 
   /// Store courier nominations (T-DELIVERY-011).

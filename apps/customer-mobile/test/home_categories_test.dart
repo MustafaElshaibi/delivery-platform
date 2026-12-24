@@ -336,6 +336,8 @@ void main() {
     expect(find.text(ar.signOut), findsNothing);
 
     await tapKey(tester, 'open-account');
+    await tester.ensureVisible(find.byKey(const Key('account-sign-out')));
+    await tester.pump();
     await tapKey(tester, 'account-sign-out');
     expect(find.text(ar.signOutConfirm), findsOneWidget);
     await tapText(tester, ar.cancel);

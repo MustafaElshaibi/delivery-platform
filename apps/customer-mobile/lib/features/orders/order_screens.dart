@@ -18,6 +18,7 @@ import '../support/support_pages.dart';
 import 'amendment_card.dart';
 import 'cancel_order.dart';
 import 'delivery_pin.dart';
+import 'order_again.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
 
@@ -210,6 +211,10 @@ class OrderScreen extends ConsumerWidget {
                     ),
                   ),
                   OrderCancelSection(order: order, offer: !answerable),
+                  if (endedOrderStatuses.contains(order.status.toJson())) ...[
+                    gap,
+                    OrderAgainButton(orderId: orderId, prominent: true),
+                  ],
                   gap,
                   OrderSupportButton(orderId: orderId),
                   const SizedBox(height: WasselSpace.s2),
@@ -353,6 +358,10 @@ class _OrderCard extends StatelessWidget {
                       label: s.orderStatus(order.customerStatus),
                       tone: orderTone(order.customerStatus),
                     ),
+                    if (endedOrderStatuses.contains(order.status.toJson())) ...[
+                      const SizedBox(height: WasselSpace.s2),
+                      OrderAgainButton(orderId: order.id),
+                    ],
                   ],
                 ),
               ),

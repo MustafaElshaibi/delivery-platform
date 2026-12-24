@@ -15,6 +15,7 @@ import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
 import '../search/search_screen.dart' show searchFocusProvider;
 import '../shop_providers.dart';
+import '../stores/favourites.dart';
 import '../stores/store_feed_view.dart';
 import '../stores/store_repository.dart';
 import 'active_order_card.dart';
@@ -191,6 +192,7 @@ class _Browse extends ConsumerWidget {
   Future<void> _refresh(WidgetRef ref) async {
     ref
       ..invalidate(activeOrderProvider)
+      ..invalidate(favouritesProvider)
       ..invalidate(storeFeedProvider);
     // A failure shows on the screen itself.
     await ref.refresh(browseProvider.future).then((_) {}, onError: (_) {});
@@ -251,6 +253,7 @@ class _Browse extends ConsumerWidget {
             SliverToBoxAdapter(child: _Notices()),
             SliverToBoxAdapter(child: ActiveOrderCard()),
             SliverToBoxAdapter(child: _SearchShortcut()),
+            SliverToBoxAdapter(child: FavouritesRow()),
           ],
         ),
         KindsHere(:final kinds) => StoreFeedView(
@@ -261,6 +264,7 @@ class _Browse extends ConsumerWidget {
             const SliverToBoxAdapter(child: ActiveOrderCard()),
             const SliverToBoxAdapter(child: _SearchShortcut()),
             KindGrid(kinds: kinds),
+            const SliverToBoxAdapter(child: FavouritesRow()),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),

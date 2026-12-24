@@ -44,6 +44,18 @@ class CartRepository {
   Future<CartDto> remove(String itemId) async =>
       (await callApi(() => _mobile.api.orders.cartRemove(itemId: itemId))).data;
 
+  /// Fills the cart from a past order at today's prices, and names what was left out. Throws
+  /// [ServerRejection] `CART_NOT_EMPTY` unless [replaceCart].
+  Future<OrderAgainDto> orderAgain(
+    String orderId, {
+    bool replaceCart = false,
+  }) async => (await callApi(
+    () => _mobile.api.orders.ordersOrderAgain(
+      orderId: orderId,
+      body: OrderAgainRequestDto(replaceCart: replaceCart),
+    ),
+  )).data;
+
   Future<CartDto> clear() async =>
       (await callApi(() => _mobile.api.orders.cartClear())).data;
 }
