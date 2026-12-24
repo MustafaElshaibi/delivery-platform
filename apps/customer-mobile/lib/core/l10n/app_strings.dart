@@ -470,6 +470,7 @@ class AppStrings {
     'PROMO_CODE_EXHAUSTED' => _t(_K.promoExhausted),
     'PROMO_CODE_NOT_APPLICABLE' => _t(_K.promoNotApplicable),
     'PROMO_CODE_ALREADY_USED' => _t(_K.promoUsed),
+    'PROMO_CODE_STORE_COURIER' => _t(_K.promoStoreCourier),
     'ADDRESS_LIMIT_REACHED' => _t(_K.errAddressLimit),
     'INVALID_LOCATION' => _t(_K.errInvalidLocation),
     'STORE_NOT_FOUND' ||
@@ -774,6 +775,7 @@ enum _K {
   promoExhausted,
   promoNotApplicable,
   promoUsed,
+  promoStoreCourier,
   storeOffersTpl,
   discountNamedTpl,
   missingItemsTitle,
@@ -1162,6 +1164,8 @@ const _ar = <_K, String>{
   _K.promoExhausted: 'نفدت ميزانية هذا الرمز.',
   _K.promoNotApplicable: 'لا ينطبق هذا الرمز على هذا الطلب.',
   _K.promoUsed: 'استخدمتَ هذا الرمز من قبل بالعدد المسموح.',
+  _K.promoStoreCourier:
+      'لا يعمل هذا الرمز في هذا المتجر لأنه يوصّل بموصّليه.',
   _K.storeOffersTpl: 'عروض المتجر: {names}',
   _K.discountNamedTpl: 'الخصم: {name}',
   _K.quoteChanged: 'تغيّرت الأسعار أو التوفر. راجع الإجمالي الجديد ثم أكّد.',
@@ -1537,6 +1541,8 @@ const _en = <_K, String>{
   _K.promoExhausted: 'This code has run out.',
   _K.promoNotApplicable: 'This code does not apply to this order.',
   _K.promoUsed: 'You have already used this code as often as allowed.',
+  _K.promoStoreCourier:
+      'This code does not work at this store because it uses its own couriers.',
   _K.storeOffersTpl: 'Store offers: {names}',
   _K.discountNamedTpl: 'Discount: {name}',
   _K.quoteChanged:

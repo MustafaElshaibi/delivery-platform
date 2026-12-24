@@ -41,6 +41,11 @@ export interface NewCodeInput extends TermsInput {
   perCustomerLimit: number;
 }
 
+export interface CodeStore {
+  storeId: string;
+  storeName: string | null;
+}
+
 export interface CodeStoreUse {
   storeId: string;
   storeName: string | null;
@@ -101,7 +106,9 @@ export class PromoCodesService {
    * One code and who it was used at. A store with its own courier and cash could collect the
    * platform's discount with invented customers (ADR-0048); staff watch this figure.
    */
-  async view(id: string): Promise<PromotionView & { stores: CodeStoreUse[] }> {
+  async view(
+    id: string,
+  ): Promise<PromotionView & { stores: CodeStoreUse[]; ownCourierStores: CodeStore[] }> {
     const row = await this.prisma.promotion.findFirst({
       where: { id, fundedBy: 'PLATFORM' },
       include: promotionInclude,
@@ -121,6 +128,7 @@ export class PromoCodesService {
     const names = await this.merchants.storeNames(uses.map((u) => u.storeId));
     return {
       ...promotionView(row),
+      ownCourierStores: await this.ownCourierStores(row.storeIds),
       stores: uses.map((u) => ({
         storeId: u.storeId,
         storeName: names.get(u.storeId) ?? null,
@@ -129,6 +137,20 @@ export class PromoCodesService {
         spentMinor: u.spent.toString(),
       })),
     };
+  }
+
+  /**
+   * The chosen stores that may deliver with their own couriers now: the code never applies there
+   * (D-074b). Not refused at drafting, because a store can change its delivery mode.
+   */
+  private async ownCourierStores(storeIds: readonly string[]): Promise<CodeStore[]> {
+    const found: string[] = [];
+    for (const storeId of storeIds) {
+      const store = await this.merchants.storeContext(storeId);
+      if (store && store.deliveryMode !== 'PLATFORM_ONLY') found.push(storeId);
+    }
+    const names = await this.merchants.storeNames(found);
+    return found.map((storeId) => ({ storeId, storeName: names.get(storeId) ?? null }));
   }
 
   async create(actor: Actor, input: NewCodeInput): Promise<PromotionView> {

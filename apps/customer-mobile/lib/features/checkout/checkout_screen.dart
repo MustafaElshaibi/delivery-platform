@@ -235,6 +235,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         if (mounted) setState(() => _error = failureMessage(e, s));
       case 'QUOTE_ALREADY_USED':
         context.go(Routes.orders);
+      // The store took its own couriers after the quote: drop the code and show the new total.
+      case 'PROMO_CODE_STORE_COURIER':
+        try {
+          final fresh = await _quoteWithCode(_addressId!, s);
+          if (mounted) setState(() => _adopt(fresh, changed: true));
+        } catch (error) {
+          if (mounted) setState(() => _error = failureMessage(error, s));
+        }
       default:
         if (!mounted) return;
         _reloadCartIfRefused(e);

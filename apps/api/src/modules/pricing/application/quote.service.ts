@@ -292,6 +292,7 @@ export class QuoteService {
       storeType: store.kind,
       customerId: request.customerId,
       firstOrder: request.firstOrder ?? false,
+      storeMayUseOwnCouriers: store.deliveryMode !== 'PLATFORM_ONLY',
       promoCode: request.promoCode ?? null,
       lines: catalogLines.map((l, i) => ({
         productId: l.productId,
@@ -560,6 +561,8 @@ export class QuoteService {
       lockProducts: true,
     }).catch((error: unknown) => {
       if (!isPromoRefusal(error)) throw error;
+      // The store took its own couriers since the quote: said as it is (D-074b).
+      if ((error as DomainError).code === 'PROMO_CODE_STORE_COURIER') throw error;
       throw quoteChanged(rows[0]!.expired);
     });
     const c = priced.components;

@@ -57740,6 +57740,23 @@
           "spentMinor"
         ]
       },
+      "CodeStoreDto": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "storeId",
+          "storeName"
+        ]
+      },
       "PromoCodeDetailDto": {
         "type": "object",
         "properties": {
@@ -57873,6 +57890,13 @@
             "items": {
               "$ref": "#/components/schemas/CodeStoreUseDto"
             }
+          },
+          "ownCourierStores": {
+            "description": "Chosen stores that may deliver with their own couriers now: the code never applies there",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeStoreDto"
+            }
           }
         },
         "required": [
@@ -57903,7 +57927,8 @@
           "pausedByStaff",
           "version",
           "createdAt",
-          "stores"
+          "stores",
+          "ownCourierStores"
         ]
       },
       "CreatePromoCodeDto": {

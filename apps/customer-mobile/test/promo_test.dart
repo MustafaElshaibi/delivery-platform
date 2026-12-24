@@ -124,6 +124,7 @@ void main() {
         'PROMO_CODE_EXHAUSTED',
         'PROMO_CODE_NOT_APPLICABLE',
         'PROMO_CODE_ALREADY_USED',
+        'PROMO_CODE_STORE_COURIER',
       ]) {
         refusal = code;
         await enterCode(tester, 'WELCOME10');
@@ -178,6 +179,29 @@ void main() {
       expect(asked(backend).last, isNull);
       await reveal(tester, find.text(ar.quoteChanged));
       expect(find.textContaining('2,600.00 YER'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a store that took its own couriers: the code is dropped, said, and checkout goes on',
+    (tester) async {
+      final (backend, api) = await checkout(tester);
+      await enterCode(tester, 'WELCOME10');
+      api.placeRefusals.add(
+        () => reply(422, failure('PROMO_CODE_STORE_COURIER')),
+      );
+      refusal = 'PROMO_CODE_STORE_COURIER';
+
+      await reveal(tester, find.text(ar.placeOrder));
+      await tapText(tester, ar.placeOrder);
+
+      expect(api.orderSeq, 0);
+      expect(find.text(ar.forCode('PROMO_CODE_STORE_COURIER')!), findsOneWidget);
+      expect(asked(backend).last, isNull);
+      expect(find.byKey(const Key('remove-code')), findsNothing);
+      await reveal(tester, find.text(ar.placeOrder));
+      await tapText(tester, ar.placeOrder);
+      expect(api.orderSeq, 1);
     },
   );
 

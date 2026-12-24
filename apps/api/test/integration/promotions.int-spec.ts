@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
@@ -6,7 +7,10 @@ import { OrderLifecycle } from '../../src/modules/ordering/application/order-lif
 import { OrderRevisions } from '../../src/modules/ordering/application/order-revisions.js';
 import { OnlinePaymentsService } from '../../src/modules/payments/application/online-payments.service.js';
 import { PaymentDeadlineService } from '../../src/modules/payments/payments.public.js';
-import { PromotionRedemptions } from '../../src/modules/promotions/promotions.public.js';
+import {
+  PromotionPricing,
+  PromotionRedemptions,
+} from '../../src/modules/promotions/promotions.public.js';
 import { StatementBuilderService } from '../../src/modules/settlement/application/statement-builder.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, rand } from '../helpers/marketplace.js';
@@ -327,6 +331,15 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
     return { geo: w.geo, shop, productId: w.productId };
   }
 
+  /** Pricing as it was before D-074b: no store is known to use its own couriers. */
+  function beforeStoreCourierRule() {
+    const pricing = app.get(PromotionPricing);
+    const choose = pricing.choose.bind(pricing);
+    return jest
+      .spyOn(pricing, 'choose')
+      .mockImplementation((db, query) => choose(db, { ...query, storeMayUseOwnCouriers: false }));
+  }
+
   async function setUp(half: keyof typeof halves, priced?: Priced) {
     const shop = await workedShop(priced);
     let code: string | undefined;
@@ -389,6 +402,9 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
     });
 
     it('cash with the merchant courier: the merchant keeps the cash and owes the difference', async () => {
+      // A platform code is refused there now (D-074b); orders placed before still go through the
+      // books, so for that half the order is placed as it was before the rule.
+      const before = half === 'platform' ? beforeStoreCourierRule() : null;
       const { shop, code } = await setUp(half);
       const couriers = merchantCouriers(w.world);
       await couriers.setMode(w.ops, shop.shop.storeId, 'STORE_ONLY');
@@ -401,6 +417,7 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
         ],
         code,
       );
+      before?.mockRestore();
       expectMoney(half, t.view, t.quote);
       await deliver(shop, t.orderId, own);
       const due = x.commission + 50n;
@@ -658,6 +675,89 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
   );
 
   // ── budget and use ──────────────────────────────────────────────────────────
+
+  describe('platform codes at stores with their own couriers (D-074b)', () => {
+    const couriersOf = () => merchantCouriers(w.world);
+    const refusedCode = (res: { body: { error: { code: string } } }) => res.body.error.code;
+
+    it.each(['STORE_ONLY', 'STORE_FIRST_THEN_PLATFORM'] as const)(
+      '%s: the code is refused at quote; other refusals and the store offer are unchanged',
+      async (mode) => {
+        const shop = await workedShop();
+        const couriers = couriersOf();
+        await couriers.merchantCourier(w.ops, shop.shop, { location: near });
+        const code = await promoCode(shop.geo.marketId);
+        const draft = await draftCode(shop.geo.marketId).expect(201);
+        const ended = await promoCode(shop.geo.marketId);
+        await post(w.ops, `/admin/promo-codes/${ended.id}/end`, {
+          expectedVersion: 1,
+          reason: 'Campaign over',
+        }).expect(200);
+        await couriers.setMode(w.ops, shop.shop.storeId, mode);
+        const b = await basket(shop, [[shop.a, 1]]);
+
+        expect(refusedCode(await quote(b, code.code).expect(422))).toBe('PROMO_CODE_STORE_COURIER');
+        // A code that is not running says no more here than anywhere else.
+        expect(refusedCode(await quote(b, 'NOSUCHCODE').expect(422))).toBe('PROMO_CODE_UNKNOWN');
+        expect(refusedCode(await quote(b, draft.body.data.code).expect(422))).toBe(
+          'PROMO_CODE_UNKNOWN',
+        );
+        expect(refusedCode(await quote(b, ended.code).expect(422))).toBe('PROMO_CODE_ENDED');
+
+        await offer(shop.shop, { amountMinor: '20000' });
+        const priced = await quote(b).expect(201);
+        expect(priced.body.data.discountMinor).toBe('20000');
+        const placedRes = await order(b, priced.body.data.quoteId).expect(201);
+        expect((await orderOf(placedRes.body.data.id)).platformDiscountMinor).toBe(0n);
+      },
+    );
+
+    it('a store that takes its own couriers after the quote: refused at order time, nothing reserved', async () => {
+      const shop = await workedShop();
+      const code = await promoCode(shop.geo.marketId);
+      const b = await basket(shop, [[shop.a, 1]]);
+      const q = await quote(b, code.code).expect(201);
+      await couriersOf().setMode(w.ops, shop.shop.storeId, 'STORE_FIRST_THEN_PLATFORM');
+
+      expect(refusedCode(await order(b, q.body.data.quoteId).expect(422))).toBe(
+        'PROMO_CODE_STORE_COURIER',
+      );
+      expect(await w.prisma.order.count({ where: { customerId: b.c.userId } })).toBe(0);
+      expect(await w.prisma.promotionRedemption.count({ where: { promotionId: code.id } })).toBe(0);
+      expect((await promotionOf(code.id)).reservedMinor).toBe(0n);
+      // Without the code the checkout goes on.
+      const again = await quote(b).expect(201);
+      await order(b, again.body.data.quoteId).expect(201);
+    });
+
+    it('an order that carries a code is not changed when the store changes its mode', async () => {
+      const shop = await workedShop();
+      const code = await promoCode(shop.geo.marketId);
+      const t = await placed(shop, [[shop.a, 1]], code.code);
+      const before = await orderOf(t.orderId);
+      await couriersOf().setMode(w.ops, shop.shop.storeId, 'STORE_FIRST_THEN_PLATFORM');
+
+      const after = await orderOf(t.orderId);
+      expect(after).toEqual(before);
+      expect((await redemptionOf(t.orderId))?.status).toBe('RESERVED');
+      await deliver(shop, t.orderId, await platformCourier(shop));
+      expect((await redemptionOf(t.orderId))?.status).toBe('SPENT');
+      expect((await ledgerOf(t.orderId))['DEBIT expense_platform_discount']).toBe(15000n);
+    });
+
+    it('the admin is told which chosen stores it cannot work at', async () => {
+      const shop = await workedShop();
+      const draft = await draftCode(shop.geo.marketId, { storeIds: [shop.shop.storeId] }).expect(
+        201,
+      );
+      const detail = () => get(w.finance, `/admin/promo-codes/${draft.body.data.id}`).expect(200);
+      expect((await detail()).body.data.ownCourierStores).toEqual([]);
+      await couriersOf().setMode(w.ops, shop.shop.storeId, 'STORE_FIRST_THEN_PLATFORM');
+      expect((await detail()).body.data.ownCourierStores).toEqual([
+        { storeId: shop.shop.storeId, storeName: expect.any(String) },
+      ]);
+    });
+  });
 
   it('parallel orders never pass the budget, whatever their number', async () => {
     const shop = await workedShop();
@@ -977,6 +1077,20 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
       expect((await orderOf(t.orderId)).status).toBe('CANCELLED');
       expect((await promotionOf(code.id)).reservedMinor).toBe(0n);
       expect((await redemptionOf(t.orderId))?.status).toBe('RELEASED');
+    });
+
+    it('a store that takes its own couriers does not change an amended order’s code', async () => {
+      const code = await tenPercent();
+      const t = await grocery('REMOVE_AND_CONTINUE', code.code);
+      const couriers = merchantCouriers(w.world);
+      await couriers.setMode(w.ops, shop.shop.storeId, 'STORE_FIRST_THEN_PLATFORM');
+      try {
+        await unavailable(t.orderId, t.items[0]!.id, 1).expect(200);
+        expect((await latest(t.orderId)).platformDiscountMinor).toBe(27996n + 12497n);
+        expect((await redemptionOf(t.orderId))?.amountMinor).toBe(40493n);
+      } finally {
+        await couriers.setMode(w.ops, shop.shop.storeId, 'PLATFORM_ONLY');
+      }
     });
 
     it('an amendment keeps the reservation until approved; declining releases it', async () => {

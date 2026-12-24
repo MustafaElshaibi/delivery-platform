@@ -228,6 +228,9 @@ function NewCode({ markets }: { markets: Market[] }) {
           }}
         >
           <p className="ws-body-sm text-text-muted">{t.promotions.create.intro}</p>
+          <p className="ws-body-sm text-text-muted" data-testid="never-own-couriers">
+            {t.promotions.neverOwnCouriers}
+          </p>
           <SelectField
             label={t.promotions.market}
             errors={problems.marketId ? [problems.marketId] : []}
