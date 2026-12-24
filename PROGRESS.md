@@ -6,7 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **57** (2026-12-24): draft accounting review, four choices by the owner (D-074), five tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
+- **57** (2026-12-24): draft accounting review, eight choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
 - **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
 - **55** (2026-12-22, on pull request 47): design system, warm look and bag logo chosen by the owner; customer and courier apps, merchant portal and admin console redesigned; `main` with session 56 merged into it. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
@@ -15,7 +15,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-178 of 216 tasks are done, 24 in progress, 10 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+178 of 217 tasks are done, 24 in progress, 11 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -30,7 +30,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
 | P7 Notifications and maps | 8/9 | Real delivery tests (T-NOTIFY-007) |
-| P8 Payments and settlements | 12/18 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); hand-in by order (T-SETTLEMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
+| P8 Payments and settlements | 12/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); hand-in by order (T-SETTLEMENT-009); customer confirms the cash (T-PAY-CASH-005); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
 | P11 Growth | 9/16 | Store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
