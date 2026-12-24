@@ -20,6 +20,7 @@ import { CustomerDirectoryService } from './application/customer-directory.servi
 import { AdminCustomerDirectoryController } from './presentation/customer-directory.controller.js';
 import { CartService } from './application/cart.service.js';
 import { CheckoutService } from './application/checkout.service.js';
+import { OrderAgain } from './application/order-again.js';
 import { OrderActions } from './application/order-actions.js';
 import { OrderRevisions } from './application/order-revisions.js';
 import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.js';
@@ -71,6 +72,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     OrderFulfilmentAdapter,
     OrderPaymentAdapter,
     OrderActions,
+    OrderAgain,
     OrderRevisions,
     StaffOrders,
     CashBlockService,

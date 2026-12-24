@@ -79,7 +79,7 @@ Each module owns its tables. Other modules are meant to use its public contract 
 | **identity** | Users, credentials, sessions, codes, roles, suspension | `users`, `user_roles`, `user_sessions`, `refresh_tokens`, `verification_challenges`, `mfa_recovery_codes` | `identity.public.ts` |
 | **customers** | Addresses | `addresses` | `customers.public.ts` |
 | **geo** | Countries, regions, currencies, markets, cities, service areas | `countries`, `regions`, `currencies`, `markets`, `cities`, `service_areas` | `geo.public.ts` |
-| **merchants** | Merchants, branches, hours, coverage, memberships, invitations, documents | `merchants`, `stores`, `store_hours`, `store_closures`, `store_coverage_areas`, `merchant_members`, `merchant_member_stores`, `merchant_invitations`, `merchant_documents` | `merchants.public.ts` |
+| **merchants** | Merchants, branches, hours, coverage, memberships, invitations, documents | `merchants`, `stores`, `store_hours`, `store_closures`, `store_coverage_areas`, `merchant_members`, `merchant_member_stores`, `merchant_invitations`, `merchant_documents`, `favourite_stores` | `merchants.public.ts` |
 | **catalog** | Categories, products, variants, options | `categories`, `products`, `product_variants`, `product_option_groups`, `product_options` | `catalog.public.ts` |
 | **inventory** | Stock, movements, reservations | `inventory_items`, `inventory_movements`, `inventory_reservations` | `inventory.public.ts` |
 | **pricing** | Delivery-fee and commission rules, quotes | `pricing_rules`, `commission_rules`, `price_quotes` | `pricing.public.ts`, `quote.public.ts` |

@@ -80,6 +80,31 @@ export class CartDto {
   @ApiProperty({ type: [CartItemDto] }) items!: CartItemDto[];
 }
 
+export class OrderAgainRequestDto {
+  @ApiPropertyOptional({ description: 'Empty a cart that holds items first (explicit consent)' })
+  @IsOptional()
+  @IsBoolean()
+  replaceCart?: boolean;
+}
+
+export class SkippedLineDto {
+  @ApiProperty() productName!: string;
+  @ApiProperty({ type: String, nullable: true }) productNameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true }) variantName!: string | null;
+  @ApiProperty() quantity!: number;
+  @ApiProperty({
+    enum: ['ITEM_UNAVAILABLE', 'INVALID_SELECTION', 'PRESCRIPTION_REQUIRED'],
+    description: 'INVALID_SELECTION: its sizes or choices changed since',
+  })
+  reason!: string;
+}
+
+export class OrderAgainDto {
+  @ApiProperty({ type: CartDto }) cart!: CartDto;
+  @ApiProperty({ type: [SkippedLineDto], description: 'Lines that cannot be sold now' })
+  skipped!: SkippedLineDto[];
+}
+
 class QuoteLineOptionDto {
   @ApiProperty({ format: 'uuid' }) optionId!: string;
   @ApiProperty() groupName!: string;

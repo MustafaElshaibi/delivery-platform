@@ -190,17 +190,18 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  roles          UserRoleGrant[]
-  sessions       UserSession[]
-  challenges     VerificationChallenge[]
-  addresses      Address[]
-  cart           Cart?
-  orders         Order[]
-  courierProfile CourierProfile?
-  recoveryCodes  MfaRecoveryCode[]
-  memberships    MerchantMember[]
-  notifications  Notification[]
-  deviceTokens   DeviceToken[]
+  roles           UserRoleGrant[]
+  sessions        UserSession[]
+  challenges      VerificationChallenge[]
+  addresses       Address[]
+  cart            Cart?
+  favouriteStores FavouriteStore[]
+  orders          Order[]
+  courierProfile  CourierProfile?
+  recoveryCodes   MfaRecoveryCode[]
+  memberships     MerchantMember[]
+  notifications   Notification[]
+  deviceTokens    DeviceToken[]
 
   retentionHolds RetentionHold[]
 
@@ -845,6 +846,7 @@ model Store {
   products          Product[]
   inventoryItems    InventoryItem[]
   carts             Cart[]
+  favouritedBy      FavouriteStore[]
   orders            Order[]
   policyRevisions   PolicyRevision[]
   courierScopes     CourierProfileStore[]
@@ -1214,6 +1216,19 @@ enum PaymentMethod {
   ONLINE
 }
 
+/// Owner: merchants. A store a customer keeps (T-MOBILE-011).
+model FavouriteStore {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId   String   @map("store_id") @db.Uuid
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([userId, storeId])
+  @@index([storeId])
+  @@map("favourite_stores")
+}
+
 /// Owner: ordering. One cart per customer, for one branch (switching branches clears it).
 model Cart {
   id         String     @id @default(uuid(7)) @db.Uuid
@@ -1287,7 +1302,7 @@ model PriceQuote {
   promotion              Promotion?         @relation(fields: [promotionId], references: [id], onDelete: Restrict)
   /// The code the customer entered, even when the store offer was better.
   promoCode              String?            @map("promo_code")
-  promoNotice           String?           @map("promo_notice")
+  promoNotice            String?            @map("promo_notice")
 
   @@index([customerId, createdAt])
   @@map("price_quotes")

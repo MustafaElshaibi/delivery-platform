@@ -22,9 +22,10 @@ import {
 } from '../../identity/identity.public.js';
 import { DeliveryPinService, TrackingService } from '../../delivery/delivery.public.js';
 import { QuoteService } from '../../pricing/pricing.public.js';
+import { OrderAgain } from '../application/order-again.js';
 import { OrderReviewRegistry } from '../application/order-review-port.js';
 import { OrderService } from '../application/order.service.js';
-import { QuoteDto } from './cart.dto.js';
+import { OrderAgainDto, OrderAgainRequestDto, QuoteDto } from './cart.dto.js';
 import {
   DeliveryPinDto,
   OrderDto,
@@ -46,6 +47,7 @@ export class OrdersController {
     private readonly pins: DeliveryPinService,
     private readonly reviews: OrderReviewRegistry,
     private readonly trackingViews: TrackingService,
+    private readonly again: OrderAgain,
   ) {}
 
   @Get('orders/:orderId/tracking')
@@ -130,6 +132,21 @@ export class OrdersController {
   ) {
     const order = await this.orders.view(orderId, p.userId);
     return { ...order, review: await this.reviews.get().summary(orderId, p.userId) };
+  }
+
+  @Post('orders/:orderId/order-again')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      "Fill my cart with what I asked for in this order, at today's prices; lines that cannot be sold now are left out and named. 409 CART_NOT_EMPTY unless replaceCart; 404 STORE_NOT_FOUND; 422 ORDER_AGAIN_UNAVAILABLE when nothing is left",
+  })
+  @ApiEnvelopedResponse(OrderAgainDto)
+  orderAgain(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: OrderAgainRequestDto,
+  ) {
+    return this.again.fillCart(p.userId, orderId, body.replaceCart ?? false);
   }
 
   @Get('orders/:orderId/status-history')
