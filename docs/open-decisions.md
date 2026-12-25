@@ -704,3 +704,13 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 |---|---|---|---|
 | **D-120** Reminder while the customer decides | An order with a pending amendment (D-015 ASK_ME) is `PLACED` but the store cannot accept it. Should the store still be reminded? | No reminder, portal alert or staff list entry while the amendment is pending. If the customer approves and the reminder time has passed, the sweeper reminds then. The order stays on the order board | **Approved** (owner, 2026-12-25) |
 | **D-121** Store phone for Support and Finance | They may see orders but not merchant records, so the staff list shows them no store phone. Should Support see it, to call the store? | Support sees it, Finance does not: the phone is shown with `merchants.manage` or `support.manage` (Operations admin, Support, Super admin). No permission was added or widened | **Approved** (owner, 2026-12-25) |
+
+## Orders for a later time (T-ORDER-011): raised while building the server
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-130** Shortest answer time | D-103 lets an answer time shrink towards the last moment the order can be made. How short may it get before a window is not offered? | At least 10 minutes (`minAnswerMinutes` in `order.scheduled`) | **Open** |
+| **D-131** What "3 days ahead" counts | Calendar days of the store's city, or 72 hours? A window after midnight belongs to which day? | Calendar days: today and the next 3, on the store's clock. A window after midnight belongs to the next day | **Open** |
+| **D-132** Order frequency limit | Does the cash frequency limit (`customer.cash_orders` value and frequency rules) also cover later orders? D-112 separates only the open-order count | Yes: the value and frequency limits apply to later orders too | **Open** |
+| **D-133** "Told late" message | D-110 says the customer is told if the order may be late. When exactly? | Only when the courier search of a later order is escalated (no courier found, or payout not configured). A store that has not started, or a courier who is slow, sends nothing to the customer; staff see it in the later-orders list | **Open** |
+| **D-134** Telling the store | Should the store be notified when a customer cancels an accepted later order? | No new notification: the order leaves the upcoming list and shows as cancelled on the board. Recommendation: notify the store (portal alert) in step 3 | **Open** |

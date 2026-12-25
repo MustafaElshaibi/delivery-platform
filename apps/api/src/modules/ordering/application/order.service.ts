@@ -21,7 +21,9 @@ import { DeliveryService } from '../../delivery/delivery.public.js';
 import {
   type DeliveryProvider,
   deliveryProviderOf,
+  laterReminderAt,
   MerchantQueries,
+  type WindowView,
 } from '../../merchants/merchants.public.js';
 import {
   CashAnswerService,
@@ -46,6 +48,7 @@ import { orderNumberText } from '../domain/order-number.js';
 import { checkPaysWith } from '../domain/pays-with.js';
 import { revisionLines } from '../domain/order-revision.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
+import { deliveryWindowOf } from './delivery-window.js';
 
 export interface PlaceOrderInput {
   quoteId: string;
@@ -135,6 +138,12 @@ export interface OrderView {
   acceptanceDeadline: Date | null;
   closedReason: string | null;
   createdAt: Date;
+  /** The chosen window of an order for a later time; null for an order for now. */
+  deliveryWindow: WindowView | null;
+  /** Until when a later order can be cancelled free after acceptance (D-109). */
+  cancellationDeadline: Date | null;
+  /** Whether the customer can cancel it themself now. */
+  customerCanCancel: boolean;
 }
 
 export interface OrderSummary {
@@ -148,6 +157,7 @@ export interface OrderSummary {
   payableMinor: string;
   confirmedPayableMinor: string;
   createdAt: Date;
+  deliveryWindow: WindowView | null;
 }
 
 const ACTIVE_CASH_STATUSES: OrderStatus[] = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY'];
@@ -161,6 +171,7 @@ const orderInclude = {
 
 import { CashBlockService } from './cash-block.service.js';
 import { CashOrderLimits } from './cash-order-limits.service.js';
+import { LaterOrderRules } from './later-order-rules.js';
 import { isTerminal } from '../domain/order-state.js';
 
 /**
@@ -193,6 +204,7 @@ export class OrderService {
     private readonly redemptions: PromotionRedemptions,
     private readonly promotions: PromotionPricing,
     private readonly cashAnswers: CashAnswerService,
+    private readonly later: LaterOrderRules,
   ) {}
 
   /**
@@ -206,8 +218,14 @@ export class OrderService {
     priced: PricedQuote,
   ): Promise<void> {
     const { policy, established } = await this.cashLimits.standing(tx, customerId, priced.marketId);
+    // D-112: orders for a later time have their own allowance and do not count here.
     const active = await tx.order.count({
-      where: { customerId, paymentMethod: 'CASH', status: { in: ACTIVE_CASH_STATUSES } },
+      where: {
+        customerId,
+        paymentMethod: 'CASH',
+        status: { in: ACTIVE_CASH_STATUSES },
+        windowStart: null,
+      },
     });
     const limit = established ? policy.establishedActiveOrders : policy.newActiveOrders;
     if (active >= limit) {
@@ -266,8 +284,12 @@ export class OrderService {
 
   /** A fresh quote with the same code; without it when the code no longer works. */
   private async requote(customerId: string, input: PlaceOrderInput) {
-    const next = { addressId: input.addressId, paymentMethod: input.paymentMethod };
-    const promoCode = await this.quotes.promoCodeOf(customerId, input.quoteId);
+    const { promoCode, windowStartsAt } = await this.quotes.choicesOf(customerId, input.quoteId);
+    const next = {
+      addressId: input.addressId,
+      paymentMethod: input.paymentMethod,
+      windowStartsAt,
+    };
     try {
       return await this.checkout.quote(customerId, { ...next, promoCode });
     } catch (error) {
@@ -313,7 +335,17 @@ export class OrderService {
           'Cash orders are paused on your account until our team reviews it. Contact support.',
         );
       }
-      await this.assertCashOrderLimit(tx, customerId, priced);
+      if (priced.window) {
+        // D-111 and D-112: the same block and value limit, its own eligibility and allowance.
+        await this.later.assertCashEligible(tx, customerId, priced.window);
+        await this.cashLimits.assert(tx, customerId, priced);
+      } else {
+        await this.assertCashOrderLimit(tx, customerId, priced);
+      }
+    }
+    if (priced.window) {
+      await this.later.assertAllowance(tx, customerId, priced.marketId, priced.window);
+      await this.later.takePlace(tx, priced.storeId, priced.window);
     }
 
     const asks = priced.asksMissingItems;
@@ -353,12 +385,13 @@ export class OrderService {
           },
           tx,
         );
-    const window = online
+    const collection = online
       ? await this.policies.require('payments.online_collection', { marketId: priced.marketId }, tx)
       : null;
-    const paymentDeadline = window
-      ? new Date(now.getTime() + window.paymentWindowSeconds * 1000)
+    const paymentDeadline = collection
+      ? new Date(now.getTime() + collection.paymentWindowSeconds * 1000)
       : null;
+    const later = priced.window;
 
     const order = await tx.order.create({
       data: {
@@ -409,12 +442,26 @@ export class OrderService {
         commissionStrategy: priced.commissionRule.strategy,
         commissionRateBps: priced.commissionRule.rateBps,
         commissionFixedMinor: priced.commissionRule.fixedMinor,
+        ...(later
+          ? {
+              windowStart: later.startsAt,
+              windowEnd: later.endsAt,
+              windowTimeZone: later.timeZone,
+              travelAllowanceMinutes: later.travelAllowanceMinutes,
+              cancellationDeadline: later.cancellationDeadline,
+            }
+          : {}),
         ...(acceptance
           ? {
               placedAt: now,
               // Stored on the order (DC-004): later policy edits never move these deadlines.
-              acceptanceDeadline: minutes(acceptance.timeoutMinutes),
-              reminderAt: minutes(acceptance.reminderMinutes),
+              // A later order has its own answer time (D-103).
+              acceptanceDeadline: later
+                ? later.acceptanceDeadline
+                : minutes(acceptance.timeoutMinutes),
+              reminderAt: later
+                ? laterReminderAt(later, acceptance.reminderMinutes, now)
+                : minutes(acceptance.reminderMinutes),
             }
           : { paymentDeadline }),
       },
@@ -474,7 +521,7 @@ export class OrderService {
       });
     }
 
-    if (online && window && paymentDeadline) {
+    if (online && collection && paymentDeadline) {
       // The obligation is the exact payable (no cash rounding, D-003a), frozen for life.
       await this.onlinePayments.createOnlineObligation(tx, {
         orderId: order.id,
@@ -482,8 +529,8 @@ export class OrderService {
         currency: priced.currency,
         expectedMinor: c.exactPayable.minor,
         paymentDeadline,
-        expiryGraceSeconds: window.expiryGraceSeconds,
-        maxAttempts: window.maxAttemptsPerPayment,
+        expiryGraceSeconds: collection.expiryGraceSeconds,
+        maxAttempts: collection.maxAttemptsPerPayment,
         actorId: customerId,
         requestId: ctx.requestId ?? null,
       });
@@ -549,6 +596,9 @@ export class OrderService {
         payableMinor: true,
         revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { payableMinor: true } },
         createdAt: true,
+        windowStart: true,
+        windowEnd: true,
+        windowTimeZone: true,
         amendments: { where: { status: 'PENDING' }, take: 1, select: { id: true } },
       },
     });
@@ -566,11 +616,13 @@ export class OrderService {
         delivery: delivery.get(r.id),
         pendingAmendment: r.amendments.length > 0,
         refund: refunds.get(r.id),
+        later: r.windowStart !== null,
       }).customerStatus,
       currency: r.currency,
       payableMinor: (r.revisions[0]?.payableMinor ?? r.payableMinor).toString(),
       confirmedPayableMinor: r.payableMinor.toString(),
       createdAt: r.createdAt,
+      deliveryWindow: deliveryWindowOf(r),
     }));
   }
 
@@ -650,6 +702,7 @@ export class OrderService {
         delivery,
         pendingAmendment: Boolean(pending),
         refund: (await this.refunds.statusByOrder([o.id], db)).get(o.id),
+        later: o.windowStart !== null,
       }),
       deliveryStatus: delivery ?? null,
       version: o.version,
@@ -728,6 +781,14 @@ export class OrderService {
       acceptanceDeadline: o.acceptanceDeadline,
       closedReason: o.closedReason,
       createdAt: o.createdAt,
+      deliveryWindow: deliveryWindowOf(o),
+      cancellationDeadline: o.cancellationDeadline,
+      customerCanCancel:
+        o.status === 'AWAITING_PAYMENT' ||
+        o.status === 'PLACED' ||
+        (o.status === 'ACCEPTED' &&
+          o.cancellationDeadline !== null &&
+          o.cancellationDeadline > (await databaseNow(db))),
     };
   }
 
@@ -771,6 +832,9 @@ export class OrderService {
     }));
   }
 }
+
+const databaseNow = async (db: TransactionClient): Promise<Date> =>
+  (await db.$queryRaw<{ now: Date }[]>`SELECT now() AS now`)[0]!.now;
 
 export const orderNotFound = () =>
   new DomainError('NOT_FOUND', 'ORDER_NOT_FOUND', 'This order does not exist.');

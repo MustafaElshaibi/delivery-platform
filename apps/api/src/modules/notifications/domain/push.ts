@@ -85,6 +85,16 @@ function update(ar: string, en: string): BuiltInPush {
 /** Wording used until an administrator publishes a PUSH template for the key (ADR-0037 §8). */
 const BUILT_IN: Record<string, BuiltInPush> = {
   ORDER_ACCEPTED: pair('تم قبول طلبك', 'Your order was accepted', 'Order accepted.'),
+  ORDER_SCHEDULED_ACCEPTED: pair(
+    'قبل المتجر طلبك للموعد الذي اخترته',
+    'The store accepted your order for later',
+    'It will be prepared for the delivery time you chose.',
+  ),
+  ORDER_MAY_BE_LATE: pair(
+    'قد يتأخر طلبك',
+    'Your order may be late',
+    'We have not found a courier yet. We are working on it.',
+  ),
   ORDER_REJECTED: pair('تم رفض طلبك', 'Your order was declined', 'Order declined.'),
   ORDER_EXPIRED: pair('انتهت مهلة طلبك', 'Your order expired', 'Order expired.'),
   ORDER_CANCELLED: pair('تم إلغاء طلبك', 'Your order was cancelled', 'Order cancelled.'),

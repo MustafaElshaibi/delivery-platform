@@ -78,3 +78,17 @@ export function dispatchAt(
   const delayMinutes = Math.max(0, prepTimeMinutes - leadTimeMinutes);
   return new Date(acceptedAt.getTime() + delayMinutes * 60_000);
 }
+
+/**
+ * D-110: the search for a later order starts so that the courier can deliver from the start of
+ * the window: the travel time allowed for plus the same lead before it, never before acceptance.
+ */
+export function laterDispatchAt(
+  acceptedAt: Date,
+  windowStartsAt: Date,
+  travelAllowanceMinutes: number,
+  leadTimeMinutes: number,
+): Date {
+  const at = windowStartsAt.getTime() - (travelAllowanceMinutes + leadTimeMinutes) * 60_000;
+  return new Date(Math.max(acceptedAt.getTime(), at));
+}

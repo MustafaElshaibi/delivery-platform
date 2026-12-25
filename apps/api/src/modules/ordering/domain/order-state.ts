@@ -76,12 +76,18 @@ export const MERCHANT_UNAVAILABLE_CANCEL_REASONS = [
   'UNAVAILABLE_NOTHING_REMAINS',
 ] as const;
 
+/**
+ * @param later an order for a later time (T-ORDER-011): D-109 lets its customer cancel it after
+ *   acceptance (the deadline is checked where the clock is).
+ */
 export function canTransition(
   from: OrderStatus,
   to: OrderStatus,
   actor: OrderActor,
   reasonCode?: string | null,
+  later = false,
 ): boolean {
+  if (later && actor === 'CUSTOMER' && from === 'ACCEPTED' && to === 'CANCELLED') return true;
   if (
     actor === 'MERCHANT' &&
     from === 'PLACED' &&
@@ -133,11 +139,12 @@ export function assertTransition(
   to: OrderStatus,
   actor: OrderActor,
   reasonCode?: string | null,
+  later = false,
 ): void {
   if (!ORDER_TRANSITIONS.some((r) => r.from === from && r.to === to)) {
     throw orderStateConflict(from, to);
   }
-  if (!canTransition(from, to, actor, reasonCode)) {
+  if (!canTransition(from, to, actor, reasonCode, later)) {
     throw new DomainError(
       'FORBIDDEN',
       'ORDER_ACTION_NOT_ALLOWED',
@@ -175,6 +182,8 @@ export interface CustomerStatusInput {
   /** Latest refund of the order, if any. */
   refund?: RefundStatus;
   pendingAmendment?: boolean;
+  /** The order has a delivery window (T-ORDER-011). */
+  later?: boolean;
 }
 
 export interface CustomerStatus {
@@ -208,6 +217,10 @@ export function customerStatusOf(input: CustomerStatusInput): CustomerStatus {
     return {
       customerStatus: courierAssigned ? 'READY_COURIER_ASSIGNED' : 'READY_FINDING_COURIER',
     };
+  }
+  // An accepted later order that nobody has started (D-109).
+  if (order === 'ACCEPTED' && input.later) {
+    return { customerStatus: 'SCHEDULED', courierAssigned };
   }
   // ACCEPTED / PREPARING
   return { customerStatus: 'BEING_PREPARED', courierAssigned };

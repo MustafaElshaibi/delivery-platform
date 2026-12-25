@@ -318,6 +318,7 @@ class CourierApi {
     'employerName': leg == 'STORE' ? employerName : null,
     'expiresAt': '2026-11-27T10:00:45.000Z',
     'secondsLeft': offerSecondsLeft,
+    'deliveryWindow': null,
   };
 
   Map<String, Object?> delivery() => {
@@ -349,6 +350,7 @@ class CourierApi {
     'leg': leg,
     'employerName': leg == 'STORE' ? employerName : null,
     'pinRequired': pinRequired,
+    'deliveryWindow': null,
     'handover': pinRequired
         ? {'state': handoverState, 'attemptsLeft': pinAttemptsLeft}
         : null,

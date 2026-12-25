@@ -22,6 +22,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
@@ -31,6 +32,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -103,6 +106,21 @@ export class UnavailableItemsDto {
   items!: UnavailableOrderItemDto[];
 }
 
+export class UpcomingOrdersQueryDto {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() storeId!: string;
+}
+
+export class AffectedOrdersQueryDto extends UpcomingOrdersQueryDto {
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  startsAt?: string;
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  endsAt?: string;
+}
+
 export class TransitionResultDto {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
@@ -123,6 +141,9 @@ export class MerchantWaitingOrderDto {
     description: "Seconds until the store's reminder is due; 0 once it is",
   })
   secondsToReminder!: number;
+  @ApiProperty({ type: DeliveryWindowDto, nullable: true })
+  deliveryWindow!: DeliveryWindowDto | null;
+  @ApiProperty({ type: Date, nullable: true }) startBy!: Date | null;
 }
 
 export class MerchantDeliveryIncidentDto {
@@ -161,6 +182,20 @@ export class MerchantOrderDto {
   })
   secondsToAccept!: number | null;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
+  @ApiProperty({
+    type: DeliveryWindowDto,
+    nullable: true,
+    description: 'Set for an order for a later time (T-ORDER-011)',
+  })
+  deliveryWindow!: DeliveryWindowDto | null;
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'The customer can cancel until then; start-preparing is refused before it',
+  })
+  cancellationDeadline!: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'Latest start that keeps the window' })
+  startBy!: Date | null;
 }
 
 class MerchantOrderOptionDto {
@@ -346,6 +381,37 @@ export class MerchantOrdersController {
       ? (status as OrderStatus)
       : undefined;
     return this.actions.listForStore(p, storeId, filter);
+  }
+
+  @Get('upcoming')
+  @ApiOperation({
+    summary: "A branch's open later orders, the earliest window first (T-ORDER-011)",
+  })
+  @ApiEnvelopedResponse(MerchantOrderDto, { isArray: true })
+  upcoming(@CurrentPrincipal() p: Principal, @Query() query: UpcomingOrdersQueryDto) {
+    return this.actions.upcomingForStore(p, query.storeId);
+  }
+
+  @Get('affected')
+  @ApiOperation({
+    summary:
+      'Open later orders a planned closure would affect; without a period, all of them (before a ' +
+      'pause). Owner or manager. Nothing is cancelled (D-108)',
+  })
+  @ApiEnvelopedResponse(MerchantOrderDto, { isArray: true })
+  affected(@CurrentPrincipal() p: Principal, @Query() query: AffectedOrdersQueryDto) {
+    if ((query.startsAt === undefined) !== (query.endsAt === undefined)) {
+      throw new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Give both times or neither.', [
+        { field: query.startsAt === undefined ? 'startsAt' : 'endsAt', issue: 'required' },
+      ]);
+    }
+    return this.actions.affectedForStore(
+      p,
+      query.storeId,
+      query.startsAt
+        ? { startsAt: new Date(query.startsAt), endsAt: new Date(query.endsAt!) }
+        : undefined,
+    );
   }
 
   @Get(':orderId')

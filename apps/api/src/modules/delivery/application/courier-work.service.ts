@@ -4,7 +4,7 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import { MarketQueries } from '../../geo/geo.public.js';
-import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { MerchantQueries, type WindowView } from '../../merchants/merchants.public.js';
 import { AdditionRates, type AdditionTermsView } from './addition-rates.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
@@ -51,6 +51,8 @@ export interface OfferView {
   employerName: string | null;
   expiresAt: Date;
   secondsLeft: number;
+  /** Set when the order is for a later time (T-ORDER-011). */
+  deliveryWindow: WindowView | null;
 }
 
 /** Deliveries the courier completed since a time, with the pay fixed on each (D-011). */
@@ -128,6 +130,7 @@ export class CourierWorkService {
     const market = await this.markets.get(d.marketId);
     const paysWith = await this.fulfilment.get().paysWith(this.prisma, d.orderId);
     return {
+      deliveryWindow: paysWith.deliveryWindow,
       offerId: o.id,
       deliveryId: d.id,
       storeName: names.get(d.storeId) ?? '',

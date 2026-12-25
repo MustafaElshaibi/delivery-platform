@@ -18,6 +18,7 @@ import { OrderReviewModule } from './application/order-review-port.js';
 import { AdminCashBlockController } from './presentation/admin-cash-block.controller.js';
 import { CustomerDirectoryService } from './application/customer-directory.service.js';
 import { AdminCustomerDirectoryController } from './presentation/customer-directory.controller.js';
+import { LaterOrderRules } from './application/later-order-rules.js';
 import { CartService } from './application/cart.service.js';
 import { CheckoutService } from './application/checkout.service.js';
 import { OrderCashAnswer } from './application/order-cash-answer.js';
@@ -83,6 +84,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     StaffOrders,
     CashBlockService,
     CashOrderLimits,
+    LaterOrderRules,
     CustomerDirectoryService,
   ],
   exports: [OrderLifecycle],
