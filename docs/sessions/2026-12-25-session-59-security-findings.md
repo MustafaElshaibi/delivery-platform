@@ -42,4 +42,8 @@ Open decisions recorded: D-095 to D-101.
 | admin-web, merchant-web unit; design system | 149, 74, 7 passed |
 | Mobile format and analyze; tests (core, customer, courier) | Clean; 78, 327, 165 passed |
 | Proxy check (`deploy/maps/check-serving.sh`) | Passed |
-| API integration (full), browser tests (both consoles), build | **Not finished when this was written** |
+| API integration, full, with object storage | 1808 passed, 2 skipped (both need a real Firebase project) |
+| Browser tests on the production builds: admin-web, merchant-web | 42, 16 passed |
+| Build (API, both consoles, TS client, design-system preview) | Passed, each run directly (nested `pnpm` fails in this container) |
+
+Not run: the device integration tests of the apps (`mobile:integration`), `monitoring:check`, `load:check`, CI itself, and anything on a server.
