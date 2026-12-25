@@ -213,6 +213,7 @@ describe('Support tickets (real API + PostgreSQL)', () => {
           'messages',
           'number',
           'orderId',
+          'orderNumber',
           'resolvedAt',
           'status',
           'subject',
