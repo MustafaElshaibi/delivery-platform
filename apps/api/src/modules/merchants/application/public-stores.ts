@@ -291,8 +291,29 @@ export class PublicStores {
     }));
   }
 
+  /**
+   * Of these branches and store types, the ones {@link near} would show at the point (the same
+   * visibility, delivery and coverage rules). For what points at a store or a type, as a banner.
+   */
+  async availableAmong(
+    market: MarketAtPoint,
+    point: { lat: number; lng: number },
+    wanted: { storeIds: string[]; kinds: string[] },
+  ): Promise<{ storeIds: ReadonlySet<string>; kinds: ReadonlySet<string> }> {
+    if (wanted.storeIds.length === 0 && wanted.kinds.length === 0) {
+      return { storeIds: new Set(), kinds: new Set() };
+    }
+    const serving = await this.serving(market, point, { only: wanted });
+    const kinds = await this.prisma.store.findMany({
+      where: { id: { in: [...serving.keys()] } },
+      select: { kind: true },
+      distinct: ['kind'],
+    });
+    return { storeIds: new Set(serving.keys()), kinds: new Set(kinds.map((k) => k.kind)) };
+  }
+
   /** The one market a customer at this point sees, or null when none delivers there. */
-  private async marketAt(
+  async marketAt(
     point: { lat: number; lng: number },
     marketId?: string,
   ): Promise<MarketAtPoint | null> {
@@ -314,7 +335,7 @@ export class PublicStores {
   private async serving(
     market: MarketAtPoint,
     point: { lat: number; lng: number },
-    filter: { kind?: string; q?: string },
+    filter: { kind?: string; q?: string; only?: { storeIds: string[]; kinds: string[] } },
     take?: number,
   ): Promise<Map<string, string>> {
     const q = filter.q?.trim();
@@ -324,6 +345,13 @@ export class PublicStores {
         status: 'ACTIVE',
         merchant: { status: 'ACTIVE', marketId: market.marketId },
         storeType: offeredIn(market.marketId),
+        ...(filter.only
+          ? {
+              AND: {
+                OR: [{ id: { in: filter.only.storeIds } }, { kind: { in: filter.only.kinds } }],
+              },
+            }
+          : {}),
         ...(filter.kind ? { kind: filter.kind } : {}),
         ...(q
           ? {

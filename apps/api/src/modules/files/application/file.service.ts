@@ -128,6 +128,9 @@ export class FileService {
     switch (purpose) {
       case 'BRANDING_ASSET':
         return principal.permissions.has(Permission.BRANDING_MANAGE);
+      case 'HOME_BANNER':
+        // Attaching it to a banner checks the same permission (BannerAdmin).
+        return principal.permissions.has(Permission.BANNERS_MANAGE);
       case 'COURIER_DOCUMENT':
         return principal.permissions.has(Permission.COURIER_WORK);
       case 'PRODUCT_IMAGE':
@@ -161,6 +164,8 @@ export class FileService {
     switch (f.purpose) {
       case 'BRANDING_ASSET':
         return principal.permissions.has(Permission.BRANDING_MANAGE) ? 'staff' : null;
+      case 'HOME_BANNER':
+        return principal.permissions.has(Permission.BANNERS_MANAGE) ? 'staff' : null;
       case 'COURIER_DOCUMENT':
         if (f.ownerId === principal.userId) return 'own';
         return principal.permissions.has(Permission.COURIERS_MANAGE) ? 'staff' : null;
@@ -391,13 +396,17 @@ export class FileService {
     // Verification documents are kept (D-022 retention): nobody removes them here.
     if (!f || f.status !== 'READY' || MODULE_OWNED.has(f.purpose)) throw notFound();
     // A merchant's picture also needs a portal session and whatever its use requires.
+    // A banner's picture belongs to the platform, and not while a banner shows it.
     const allowed =
       f.purpose === 'BRANDING_ASSET'
         ? principal.permissions.has(Permission.BRANDING_MANAGE)
-        : f.ownerId === principal.userId &&
-          (!MERCHANT_PICTURES.has(f.purpose) ||
-            (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
-              (await this.removal.allows(f.purpose, f.id, principal))));
+        : f.purpose === 'HOME_BANNER'
+          ? principal.permissions.has(Permission.BANNERS_MANAGE) &&
+            (await this.removal.allows(f.purpose, f.id, principal))
+          : f.ownerId === principal.userId &&
+            (!MERCHANT_PICTURES.has(f.purpose) ||
+              (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
+                (await this.removal.allows(f.purpose, f.id, principal))));
     if (!allowed) throw accessRefusal(notFound());
     // The worker removes the bytes and retries, so a storage error cannot leave them behind.
     const done = await this.prisma.$transaction((tx) =>

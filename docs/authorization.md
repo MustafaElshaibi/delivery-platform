@@ -92,6 +92,8 @@ Prescription mark (T-CATALOG-005, D-069): the branch product list and setting or
 
 Store types (T-MERCHANT-007, ADR-0046): `store_types.manage` belongs to OPS_ADMIN and SUPER_ADMIN, as `merchants.manage` does. For a regulated type, enabling it in a market, ending `regulated` or dropping a required document also needs `markets.activate`, step-up and a reason; the service decides, so the matrix marks these routes `no` and `store-types.int-spec.ts` proves the three checks. Turning `hidesAddress` off for a type with branches needs step-up and a reason (not `markets.activate`). Withdrawing a document's acceptance is `merchants.manage`.
 
+Home banners (T-CONTENT-001): `banners.manage` belongs to OPS_ADMIN and SUPER_ADMIN, without step-up (content only, audited). It covers the `/admin/markets/:marketId/banner*` and `/admin/banners/*` routes and uploading `HOME_BANNER` pictures. `GET /banners` is public. `banners.int-spec.ts` refuses Finance, Support, a merchant owner and a customer.
+
 Public routes: `POST /payments/webhooks/:providerKey/:configId` (T-PAYMENT-003) is `@Public()` and gated only by the provider signature over the raw body; `payment-webhooks.int-spec.ts` asserts that it is marked public, refuses an unsigned request with 400 (never 401) and stores nothing for a refused one.
 
 Also outside these suites: other public routes, renewing a stale sign-in (`step-up.int-spec.ts`), four-eyes rules (their own module suites), and the content of realtime events.

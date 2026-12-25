@@ -581,6 +581,7 @@ model Market {
   reviews    Review[]
   storeTypes StoreTypeMarket[]
   promotions Promotion[]
+  banners    Banner[]
 
   @@map("markets")
 }
@@ -657,6 +658,7 @@ model StoreType {
   markets              StoreTypeMarket[]
   stores               Store[]
   commissionRules      CommissionRule[]
+  banners              Banner[]
 
   @@map("store_types")
 }
@@ -855,6 +857,7 @@ model Store {
   searchText      String?               @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
 
   application MerchantApplication?
+  banners     Banner[]
 
   @@index([merchantId])
   @@index([cityId])
@@ -2942,6 +2945,7 @@ enum FilePurpose {
   INCIDENT_EVIDENCE
   STORE_LOGO
   STORE_COVER
+  HOME_BANNER
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
@@ -4181,4 +4185,35 @@ model CourierOwnChangeDeclaration {
 
   @@index([courierId, businessDate, createdAt], map: "courier_own_change_declarations_day_idx")
   @@map("courier_own_change_declarations")
+}
+
+/// Owner: banners. A picture on the customer home of one market (T-CONTENT-001, D-070). Removed
+/// rows are kept; nothing is deleted.
+model Banner {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  marketId      String     @map("market_id") @db.Uuid
+  market        Market     @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  /// files-module id (HOME_BANNER), no foreign key across modules. One banner per file.
+  imageFileId   String     @unique @map("image_file_id") @db.Uuid
+  altAr         String     @map("alt_ar")
+  altEn         String     @map("alt_en")
+  /// The link: at most one of a store or a store type (CHECK).
+  storeId       String?    @map("store_id") @db.Uuid
+  store         Store?     @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  storeTypeCode String?    @map("store_type_code")
+  storeType     StoreType? @relation(fields: [storeTypeCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  startsAt      DateTime   @map("starts_at") @db.Timestamptz(3)
+  /// Shown until this moment, not including it.
+  endsAt        DateTime   @map("ends_at") @db.Timestamptz(3)
+  position      Int
+  enabled       Boolean
+  version       Int        @default(0)
+  removedAt     DateTime?  @map("removed_at") @db.Timestamptz(3)
+  createdById   String     @map("created_by_id") @db.Uuid
+  updatedById   String     @map("updated_by_id") @db.Uuid
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([marketId, position])
+  @@map("banners")
 }
