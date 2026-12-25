@@ -28,6 +28,7 @@ void main() {
     String? customerAmount,
     String? tipAmount,
     bool canAnswer = true,
+    bool refunded = false,
   }) => {
     'dueMinor': '260000',
     'recordedMinor': recorded,
@@ -37,11 +38,13 @@ void main() {
     'tipAmountMinor': tipAmount,
     'answeredAt': answer == null ? null : '2026-11-27T11:00:00.000Z',
     'canAnswer': canAnswer && answer == null,
+    'canTip': canAnswer && answer == null && difference != '0' && !refunded,
     'answerBy': '2026-11-30T11:00:00.000Z',
   };
 
   late Map<String, Object?>? cashCheck;
   late String? paysWith;
+  var paysExact = false;
   late List<RequestOptions> sentAnswers;
   late List<Future<ResponseBody> Function(RequestOptions)> answers;
 
@@ -51,6 +54,7 @@ void main() {
     'customerStatus': 'DELIVERED',
     'cashCheck': cashCheck,
     'customerPaysWithMinor': paysWith,
+    'customerPaysExact': paysExact,
   };
 
   Future<void> open(
@@ -102,6 +106,7 @@ void main() {
   setUp(() {
     cashCheck = null;
     paysWith = null;
+    paysExact = false;
   });
 
   testWidgets(
@@ -208,6 +213,24 @@ void main() {
     },
   );
 
+  testWidgets('"the exact amount" is shown in words, not as the old total', (
+    tester,
+  ) async {
+    paysWith = '260000';
+    paysExact = true;
+    await open(tester);
+    expect(find.text(en.paysExactLine), findsOneWidget);
+    expect(find.textContaining(en.paysWithLine('')), findsNothing);
+  });
+
+  testWidgets('a refunded extra cannot be called a tip', (tester) async {
+    cashCheck = check(recorded: '310000', difference: '50000', refunded: true);
+    await open(tester);
+    expect(tip, findsNothing);
+    expect(notTip, findsOneWidget);
+    expect(wrong, findsOneWidget);
+  });
+
   testWidgets('a closed window shows nothing to answer', (tester) async {
     cashCheck = check(canAnswer: false);
     await open(tester);
@@ -283,7 +306,7 @@ void main() {
       await tapKey(tester, 'checkout');
       // Large text on a small phone, from the checkout on.
       tester.platformDispatcher.textScaleFactorTestValue = 2;
-      tester.view.physicalSize = const Size(360, 740);
+      tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       addTearDown(tester.view.reset);
@@ -303,7 +326,8 @@ void main() {
       await tester.enterText(find.byKey(const Key('pays-with-amount')), '10');
       await press(tester, find.text(en.placeOrder));
       expect(sent(backend, '/api/v1/orders', method: 'POST'), isEmpty);
-      expect(find.text(en.paysWithTooLow), findsWidgets);
+      expect(find.text(en.paysWithTooLow).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await reveal('pays-with-amount');
       await tester.enterText(
         find.byKey(const Key('pays-with-amount')),

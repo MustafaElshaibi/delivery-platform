@@ -106,6 +106,10 @@ export class OrderCashCheckDto {
   @ApiProperty({ type: Date, nullable: true }) answeredAt!: Date | null;
   @ApiProperty({ description: 'No answer yet and still in time (policy payments.cash_answer)' })
   canAnswer!: boolean;
+  @ApiProperty({
+    description: 'TIP may be answered: more was recorded and no refund of it is reserved or paid',
+  })
+  canTip!: boolean;
   @ApiProperty() answerBy!: Date;
 }
 
@@ -181,6 +185,10 @@ export class OrderDto {
     description: 'The note the customer said they will pay with (cash orders)',
   })
   customerPaysWithMinor!: string | null;
+  @ApiProperty({
+    description: 'The customer chose the exact amount: show that, not customerPaysWithMinor',
+  })
+  customerPaysExact!: boolean;
   @ApiProperty({
     type: OrderCashCheckDto,
     nullable: true,

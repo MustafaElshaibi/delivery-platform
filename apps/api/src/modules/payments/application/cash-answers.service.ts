@@ -35,6 +35,8 @@ export interface CashCheckView {
   tipAmountMinor: string | null;
   answeredAt: Date | null;
   canAnswer: boolean;
+  /** TIP may be answered: more than due was recorded and no refund of it is reserved or paid. */
+  canTip: boolean;
   answerBy: Date;
 }
 
@@ -59,6 +61,10 @@ export interface CashAnswerRow {
 }
 
 const conflict = (code: string, message: string) => new DomainError('CONFLICT', code, message);
+
+/** A refund of the payment is reserved or paid: the money goes back to the customer. */
+const refunded = (p: { refundReservedMinor: bigint; refundedMinor: bigint }): boolean =>
+  p.refundReservedMinor > 0n || p.refundedMinor > 0n;
 
 const include = {
   payment: { select: { collectedBy: true, cashCustody: true } },
@@ -96,13 +102,16 @@ export class CashAnswerService {
       tipAmountMinor: answer?.tipAmountMinor?.toString() ?? null,
       answeredAt: answer?.createdAt ?? null,
       canAnswer: !answer && now <= answerBy,
+      canTip: !answer && now <= answerBy && recorded > due && !refunded(payment),
       answerBy,
     };
   }
 
   /**
-   * One answer, never changed. The caller has checked that the order is this customer's.
-   * `seenRecordedMinor` is the recorded amount the customer's screen showed.
+   * One answer, never changed. The caller has checked that the order is this customer's and holds
+   * the order lock. `seenRecordedMinor` is the recorded amount the customer's screen showed.
+   * Lock order: order → payment, as the cash refunds take them, so a TIP and a refund of the same
+   * money cannot both pass.
    */
   async answer(
     tx: TransactionClient,
@@ -114,6 +123,9 @@ export class CashAnswerService {
       customerAmountMinor: bigint | null;
     },
   ): Promise<void> {
+    await tx.$queryRaw`
+      SELECT id FROM payments
+       WHERE order_id = ${input.orderId}::uuid AND method = 'CASH' FOR UPDATE`;
     const found = await this.collected(tx, input.orderId);
     if (!found) {
       throw conflict(
@@ -122,7 +134,6 @@ export class CashAnswerService {
       );
     }
     const { payment, answerBy, now } = found;
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cash-answer:${payment.id}`}))`;
     if ((await tx.customerCashAnswer.count({ where: { paymentId: payment.id } })) > 0) {
       throw conflict('CASH_ALREADY_ANSWERED', 'You already answered about this payment.');
     }
@@ -133,6 +144,12 @@ export class CashAnswerService {
       throw conflict(
         'CASH_ANSWER_AMOUNT_CHANGED',
         'The recorded amount is not the one you saw. Check it and answer again.',
+      );
+    }
+    if (input.answer === 'TIP' && refunded(payment)) {
+      throw conflict(
+        'CASH_ANSWER_TIP_REFUNDED',
+        'This money is being returned to you, so it cannot also be a tip.',
       );
     }
     const checked = checkCashAnswer({

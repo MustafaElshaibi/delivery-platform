@@ -28,6 +28,7 @@ export const cashAnswersAr: typeof cashAnswersEn = {
   markReviewed: 'تعليم كمُراجَع',
   reviewedBy: (name: string, note: string) => `راجعه ${name}: «${note}»`,
   more: 'عرض المزيد',
+  tipSaid: 'قال العميل إن الزيادة إكرامية للمندوب. تحقق قبل ردّها إليه.',
   ownChange: {
     title: 'مال المندوب الخاص، كما صرّح به',
     hint: 'الفكة التي يقول المندوب إنه يحملها اليوم. ليست نقدًا للمنصة: لا تُحتسب ضمن ما يحمله ولا ضمن الحد ولا في الدفاتر.',

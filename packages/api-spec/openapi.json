@@ -62160,6 +62160,10 @@
             "type": "boolean",
             "description": "No answer yet and still in time (policy payments.cash_answer)"
           },
+          "canTip": {
+            "type": "boolean",
+            "description": "TIP may be answered: more was recorded and no refund of it is reserved or paid"
+          },
           "answerBy": {
             "format": "date-time",
             "type": "string"
@@ -62174,6 +62178,7 @@
           "tipAmountMinor",
           "answeredAt",
           "canAnswer",
+          "canTip",
           "answerBy"
         ]
       },
@@ -62307,6 +62312,10 @@
             "nullable": true,
             "description": "The note the customer said they will pay with (cash orders)"
           },
+          "customerPaysExact": {
+            "type": "boolean",
+            "description": "The customer chose the exact amount: show that, not customerPaysWithMinor"
+          },
           "cashCheck": {
             "nullable": true,
             "description": "Set once the cash was collected at delivery",
@@ -62364,6 +62373,7 @@
           "missingItemsPolicy",
           "payment",
           "customerPaysWithMinor",
+          "customerPaysExact",
           "cashCheck",
           "placedAt",
           "acceptanceDeadline",
@@ -63708,6 +63718,10 @@
             "nullable": true,
             "description": "The note the customer said they will pay with (cash orders)"
           },
+          "customerPaysExact": {
+            "type": "boolean",
+            "description": "The customer chose the exact amount: show that, not customerPaysWithMinor"
+          },
           "cashCheck": {
             "nullable": true,
             "description": "Set once the cash was collected at delivery",
@@ -63820,6 +63834,7 @@
           "missingItemsPolicy",
           "payment",
           "customerPaysWithMinor",
+          "customerPaysExact",
           "cashCheck",
           "placedAt",
           "acceptanceDeadline",

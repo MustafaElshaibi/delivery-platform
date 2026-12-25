@@ -22,6 +22,8 @@ describe('Customer cash answers, pays-with and own change (real API + PostgreSQL
   let couriers: ReturnType<typeof merchantCouriers>;
   let ops: Auth;
   let finance: Auth;
+  let financeB: Auth;
+  let support: Auth;
   let priced: Awaited<ReturnType<ReturnType<typeof ordering>['pricedShop']>>;
   const http = () => world.http();
   const key = () => `k-${randomUUID()}`;
@@ -99,6 +101,8 @@ describe('Customer cash answers, pays-with and own change (real API + PostgreSQL
     couriers = merchantCouriers(world);
     ops = await world.staff('OPS_ADMIN');
     finance = await world.staff('FINANCE');
+    financeB = await world.staff('FINANCE');
+    support = await world.staff('SUPPORT');
     priced = await orders.pricedShop(ops);
   });
 
@@ -304,6 +308,105 @@ describe('Customer cash answers, pays-with and own change (real API + PostgreSQL
     expect(await books()).toEqual(ledger);
   });
 
+  /** An order with 100.00 YER over, handed in, and a proposed refund of it. */
+  async function overpaidWithProposal() {
+    const t = await delivered(180000n);
+    await http()
+      .post(`/api/v1/admin/couriers/${t.courier.userId}/cash/close`)
+      .set(finance)
+      .set('Idempotency-Key', key())
+      .send({ countedMinor: '180000', expectedHeldMinor: '180000' })
+      .expect(200);
+    const proposed = await http()
+      .post(`/api/v1/admin/orders/${t.orderId}/cash-refund-requests`)
+      .set(support)
+      .set('Idempotency-Key', key())
+      .send({ amountMinor: '10000', note: 'Courier kept the change' })
+      .expect(201);
+    const approve = () =>
+      http()
+        .post(`/api/v1/admin/refund-requests/${proposed.body.data.id as string}/approve`)
+        .set(financeB)
+        .set('Idempotency-Key', key())
+        .send({ expectedVersion: 0 });
+    const tip = () =>
+      answer(t.customer.auth, t.orderId, { answer: 'TIP', recordedMinor: '180000' });
+    return { ...t, approve, tip };
+  }
+
+  const reserved = async (orderId: string) =>
+    (await prisma.payment.findFirstOrThrow({ where: { orderId } })).refundReservedMinor;
+
+  it('a refund of the extra refuses TIP; TIP first does not block the refund', async () => {
+    const back = await overpaidWithProposal();
+    // A proposal alone reserves nothing.
+    expect((await orderOf(back.customer.auth, back.orderId)).cashCheck.canTip).toBe(true);
+    await back.approve().expect(200);
+    expect((await orderOf(back.customer.auth, back.orderId)).cashCheck).toMatchObject({
+      canAnswer: true,
+      canTip: false,
+    });
+    const refused = await back.tip();
+    expect([refused.status, refused.body.error.code]).toEqual([409, 'CASH_ANSWER_TIP_REFUNDED']);
+    await answer(back.customer.auth, back.orderId, {
+      answer: 'NOT_TIP',
+      recordedMinor: '180000',
+    }).expect(200);
+
+    const tipped = await overpaidWithProposal();
+    await tipped.tip().expect(200);
+    await tipped.approve().expect(200);
+    expect(await reserved(tipped.orderId)).toBe(10000n);
+  });
+
+  it('TIP waits for a refund that holds the payment, then is refused', async () => {
+    const t = await overpaidWithProposal();
+    const order = t.orderId;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    // Stands for a refund in flight: the same locks in the same order, then the reservation.
+    const refund = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM orders WHERE id = ${order}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM payments WHERE order_id = ${order}::uuid FOR UPDATE`;
+        locked();
+        await held;
+        await tx.$executeRaw`
+          UPDATE payments SET refund_reserved_minor = 10000 WHERE order_id = ${order}::uuid`;
+      },
+      { timeout: 20_000 },
+    );
+    await isLocked;
+    let answered = false;
+    const tip = t.tip().then((r) => {
+      answered = true;
+      return r;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(answered).toBe(false);
+    release();
+    await refund;
+    expect((await tip).body.error.code).toBe('CASH_ANSWER_TIP_REFUNDED');
+    expect(await prisma.customerCashAnswer.count({ where: { orderId: order } })).toBe(0);
+  });
+
+  it('TIP and the refund approval at the same time: the refund passes, TIP only if first', async () => {
+    for (let i = 0; i < 3; i++) {
+      const t = await overpaidWithProposal();
+      const [tip, approved] = await Promise.all([t.tip(), t.approve()]);
+      expect(approved.status).toBe(200);
+      expect(await reserved(t.orderId)).toBe(10000n);
+      const rows = await prisma.customerCashAnswer.count({ where: { orderId: t.orderId } });
+      if (tip.status === 200) expect(rows).toBe(1);
+      else {
+        expect([tip.status, tip.body.error.code]).toEqual([409, 'CASH_ANSWER_TIP_REFUNDED']);
+        expect(rows).toBe(0);
+      }
+    }
+  });
+
   it('pays-with: not below the total, shown with the change on the offer and the delivery, and after an amendment', async () => {
     const shop = await orders.pricedShop(ops);
     const customer = await world.customer();
@@ -373,7 +476,10 @@ describe('Customer cash answers, pays-with and own change (real API + PostgreSQL
     expect(JSON.stringify(current.body.data)).not.toContain('cashCheck');
   });
 
-  it('pays-with follows an amendment: the change is computed from the new total', async () => {
+  it.each([
+    ['a typed amount', '300000', false, '300000', '160000'],
+    ['the exact amount', '230000', true, '140000', '0'],
+  ])('pays-with follows an amendment that lowers: %s', async (_, chosen, exact, shown, change) => {
     const shop = await orders.pricedShop(ops);
     const grocery = await world.merchantWithStore(ops, shop.geo, { kind: 'GROCERY' });
     const category = await http()
@@ -402,7 +508,7 @@ describe('Customer cash answers, pays-with and own change (real API + PostgreSQL
     const placed = await orders.placeOrder(grocery, productId, {
       quantity: 2,
       missingItemsPolicy: 'REMOVE_AND_CONTINUE',
-      paysWithMinor: '300000',
+      paysWithMinor: chosen,
     });
     const item = await prisma.orderItem.findFirstOrThrow({ where: { orderId: placed.orderId } });
     await orders
@@ -418,8 +524,26 @@ describe('Customer cash answers, pays-with and own change (real API + PostgreSQL
     await dispatch.startDue(delivery.id);
     const offer = await http().get('/api/v1/courier/offers/current').set(courier.auth).expect(200);
     expect(offer.body.data).toMatchObject({
-      customerPaysWithMinor: '300000',
-      changeNeededMinor: '160000',
+      cashToCollectMinor: '140000',
+      customerPaysWithMinor: shown,
+      changeNeededMinor: change,
+    });
+    await http()
+      .post(`/api/v1/courier/offers/${offer.body.data.offerId as string}/accept`)
+      .set(courier.auth)
+      .set('Idempotency-Key', key())
+      .send({})
+      .expect(200);
+    const current = await http()
+      .get('/api/v1/courier/deliveries/current')
+      .set(courier.auth)
+      .expect(200);
+    expect(current.body.data).toMatchObject({
+      customerPaysWithMinor: shown,
+      changeNeededMinor: change,
+    });
+    expect(await orderOf(placed.customer.auth, placed.orderId)).toMatchObject({
+      customerPaysExact: exact,
     });
   });
 

@@ -27,6 +27,7 @@ export const cashAnswersEn = {
   markReviewed: 'Mark reviewed',
   reviewedBy: (name: string, note: string) => `Reviewed by ${name}: “${note}”`,
   more: 'Show more',
+  tipSaid: 'The customer said the extra was a tip for the courier. Check before refunding it.',
   ownChange: {
     title: "Courier's own money, declared",
     hint: 'Change the courier says they carry today. It is not platform cash: not held, not counted in the limit, not in the books.',

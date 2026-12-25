@@ -37,6 +37,8 @@ export class OrderCashAnswer {
           requestHash: hashRequest(input),
         },
         async (tx) => {
+          // Lock order: order → payment (the answer locks the payment).
+          await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
           await this.answers.answer(tx, {
             orderId,
             customerId,

@@ -282,6 +282,7 @@ class AppStrings {
   String get paysWithOther => _t(_K.paysWithOther);
   String get paysWithAmount => _t(_K.paysWithAmount);
   String get paysWithTooLow => _t(_K.paysWithTooLow);
+  String get paysExactLine => _t(_K.paysExactLine);
   String paysWithLine(String amount) =>
       _t(_K.paysWithLineTpl).replaceAll('{amount}', amount);
   String get cashCardTitle => _t(_K.cashCardTitle);
@@ -460,6 +461,7 @@ class AppStrings {
     'CASH_ANSWER_AMOUNT_INVALID' => _t(_K.errCashAnswerAmount),
     'PAYS_WITH_TOO_LOW' => _t(_K.errPaysWithTooLow),
     'PAYS_WITH_TOO_HIGH' => _t(_K.errPaysWithTooHigh),
+    'CASH_ANSWER_TIP_REFUNDED' => _t(_K.errCashTipRefunded),
     'INVALID_CREDENTIALS' => _t(_K.errInvalidCredentials),
     'ACCOUNT_SUSPENDED' => _t(_K.errSuspended),
     'CLIENT_NOT_ALLOWED' => _t(_K.errClientNotAllowed),
@@ -564,6 +566,8 @@ class AppStrings {
 }
 
 enum _K {
+  paysExactLine,
+  errCashTipRefunded,
   paysWithTitle,
   paysWithUnknown,
   paysWithExact,
@@ -945,6 +949,9 @@ enum _K {
 }
 
 const _ar = <_K, String>{
+  _K.paysExactLine: 'ستدفع المبلغ بالضبط',
+  _K.errCashTipRefunded:
+      'هذا المبلغ يُعاد إليك، فلا يمكن أن يكون إكرامية أيضًا',
   _K.paysWithTitle: 'بأي مبلغ ستدفع؟ (اختياري)',
   _K.paysWithUnknown: 'لا أعرف',
   _K.paysWithExact: 'المبلغ بالضبط',
@@ -1340,6 +1347,9 @@ const _ar = <_K, String>{
 };
 
 const _en = <_K, String>{
+  _K.paysExactLine: 'You will pay the exact amount',
+  _K.errCashTipRefunded:
+      'This money is being returned to you, so it cannot also be a tip',
   _K.paysWithTitle: 'What will you pay with? (optional)',
   _K.paysWithUnknown: 'I do not know',
   _K.paysWithExact: 'The exact amount',

@@ -49,6 +49,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _codeField = TextEditingController();
   PaysWith _paysWith = PaysWith.unknown;
   final _paysWithField = TextEditingController();
+  final _scroll = ScrollController();
   bool _paysWithError = false;
 
   /// What was last sent with the current key.
@@ -69,6 +70,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   void dispose() {
     _codeField.dispose();
     _paysWithField.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -187,9 +189,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       exponent: store.currency.exponent.toInt(),
     );
     if (!paysWith.valid) {
-      setState(() {
-        _paysWithError = true;
-        _error = s.paysWithTooLow;
+      // Said on the field, which is the last thing in the list: a line in the bottom bar would
+      // not fit a small phone, and a snack bar would cover the button.
+      setState(() => _paysWithError = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
       });
       return;
     }
@@ -323,6 +329,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       children: [
         Expanded(
           child: ListView(
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               if (address != null) ...[

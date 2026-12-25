@@ -126,6 +126,7 @@ export class CourierWorkService {
     const d = await this.prisma.delivery.findUniqueOrThrow({ where: { id: o.deliveryId } });
     const names = await this.merchants.storeNames([d.storeId]);
     const market = await this.markets.get(d.marketId);
+    const paysWith = await this.fulfilment.get().paysWith(this.prisma, d.orderId);
     return {
       offerId: o.id,
       deliveryId: d.id,
@@ -138,8 +139,9 @@ export class CourierWorkService {
       ).meters,
       cashToCollectMinor: d.expectedCashMinor.toString(),
       ...changeFor(
-        await this.fulfilment.get().customerPaysWith(this.prisma, d.orderId),
+        paysWith.customerPaysWithMinor,
         d.expectedCashMinor,
+        paysWith.originalPayableMinor,
       ),
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,

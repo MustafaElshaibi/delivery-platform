@@ -13,6 +13,8 @@ export interface HandoverDetails {
   items: { name: string; quantity: number }[];
   /** Which note the customer said they will pay with; null: not said. */
   customerPaysWithMinor: bigint | null;
+  /** The total the customer confirmed at placement (an amendment may have lowered it since). */
+  originalPayableMinor: bigint;
 }
 
 /**
@@ -26,8 +28,11 @@ export interface OrderFulfilmentPort {
   /** Locks the order row (`FOR UPDATE`) and returns its status. */
   lockOrder(tx: TransactionClient, orderId: string): Promise<string>;
   handover(db: TransactionClient, orderId: string): Promise<HandoverDetails>;
-  /** For the offer: the note the customer said they will pay with, or null. */
-  customerPaysWith(db: TransactionClient, orderId: string): Promise<bigint | null>;
+  /** For the offer: what the customer said they will pay with, and the original total. */
+  paysWith(
+    db: TransactionClient,
+    orderId: string,
+  ): Promise<{ customerPaysWithMinor: bigint | null; originalPayableMinor: bigint }>;
   /** For live tracking: the order's customer, and whether the order is still open. */
   trackingParties(
     db: TransactionClient,

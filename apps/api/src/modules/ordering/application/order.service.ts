@@ -111,6 +111,8 @@ export interface OrderView {
   missingItemsPolicy: string | null;
   payment: { method: string; status: string; expectedMinor: string } | null;
   customerPaysWithMinor: string | null;
+  /** The customer chose "the exact amount": show the choice, not the old number. */
+  customerPaysExact: boolean;
   /** The recorded cash and the customer's answer, once collected (T-PAY-CASH-005). */
   cashCheck: CashCheckView | null;
   placedAt: Date | null;
@@ -672,6 +674,7 @@ export class OrderService {
           }
         : null,
       customerPaysWithMinor: o.customerPaysWithMinor?.toString() ?? null,
+      customerPaysExact: o.customerPaysWithMinor === o.payableMinor,
       cashCheck: await this.cashAnswers.view(db, o.id),
       placedAt: o.placedAt,
       acceptanceDeadline: o.acceptanceDeadline,

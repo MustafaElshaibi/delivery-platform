@@ -21,3 +21,7 @@ export const canReview = (
   row: { needsReview: boolean; reviewedAt: unknown },
   mayRecord: boolean,
 ): boolean => mayRecord && row.needsReview && !row.reviewedAt;
+
+/** The customer called the extra a tip: said where an overpayment refund is started. */
+export const calledATip = (order: { cashCheck?: { answer?: unknown } | null }): boolean =>
+  order.cashCheck?.answer === 'TIP';

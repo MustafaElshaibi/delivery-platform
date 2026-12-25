@@ -178,7 +178,11 @@ export class CourierDeliveryService {
       },
       items: details.items,
       cashToCollectMinor: d.expectedCashMinor.toString(),
-      ...changeFor(details.customerPaysWithMinor, d.expectedCashMinor),
+      ...changeFor(
+        details.customerPaysWithMinor,
+        d.expectedCashMinor,
+        details.originalPayableMinor,
+      ),
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
       payoutMinor: assignment?.payoutMinor?.toString() ?? null,

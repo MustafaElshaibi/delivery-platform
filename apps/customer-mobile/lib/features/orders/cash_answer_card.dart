@@ -54,7 +54,9 @@ class OrderCashSection extends ConsumerWidget {
         if (paysWith != null && check == null) ...[
           const SizedBox(height: WasselSpace.s3),
           Text(
-            s.paysWithLine(money(paysWith)),
+            order.customerPaysExact
+                ? s.paysExactLine
+                : s.paysWithLine(money(paysWith)),
             key: const Key('order-pays-with'),
           ),
         ],
@@ -220,11 +222,12 @@ class _CashAnswerCardState extends ConsumerState<_CashAnswerCard> {
               style: theme.textTheme.titleSmall,
             ),
             if (extra) ...[
-              button(
-                'cash-answer-tip',
-                s.cashTip,
-                () => _send(CashAnswerBodyDtoAnswer.tip),
-              ),
+              if (check.canTip)
+                button(
+                  'cash-answer-tip',
+                  s.cashTip,
+                  () => _send(CashAnswerBodyDtoAnswer.tip),
+                ),
               button(
                 'cash-answer-not-tip',
                 s.cashNotTip,
