@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security (2026-12-25): low findings of the security review (T-SEC-004)
+
+- Limits per account on changes, orders, support tickets and messages, and uploads (429 `RATE_LIMITED`, `ORDER_HOURLY_LIMIT`, `SUPPORT_HOURLY_LIMIT`, `UPLOAD_HOURLY_LIMIT`; `ACCOUNT_*` settings). Migration `20270214100000_account_quota_indexes`.
+- SMTP settings saved in the admin console only reach hosts and ports the operator lists (`SMTP_ALLOWED_HOSTS`, `SMTP_ALLOWED_PORTS`; `SMTP_HOST_NOT_ALLOWED`, `SMTP_PORT_NOT_ALLOWED`). **A deployed environment with no list refuses them all.**
+- `DELETE /me/sessions/:sessionId` needs a recent proof of identity. New operator command `sessions:revoke-all`.
+- Refused requests and authentications are logged as security events; new metric `security.request_refused`.
+- Recovery codes are stored with Argon2id. Plain HTTP is refused on the API domain and for uploads. Private downloads are `no-store`.
+
 ### Added (2026-12-25): unique order numbers (T-ORDER-015)
 
 - Every order has a unique 8-digit number, shown on receipts, in all apps and consoles and in notifications. Staff can search by it, also with Arabic digits. The migration `20270212100000_order_numbers` numbers existing orders; it rewrites the orders table under a lock.
