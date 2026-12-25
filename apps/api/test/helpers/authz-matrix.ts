@@ -180,6 +180,7 @@ export const ROUTES: Record<string, string[]> = {
     DELETE /cart/items/:itemId
     POST /checkout/quote
     GET /checkout/quotes/:quoteId
+    GET /checkout/windows
     GET /orders
     POST /orders
     GET /orders/:orderId
@@ -246,6 +247,10 @@ export const ROUTES: Record<string, string[]> = {
     POST /merchant/merchants/:merchantId/couriers/:courierId/end
     GET /merchant/orders
     GET /merchant/orders/waiting
+    GET /merchant/orders/upcoming
+    GET /merchant/orders/affected
+    GET /merchant/stores/:storeId/later-orders
+    PUT /merchant/stores/:storeId/later-orders
     GET /merchant/orders/:orderId
     GET /merchant/orders/:orderId/receipt
     POST /merchant/orders/:orderId/accept
@@ -549,6 +554,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/stores/:storeId/products/:productId/picture-removal
     GET /admin/stores/:storeId/coverage
     PUT /admin/stores/:storeId/coverage
+    GET /admin/stores/:storeId/later-orders
     POST /admin/stores/:storeId/suspension
     POST /admin/stores/:storeId/pictures/:slot/removal
     POST /admin/merchants/:merchantId/invitations
@@ -571,10 +577,12 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/store-types
     PATCH /admin/store-types/:storeTypeId
     PUT /admin/store-types/:storeTypeId/markets/:marketId
+    PUT /admin/store-types/:storeTypeId/markets/:marketId/later-orders
   `),
   'orders.read': [
     'GET /admin/orders',
     'GET /admin/orders/awaiting-answer',
+    'GET /admin/orders/later-attention',
     'GET /admin/orders/:orderId',
   ],
   'orders.cancel': ['POST /admin/orders/:orderId/cancel'],
@@ -891,6 +899,13 @@ export const STEP_UP: Record<string, StepUp> = {
     'enabling a regulated type needs step-up in the service (store-types.int-spec.ts)',
   ),
 
+  'PUT /admin/store-types/:storeTypeId/markets/:marketId/later-orders': no(
+    'allowing it for a regulated type needs step-up in the service',
+  ),
+  'PUT /merchant/stores/:storeId/later-orders': no(
+    'Open: whether a branch takes orders for later; owner or manager, audited',
+  ),
+
   // Couriers, deliveries, orders.
   'POST /admin/couriers/:courierId/approve': no(
     'Open: onboarding decision; it grants the COURIER account role',
@@ -1062,6 +1077,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'dispatch.escalation': false,
   'dispatch.store_leg': false,
   'order.acceptance': false,
+  'order.scheduled': false,
   'payment.methods': true,
   'payments.online_collection': true,
   'order.minimum': true,

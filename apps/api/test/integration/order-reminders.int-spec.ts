@@ -592,6 +592,7 @@ describe('Unanswered orders (real API + PostgreSQL + Redis)', () => {
     ]);
     // Exactly these fields: no customer data.
     expect(Object.keys(ops.items[0]!).sort()).toEqual([
+      'deliveryWindow',
       'id',
       'orderNumber',
       'placedAt',
