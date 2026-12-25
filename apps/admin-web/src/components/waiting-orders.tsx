@@ -12,7 +12,7 @@ const REFRESH_MS = 10_000;
 /**
  * Orders whose store has not answered, overdue reminders first, so staff can call (T-ORDER-016).
  * Read again every few seconds; the time left is counted from the API's seconds in between. The
- * phone column shows only to staff the API gives phones to (merchants.manage).
+ * phone column shows only to staff the API gives phones to (Operations and Support, D-121).
  */
 export function WaitingOrders() {
   const t = useT();
