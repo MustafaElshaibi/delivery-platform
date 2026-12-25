@@ -196,7 +196,10 @@ void main() {
       await tapText(tester, ar.placeOrder);
 
       expect(api.orderSeq, 0);
-      expect(find.text(ar.forCode('PROMO_CODE_STORE_COURIER')!), findsOneWidget);
+      expect(
+        find.text(ar.forCode('PROMO_CODE_STORE_COURIER')!),
+        findsOneWidget,
+      );
       expect(asked(backend).last, isNull);
       expect(find.byKey(const Key('remove-code')), findsNothing);
       await reveal(tester, find.text(ar.placeOrder));

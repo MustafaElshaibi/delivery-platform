@@ -1167,8 +1167,7 @@ const _ar = <_K, String>{
   _K.promoExhausted: 'نفدت ميزانية هذا الرمز.',
   _K.promoNotApplicable: 'لا ينطبق هذا الرمز على هذا الطلب.',
   _K.promoUsed: 'استخدمتَ هذا الرمز من قبل بالعدد المسموح.',
-  _K.promoStoreCourier:
-      'لا يعمل هذا الرمز في هذا المتجر لأنه يوصّل بموصّليه.',
+  _K.promoStoreCourier: 'لا يعمل هذا الرمز في هذا المتجر لأنه يوصّل بموصّليه.',
   _K.storeOffersTpl: 'عروض المتجر: {names}',
   _K.discountNamedTpl: 'الخصم: {name}',
   _K.quoteChanged: 'تغيّرت الأسعار أو التوفر. راجع الإجمالي الجديد ثم أكّد.',
