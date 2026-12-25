@@ -10,24 +10,24 @@ Severity is this review's own judgement of the risk for this platform, not part 
 
 | Chapter | Met | High | Medium | Low | N/A |
 |---|---|---|---|---|---|
-| V1 Encoding and sanitization | 18 | 0 | 0 | 1 | 8 |
-| V2 Validation and business logic | 10 | 0 | 0 | 1 | 0 |
+| V1 Encoding and sanitization | 19 | 0 | 0 | 0 | 8 |
+| V2 Validation and business logic | 11 | 0 | 0 | 0 | 0 |
 | V3 Web frontend security | 17 | 0 | 0 | 1 | 1 |
-| V4 API and web service | 7 | 0 | 0 | 1 | 2 |
-| V5 File handling | 6 | 0 | 1 | 1 | 1 |
-| V6 Authentication | 26 | 1 | 0 | 4 | 4 |
-| V7 Session management | 12 | 0 | 0 | 3 | 3 |
+| V4 API and web service | 8 | 0 | 0 | 0 | 2 |
+| V5 File handling | 7 | 0 | 1 | 0 | 1 |
+| V6 Authentication | 27 | 1 | 0 | 3 | 4 |
+| V7 Session management | 15 | 0 | 0 | 0 | 3 |
 | V8 Authorization | 6 | 0 | 0 | 1 | 0 |
 | V9 Self-contained tokens | 7 | 0 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 0 | 0 | 0 | 0 | 29 |
-| V11 Cryptography | 10 | 0 | 0 | 3 | 1 |
+| V11 Cryptography | 12 | 0 | 0 | 1 | 1 |
 | V12 Secure communication | 5 | 0 | 2 | 0 | 2 |
-| V13 Configuration | 8 | 0 | 1 | 4 | 0 |
-| V14 Data protection | 3 | 0 | 0 | 6 | 0 |
-| V15 Secure coding and architecture | 9 | 0 | 2 | 2 | 0 |
-| V16 Security logging and error handling | 7 | 0 | 1 | 8 | 0 |
+| V13 Configuration | 9 | 0 | 1 | 3 | 0 |
+| V14 Data protection | 6 | 0 | 0 | 3 | 0 |
+| V15 Secure coding and architecture | 10 | 0 | 2 | 1 | 0 |
+| V16 Security logging and error handling | 13 | 0 | 1 | 2 | 0 |
 | V17 WebRTC | 0 | 0 | 0 | 0 | 7 |
-| **Total (253)** | 151 | 1 | 7 | 36 | 58 |
+| **Total (253)** | 172 | 1 | 7 | 15 | 58 |
 
 ## Open findings, most severe first
 
@@ -54,6 +54,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 - Refused access is counted and logged as a security event.
 - 10,000 common passwords are refused.
 - T-SEC-007: account screens (password, devices), lockout on current-password checks, ending sessions (MFA on, by staff, on re-sign-in), context words in passwords, the language cookie and the API and file content policies.
+- T-SEC-004 follow-up (2026-12-25): 21 Low requirements. Per-account limits, an SMTP allow-list, refusal and authentication logging, recovery codes under Argon2id, no HTTP redirect on the API, ending every session, a fresh proof before ending another session, and the written log, cryptography, data, file, outbound and session documents. Each row below names its evidence.
 
 
 ## V1 Encoding and sanitization
@@ -70,7 +71,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V1.3.1, V1.3.4, V1.3.5 | Met | No HTML, Markdown or SVG input is rendered; SVG uploads are refused (`apps/api/src/modules/files/domain/file-rules.ts:31`). |
 | V1.3.2 | Met | No `eval` or `Function` on data. The one Redis `EVAL` runs a constant script (`apps/api/src/platform/rate-limit/rate-limit.ts:177`). |
 | V1.3.3 | Met | Bounded DTO lengths (`apps/api/src/modules/identity/presentation/identity.dto.ts:32`); file names are cleaned and truncated (`apps/api/src/modules/files/domain/file-rules.ts`, `cleanFileName`). |
-| V1.3.6 | Not met (Low) | Provider hosts are constants and redirects are refused (`apps/api/src/modules/communications/infrastructure/sms-http.ts:25`), but the SMTP host and port an administrator saves are not restricted to an allow-list (`apps/api/src/modules/communications/infrastructure/smtp.adapter.ts`, `settings`). |
+| V1.3.6 | Met | **Fixed after the review:** The SMTP host and port saved on the admin pages must be listed by the operator (`SMTP_ALLOWED_HOSTS`, `SMTP_ALLOWED_PORTS`), checked when saved and again when sending; a deployed environment with no list allows none (`apps/api/src/modules/communications/domain/smtp-destination.ts`; `smtp-destination.spec.ts`; `communications-admin.int-spec.ts`, "saves SMTP settings only for a host and port the operator listed"). No other address comes from a request or record ([`security.md`](security.md#outbound-connections-the-allow-list-asvs-1324)). |
 | V1.3.7 | Met | Templates allow only listed variables, substituted in one pass (`apps/api/src/modules/notifications/domain/template-renderer.ts:51`, `:116`). |
 | V1.3.10 | Met | No format strings built from input. |
 | V1.3.11 | Met | Nodemailer receives structured fields, with file and URL access disabled (`apps/api/src/modules/communications/infrastructure/smtp.adapter.ts:66`, `:70`). |
@@ -92,7 +93,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V2.3.2 | Met | Policy limits enforced server-side; `apps/api/test/integration/policies.int-spec.ts`, `orders.int-spec.ts`. |
 | V2.3.3 | Met | One transaction per business operation (AGENTS.md §2; `apps/api/test/integration/outbox.int-spec.ts`). |
 | V2.3.4 | Met | Row locks and database guards on stock (`apps/api/src/modules/inventory/application/inventory.service.ts:118`; `apps/api/test/integration/reservation-guard.int-spec.ts`). |
-| V2.4.1 | Not met (Low) | Per-IP limits, stricter on authentication (`apps/api/src/platform/rate-limit/rate-limit.ts:112`). No per-account quota on creating orders, tickets or uploads. |
+| V2.4.1 | Met | **Fixed after the review:** Per account: signed-in changes a minute, and orders, support tickets, support messages and uploads an hour, counted in the database under a lock (`apps/api/src/platform/rate-limit/account-quota.ts`; `account-quotas.int-spec.ts`), over the existing per-address limits. Reads have the per-address limit only; the per-address and per-minute limits let requests through when Redis is down. |
 
 ## V3 Web frontend security
 
@@ -119,7 +120,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V4.1.1 | Met | Express JSON responses carry a UTF-8 charset; CSV declares `text/csv; charset=utf-8` (`apps/api/src/modules/ledger/presentation/audited-ledger-csv.ts:28`). |
-| V4.1.2 | Not met (Low) | Caddy redirects HTTP to HTTPS for every site, the API domain included (`deploy/Caddyfile:37`). |
+| V4.1.2 | Met | **Fixed after the review:** Only the consoles and file reads redirect. Plain HTTP to the API domain, and anything but GET or HEAD on the files domain, answers 403 (`deploy/Caddyfile`; `deploy/maps/check-serving.sh`, "plain HTTP to the API is refused", run with the real proxy image on 2026-12-25). Not yet run on a server. |
 | V4.1.3 | Met | The proxy replaces `X-Forwarded-For` and the API trusts only configured ranges (`deploy/compose.yaml:27`; `apps/api/src/platform/http/trust-proxy.spec.ts`, "a forged address before an untrusted hop is not believed"). |
 | V4.2.1 | Met | Standard Caddy and Node HTTP parsers; neither is reconfigured. Not fuzzed. |
 | V4.3.1, V4.3.2 | N/A | No GraphQL. |
@@ -131,7 +132,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 
 | Requirement | Result | Evidence or gap |
 |---|---|---|
-| V5.1.1 | Not met (Low) | Types and sizes are documented (ADR-0022, `apps/api/src/modules/files/domain/file-rules.ts`); what to do with a malicious file is not. |
+| V5.1.1 | Met | **Fixed after the review:** Types, extensions, sizes, checks and what happens to a refused or malicious file are documented ([`security.md`](security.md#file-uploads-and-downloads-asvs-511)). There is still no malware scan (V5.4.3). |
 | V5.2.1 | Met | Size per purpose, signed into the upload URL (`apps/api/src/modules/files/domain/file-rules.ts:51`; `files.int-spec.ts`, "refuses wrong types, sizes and contents"). |
 | V5.2.2 | Met | Signature check against the declared type; images are rewritten (`apps/api/src/modules/files/application/file.service.ts:240`). PDFs are checked by header only. |
 | V5.2.3 | N/A | No archives are accepted or unpacked. |
@@ -166,7 +167,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V6.4.3 | Met | Reset revokes every session and leaves MFA in place (`apps/api/src/modules/identity/application/account.service.ts:165`; `identity.int-spec.ts`, "password reset via OTP revokes all sessions"). |
 | V6.4.4 | Met | A super administrator resets a lost factor after checking identity (in person, known manager or onboarding documents), never their own; audited, every session ends and the person is told (`apps/api/src/modules/identity/application/admin-users.service.ts`; `owner-second-factor.int-spec.ts`; `docs/runbooks/support-procedures.md`). That the check was really made rests on the procedure. |
 | V6.5.1 | Met | TOTP step used once (`apps/api/src/modules/identity/application/mfa.service.ts:217`); challenges consumed once; `identity.int-spec.ts`, "MFA codes cannot be replayed". |
-| V6.5.2 | Not met (Low) | Recovery codes (40 bits) and OTPs are stored as keyed HMAC-SHA256, not with a password hashing function and per-code salt (`apps/api/src/common/security/codes.ts:16`). |
+| V6.5.2 | Met | **Fixed after the review:** Recovery codes are Argon2id, a random salt each, over their keyed HMAC (`apps/api/src/modules/identity/application/mfa.service.ts`; `identity.int-spec.ts`, "MFA codes cannot be replayed and repeated failures revoke the session"). Codes issued before this change stay as HMAC until replaced; no deployment holds any. One-time SMS and email codes are not lookup secrets. |
 | V6.5.3, V6.5.4 | Met | CSPRNG: `apps/api/src/common/security/codes.ts:5`, `apps/api/src/modules/identity/application/mfa.service.ts:45`, `:73`. |
 | V6.5.5 | Not met (Low) | Codes live 10 minutes (`apps/api/src/modules/identity/application/verification.service.ts:21`), but TOTP accepts one step either side, about 90 s (`apps/api/src/modules/identity/application/mfa.service.ts:289`). |
 | V6.6.1 | Not met (Low) | SMS codes are used for verification and reset; no stronger alternative is offered to phone accounts and the risk is not explained to them. |
@@ -178,7 +179,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V7.1.1 | Met | Lifetimes per application, decision D-002c in `docs/open-decisions.md`; `apps/api/src/config/env.spec.ts`, "uses the approved D-002c session defaults". No NIST 800-63B deviation statement. |
-| V7.1.2 | Not met (Low) | Concurrent sessions are unlimited and this is not documented. |
+| V7.1.2 | Met | **Fixed after the review:** Documented: no maximum, and what limits sessions ([`identity-and-access.md`](identity-and-access.md)). Whether to set one is open (D-096). |
 | V7.1.3, V7.6.1, V7.6.2 | N/A | No federation or single sign-on. A session is created only by an explicit sign-in. |
 | V7.2.1 | Met | `apps/api/src/modules/identity/presentation/auth.guards.ts:63`. |
 | V7.2.2, V7.2.3 | Met | Signed access JWT plus 256-bit random refresh token (`apps/api/src/modules/identity/infrastructure/security-crypto.ts`, `generateOpaqueToken`). |
@@ -188,9 +189,9 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V7.4.2 | Met | Suspension revokes all sessions (`apps/api/src/modules/identity/application/admin-users.service.ts:120`). There is no account deletion. Losing a role ends that application's sessions (`role-revocation.int-spec.ts`). |
 | V7.4.3 | Met | Password and identifier changes end the other sessions; turning MFA on offers to (`endOtherSessions`, ticked in the consoles; `account-security.int-spec.ts`). |
 | V7.4.4 | Met | `apps/merchant-web/src/routes/_authed.tsx` (header button), `apps/customer-mobile/lib/features/home/home_screen.dart:43`, `apps/courier-mobile/lib/features/work/work_screen.dart:73`. |
-| V7.4.5 | Not met (Low) | Staff with `users.suspend` can end one account's sessions without suspending it, with step-up, reason and audit (`POST /admin/users/:userId/sessions/revoke`; `account-security.int-spec.ts`). There is still no action for all users. |
+| V7.4.5 | Met | **Fixed after the review:** Staff end one account's sessions (`users.suspend`, step-up); `sessions:revoke-all` ends every account's (`apps/api/src/modules/identity/application/all-sessions-revocation.ts`; `account-security.int-spec.ts`; [support procedures](runbooks/support-procedures.md)). |
 | V7.5.1 | Met | Enrolment and phone or email changes need a recent proof, with the second factor where one exists; the former contact is told (`apps/api/src/modules/identity/presentation/me.controller.ts`; `owner-second-factor.int-spec.ts`, `transactional-email.int-spec.ts`). The notice reaches a former phone only where an SMS provider is configured. A password change asks for the current password, not the second factor. |
-| V7.5.2 | Not met (Low) | Both consoles and both apps list the signed-in devices and end one or all others (`account.tsx`, `security_screen.dart`). Ending a session does not ask to authenticate again. |
+| V7.5.2 | Met | **Fixed after the review:** People see their sessions and end any of them after a fresh proof (`apps/api/src/modules/identity/presentation/me.controller.ts`; `account-security.int-spec.ts`, "asks for a recent proof, then ends it"; consoles and apps ask for it). |
 
 ## V8 Authorization
 
@@ -221,8 +222,8 @@ The Low findings are the remaining "Not met (Low)" rows below.
 
 | Requirement | Result | Evidence or gap |
 |---|---|---|
-| V11.1.1 | Not met (Low) | JWT key rotation is documented (ADR-0006); there is no key management policy for the other keys. |
-| V11.1.2 | Not met (Low) | No cryptographic inventory. |
+| V11.1.1 | Met | **Fixed after the review:** Key management policy following NIST SP 800-57 ([`cryptography.md`](cryptography.md)). Its rotation periods await the owner (D-097). |
+| V11.1.2 | Met | **Fixed after the review:** Inventory of keys, algorithms, hashes and certificates, with what each may and may not protect ([`cryptography.md`](cryptography.md)). |
 | V11.2.1 | Met | Node `crypto`, `jose`, `argon2`, `otpauth`. |
 | V11.2.2 | Met (after this review) | Ciphertexts carry a key id, previous keys are read, and a command re-encrypts and checks (`apps/api/src/common/security/secret-box.ts`, `apps/api/src/platform/key-rotation/key-rotation.service.ts`, [ADR-0044](adr/0044-encryption-key-rotation.md), [runbook](runbooks/key-rotation.md)). Not yet run on a deployment. |
 | V11.2.3, V11.6.1 | Met | AES-256, SHA-256, Ed25519; keys from the CSPRNG (`apps/api/src/cli/generate-secrets.ts`). TOTP uses HMAC-SHA1 as authenticator apps require (`apps/api/src/modules/identity/application/mfa.service.ts`, `totp`). |
@@ -230,7 +231,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V11.4.1, V11.4.3 | Met | SHA-256 and HMAC-SHA256 (`apps/api/src/common/security/codes.ts:16`). |
 | V11.4.2 | Met | Argon2id, m=19 MiB, t=2 (`apps/api/src/modules/identity/infrastructure/password-hasher.ts:8`). |
 | V11.4.4 | N/A | No key is derived from a password. |
-| V11.5.1 | Not met (Low) | Tokens are 256-bit (`apps/api/src/modules/realtime/infrastructure/ticket-store.ts:23`), but MFA recovery codes are 40 bits (`apps/api/src/modules/identity/application/mfa.service.ts:73`); they are limited by attempts and lockout. |
+| V11.5.1 | Not met (Low) | Tokens are 256-bit (`apps/api/src/modules/realtime/infrastructure/ticket-store.ts:23`), but MFA recovery codes are 40 bits (`apps/api/src/modules/identity/application/mfa.service.ts`); they are limited by attempts and lockout and now stored with Argon2id. Longer codes change what people type (D-100). |
 
 ## V12 Secure communication
 
@@ -251,7 +252,8 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V13.2.1 | Not met (Low) | Services authenticate with long-lived passwords and keys (`deploy/compose.data.yaml:40`). |
 | V13.2.2 | Not met (Low) | The database runtime role is restricted (ADR-0007), but the application's storage identity has `Admin` and Redis has one password for everything (`deploy/compose.data.yaml:66`). |
 | V13.2.3 | Met | Deployed environments refuse the example credentials (`apps/api/src/config/env.ts:407`; `env.spec.ts`, "forbids placeholder credentials"). |
-| V13.2.4, V13.2.5 | Not met (Low) | Outbound hosts are fixed in code except SMTP and the telemetry endpoint; no egress allow-list at the network level. |
+| V13.2.4 | Met | The destinations are listed, each fixed in code or set by the operator, and the one an administrator can set (SMTP) is limited by an allow-list ([`security.md`](security.md#outbound-connections-the-allow-list-asvs-1324)). |
+| V13.2.5 | Not met (Low) | No egress allow-list at the network level; it needs the server. |
 | V13.3.1 | Not met (Medium) | Secrets are files on the server (`deploy/compose.yaml:65`), not a secrets manager. None is in source or images (see the secret scan). |
 | V13.3.2 | Met | One env file per service, so no container holds another's secrets (`deploy/compose.yaml:65`, `:84`). |
 | V13.4.1 | Met | `.dockerignore:6`. |
@@ -264,13 +266,13 @@ The Low findings are the remaining "Not met (Low)" rows below.
 
 | Requirement | Result | Evidence or gap |
 |---|---|---|
-| V14.1.1, V14.1.2 | Not met (Low) | Sensitive data is named in `docs/security.md` and AGENTS.md §6, but there are no protection levels with requirements for each. |
+| V14.1.1, V14.1.2 | Met | Data is classified into four levels with requirements for each ([`data-protection.md`](data-protection.md)). The levels await the owner's confirmation (D-098). |
 | V14.2.1 | Not met (Low) | Staff searches put names and phone numbers in the query string (`?q=`), and so in browser history. **Fixed in this follow-up:** neither the API log nor the proxy log keeps query strings (`apps/api/src/platform/logging/redact-search.ts`, `deploy/Caddyfile:11`). |
 | V14.2.2 | Met | **Fixed in this review** for the API: `Cache-Control: no-store` unless a route sets its own (`apps/api/src/platform/http/configure-app.ts:55`; e2e "forbids caching of every answer"). No caching proxy is configured. |
 | V14.2.3 | Met | No analytics or tracker in the consoles or apps. |
-| V14.2.4 | Not met (Low) | Follows from 14.1: retention, redaction and audit exist, but not per documented level. |
-| V14.3.1 | Not met (Low) | Sign-out ends the session and drops tokens (`packages/mobile-core/lib/src/auth/token_store.dart:90`), but the consoles keep their in-memory query cache until a reload (`apps/merchant-web/src/routes/_authed.tsx`). |
-| V14.3.2 | Not met (Low) | API answers (14.2.2) and, **fixed in this follow-up**, console pages, server functions and CSV downloads send `no-store` (`apps/merchant-web/src/start.ts`, admin-web alike). Signed downloads from the files domain carry no `Cache-Control` of their own (`deploy/Caddyfile`). |
+| V14.2.4 | Not met (Low) | The levels are now documented ([`data-protection.md`](data-protection.md)), and its table lists where they do not hold: retention periods, staff searches in URLs, encryption at rest, unscanned PDFs. |
+| V14.3.1 | Not met (Low) | **Fixed:** consoles load `/login` afresh on sign-out and clear their query cache; the customer app clears recent searches (`apps/admin-web/src/routes/_authed.tsx`, `login.tsx`, merchant-web alike; `apps/customer-mobile/test/search_test.dart`, "a session that ended leaves no searches behind"). **Left:** the courier app keeps the reference of its last incident report (delivery and store name) after sign-out, so photos can be added later (D-095). |
+| V14.3.2 | Met | **Fixed after the review:** API answers (14.2.2), console pages, server functions and CSV downloads, and private signed downloads send `no-store` (`apps/api/src/platform/storage/s3-object-storage.ts`, `presignGet`; `files.int-spec.ts`). Public files are cacheable on purpose. |
 | V14.3.3 | Met | Tokens are in an HttpOnly cookie (web) or secure storage (`packages/mobile-core/lib/src/auth/token_store.dart:51`); browser storage holds only a sound preference (`apps/merchant-web/src/lib/chime.ts:43`). |
 
 ## V15 Secure coding and architecture
@@ -278,8 +280,8 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V15.1.1, V15.2.1 | Not met (Medium) | No documented remediation time frames, so conformance cannot be shown. The one open advisory is `cron-parser` (ADR-0002, T-SEC-004 addendum). |
-| V15.1.2 | Not met (Low) | The lockfile pins everything, but no SBOM is produced and CI's audit is report-only (`.github/workflows/ci.yml`, "Dependency audit"). |
-| V15.1.3 | Not met (Low) | Heavy work is described in places (`docs/background-jobs.md`, report limits), not as one list with defences. |
+| V15.1.2 | Not met (Low) | The lockfiles pin everything, but no SBOM is produced and CI's audit is report-only (`.github/workflows/ci.yml`, "Dependency audit"). A complete one includes the Android (Gradle) libraries, which needs an Android build environment. |
+| V15.1.3 | Met | **Fixed after the review:** Heavy functions, what stops overuse and how answers stay within client timeouts are listed ([`security.md`](security.md#resource-demanding-functions-asvs-1513)). No load test on a server. |
 | V15.2.2 | Met | Body limits (`apps/api/src/platform/http/configure-app.ts:13`), image pixel cap (`apps/api/src/modules/files/domain/image-clean.ts:18`), queued jobs, provider timeouts (`apps/api/src/modules/communications/infrastructure/sms-http.ts:26`), socket limits (`apps/api/src/modules/realtime/presentation/realtime.gateway.ts:16`). |
 | V15.2.3 | Met | The image drops sources and tests (`apps/api/Dockerfile:32`); development providers and seeds refuse production (`apps/api/src/cli/seed-demo-courier.ts:33`). |
 | V15.3.1 | Met | Explicit selects and response mapping (`apps/api/src/modules/identity/application/account.service.ts`, `getProfile`, `listSessions`). |
@@ -292,15 +294,15 @@ The Low findings are the remaining "Not met (Low)" rows below.
 
 | Requirement | Result | Evidence or gap |
 |---|---|---|
-| V16.1.1 | Not met (Low) | No log inventory (sources, events, storage, access, retention). |
-| V16.2.1 | Not met (Low) | Lines carry time, request id and route (`apps/api/src/platform/logging/logging.module.ts:41`) but not the signed-in user; audit rows do carry the actor. |
+| V16.1.1 | Met | **Fixed after the review:** Log inventory: sources, events, format, storage, retention and access ([`logging.md`](logging.md)). |
+| V16.2.1 | Met | **Fixed after the review:** Lines carry time, request id, route and, once signed in, `userId` and `sessionId` (`apps/api/src/modules/identity/presentation/auth.guards.ts`, `apps/api/src/platform/logging/logging.module.ts`; `security-logging.int-spec.ts`). |
 | V16.2.2 | Not met (Low) | Pino timestamps are epoch UTC; time synchronisation of the hosts is not documented. |
-| V16.2.3 | Not met (Low) | Logs go to stdout and Docker's JSON files; the destinations are not written down as an inventory. |
+| V16.2.3 | Met | **Fixed after the review:** Every destination is in the inventory ([`logging.md`](logging.md)); no other exists. |
 | V16.2.4 | Met | Structured JSON (`apps/api/src/platform/logging/logging.module.ts`). |
 | V16.2.5 | Met | API redaction is tested (`apps/api/src/platform/logging/redaction.spec.ts`). The proxy log drops query strings, credentials, cookies, `Referer` and `Location` (`deploy/Caddyfile:11`; tried with caddy 2.11.9, no automated test). |
-| V16.3.1 | Not met (Low) | Sign-ins, failures, lockout, MFA and step-up are audited (`apps/api/src/modules/identity/application/auth.service.ts:158`, `:201`); refused sign-ins and refreshes are also security log lines, without the identifier (16.3.2). Successful refreshes are not logged. |
-| V16.3.2 | Not met (Low) | **Fixed in this follow-up:** 401, 403, failed second factor and merchant, branch and file ownership refusals are counted and logged (`apps/api/src/platform/observability/security-events.ts`, `global-exception.filter.spec.ts`; `docs/observability.md`). Ownership checks made inside a query (for example another customer's order) cannot be told from a missing resource. |
-| V16.3.3 | Not met (Low) | Validation failures and rate-limit hits are not logged as security events. |
+| V16.3.1 | Met | **Fixed after the review:** Sign-ins, failures, lockout, MFA and step-up are audited with the factor; refreshes and socket admissions are security log lines; refusals are logged (16.3.2) (`security-logging.int-spec.ts`; `apps/api/src/modules/identity/application/auth.service.ts`). |
+| V16.3.2 | Met | **Fixed after the review:** 401, 403, failed second factor, ownership refusals, signed-in 404s (which include ownership filters written in a query) and refused sockets are logged and counted (`apps/api/src/platform/observability/security-events.ts`; `security-events.spec.ts`; `security-logging.int-spec.ts`). Above the per-minute budget only the ordinary request line is written. |
+| V16.3.3 | Met | **Fixed after the review:** The events are documented ([`logging.md`](logging.md)); refused input, rules and state, and limit hits are logged (`security-events.spec.ts`; `security-logging.int-spec.ts`). |
 | V16.3.4 | Met | `apps/api/src/platform/http/global-exception.filter.ts:32`. |
 | V16.4.1 | Met | Pino JSON encoding; inbound request ids must be UUIDs (`apps/api/src/platform/http/request-id.ts:21`). |
 | V16.4.2 | Not met (Low) | Audit rows are append-only in the database (`apps/api/prisma/migrations/20261124173311_platform_foundation/migration.sql:117`); container log files are not protected against the host administrator. |

@@ -649,3 +649,17 @@ Product rules that D-070 does not settle. The software takes the careful choice 
 |---|---|---|---|
 | **D-080** Sizes and choices by file | May a file add or remove the sizes or choice groups of a product that already exists? | No. It can change a size's name, Arabic name and price (which the portal's product form cannot yet do), and can create a new product with its sizes. Adding a size changes what is sold and stocked, so it is refused | **Open** |
 | **D-081** Price of a new product with sizes | The portal asks the seller for a product price besides the sizes. A file has no row for it | The lowest size price | **Open** |
+
+## Security findings follow-up (session 59, T-SEC-004): **OPEN**
+
+Choices that belong to the owner. The software takes the careful one until then ([security review](security-review.md)).
+
+| ID | Question | Current behaviour | Status |
+|---|---|---|---|
+| **D-095** Courier's incident reference after sign-out | The courier app keeps the reference of its last incident report (delivery and store name) on the phone after sign-out, so photos can be added later. Clear it at sign-out, at the cost of that? | Kept, as before (ASVS 14.3.1 stays open) | **Open** |
+| **D-096** Concurrent sessions | Should an account have a maximum number of sessions, and what happens at it? | No maximum, documented | **Open** |
+| **D-097** Key rotation periods | How often are keys, passwords and provider secrets rotated on schedule? | Proposed: yearly, and at once after suspected exposure ([cryptography](cryptography.md)) | **Open** |
+| **D-098** Data classification | Are the four levels and their requirements right, and what are the missing retention periods (with D-023)? | Proposed ([data protection](data-protection.md)) | **Open** |
+| **D-099** Limit numbers and mail hosts | Are the per-account limits right for real use (`ACCOUNT_*`), and which SMTP hosts may the admin pages use (`SMTP_ALLOWED_HOSTS`)? | 120 changes a minute; an hour: 20 orders, 10 tickets, 60 messages, 200 uploads. No SMTP host is allowed in a deployed environment until listed | **Open**; the operator sets the hosts before saving SMTP settings |
+| **D-100** Sign-in code strength | Lengthen recovery codes from 40 to at least 112 bits (longer to type), and accept only the current TOTP step (stricter about phone clocks)? | 40 bits; one step either side (ASVS 11.5.1, 6.5.5) | **Open** |
+| **D-101** Password and SMS risk | Check passwords against a full breached set (a data set or a service), and offer something stronger than SMS codes or explain the risk? | A bundled list of 10,000; SMS only (ASVS 6.2.12, 6.6.1) | **Open** |
