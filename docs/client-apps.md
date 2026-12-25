@@ -115,6 +115,11 @@ The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refre
 
 **Customer home by kind (T-MOBILE-010):** home shows the delivery address, the order on its way (from `GET /orders`; nothing on failure), a grid of the kinds `GET /store-types` returns for the address, and what is open now. With one kind the grid is skipped and its stores show directly, with filters. `/kinds/:code` lists one kind with "Open now" and "4 stars and more", pages while scrolling and refreshes on pull. Order, open state and next opening come from the server. A store shows its cover and logo, or an icon from its type's icon key (a plain storefront for an unknown key).
 
+**Home banners (T-CONTENT-001):**
+
+- **Admin console** `/banners` (`banners.manage`), one market at a time: add a banner with its picture, the alternative text in Arabic and English, a period and a position; link it to one store or one store kind of that market, or to nothing; switch it off, edit it or remove it. Times are entered and shown in the browser's time zone. The list says whether each banner is off, scheduled, running or ended, as the server computed it.
+- **Customer app:** a row under the search box (under the delivery address when the market lists no store), in the order staff gave. The customer swipes it; it never advances by itself. It takes no room with no banners, while they load or when the request fails. A banner opens its store or kind; its alternative text in the app's language is what a screen reader says, and what shows if the picture cannot be fetched. The list is read again when the delivery address changes and on pull to refresh, so a banner that ends while the home is open stays until then.
+
 **Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
 
 ## Mobile apps: `apps/customer-mobile`, `apps/courier-mobile` (Flutter)
