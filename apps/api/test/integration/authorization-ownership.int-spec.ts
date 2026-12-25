@@ -265,7 +265,6 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       ['cancel an order', 'post', () => `${order()}/cancel`, () => ({})],
       ['accept a changed order', 'post', () => `${order()}/amendment/approve`, () => ({})],
       ['decline a changed order', 'post', () => `${order()}/amendment/decline`, () => ({})],
-      ['order again', 'post', () => `${order()}/order-again`, () => ({ replaceCart: true })],
       ['read the delivery-code state', 'get', () => `${order()}/delivery-pin`],
       ['issue a delivery code', 'post', () => `${order()}/delivery-pin`],
       ['read a quote', 'get', () => `/checkout/quotes/${ids.quoteA}`],

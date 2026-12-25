@@ -13,8 +13,6 @@ import { MerchantPortalService } from './application/merchant-portal.service.js'
 import { MembershipAccess } from './application/membership-access.js';
 import { MerchantQueries } from './application/merchant-queries.js';
 import { PublicStores } from './application/public-stores.js';
-import { FavouriteStores } from './application/favourite-stores.js';
-import { FavouriteStoresController } from './presentation/favourite-stores.controller.js';
 import { StoreCourierRegistry } from './application/store-courier-port.js';
 import { MembershipService } from './application/membership.service.js';
 import { StoreRatingModule } from './application/store-rating-port.js';
@@ -34,8 +32,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
  * Merchants & branches (T-MERCHANT-001…004, T-AUTH-006, D-022, ADR-0011). Owns: merchants,
  * stores, store_hours, store_closures, merchant_members, merchant_member_stores,
  * merchant_invitations,
- * merchant_documents, merchant_applications, store_types, store_type_markets,
- * favourite_stores. Public contract: MembershipAccess and StoreService (merchants.public.ts).
+ * merchant_documents, merchant_applications, store_types, store_type_markets. Public contract: MembershipAccess and StoreService (merchants.public.ts).
  */
 @Module({
   imports: [
@@ -52,7 +49,6 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     MerchantPortalController,
     MerchantInvitationsController,
     PublicStoresController,
-    FavouriteStoresController,
     PublicStoreTypesController,
     AdminStoreTypesController,
   ],
@@ -69,7 +65,6 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     MerchantPortalService,
     MerchantQueries,
     PublicStores,
-    FavouriteStores,
     StoreCoverageService,
     MerchantDocumentService,
     StoreCourierRegistry,

@@ -167,11 +167,7 @@ export class PublicStores {
     const limit = filter.limit ?? STORE_PAGE_MAX;
     const chosen = rest.slice(0, limit);
     return new Paged(
-      await this.feedCards(
-        market.marketId,
-        serving,
-        chosen.map((c) => ({ id: c.key.id, opensNext: c.opensNext })),
-      ),
+      await this.feedCards(market.marketId, serving, chosen),
       rest.length > limit ? encodeFeedCursor({ ...chosen.at(-1)!.key, at }) : null,
     );
   }
@@ -216,69 +212,9 @@ export class PublicStores {
     const limit = filter.limit ?? SEARCH_PAGE_MAX;
     const chosen = rest.slice(0, limit);
     return new Paged(
-      await this.feedCards(
-        market.marketId,
-        serving,
-        chosen.map((c) => ({ id: c.key.id, opensNext: c.opensNext })),
-      ),
+      await this.feedCards(market.marketId, serving, chosen),
       rest.length > limit ? encodeSearchCursor({ ...chosen.at(-1)!.key, at }) : null,
     );
-  }
-
-  /**
-   * These branches (T-MOBILE-011), those customers may see, in the order given. With a point:
-   * whether each delivers there, by the rules of {@link near}, in `marketId` when it is named. A
-   * branch belongs to one market, so overlapping markets need no choice here.
-   */
-  async chosen(
-    ids: string[],
-    at?: { point: { lat: number; lng: number }; marketId?: string | undefined },
-  ): Promise<{ store: FeedStoreView; delivers: boolean | null }[]> {
-    const found = await this.prisma.store.findMany({
-      where: {
-        id: { in: ids },
-        status: 'ACTIVE',
-        merchant: { status: 'ACTIVE', market: { status: 'ACTIVE' } },
-      },
-      select: { id: true, kind: true, merchant: { select: { marketId: true } } },
-    });
-    const covering = at ? await this.areas.marketsAt(at.point) : [];
-    const facts = new Map(
-      (
-        await this.stores.openFacts(
-          found.map((f) => f.id),
-          new Date(),
-        )
-      ).map((f) => [f.id, f]),
-    );
-    const views = new Map<string, { store: FeedStoreView; delivers: boolean | null }>();
-    for (const marketId of new Set(found.map((f) => f.merchant.marketId))) {
-      const inMarket = await this.prisma.store.findMany({
-        where: {
-          id: { in: found.filter((f) => f.merchant.marketId === marketId).map((f) => f.id) },
-          storeType: offeredIn(marketId),
-        },
-        select: { id: true },
-      });
-      const visible = inMarket.map((s) => s.id);
-      const market =
-        at?.marketId && at.marketId !== marketId
-          ? undefined
-          : covering.find((m) => m.marketId === marketId);
-      const serving =
-        at && market
-          ? await this.serving(market, at.point, { ids: visible })
-          : new Map<string, string>();
-      const cards = await this.feedCards(
-        marketId,
-        serving,
-        visible.map((id) => ({ id, opensNext: facts.get(id)!.opensNext })),
-      );
-      for (const store of cards) {
-        views.set(store.id, { store, delivers: at ? serving.has(store.id) : null });
-      }
-    }
-    return ids.flatMap((id) => views.get(id) ?? []);
   }
 
   /** Branches of `ids` whose own name holds every word; 0 where a name starts with the text. */
@@ -300,21 +236,21 @@ export class PublicStores {
   private async feedCards(
     marketId: string,
     serving: Map<string, string>,
-    chosen: { id: string; opensNext: () => NextOpening | null }[],
+    chosen: { key: FeedKey; opensNext: () => NextOpening | null }[],
   ): Promise<FeedStoreView[]> {
     const cards = await this.cards(
       marketId,
       serving,
-      chosen.map((c) => c.id),
+      chosen.map((c) => c.key.id),
     );
-    const next = new Map(chosen.map((c) => [c.id, c.opensNext]));
+    const next = new Map(chosen.map((c) => [c.key.id, c.opensNext]));
     return cards.map((card) => ({
       ...card,
       opensNext: card.openNow.open ? null : next.get(card.id)!(),
     }));
   }
 
-  /** Cards of these branches, in this order, with minimum order and rating. */
+  /** Cards of these serving branches, in this order, with minimum order and rating. */
   private async cards(
     marketId: string,
     serving: Map<string, string>,
@@ -323,7 +259,7 @@ export class PublicStores {
     const views = await this.stores.views(ids);
     const listed = await this.withMinimum(
       marketId,
-      views.map((v) => ({ view: toPublic(v), cityId: v.cityId, areaId: serving.get(v.id) })),
+      views.map((v) => ({ view: toPublic(v), cityId: v.cityId, areaId: serving.get(v.id)! })),
     );
     return this.rated(marketId, listed);
   }
@@ -378,14 +314,13 @@ export class PublicStores {
   private async serving(
     market: MarketAtPoint,
     point: { lat: number; lng: number },
-    filter: { kind?: string; q?: string; ids?: string[] },
+    filter: { kind?: string; q?: string },
     take?: number,
   ): Promise<Map<string, string>> {
     const q = filter.q?.trim();
     const rows = await this.prisma.store.findMany({
       where: {
         cityId: { in: market.cityIds },
-        ...(filter.ids ? { id: { in: filter.ids } } : {}),
         status: 'ACTIVE',
         merchant: { status: 'ACTIVE', marketId: market.marketId },
         storeType: offeredIn(market.marketId),

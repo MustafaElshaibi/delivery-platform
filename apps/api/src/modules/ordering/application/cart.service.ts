@@ -144,45 +144,6 @@ export class CartService {
     return this.get(customerId);
   }
 
-  /**
-   * Fills the cart with these lines of one branch (T-MOBILE-011); the caller has checked them. A
-   * cart that holds anything is emptied only with the customer's consent, also when it is the
-   * same branch's: adding to it would double what a repeated request sends.
-   */
-  async fill(
-    customerId: string,
-    storeId: string,
-    lines: readonly LineSelection[],
-    replaceCart: boolean,
-  ): Promise<CartView> {
-    await this.prisma.$transaction(async (tx) => {
-      const cart = await this.lockCart(tx, customerId, storeId);
-      const held = await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-      if (held.count > 0 && !replaceCart) {
-        throw new DomainError(
-          'CONFLICT',
-          'CART_NOT_EMPTY',
-          'Your cart already has items. Replace the cart to continue.',
-          [{ field: 'storeId', issue: cart.storeId }],
-        );
-      }
-      const now = Date.now();
-      await tx.cart.update({ where: { id: cart.id }, data: { storeId, updatedAt: new Date(now) } });
-      await tx.cartItem.createMany({
-        data: lines.map((line, i) => ({
-          cartId: cart.id,
-          productId: line.productId,
-          variantId: line.variantId ?? null,
-          optionIds: [...(line.optionIds ?? [])],
-          quantity: line.quantity,
-          // The cart lists its lines by time: keep the order's own sequence.
-          createdAt: new Date(now + i),
-        })),
-      });
-    });
-    return this.get(customerId);
-  }
-
   async setQuantity(customerId: string, itemId: string, quantity: number): Promise<CartView> {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY)
       throw tooMany();
