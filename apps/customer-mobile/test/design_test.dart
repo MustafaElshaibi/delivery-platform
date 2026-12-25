@@ -214,25 +214,6 @@ void main() {
             'quantity': 1,
           });
           api.placedByKey['k'] = ShopApi.order('order-1');
-          api.backend.overrides['/api/v1/me/favourite-stores'] = (_) => reply(
-            200,
-            ok([
-              for (final (i, id) in [
-                ShopApi.storeId,
-                ShopApi.otherStoreId,
-                'fav-3',
-                'fav-4',
-              ].indexed)
-                {
-                  'store': {
-                    ...ShopApi.store(id, open: i != 1),
-                    'nameAr': 'مطعم ومخبازة بيت الزربيان العدني الأصيل',
-                    'opensNext': null,
-                  },
-                  'delivers': i != 3,
-                },
-            ]),
-          );
         },
       );
       expect(
@@ -247,7 +228,6 @@ void main() {
         Routes.cart,
         Routes.checkout,
         Routes.orders,
-        Routes.favourites,
         Routes.account,
         Routes.addresses,
         Routes.merchantApplication,

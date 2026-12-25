@@ -80,27 +80,6 @@ class AppStrings {
   String get stepOnTheWay => _t(_K.stepOnTheWay);
   String get stepDelivered => _t(_K.stepDelivered);
 
-  // Favourites and ordering again (T-MOBILE-011).
-  String get favourites => _t(_K.favourites);
-  String get favouriteAdd => _t(_K.favouriteAdd);
-  String get favouriteRemove => _t(_K.favouriteRemove);
-  String get favouritesEmptyTitle => _t(_K.favouritesEmptyTitle);
-  String get favouritesEmptyBody => _t(_K.favouritesEmptyBody);
-  String get favouriteNotHere => _t(_K.favouriteNotHere);
-  String get seeAll => _t(_K.seeAll);
-  String get orderAgain => _t(_K.orderAgain);
-  String get againReplaceBody => _t(_K.againReplaceBody);
-  String get againSkippedTitle => _t(_K.againSkippedTitle);
-  String get againRest => _t(_K.againRest);
-  String get againOpenCart => _t(_K.againOpenCart);
-
-  /// Why a line of a past order was left out of the cart.
-  String againSkippedReason(String? reason) => _t(switch (reason) {
-    'INVALID_SELECTION' => _K.againChanged,
-    'PRESCRIPTION_REQUIRED' => _K.prescriptionNotSold,
-    _ => _K.againUnavailable,
-  });
-
   String get later => _t(_K.later);
   String get verifyBanner => _t(_K.verifyBanner);
   String get verifyNow => _t(_K.verifyNow);
@@ -461,8 +440,6 @@ class AppStrings {
     // Cart, quote and order refusals (ordering, pricing).
     'CART_EMPTY' => _t(_K.cartEmpty),
     'CART_FULL' => _t(_K.errCartFull),
-    'FAVOURITES_FULL' => _t(_K.errFavouritesFull),
-    'ORDER_AGAIN_UNAVAILABLE' => _t(_K.errAgainNothing),
     'INVALID_SELECTION' => _t(_K.errInvalidSelection),
     'ITEM_UNAVAILABLE' => _t(_K.errItemUnavailable),
     'PRESCRIPTION_REQUIRED' => _t(_K.prescriptionNotSold),
@@ -550,22 +527,6 @@ class AppStrings {
 }
 
 enum _K {
-  favourites,
-  favouriteAdd,
-  favouriteRemove,
-  favouritesEmptyTitle,
-  favouritesEmptyBody,
-  favouriteNotHere,
-  seeAll,
-  orderAgain,
-  againReplaceBody,
-  againSkippedTitle,
-  againUnavailable,
-  againChanged,
-  againRest,
-  againOpenCart,
-  errFavouritesFull,
-  errAgainNothing,
   amTitle,
   amRemovedTpl,
   amReducedTpl,
@@ -918,24 +879,6 @@ enum _K {
 }
 
 const _ar = <_K, String>{
-  _K.favourites: 'متاجرك المفضلة',
-  _K.favouriteAdd: 'أضف إلى المفضلة',
-  _K.favouriteRemove: 'أزل من المفضلة',
-  _K.favouritesEmptyTitle: 'لا متاجر مفضلة بعد',
-  _K.favouritesEmptyBody: 'اضغط على القلب في صفحة أي متجر لتجده هنا.',
-  _K.favouriteNotHere: 'لا يوصل إلى عنوانك المختار.',
-  _K.seeAll: 'عرض الكل',
-  _K.orderAgain: 'اطلب مجددًا',
-  _K.againReplaceBody:
-      'في سلتك منتجات. هل تريد حذفها ووضع منتجات هذا الطلب مكانها؟',
-  _K.againSkippedTitle: 'بعض المنتجات لم تُضف',
-  _K.againUnavailable: 'غير متوفر الآن.',
-  _K.againChanged: 'تغيّرت خياراته. اختره من قائمة المتجر.',
-  _K.againRest: 'بقية المنتجات في سلتك بأسعار اليوم.',
-  _K.againOpenCart: 'افتح السلة',
-  _K.errFavouritesFull:
-      'وصلت إلى الحد الأقصى للمتاجر المفضلة. أزل واحدًا أولًا.',
-  _K.errAgainNothing: 'لا يتوفر الآن أي منتج من هذا الطلب.',
   _K.amTitle: 'لا يستطيع المتجر توفير جزء من طلبك',
   _K.amRemovedTpl: 'حُذف (كان {old})',
   _K.amReducedTpl: 'كان {old}، وأصبح {new}',
@@ -1302,23 +1245,6 @@ const _ar = <_K, String>{
 };
 
 const _en = <_K, String>{
-  _K.favourites: 'Your favourites',
-  _K.favouriteAdd: 'Add to favourites',
-  _K.favouriteRemove: 'Remove from favourites',
-  _K.favouritesEmptyTitle: 'No favourites yet',
-  _K.favouritesEmptyBody: 'Tap the heart on a store page to find it here.',
-  _K.favouriteNotHere: 'Does not deliver to your chosen address.',
-  _K.seeAll: 'See all',
-  _K.orderAgain: 'Order again',
-  _K.againReplaceBody:
-      'Your cart has items. Remove them and put the items of this order in?',
-  _K.againSkippedTitle: 'Some items were not added',
-  _K.againUnavailable: 'Not available now.',
-  _K.againChanged: 'Its choices have changed. Pick it from the menu.',
-  _K.againRest: "The rest is in your cart at today's prices.",
-  _K.againOpenCart: 'Open the cart',
-  _K.errFavouritesFull: 'You have too many favourites. Remove one first.',
-  _K.errAgainNothing: 'Nothing from this order is available now.',
   _K.amTitle: 'The store cannot supply part of your order',
   _K.amRemovedTpl: 'removed (was {old})',
   _K.amReducedTpl: '{old} → {new}',

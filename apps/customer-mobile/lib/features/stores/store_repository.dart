@@ -157,26 +157,6 @@ class StoreRepository {
     () => _mobile.api.stores.publicStoresGet(storeId: storeId),
   )).data;
 
-  /// The customer's favourite stores, newest first; with [point], whether each delivers there.
-  Future<List<FavouriteStoreDto>> favourites({
-    GeoPoint? point,
-    String? marketId,
-  }) async => (await callApi(
-    () => _mobile.api.stores.favouriteStoresList(
-      lat: point?.lat,
-      lng: point?.lng,
-      marketId: marketId,
-    ),
-  )).data;
-
-  /// Adds or removes a favourite; repeating either changes nothing.
-  Future<void> setFavourite(String storeId, {required bool keep}) =>
-      callApi<Object?>(
-        () => keep
-            ? _mobile.api.stores.favouriteStoresAdd(storeId: storeId)
-            : _mobile.api.stores.favouriteStoresRemove(storeId: storeId),
-      );
-
   /// The names of the branch's running offers; a quote says what one is worth.
   Future<List<PublicStoreOfferDto>> offers(String storeId) async =>
       (await callApi(

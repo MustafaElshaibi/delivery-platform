@@ -16,7 +16,6 @@ import '../../shared/widgets/search_field.dart';
 import '../../shared/widgets/ui.dart';
 import '../home/home_screen.dart' show CartBar;
 import '../shop_providers.dart';
-import 'favourites.dart';
 import 'store_card.dart';
 import 'store_pictures.dart';
 
@@ -133,15 +132,13 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
-          if (loaded != null) ...[
-            FavouriteButton(store: loaded),
+          if (loaded != null)
             IconButton(
               key: const Key('search-menu'),
               tooltip: s.searchMenu,
               onPressed: () => _search(true),
               icon: const Icon(Icons.search_rounded),
             ),
-          ],
         ],
         backgroundColor: palette.header,
         foregroundColor: palette.onHeader,

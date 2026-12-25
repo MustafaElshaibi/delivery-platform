@@ -209,54 +209,6 @@ final storeProvider = FutureProvider.family<PublicStoreDto, String>(
   retry: noRetry,
 );
 
-/// The customer's favourite stores, and whether each delivers to the chosen address.
-class FavouritesController extends AsyncNotifier<List<FavouriteStoreDto>> {
-  /// Moves on whenever the build in use ends, so an answer never lands in another session.
-  int _generation = 0;
-
-  @override
-  Future<List<FavouriteStoreDto>> build() async {
-    ref.onDispose(() => _generation++);
-    if (_sessionKey(ref) == null) return const [];
-    final repository = ref.watch(storeRepositoryProvider);
-    final address = await ref.watch(deliveryAddressProvider.future);
-    return repository.favourites(
-      point: address == null
-          ? null
-          : GeoPoint(
-              address.location.lat.toDouble(),
-              address.location.lng.toDouble(),
-            ),
-      marketId: address?.marketId,
-    );
-  }
-
-  /// Shown at once when the server has agreed; the list is then read again, because only the
-  /// server knows whether a new one delivers here.
-  Future<void> set(PublicStoreDto store, bool keep) async {
-    final generation = _generation;
-    await ref.read(storeRepositoryProvider).setFavourite(store.id, keep: keep);
-    if (!ref.mounted) return;
-    if (generation == _generation) {
-      final others = [
-        for (final f in state.value ?? const <FavouriteStoreDto>[])
-          if (f.store.id != store.id) f,
-      ];
-      state = AsyncData([
-        if (keep) FavouriteStoreDto(store: store, delivers: null),
-        ...others,
-      ]);
-    }
-    ref.invalidateSelf();
-  }
-}
-
-final favouritesProvider =
-    AsyncNotifierProvider<FavouritesController, List<FavouriteStoreDto>>(
-      FavouritesController.new,
-      retry: noRetry,
-    );
-
 final storeOffersProvider =
     FutureProvider.family<List<PublicStoreOfferDto>, String>(
       (ref, storeId) => ref.watch(storeRepositoryProvider).offers(storeId),
@@ -331,20 +283,6 @@ class CartController extends AsyncNotifier<CartDto> {
   Future<CartDto> remove(String itemId) => _apply(() => _repo.remove(itemId));
 
   Future<CartDto> clear() => _apply(_repo.clear);
-
-  /// Fills the cart from a past order; returns the lines that cannot be sold now.
-  Future<List<SkippedLineDto>> orderAgain(
-    String orderId, {
-    bool replaceCart = false,
-  }) async {
-    var skipped = const <SkippedLineDto>[];
-    await _apply(() async {
-      final filled = await _repo.orderAgain(orderId, replaceCart: replaceCart);
-      skipped = filled.skipped;
-      return filled.cart;
-    });
-    return skipped;
-  }
 }
 
 final cartProvider = AsyncNotifierProvider<CartController, CartDto>(
