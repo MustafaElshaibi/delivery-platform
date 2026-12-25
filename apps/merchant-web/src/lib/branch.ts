@@ -30,6 +30,8 @@ export const catalogKey = (storeId: string) => ['catalog', storeId] as const;
 export const stockKey = (storeId: string) => ['stock', storeId] as const;
 export const ordersKey = (storeId: string) => ['orders', storeId] as const;
 export const orderKey = (orderId: string) => ['order', orderId] as const;
+/** Orders waiting for an answer, across the member's branches. */
+export const waitingKey = ['waiting-orders'] as const;
 
 export function useMemberships() {
   const fn = useServerFn(getMemberships);

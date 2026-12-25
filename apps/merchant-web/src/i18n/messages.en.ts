@@ -506,6 +506,17 @@ export const en = {
     addProduct: 'Add product',
   },
 
+  waiting: {
+    title: (n: number) =>
+      n === 1 ? 'An order is waiting for your answer' : `${n} orders are waiting for your answer`,
+    order: 'Order',
+    open: 'Open orders',
+    more: (n: number) => `${n} more waiting`,
+    soundBlocked: 'The browser is blocking the alert sound until you click on this page.',
+    enableSound: 'Turn on sound',
+    soundOff: 'The alert sound is off in this browser.',
+  },
+
   orders: {
     columns: {
       PLACED: 'New',
