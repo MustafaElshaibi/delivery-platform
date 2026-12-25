@@ -279,11 +279,6 @@ export class RefundsService {
   }
 
   /**
-   * One refund state per order for the customer-facing projection (order-lifecycle §6): the latest
-   * refund of each chain, then the least settled one — FAILED, else any not yet succeeded, else
-   * SUCCEEDED. Orders without a refund are absent.
-   */
-  /**
    * Refunds that reached the customer (T-ORDER-014), oldest first. A cash handover may be rounded
    * up to the market's cash increment, so what was handed over wins over the refunded amount.
    */
@@ -308,6 +303,11 @@ export class RefundsService {
     }));
   }
 
+  /**
+   * One refund state per order for the customer-facing projection (order-lifecycle §6): the latest
+   * refund of each chain, then the least settled one — FAILED, else any not yet succeeded, else
+   * SUCCEEDED. Orders without a refund are absent.
+   */
   async statusByOrder(
     orderIds: readonly string[],
     db: TransactionClient = this.prisma,
