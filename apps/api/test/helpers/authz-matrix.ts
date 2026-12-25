@@ -302,6 +302,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/settlements/reports/payouts
     GET /admin/settlements/reports/payouts.csv
     GET /admin/settlements/reports/in-flight
+    GET /admin/store-debts
     GET /admin/settlements/runs
     GET /admin/settlements/statements
     GET /admin/settlements/statements/:statementId

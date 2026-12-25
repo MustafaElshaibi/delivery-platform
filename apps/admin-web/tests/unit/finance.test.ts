@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   amountToMinor,
   buildBody,
+  debtStateIcon,
   exponentMap,
   isWaiting,
   marketExponents,
@@ -247,5 +248,21 @@ describe('the waiting time before a statement is paid (D-074l)', () => {
     expect(financeEn.statements.payableFrom('14 Jan')).toBe('Can be paid from 14 Jan');
     expect(financeAr.statements.payableFrom('14')).toContain('14');
     expect(financeAr.payouts.waiting('14')).toContain('14');
+  });
+});
+
+describe('stores that owe the platform (D-074)', () => {
+  it('says every state in both languages, with an icon beside the text', () => {
+    for (const state of ['NO_LIMIT', 'OK', 'WARNING', 'OVER']) {
+      expect(financeEn.storeDebts.states[state]).toBeTruthy();
+      expect(financeAr.storeDebts.states[state]).toBeTruthy();
+    }
+    expect(['OVER', 'WARNING', 'OK', 'NO_LIMIT'].map(debtStateIcon)).toEqual([
+      'alert',
+      'alert',
+      'check',
+      'info',
+    ]);
+    expect(financeEn.storeDebts.shown(100, 130)).toBe('Showing the 100 largest of 130 stores.');
   });
 });

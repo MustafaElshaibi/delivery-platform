@@ -341,3 +341,7 @@ export function payableDate(iso: string, locale: string): string {
 /** True while the waiting time is still running. */
 export const isWaiting = (payableFrom: string | null | undefined, now: number): boolean =>
   !!payableFrom && Date.parse(payableFrom) > now;
+
+/** The icon beside a store's debt state (D-074): the text says it, the icon repeats it. */
+export const debtStateIcon = (state: string): 'alert' | 'check' | 'info' =>
+  state === 'OVER' || state === 'WARNING' ? 'alert' : state === 'OK' ? 'check' : 'info';

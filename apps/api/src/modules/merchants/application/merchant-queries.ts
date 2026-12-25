@@ -81,6 +81,26 @@ export class MerchantQueries {
     return branch !== null;
   }
 
+  /** Name and whether a branch uses the merchant's own couriers, for these merchants. */
+  async courierUse(
+    merchantIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, { name: string; usesOwnCouriers: boolean }>> {
+    const rows = await db.merchant.findMany({
+      where: { id: { in: [...merchantIds] } },
+      select: {
+        id: true,
+        name: true,
+        stores: {
+          where: { deliveryMode: { not: 'PLATFORM_ONLY' } },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    return new Map(rows.map((m) => [m.id, { name: m.name, usesOwnCouriers: m.stores.length > 0 }]));
+  }
+
   /** Name, market and status of a merchant, or null when it does not exist. */
   async merchantSummary(
     merchantId: string,

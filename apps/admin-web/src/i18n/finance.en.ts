@@ -94,6 +94,7 @@ export const financeEn = {
     payouts: 'Payouts',
     destinations: 'Destinations',
     collections: 'Collections',
+    storeDebts: 'Stores that owe Wassel',
     adjustments: 'Adjustments',
     cases: 'Payout cases',
     postingRules: 'Posting rules',
@@ -260,6 +261,25 @@ export const financeEn = {
   waiting: {
     approval: 'Waiting for a different person to approve.',
     confirmation: 'Waiting for a different person to confirm.',
+  },
+  storeDebts: {
+    title: 'Stores that owe Wassel',
+    store: 'Store',
+    debt: 'Owes',
+    limit: 'Limit',
+    state: 'State',
+    empty: 'No store owes anything in this market.',
+    noLimit:
+      'No limit is set for this market, so no store is stopped for its debt unless it has a limit of its own.',
+    ownLimit: 'This store’s own limit',
+    noOwnCouriers: 'Delivers with platform couriers only: nothing is limited.',
+    states: {
+      NO_LIMIT: 'No limit',
+      OK: 'Below the limit',
+      WARNING: 'Close to the limit',
+      OVER: 'At the limit',
+    } as Record<string, string>,
+    shown: (shown: number, total: number) => `Showing the ${shown} largest of ${total} stores.`,
   },
   statements: {
     title: 'Settlement statements',

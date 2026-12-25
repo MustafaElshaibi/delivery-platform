@@ -28780,6 +28780,97 @@
         ]
       }
     },
+    "/api/v1/admin/store-debts": {
+      "get": {
+        "operationId": "AdminStoreDebts_list",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreDebtsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stores that owe the platform in a market, largest debt first (D-074)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/merchant/merchants/{merchantId}/account": {
       "get": {
         "operationId": "MerchantStoreAccount_account",
@@ -60534,6 +60625,88 @@
           "state",
           "limitScope",
           "usesOwnCouriers"
+        ]
+      },
+      "StoreDebtorDto": {
+        "type": "object",
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "debtMinor": {
+            "type": "string"
+          },
+          "limitMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "limitScope": {
+            "type": "string",
+            "enum": [
+              "MARKET",
+              "MERCHANT",
+              null
+            ],
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NO_LIMIT",
+              "OK",
+              "WARNING",
+              "OVER"
+            ]
+          },
+          "usesOwnCouriers": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "merchantId",
+          "name",
+          "debtMinor",
+          "limitMinor",
+          "limitScope",
+          "state",
+          "usesOwnCouriers"
+        ]
+      },
+      "StoreDebtsDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "number"
+          },
+          "marketLimitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: the market has no limit."
+          },
+          "total": {
+            "type": "number",
+            "description": "Stores that owe something; `items` holds the largest 100 at most."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreDebtorDto"
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "exponent",
+          "marketLimitMinor",
+          "total",
+          "items"
         ]
       },
       "StoreAccountDto": {

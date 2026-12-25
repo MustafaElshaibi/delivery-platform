@@ -85,6 +85,7 @@ export const financeAr: typeof financeEn = {
     payouts: 'عمليات الصرف',
     destinations: 'وجهات الصرف',
     collections: 'التحصيلات',
+    storeDebts: 'متاجر عليها مستحقات لواصل',
     adjustments: 'التسويات',
     cases: 'حالات الصرف',
     postingRules: 'قواعد القيد',
@@ -251,6 +252,24 @@ export const financeAr: typeof financeEn = {
   waiting: {
     approval: 'بانتظار اعتماد شخص آخر.',
     confirmation: 'بانتظار تأكيد شخص آخر.',
+  },
+  storeDebts: {
+    title: 'متاجر عليها مستحقات لواصل',
+    store: 'المتجر',
+    debt: 'عليه',
+    limit: 'الحد',
+    state: 'الحالة',
+    empty: 'لا يدين أي متجر بشيء في هذه السوق.',
+    noLimit: 'لم يُضبط حد لهذه السوق، فلا يتوقف أي متجر بسبب دينه ما لم يكن له حد خاص.',
+    ownLimit: 'حد خاص بهذا المتجر',
+    noOwnCouriers: 'يوصل بمندوبي المنصة فقط: لا يتقيّد شيء.',
+    states: {
+      NO_LIMIT: 'بلا حد',
+      OK: 'دون الحد',
+      WARNING: 'قريب من الحد',
+      OVER: 'بلغ الحد',
+    } as Record<string, string>,
+    shown: (shown: number, total: number) => `تظهر أكبر ${shown} من أصل ${total} متجرًا.`,
   },
   statements: {
     title: 'كشوف التسوية',

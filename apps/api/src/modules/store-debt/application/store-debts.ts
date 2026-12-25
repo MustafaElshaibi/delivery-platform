@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
 import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import { PolicyResolver, type PolicyScope } from '../../configuration/configuration.public.js';
+import {
+  PolicyResolver,
+  type PolicyScope,
+  type ResolvedPolicy,
+} from '../../configuration/configuration.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { LedgerSettlementReader } from '../../ledger/ledger.public.js';
 import {
@@ -23,6 +28,45 @@ export interface StoreAccount {
   /** Where the limit comes from; null without one. */
   limitScope: PolicyScope | null;
   state: DebtState;
+}
+
+/** The most debtors one list answers; `total` says how many there are. */
+export const DEBTORS_CAP = 100;
+
+export interface DebtorList {
+  currency: string;
+  exponent: number;
+  /** The market's own limit, without any store's override; null without one. */
+  marketLimitMinor: bigint | null;
+  total: number;
+  items: (StoreAccount & { merchantId: string })[];
+}
+
+const booksOf = (marketId: string, currency: string) =>
+  ({
+    marketId,
+    currency,
+    ownerType: 'MERCHANT',
+    codes: ['merchant_payable', 'merchant_receivable'],
+  }) as const;
+
+function judge(
+  market: { currencyCode: string; currencyExponent: number },
+  { value, source }: ResolvedPolicy<'merchant.debt_limit'>,
+  debtMinor: bigint,
+): StoreAccount {
+  // The policy writer refuses another currency; one found here is not comparable.
+  const limit = value?.limit.currency === market.currencyCode ? value : null;
+  const limitMinor = limit ? BigInt(limit.limit.amountMinor) : null;
+  return {
+    currency: market.currencyCode,
+    exponent: market.currencyExponent,
+    debtMinor,
+    limitMinor,
+    warnAtPercent: limit?.warnAtPercent ?? null,
+    limitScope: limit ? (source?.scope ?? null) : null,
+    state: debtState(debtMinor, limitMinor, limit?.warnAtPercent ?? 100),
+  };
 }
 
 interface Party {
@@ -48,29 +92,45 @@ export class StoreDebts {
   async account(party: Party, db: TransactionClient = this.prisma): Promise<StoreAccount> {
     const market = await this.markets.get(party.marketId, db);
     if (!market) throw new Error(`market ${party.marketId} is missing`);
-    const { value, source } = await this.policies.resolve('merchant.debt_limit', party, db);
-    // The policy writer refuses another currency; one found here is not comparable.
-    const limit = value?.limit.currency === market.currencyCode ? value : null;
+    const resolved = await this.policies.resolve('merchant.debt_limit', party, db);
     const position = await this.ledger.positionOf(
       db,
-      {
-        marketId: party.marketId,
-        currency: market.currencyCode,
-        ownerType: 'MERCHANT',
-        codes: ['merchant_payable', 'merchant_receivable'],
-      },
+      booksOf(party.marketId, market.currencyCode),
       party.merchantId,
     );
-    const debtMinor = debtOf(position);
-    const limitMinor = limit ? BigInt(limit.limit.amountMinor) : null;
+    return judge(market, resolved, debtOf(position));
+  }
+
+  /** Every store that owes something in a market, the largest debt first (three reads). */
+  async debtors(marketId: string, db: TransactionClient = this.prisma): Promise<DebtorList> {
+    const market = await this.markets.get(marketId, db);
+    if (!market) throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market not found.');
+    const owing = (await this.ledger.positions(db, booksOf(marketId, market.currencyCode)))
+      .map((p) => ({ merchantId: p.ownerId, debtMinor: debtOf(p.amountMinor) }))
+      .filter((p) => p.debtMinor > 0n)
+      .sort((a, b) =>
+        a.debtMinor === b.debtMinor
+          ? a.merchantId.localeCompare(b.merchantId)
+          : a.debtMinor > b.debtMinor
+            ? -1
+            : 1,
+      );
+    const page = owing.slice(0, DEBTORS_CAP);
+    // The market's own value is the first context; the stores' follow, all in one query.
+    const [own, ...limits] = await this.policies.resolveMany(
+      'merchant.debt_limit',
+      [{ marketId }, ...page.map((p) => ({ marketId, merchantId: p.merchantId }))],
+      db,
+    );
     return {
       currency: market.currencyCode,
       exponent: market.currencyExponent,
-      debtMinor,
-      limitMinor,
-      warnAtPercent: limit?.warnAtPercent ?? null,
-      limitScope: limit ? (source?.scope ?? null) : null,
-      state: debtState(debtMinor, limitMinor, limit?.warnAtPercent ?? 100),
+      marketLimitMinor: judge(market, own!, 0n).limitMinor,
+      total: owing.length,
+      items: page.map((p, i) => ({
+        merchantId: p.merchantId,
+        ...judge(market, limits[i]!, p.debtMinor),
+      })),
     };
   }
 

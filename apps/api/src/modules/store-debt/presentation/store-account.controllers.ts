@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
@@ -14,7 +14,12 @@ import {
   MerchantQueries,
 } from '../../merchants/merchants.public.js';
 import { type StoreAccount, StoreDebts } from '../application/store-debts.js';
-import { AdminStoreAccountDto, MerchantStoreAccountDto } from './store-account.dto.js';
+import {
+  AdminStoreAccountDto,
+  MerchantStoreAccountDto,
+  StoreDebtsDto,
+  StoreDebtsQuery,
+} from './store-account.dto.js';
 
 const amounts = (a: StoreAccount) => ({
   currency: a.currency,
@@ -53,6 +58,41 @@ export class AdminStoreAccountController {
       ...amounts(account),
       limitScope: account.limitScope,
       usesOwnCouriers: await this.merchants.usesOwnCouriers(merchantId),
+    };
+  }
+}
+
+/** Finance sets the limit and sees who owes (the merchant pages are for Operations). */
+@ApiTags('admin')
+@ApiErrorResponses(400, 401, 403, 404)
+@Controller('admin/store-debts')
+@RequirePermissions(Permission.SETTLEMENTS_READ)
+export class AdminStoreDebtsController {
+  constructor(
+    private readonly debts: StoreDebts,
+    private readonly merchants: MerchantQueries,
+  ) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Stores that owe the platform in a market, largest debt first (D-074)' })
+  @ApiEnvelopedResponse(StoreDebtsDto)
+  async list(@Query() query: StoreDebtsQuery) {
+    const list = await this.debts.debtors(query.marketId);
+    const stores = await this.merchants.courierUse(list.items.map((i) => i.merchantId));
+    return {
+      currency: list.currency,
+      exponent: list.exponent,
+      marketLimitMinor: list.marketLimitMinor?.toString() ?? null,
+      total: list.total,
+      items: list.items.map((i) => ({
+        merchantId: i.merchantId,
+        name: stores.get(i.merchantId)?.name ?? '',
+        debtMinor: i.debtMinor.toString(),
+        limitMinor: i.limitMinor?.toString() ?? null,
+        limitScope: i.limitScope,
+        state: i.state,
+        usesOwnCouriers: stores.get(i.merchantId)?.usesOwnCouriers ?? false,
+      })),
     };
   }
 }

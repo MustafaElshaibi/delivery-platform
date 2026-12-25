@@ -485,6 +485,7 @@ A store with its own couriers keeps their cash and owes the platform the commiss
 
 | Method | Path | Who | Result |
 |---|---|---|---|
+| GET | `/admin/store-debts?marketId` | `settlements.read` | `{currency, exponent, marketLimitMinor, total, items[]}`: stores owing something, largest first, at most 100 of `total`; each `{merchantId, name, debtMinor, limitMinor, limitScope, state, usesOwnCouriers}` |
 | GET | `/admin/merchants/:merchantId/account` | `merchants.manage` | Debt, limit, its source (`limitScope`), `state` (`NO_LIMIT`, `OK`, `WARNING`, `OVER`) and `usesOwnCouriers` |
 | GET | `/merchant/merchants/:merchantId/account` | Any member | `{orderingLimited, usesOwnCouriers, account}`; `account` (amounts) only with `settlements.view`, otherwise null |
 

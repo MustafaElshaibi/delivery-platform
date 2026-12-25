@@ -58,6 +58,7 @@ import { Route as AuthedFinanceOverviewRouteImport } from './routes/_authed/fina
 import { Route as AuthedFinancePostingRulesRouteImport } from './routes/_authed/finance.posting-rules'
 import { Route as AuthedFinanceRefundsRouteImport } from './routes/_authed/finance.refunds'
 import { Route as AuthedFinanceReportsRouteImport } from './routes/_authed/finance.reports'
+import { Route as AuthedFinanceStoreDebtsRouteImport } from './routes/_authed/finance.store-debts'
 import { Route as AuthedGeoIndexRouteImport } from './routes/_authed/geo.index'
 import { Route as AuthedGeoCityIdRouteImport } from './routes/_authed/geo.$cityId'
 import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merchants.index'
@@ -334,6 +335,11 @@ const AuthedFinanceReportsRoute = AuthedFinanceReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => AuthedFinanceRoute,
 } as any)
+const AuthedFinanceStoreDebtsRoute = AuthedFinanceStoreDebtsRouteImport.update({
+  id: '/store-debts',
+  path: '/store-debts',
+  getParentRoute: () => AuthedFinanceRoute,
+} as any)
 const AuthedGeoIndexRoute = AuthedGeoIndexRouteImport.update({
   id: '/geo/',
   path: '/geo/',
@@ -487,6 +493,7 @@ export interface FileRoutesByFullPath {
   '/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
   '/finance/refunds': typeof AuthedFinanceRefundsRoute
   '/finance/reports': typeof AuthedFinanceReportsRoute
+  '/finance/store-debts': typeof AuthedFinanceStoreDebtsRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
@@ -556,6 +563,7 @@ export interface FileRoutesByTo {
   '/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
   '/finance/refunds': typeof AuthedFinanceRefundsRoute
   '/finance/reports': typeof AuthedFinanceReportsRoute
+  '/finance/store-debts': typeof AuthedFinanceStoreDebtsRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
@@ -628,6 +636,7 @@ export interface FileRoutesById {
   '/_authed/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
   '/_authed/finance/refunds': typeof AuthedFinanceRefundsRoute
   '/_authed/finance/reports': typeof AuthedFinanceReportsRoute
+  '/_authed/finance/store-debts': typeof AuthedFinanceStoreDebtsRoute
   '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/_authed/orders/$orderId': typeof AuthedOrdersOrderIdRoute
@@ -700,6 +709,7 @@ export interface FileRouteTypes {
     | '/finance/posting-rules'
     | '/finance/refunds'
     | '/finance/reports'
+    | '/finance/store-debts'
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
@@ -769,6 +779,7 @@ export interface FileRouteTypes {
     | '/finance/posting-rules'
     | '/finance/refunds'
     | '/finance/reports'
+    | '/finance/store-debts'
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
@@ -840,6 +851,7 @@ export interface FileRouteTypes {
     | '/_authed/finance/posting-rules'
     | '/_authed/finance/refunds'
     | '/_authed/finance/reports'
+    | '/_authed/finance/store-debts'
     | '/_authed/geo/$cityId'
     | '/_authed/merchants/$merchantId'
     | '/_authed/orders/$orderId'
@@ -1223,6 +1235,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedFinanceReportsRouteImport
       parentRoute: typeof AuthedFinanceRoute
     }
+    '/_authed/finance/store-debts': {
+      id: '/_authed/finance/store-debts'
+      path: '/store-debts'
+      fullPath: '/finance/store-debts'
+      preLoaderRoute: typeof AuthedFinanceStoreDebtsRouteImport
+      parentRoute: typeof AuthedFinanceRoute
+    }
     '/_authed/geo/': {
       id: '/_authed/geo/'
       path: '/geo'
@@ -1376,6 +1395,7 @@ interface AuthedFinanceRouteChildren {
   AuthedFinancePostingRulesRoute: typeof AuthedFinancePostingRulesRoute
   AuthedFinanceRefundsRoute: typeof AuthedFinanceRefundsRoute
   AuthedFinanceReportsRoute: typeof AuthedFinanceReportsRoute
+  AuthedFinanceStoreDebtsRoute: typeof AuthedFinanceStoreDebtsRoute
   AuthedFinanceIndexRoute: typeof AuthedFinanceIndexRoute
   AuthedFinancePaymentCasesCaseIdRoute: typeof AuthedFinancePaymentCasesCaseIdRoute
   AuthedFinancePayoutsPayoutIdRoute: typeof AuthedFinancePayoutsPayoutIdRoute
@@ -1395,6 +1415,7 @@ const AuthedFinanceRouteChildren: AuthedFinanceRouteChildren = {
   AuthedFinancePostingRulesRoute: AuthedFinancePostingRulesRoute,
   AuthedFinanceRefundsRoute: AuthedFinanceRefundsRoute,
   AuthedFinanceReportsRoute: AuthedFinanceReportsRoute,
+  AuthedFinanceStoreDebtsRoute: AuthedFinanceStoreDebtsRoute,
   AuthedFinanceIndexRoute: AuthedFinanceIndexRoute,
   AuthedFinancePaymentCasesCaseIdRoute: AuthedFinancePaymentCasesCaseIdRoute,
   AuthedFinancePayoutsPayoutIdRoute: AuthedFinancePayoutsPayoutIdRoute,

@@ -386,7 +386,7 @@ If X2 had been UNKNOWN when week 3 was built, S2 would stay in `PAYOUT_UNKNOWN`,
 - **Manual.** `MANUAL` frequency (or any market, on demand) means Finance requests a run with a cutoff ≤ now (`settlements.prepare`, step-up). The same build applies. The exclusion constraint prevents an overlap with a scheduled run.
 - **Effective-dated changes.** A schedule change with `effectiveFrom` (T-CONFIG-004) applies to cutoffs after it. Runs already created keep the revision they recorded (DC-004).
 
-- **Waiting before payment (D-074l, T-SETTLEMENT-007).** With `payoutWaitDays` in the current schedule policy, a statement's payout may be prepared, approved, sent and executed only from local midnight of (local date of `period_end` + N days); manual runs follow the same rule. Refusal: `PAYOUT_WAITING_PERIOD`; a provider call that would be early is held. Payouts already sent and collections are not affected. A remainder carried into a later statement waits with that statement.
+- **Waiting before payment (D-074l, T-SETTLEMENT-007).** With `payoutWaitDays` in the current schedule policy, a statement's payout may be prepared, approved, sent and executed only from local midnight of (local date of `period_end` + N days); manual runs follow the same rule. Refusal: `PAYOUT_WAITING_PERIOD`; a provider call that would be early is held. Payouts already sent and collections are not affected. A schedule kept without a waiting time (the Aden command never overwrites one) must be changed through the policy API, because no screen edits schedules yet. A remainder carried into a later statement waits with that statement.
 
 ## 5. Payouts and collections
 

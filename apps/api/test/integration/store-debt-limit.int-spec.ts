@@ -331,6 +331,49 @@ describe('Store debt limit (real API + PostgreSQL)', () => {
     expect(offers.map((o) => [o.courierId, o.leg])).toEqual([[p.courier!.userId, 'STORE']]);
   });
 
+  it('Finance lists who owes, per market, the largest debt first', async () => {
+    const small = await shopIn('STORE_ONLY');
+    const large = await world.merchantWithStore(ops, small.geo);
+    const elsewhere = await shopIn('STORE_ONLY');
+    const list = async (marketId: string) =>
+      (await http().get(`/api/v1/admin/store-debts?marketId=${marketId}`).set(finance).expect(200))
+        .body.data;
+
+    await owe(small, 500n);
+    await book(small.geo.marketId, large.merchantId, 'merchant_receivable', 900n);
+    await owe(elsewhere, 7_000n);
+    expect(await list(small.geo.marketId)).toMatchObject({
+      currency: 'YER',
+      marketLimitMinor: null,
+      total: 2,
+      items: [
+        { merchantId: large.merchantId, debtMinor: '900', state: 'NO_LIMIT' },
+        { merchantId: small.shop.merchantId, debtMinor: '500', state: 'NO_LIMIT' },
+      ],
+    });
+
+    await limit('600', 'MARKET', small.geo.marketId);
+    await limit('5000', 'MERCHANT', large.merchantId);
+    const limited = await list(small.geo.marketId);
+    expect(limited.marketLimitMinor).toBe('600');
+    expect(limited.items).toMatchObject([
+      { limitMinor: '5000', limitScope: 'MERCHANT', state: 'OK', usesOwnCouriers: false },
+      { limitMinor: '600', limitScope: 'MARKET', state: 'WARNING', usesOwnCouriers: true },
+    ]);
+    expect(limited.items.every((i: { name: string }) => i.name.length > 0)).toBe(true);
+
+    // A store that has paid, or is owed money, is not listed; the other market keeps its own.
+    await book(small.geo.marketId, small.shop.merchantId, 'merchant_payable', 500n);
+    expect((await list(small.geo.marketId)).total).toBe(1);
+    expect((await list(elsewhere.geo.marketId)).items).toMatchObject([
+      { merchantId: elsewhere.shop.merchantId, debtMinor: '7000' },
+    ]);
+    await http()
+      .get(`/api/v1/admin/store-debts?marketId=${small.geo.marketId}`)
+      .set(ops)
+      .expect(403);
+  });
+
   it('the portal shows amounts to the owner only; others learn that ordering is limited', async () => {
     const p = await shopIn('STORE_ONLY');
     await limit('1000', 'MARKET', p.geo.marketId, 50);
