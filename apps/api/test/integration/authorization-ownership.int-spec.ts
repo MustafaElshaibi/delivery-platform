@@ -259,6 +259,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       ['make an address default', 'post', () => `${address()}/default`],
       ['read an order', 'get', order],
       ['read order history', 'get', () => `${order()}/status-history`],
+      ['read a receipt', 'get', () => `${order()}/receipt`],
       ['see where the order is', 'get', () => `${order()}/tracking`],
       ['read a review', 'get', () => `${order()}/review`],
       ['write a review', 'put', () => `${order()}/review`, () => ({ storeRating: 1 })],
@@ -616,6 +617,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     );
     add(all, 'get', () => `/merchant/orders?storeId=${ids.storeA}`, 'list orders');
     add(all, 'get', order(), 'read an order');
+    add(all, 'get', order('/receipt'), 'read a receipt');
     for (const step of ['accept', 'start-preparing', 'ready']) {
       add(all, 'post', order(`/${step}`), `${step} an order`, () => ({}));
     }
@@ -721,8 +723,10 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       const auth = role === 'MANAGER' ? auths.managerA! : auths.staffA!;
       const wrong: string[] = [];
       for (const [name, method, path, body, allowed] of rows) {
-        // Destructive or order-changing requests are left to the lifecycle suites.
-        if (!allowed.includes(role) || method === 'delete' || /an order$/.test(name)) continue;
+        // Destructive or order-changing requests are left to the lifecycle suites, and a receipt
+        // needs a delivered order (order-receipt.int-spec.ts).
+        if (!allowed.includes(role) || method === 'delete' || /(an order|a receipt)$/.test(name))
+          continue;
         const res = await outcome(auth, method, path(), body?.());
         if (res.status >= 300) wrong.push(`${name} → ${res.status} ${res.code ?? ''}`);
       }

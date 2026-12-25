@@ -14,5 +14,4 @@ export {
   type QuoteRequest,
   QuoteService,
   type QuoteView,
-  toView,
 } from './application/quote.service.js';

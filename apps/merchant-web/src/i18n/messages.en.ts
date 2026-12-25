@@ -4,6 +4,7 @@
  */
 import { courierErrorsEn, couriersEn } from './couriers.en';
 import { offerErrorsEn, offersEn } from './offers.en';
+import { receiptEn } from './receipt.en';
 import { settlementsEn } from './settlements.en';
 import { supportEn, supportErrorsEn } from './support.en';
 
@@ -27,6 +28,7 @@ export const en = {
   },
   couriers: couriersEn,
   offers: offersEn,
+  receipt: receiptEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -129,6 +131,7 @@ export const en = {
   },
 
   errors: {
+    RECEIPT_NOT_AVAILABLE: 'A receipt exists only for a delivered order.',
     ...courierErrorsEn,
     ...offerErrorsEn,
     ...supportErrorsEn,

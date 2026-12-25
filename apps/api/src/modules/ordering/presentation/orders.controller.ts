@@ -23,6 +23,7 @@ import {
 import { DeliveryPinService, TrackingService } from '../../delivery/delivery.public.js';
 import { QuoteService } from '../../pricing/pricing.public.js';
 import { OrderReviewRegistry } from '../application/order-review-port.js';
+import { OrderReceiptService } from '../application/order-receipt.service.js';
 import { OrderService } from '../application/order.service.js';
 import { QuoteDto } from './cart.dto.js';
 import {
@@ -31,6 +32,7 @@ import {
   OrderHistoryDto,
   OrderSummaryDto,
   PlaceOrderDto,
+  ReceiptDto,
   TrackingDto,
 } from './order.dto.js';
 
@@ -46,7 +48,20 @@ export class OrdersController {
     private readonly pins: DeliveryPinService,
     private readonly reviews: OrderReviewRegistry,
     private readonly trackingViews: TrackingService,
+    private readonly receipts: OrderReceiptService,
   ) {}
+
+  @Get('orders/:orderId/receipt')
+  @ApiOperation({
+    summary: 'The receipt of one of my delivered orders (409 RECEIPT_NOT_AVAILABLE before that)',
+  })
+  @ApiEnvelopedResponse(ReceiptDto)
+  receipt(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    return this.receipts.forCustomer(orderId, p.userId);
+  }
 
   @Get('orders/:orderId/tracking')
   @ApiOperation({

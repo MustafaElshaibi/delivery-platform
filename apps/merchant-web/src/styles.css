@@ -81,3 +81,22 @@
     }
   }
 }
+
+/* A receipt printed or saved as PDF holds only the receipt: no portal bars, black on white. */
+@media print {
+  body:has(.receipt) header:not(.receipt header),
+  body:has(.receipt) nav {
+    display: none;
+  }
+  body:has(.receipt) {
+    background: #fff;
+    color: #000;
+  }
+  body:has(.receipt) main,
+  body:has(.receipt) main > * {
+    padding: 0;
+  }
+  .receipt * {
+    color: #000 !important;
+  }
+}

@@ -28,6 +28,7 @@ import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.j
 import { OrderPaymentAdapter } from './application/order-payment.adapter.js';
 import { OrderLifecycle } from './application/order-lifecycle.js';
 import { OrderService } from './application/order.service.js';
+import { OrderReceiptService } from './application/order-receipt.service.js';
 import { CartController } from './presentation/cart.controller.js';
 import {
   CustomerOrderActionsController,
@@ -70,6 +71,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     CartService,
     CheckoutService,
     OrderService,
+    OrderReceiptService,
     OrderLifecycle,
     OrderFulfilmentAdapter,
     OrderPaymentAdapter,

@@ -21,6 +21,7 @@ import 'cash_answer_card.dart';
 import 'delivery_pin.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
+import 'seller_line.dart';
 
 final orderProvider = FutureProvider.family<OrderDto, String>(
   (ref, orderId) => ref.watch(orderRepositoryProvider).order(orderId),
@@ -107,6 +108,7 @@ class OrderScreen extends ConsumerWidget {
                     gap,
                   ],
                   OrderProgress(customerStatus: order.customerStatus),
+                  OrderSellerAndReceipt(order: order),
                   if (ended != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

@@ -40,8 +40,10 @@ import {
   type RequestContext,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { OrderReceiptService } from '../application/order-receipt.service.js';
 import { OrderActions, REJECT_REASONS } from '../application/order-actions.js';
 import { ORDER_STATUSES, type OrderStatus } from '../domain/order-state.js';
+import { ReceiptDto } from './order.dto.js';
 
 const IDEMPOTENCY = {
   name: 'Idempotency-Key',
@@ -265,7 +267,23 @@ export class CustomerOrderActionsController {
 @Controller('merchant/orders')
 @RequirePermissions(Permission.MERCHANT_PORTAL)
 export class MerchantOrdersController {
-  constructor(private readonly actions: OrderActions) {}
+  constructor(
+    private readonly actions: OrderActions,
+    private readonly receipts: OrderReceiptService,
+  ) {}
+
+  @Get(':orderId/receipt')
+  @ApiOperation({
+    summary:
+      "The customer's receipt of a delivered order of my branch (409 RECEIPT_NOT_AVAILABLE before that)",
+  })
+  @ApiEnvelopedResponse(ReceiptDto)
+  receipt(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    return this.receipts.forMerchant(p, orderId);
+  }
 
   @Post(':orderId/unavailable-items')
   @HttpCode(200)

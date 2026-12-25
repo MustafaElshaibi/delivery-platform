@@ -14,6 +14,7 @@ import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../../shared/widgets/ui.dart';
+import '../orders/seller_line.dart';
 import '../shop_providers.dart';
 import 'pays_with.dart';
 
@@ -391,6 +392,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                   ],
                 ),
+              ),
+              SellerLine(
+                storeName: q.storeName,
+                storeNameAr: q.storeNameAr,
+                provider: q.deliveryProvider.toJson(),
               ),
               gap,
               if (store.type.asksMissingItems) ...[

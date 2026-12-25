@@ -279,6 +279,31 @@ export class RefundsService {
   }
 
   /**
+   * Refunds that reached the customer (T-ORDER-014), oldest first. A cash handover may be rounded
+   * up to the market's cash increment, so what was handed over wins over the refunded amount.
+   */
+  async madeForOrder(
+    orderId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ amountMinor: bigint; refundedAt: Date }[]> {
+    const rows = await db.refund.findMany({
+      where: { orderId, status: 'SUCCEEDED' },
+      orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+      select: {
+        amountMinor: true,
+        settledAt: true,
+        updatedAt: true,
+        disbursement: { select: { paidMinor: true, status: true } },
+      },
+    });
+    return rows.map((r) => ({
+      amountMinor:
+        r.disbursement?.status === 'CONFIRMED' ? r.disbursement.paidMinor : r.amountMinor,
+      refundedAt: r.settledAt ?? r.updatedAt,
+    }));
+  }
+
+  /**
    * One refund state per order for the customer-facing projection (order-lifecycle §6): the latest
    * refund of each chain, then the least settled one — FAILED, else any not yet succeeded, else
    * SUCCEEDED. Orders without a refund are absent.

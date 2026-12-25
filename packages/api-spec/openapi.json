@@ -30372,6 +30372,116 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/receipt": {
+      "get": {
+        "operationId": "Orders_receipt",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReceiptDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The receipt of one of my delivered orders (409 RECEIPT_NOT_AVAILABLE before that)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders/{orderId}/tracking": {
       "get": {
         "operationId": "Orders_tracking",
@@ -31769,6 +31879,116 @@
         "summary": "Cancel my order (only before the store accepts it)",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/merchant/orders/{orderId}/receipt": {
+      "get": {
+        "operationId": "MerchantOrders_receipt",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReceiptDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The customer's receipt of a delivered order of my branch (409 RECEIPT_NOT_AVAILABLE before that)",
+        "tags": [
+          "merchant"
         ]
       }
     },
@@ -62799,6 +63019,23 @@
             "type": "string",
             "format": "uuid"
           },
+          "storeName": {
+            "type": "string",
+            "description": "Who sells"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveryProvider": {
+            "type": "string",
+            "enum": [
+              "WASSEL",
+              "STORE",
+              "STORE_OR_WASSEL"
+            ],
+            "description": "Who delivers (D-014)"
+          },
           "currency": {
             "type": "string",
             "example": "YER"
@@ -62866,6 +63103,9 @@
           "quoteId",
           "expiresAt",
           "storeId",
+          "storeName",
+          "storeNameAr",
+          "deliveryProvider",
           "currency",
           "paymentMethod",
           "lines",
@@ -62904,6 +63144,306 @@
         "required": [
           "addressId",
           "paymentMethod"
+        ]
+      },
+      "ReceiptSellerDto": {
+        "type": "object",
+        "properties": {
+          "storeName": {
+            "type": "string"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "merchantName": {
+            "type": "string"
+          },
+          "merchantNameAr": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "storeName",
+          "storeNameAr",
+          "merchantName",
+          "merchantNameAr"
+        ]
+      },
+      "ReceiptOptionDto": {
+        "type": "object",
+        "properties": {
+          "groupName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupName",
+          "name",
+          "priceMinor"
+        ]
+      },
+      "ReceiptItemDto": {
+        "type": "object",
+        "properties": {
+          "productName": {
+            "type": "string"
+          },
+          "productNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptOptionDto"
+            }
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unitPriceMinor": {
+            "type": "string",
+            "description": "Without options"
+          },
+          "lineTotalMinor": {
+            "type": "string",
+            "description": "(unit price + options) x quantity"
+          }
+        },
+        "required": [
+          "productName",
+          "productNameAr",
+          "variantName",
+          "options",
+          "quantity",
+          "unitPriceMinor",
+          "lineTotalMinor"
+        ]
+      },
+      "OrderDiscountDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Name of the offer or code"
+          },
+          "labelAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "labelAr",
+          "amountMinor"
+        ]
+      },
+      "ReceiptTotalsDto": {
+        "type": "object",
+        "properties": {
+          "itemsSubtotalMinor": {
+            "type": "string"
+          },
+          "discountMinor": {
+            "type": "string"
+          },
+          "deliveryFeeMinor": {
+            "type": "string"
+          },
+          "serviceFeeMinor": {
+            "type": "string"
+          },
+          "taxMinor": {
+            "type": "string"
+          },
+          "cashRoundingMinor": {
+            "type": "string",
+            "description": "Signed"
+          },
+          "payableMinor": {
+            "type": "string",
+            "description": "items - discount + fees + tax + rounding"
+          }
+        },
+        "required": [
+          "itemsSubtotalMinor",
+          "discountMinor",
+          "deliveryFeeMinor",
+          "serviceFeeMinor",
+          "taxMinor",
+          "cashRoundingMinor",
+          "payableMinor"
+        ]
+      },
+      "ReceiptPaymentDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "ONLINE"
+            ]
+          },
+          "paidMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the courier recorded (cash) or what was captured (online)"
+          }
+        },
+        "required": [
+          "method",
+          "paidMinor"
+        ]
+      },
+      "ReceiptRefundDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string"
+          },
+          "refundedAtLocal": {
+            "type": "string",
+            "example": "2027-02-07 14:05"
+          }
+        },
+        "required": [
+          "amountMinor",
+          "refundedAtLocal"
+        ]
+      },
+      "ReceiptSupportDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "phone",
+          "email"
+        ]
+      },
+      "ReceiptDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "example": "#6789AB",
+            "description": "The order number, used as receipt number"
+          },
+          "currency": {
+            "type": "string",
+            "example": "YER"
+          },
+          "currencyExponent": {
+            "type": "integer"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Asia/Aden"
+          },
+          "orderedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "orderedAtLocal": {
+            "type": "string",
+            "example": "2027-02-07 13:30"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deliveredAtLocal": {
+            "type": "string",
+            "example": "2027-02-07 14:05"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/ReceiptSellerDto"
+          },
+          "deliveredBy": {
+            "type": "string",
+            "enum": [
+              "WASSEL",
+              "STORE"
+            ],
+            "description": "The delivering courier's side"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptItemDto"
+            }
+          },
+          "discount": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderDiscountDto"
+              }
+            ]
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReceiptTotalsDto"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/ReceiptPaymentDto"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptRefundDto"
+            }
+          },
+          "support": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptSupportDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "currency",
+          "currencyExponent",
+          "timeZone",
+          "orderedAt",
+          "orderedAtLocal",
+          "deliveredAt",
+          "deliveredAtLocal",
+          "seller",
+          "deliveredBy",
+          "items",
+          "discount",
+          "totals",
+          "payment",
+          "refunds",
+          "support"
         ]
       },
       "TrackingPositionDto": {
@@ -63066,6 +63606,22 @@
           "issuesLeft"
         ]
       },
+      "SellerDto": {
+        "type": "object",
+        "properties": {
+          "storeName": {
+            "type": "string"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "storeName",
+          "storeNameAr"
+        ]
+      },
       "ProposedAmendmentLineDto": {
         "type": "object",
         "properties": {
@@ -63212,27 +63768,6 @@
           "unitPriceMinor",
           "lineTotalMinor",
           "discountShareMinor"
-        ]
-      },
-      "OrderDiscountDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "description": "Name of the offer or code"
-          },
-          "labelAr": {
-            "type": "string",
-            "nullable": true
-          },
-          "amountMinor": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "labelAr",
-          "amountMinor"
         ]
       },
       "OrderTotalsDto": {
@@ -63443,6 +63978,23 @@
           "storeName": {
             "type": "string"
           },
+          "seller": {
+            "description": "Who sells, as recorded on the order",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerDto"
+              }
+            ]
+          },
+          "deliveryProvider": {
+            "type": "string",
+            "enum": [
+              "WASSEL",
+              "STORE",
+              "STORE_OR_WASSEL"
+            ],
+            "description": "Who delivers (D-014)"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -63587,6 +64139,8 @@
           "id",
           "storeId",
           "storeName",
+          "seller",
+          "deliveryProvider",
           "status",
           "customerStatus",
           "deliveryStatus",
@@ -64849,6 +65403,23 @@
           "storeName": {
             "type": "string"
           },
+          "seller": {
+            "description": "Who sells, as recorded on the order",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerDto"
+              }
+            ]
+          },
+          "deliveryProvider": {
+            "type": "string",
+            "enum": [
+              "WASSEL",
+              "STORE",
+              "STORE_OR_WASSEL"
+            ],
+            "description": "Who delivers (D-014)"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -65048,6 +65619,8 @@
           "id",
           "storeId",
           "storeName",
+          "seller",
+          "deliveryProvider",
           "status",
           "customerStatus",
           "deliveryStatus",

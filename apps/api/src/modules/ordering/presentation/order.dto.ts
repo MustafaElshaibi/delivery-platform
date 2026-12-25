@@ -1,3 +1,4 @@
+import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 
@@ -154,10 +155,19 @@ export class OrderReviewSummaryDto {
   reviewed!: boolean;
 }
 
+export class SellerDto {
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ type: String, nullable: true }) storeNameAr!: string | null;
+}
+
 export class OrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
+  @ApiProperty({ type: SellerDto, description: 'Who sells, as recorded on the order' })
+  seller!: SellerDto;
+  @ApiProperty({ enum: DELIVERY_PROVIDERS, description: 'Who delivers (D-014)' })
+  deliveryProvider!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty({ example: 'WAITING_FOR_STORE', description: 'Computed on the server (§6)' })
   customerStatus!: string;
@@ -294,4 +304,81 @@ export class TrackingDto {
   @ApiProperty({ description: 'Hide a position older than this' }) staleAfterSeconds!: number;
   @ApiProperty({ description: 'Do not ask again sooner than this' }) minIntervalSeconds!: number;
   @ApiProperty({ type: Date, description: 'Server time, to age the position by' }) asOf!: Date;
+}
+
+class ReceiptSellerDto extends SellerDto {
+  @ApiProperty() merchantName!: string;
+  @ApiProperty({ type: String, nullable: true }) merchantNameAr!: string | null;
+}
+
+class ReceiptOptionDto {
+  @ApiProperty() groupName!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() priceMinor!: string;
+}
+
+class ReceiptItemDto {
+  @ApiProperty() productName!: string;
+  @ApiProperty({ type: String, nullable: true }) productNameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true }) variantName!: string | null;
+  @ApiProperty({ type: [ReceiptOptionDto] }) options!: ReceiptOptionDto[];
+  @ApiProperty({ type: 'integer' }) quantity!: number;
+  @ApiProperty({ description: 'Without options' }) unitPriceMinor!: string;
+  @ApiProperty({ description: '(unit price + options) x quantity' }) lineTotalMinor!: string;
+}
+
+class ReceiptTotalsDto {
+  @ApiProperty() itemsSubtotalMinor!: string;
+  @ApiProperty() discountMinor!: string;
+  @ApiProperty() deliveryFeeMinor!: string;
+  @ApiProperty() serviceFeeMinor!: string;
+  @ApiProperty() taxMinor!: string;
+  @ApiProperty({ description: 'Signed' }) cashRoundingMinor!: string;
+  @ApiProperty({ description: 'items - discount + fees + tax + rounding' })
+  payableMinor!: string;
+}
+
+class ReceiptPaymentDto {
+  @ApiProperty({ enum: ['CASH', 'ONLINE'] }) method!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'What the courier recorded (cash) or what was captured (online)',
+  })
+  paidMinor!: string | null;
+}
+
+class ReceiptRefundDto {
+  @ApiProperty() amountMinor!: string;
+  @ApiProperty({ example: '2027-02-07 14:05' }) refundedAtLocal!: string;
+}
+
+class ReceiptSupportDto {
+  @ApiProperty({ type: String, nullable: true }) phone!: string | null;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+}
+
+/**
+ * The receipt of a delivered order (T-ORDER-014), from the order's own records. It is not a tax
+ * invoice. The `...Local` times are in the zone named by `timeZone`.
+ */
+export class ReceiptDto {
+  @ApiProperty({ example: '#6789AB', description: 'The order number, used as receipt number' })
+  number!: string;
+  @ApiProperty({ example: 'YER' }) currency!: string;
+  @ApiProperty({ type: 'integer' }) currencyExponent!: number;
+  @ApiProperty({ example: 'Asia/Aden' }) timeZone!: string;
+  @ApiProperty() orderedAt!: Date;
+  @ApiProperty({ example: '2027-02-07 13:30' }) orderedAtLocal!: string;
+  @ApiProperty() deliveredAt!: Date;
+  @ApiProperty({ example: '2027-02-07 14:05' }) deliveredAtLocal!: string;
+  @ApiProperty({ type: ReceiptSellerDto }) seller!: ReceiptSellerDto;
+  @ApiProperty({ enum: ['WASSEL', 'STORE'], description: "The delivering courier's side" })
+  deliveredBy!: string;
+  @ApiProperty({ type: [ReceiptItemDto] }) items!: ReceiptItemDto[];
+  @ApiProperty({ type: OrderDiscountDto, nullable: true }) discount!: OrderDiscountDto | null;
+  @ApiProperty({ type: ReceiptTotalsDto }) totals!: ReceiptTotalsDto;
+  @ApiProperty({ type: ReceiptPaymentDto }) payment!: ReceiptPaymentDto;
+  @ApiProperty({ type: [ReceiptRefundDto] }) refunds!: ReceiptRefundDto[];
+  @ApiProperty({ type: ReceiptSupportDto, nullable: true }) support!: ReceiptSupportDto | null;
 }

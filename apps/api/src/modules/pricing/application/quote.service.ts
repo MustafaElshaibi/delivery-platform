@@ -15,6 +15,8 @@ import {
 import { MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import {
+  type DeliveryProvider,
+  deliveryProviderOf,
   effectiveMinimumOrder,
   MerchantQueries,
   StoreCourierRegistry,
@@ -110,6 +112,10 @@ export interface QuoteView {
   quoteId: string;
   expiresAt: Date;
   storeId: string;
+  /** Who sells and who delivers (T-ORDER-014). */
+  storeName: string;
+  storeNameAr: string | null;
+  deliveryProvider: DeliveryProvider;
   currency: string;
   paymentMethod: PaymentMethodValue;
   lines: QuotedLine[];
@@ -454,7 +460,10 @@ export class QuoteService {
       const priced = await this.price(tx, request);
       await refuse?.(tx, priced);
       const row = await this.persist(tx, request, priced);
-      return toView(row.id, row.expiresAt, priced);
+      return {
+        ...toView(row.id, row.expiresAt, priced),
+        ...(await this.sellerFacts(priced.storeId, priced.deliveryMode, tx)),
+      };
     });
   }
 
@@ -515,6 +524,21 @@ export class QuoteService {
     return q?.promoCode ?? null;
   }
 
+  private async sellerFacts(
+    storeId: string,
+    mode: PricedQuote['deliveryMode'] | undefined,
+    db: TransactionClient,
+  ) {
+    const seller = await this.merchants.sellerNames(storeId, db);
+    const current = mode ?? (await this.merchants.storeContext(storeId, db))?.deliveryMode;
+    if (!seller || !current) throw new Error(`Store ${storeId} of a quote does not exist`);
+    return {
+      storeName: seller.storeName,
+      storeNameAr: seller.storeNameAr,
+      deliveryProvider: deliveryProviderOf(current),
+    };
+  }
+
   /** A customer's own stored quote (e.g. the fresh one named by a QUOTE_CHANGED error). */
   async view(customerId: string, quoteId: string): Promise<QuoteView> {
     const q = await this.prisma.priceQuote.findFirst({ where: { id: quoteId, customerId } });
@@ -527,6 +551,7 @@ export class QuoteService {
       quoteId: q.id,
       expiresAt: q.expiresAt,
       storeId: q.storeId,
+      ...(await this.sellerFacts(q.storeId, undefined, this.prisma)),
       currency: q.currency,
       paymentMethod: q.paymentMethod,
       lines: q.lines as unknown as QuotedLine[],
@@ -627,7 +652,11 @@ export function cartHash(request: QuoteRequest): string {
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
-export function toView(quoteId: string, expiresAt: Date, priced: PricedQuote): QuoteView {
+function toView(
+  quoteId: string,
+  expiresAt: Date,
+  priced: PricedQuote,
+): Omit<QuoteView, 'storeName' | 'storeNameAr' | 'deliveryProvider'> {
   const c = priced.components;
   return {
     quoteId,

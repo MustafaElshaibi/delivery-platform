@@ -484,6 +484,11 @@ function OrderPanel({
           </Badge>
           {left !== null && <Countdown seconds={left} />}
           <DeliveryBadge order={o} />
+          {o.status === 'COMPLETED' && (
+            <Link to="/receipts/$orderId" params={{ orderId: o.id }} className="link ws-body-sm">
+              {t.receipt.link}
+            </Link>
+          )}
           <Link to="/support" search={{ orderId: o.id }} className="link ws-body-sm ms-auto">
             {t.support.askAboutOrder}
           </Link>
