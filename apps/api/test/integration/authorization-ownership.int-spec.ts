@@ -267,6 +267,12 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       ['decline a changed order', 'post', () => `${order()}/amendment/decline`, () => ({})],
       ['read the delivery-code state', 'get', () => `${order()}/delivery-pin`],
       ['issue a delivery code', 'post', () => `${order()}/delivery-pin`],
+      [
+        'answer about the cash',
+        'post',
+        () => `${order()}/cash-answer`,
+        () => ({ answer: 'CORRECT', recordedMinor: '0' }),
+      ],
       ['read a quote', 'get', () => `/checkout/quotes/${ids.quoteA}`],
       [
         'quote to an address',

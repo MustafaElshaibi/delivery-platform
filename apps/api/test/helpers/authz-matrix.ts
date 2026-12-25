@@ -189,6 +189,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /orders/:orderId/payment
     GET /orders/:orderId/delivery-pin
     POST /orders/:orderId/delivery-pin
+    POST /orders/:orderId/cash-answer
   `),
   'merchant.portal': lines(`
     GET /merchant/applications
@@ -245,6 +246,8 @@ export const ROUTES: Record<string, string[]> = {
     GET /courier/me
     PUT /courier/me/availability
     POST /courier/me/location
+    GET /courier/me/own-change
+    POST /courier/me/own-change
     GET /courier/earnings
     GET /courier/earnings/statements
     GET /courier/earnings/statements/:statementId
@@ -450,6 +453,8 @@ export const ROUTES: Record<string, string[]> = {
   'courier_cash.read': lines(`
     GET /admin/couriers/:courierId/cash
     GET /admin/cash-discrepancies
+    GET /admin/cash-answers
+    GET /admin/couriers/:courierId/own-change
     GET /admin/cash-reconciliation
     GET /admin/cash-reconciliation/days
   `),
@@ -464,6 +469,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/cash-discrepancies/:id/propose
     POST /admin/cash-discrepancies/:id/approve
     POST /admin/cash-discrepancies/:id/reject
+    POST /admin/cash-answers/:id/review
   `),
   'couriers.manage': lines(`
     GET /admin/couriers
@@ -721,11 +727,13 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /orders/:orderId/amendment/decline': no(OWN_ORDER),
   'POST /orders/:orderId/payment/checkout-session': no('pays the own order at the provider'),
   'POST /orders/:orderId/delivery-pin': no(OWN_ORDER),
+  'POST /orders/:orderId/cash-answer': no(OWN_ORDER),
   'PUT /orders/:orderId/review': no(OWN_ORDER),
 
   // Courier work.
   'PUT /courier/me/availability': no(COURIER),
   'POST /courier/me/location': no(COURIER),
+  'POST /courier/me/own-change': no(COURIER),
   'POST /courier/offers/:offerId/accept': no(COURIER),
   'POST /courier/offers/:offerId/decline': no(COURIER),
   'POST /courier/deliveries/:deliveryId/arrived': no(COURIER),
@@ -901,6 +909,7 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/cash-discrepancies/:id/propose': yes,
   'POST /admin/cash-discrepancies/:id/approve': yes,
   'POST /admin/cash-discrepancies/:id/reject': yes,
+  'POST /admin/cash-answers/:id/review': yes,
 
   // Settlement, payouts, destinations, collections, ledger corrections.
   'POST /admin/settlements/runs': yes,
@@ -1032,6 +1041,8 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'courier.cash_limit': true,
   'promotions.limits': true,
   'courier.cash_remittance': true,
+  'courier.own_change': true,
+  'payments.cash_answer': true,
   'payments.reconciliation': true,
   'payments.webhooks': true,
   'retention.payment_webhook_payloads': true,
