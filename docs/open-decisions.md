@@ -649,3 +649,27 @@ Product rules that D-070 does not settle. The software takes the careful choice 
 |---|---|---|---|
 | **D-080** Sizes and choices by file | May a file add or remove the sizes or choice groups of a product that already exists? | No. It can change a size's name, Arabic name and price (which the portal's product form cannot yet do), and can create a new product with its sizes. Adding a size changes what is sold and stocked, so it is refused | **Open** |
 | **D-081** Price of a new product with sizes | The portal asks the seller for a product price besides the sizes. A file has no row for it | The lowest size price | **Open** |
+
+## Orders for a later time (T-ORDER-011): **OPEN**
+
+Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the options for each. Nothing is approved or built. All numbers are proposed settings.
+
+| ID | Question | Recommended default | Status |
+|---|---|---|---|
+| **D-100** How far ahead | How far ahead may a customer order, and with how little notice? | Up to 3 days; at least 2 hours, a store may require up to 24 | **Open** |
+| **D-101** Window or exact time | Does the customer pick a time window or a minute? | One-hour windows | **Open** |
+| **D-102** Who switches it on | Which stores offer it? | Allowed per market and kind of store by the owner; then the store switches it on, off by default | **Open** |
+| **D-103** When the store accepts | At once or on the day? | Within 30 minutes (of next opening, if closed), never later than it can still be made; no answer expires the order | **Open** |
+| **D-104** Refusing after acceptance | May the store cancel an accepted order? | Only through support, as today | **Open** |
+| **D-105** Changed price or offer | Which price and discount apply? | Fixed at ordering; a code or offer that ends before delivery still counts | **Open** |
+| **D-106** Stock and portions | Stores that count stock, and daily portions for home food? | First version only stores without counted stock; daily portions later | **Open** |
+| **D-107** Orders per window | How many orders may one window take? | 5 by default, set by the store | **Open** |
+| **D-108** Hours, holidays, later closure | What if the store closes or is paused after the order? | Only windows inside opening hours; ordering allowed while closed now; a closure or pause cancels nothing by itself, the store and staff see the orders | **Open** |
+| **D-109** Customer cancellation | Until when, and is there a fee? | Free until accepted, then until 2 hours (or the store's longer notice) before the window unless cooking started; then support; no fee | **Open** |
+| **D-110** Courier search | When, and what if nobody is found? | About 40 minutes before the window; flag to Operations; no automatic cancellation | **Open** |
+| **D-111** Cash and no-show risk | Who may order for later with cash? | Customers with at least 1 completed order; existing value limit and no-show block apply | **Open** |
+| **D-112** Open orders per customer | Do later orders use the D-021 limit? | A separate allowance of 1 (2 if established); changes D-021 | **Open** |
+| **D-113** Card payment timing | When is a card order paid? | First version cash only; when cards go live, pay at ordering with a full refund if it ends in time | **Open** |
+| **D-114** Store debt limit | What happens to placed orders when a store passes its limit? | No change: placed orders are delivered | **Open** |
+| **D-115** Order again | Is the time copied? | No: chosen again at checkout | **Open** |
+| **D-116** Reminders | How do the store and customer learn that something is due? | Portal alerts, a staff list and customer notifications now; SMS to stores when a provider exists | **Open** |
