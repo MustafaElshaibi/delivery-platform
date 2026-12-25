@@ -37,11 +37,26 @@ export const listOrders = createServerFn({ method: 'GET' })
     ),
   );
 
+/** Orders waiting for an answer in every branch where the member may answer (T-ORDER-016). */
+export const listWaitingOrders = createServerFn({ method: 'GET' }).handler(async () =>
+  callApi((api) => api.GET('/api/v1/merchant/orders/waiting')),
+);
+
 export const getOrder = createServerFn({ method: 'GET' })
   .validator(z.object({ orderId: z.uuid() }))
   .handler(async ({ data }) =>
     callApi((api) =>
       api.GET('/api/v1/merchant/orders/{orderId}', {
+        params: { path: { orderId: data.orderId } },
+      }),
+    ),
+  );
+
+export const getReceipt = createServerFn({ method: 'GET' })
+  .validator(z.object({ orderId: z.uuid() }))
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.GET('/api/v1/merchant/orders/{orderId}/receipt', {
         params: { path: { orderId: data.orderId } },
       }),
     ),

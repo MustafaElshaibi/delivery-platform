@@ -59,8 +59,10 @@ describe('GlobalExceptionFilter security events', () => {
     const missing = () => new DomainError('NOT_FOUND', 'MERCHANT_NOT_FOUND', 'Merchant not found.');
     const plain = run(missing());
     const refused = run(accessRefusal(missing()));
-    expect(plain.warned).toHaveLength(0);
-    expect(refused.warned).toHaveLength(1);
+    expect(plain.warned).toEqual([
+      expect.objectContaining({ securityEvent: 'resource_not_found' }),
+    ]);
+    expect(refused.warned).toEqual([expect.objectContaining({ securityEvent: 'access_refused' })]);
     expect(refused.sent).toEqual(plain.sent);
   });
 });

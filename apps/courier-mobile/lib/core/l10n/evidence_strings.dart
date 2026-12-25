@@ -55,6 +55,7 @@ class EvidenceStrings {
     'UPLOAD_NOT_PENDING' ||
     'FILE_NOT_FOUND' => _t(_E.errUpload),
     'STORAGE_NOT_CONFIGURED' => _t(_E.errStorage),
+    'UPLOAD_HOURLY_LIMIT' => _t(_E.errHourly),
     _ => null,
   };
 }
@@ -81,6 +82,7 @@ enum _E {
   noCamera,
   unsupportedType,
   tooLarge,
+  errHourly,
   pickFailed,
   errNoIncident,
   errLimit,
@@ -114,6 +116,7 @@ const _ar = <_E, String>{
   _E.noCamera: 'لا توجد كاميرا متاحة على هذا الجهاز. اختر صورة.',
   _E.unsupportedType: 'تُقبل صور JPEG أو PNG فقط.',
   _E.tooLarge: 'الصورة أكبر من 10 ميغابايت.',
+  _E.errHourly: 'رفعت ملفات كثيرة خلال وقت قصير. حاول مجددًا بعد ساعة.',
   _E.pickFailed: 'تعذّر الحصول على الصورة. حاول مرة أخرى.',
   _E.errNoIncident: 'لا يوجد بلاغ لهذا التوصيل.',
   _E.errLimit: 'بلغت الحد الأقصى لعدد الملفات. علّم الخاطئة منها أولًا.',
@@ -147,6 +150,8 @@ const _en = <_E, String>{
   _E.noCamera: 'No camera is available on this device. Choose a photo.',
   _E.unsupportedType: 'Only JPEG or PNG photos are accepted.',
   _E.tooLarge: 'The photo is larger than 10 MB.',
+  _E.errHourly:
+      'You uploaded many files in a short time. Try again in an hour.',
   _E.pickFailed: 'The photo could not be read. Try again.',
   _E.errNoIncident: 'There is no report for this delivery.',
   _E.errLimit: 'You reached the most files allowed. Mark the wrong ones first.',

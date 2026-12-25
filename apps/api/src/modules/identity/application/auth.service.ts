@@ -171,7 +171,7 @@ export class AuthService {
           resourceType: 'user_session',
           resourceId: tokens.sessionId,
           requestId: context.requestId ?? null,
-          metadata: { clientType: input.clientType, mfa },
+          metadata: { clientType: input.clientType, factor: 'password', mfa },
         },
         tx,
       );

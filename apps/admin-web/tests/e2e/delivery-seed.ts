@@ -407,6 +407,27 @@ export async function placeOrder(branch: DeliveryBranch): Promise<string> {
   return order.id;
 }
 
+/** The order's customer says the courier recorded another amount (T-PAY-CASH-005). */
+export async function answerCashWrong(
+  orderId: string,
+  recordedMinor: bigint,
+  paidMinor: bigint,
+): Promise<void> {
+  const token = customerTokens.get(orderId);
+  if (!token) throw new Error(`No customer session for order ${orderId}`);
+  await api(
+    'POST',
+    `/orders/${orderId}/cash-answer`,
+    {
+      answer: 'WRONG',
+      recordedMinor: recordedMinor.toString(),
+      customerAmountMinor: paidMinor.toString(),
+    },
+    token,
+    { 'Idempotency-Key': `e2e-${randomUUID()}` },
+  );
+}
+
 /** The branch moves its order along (accept, start-preparing, ready). */
 export async function merchantAction(
   branch: DeliveryBranch,
@@ -474,6 +495,19 @@ export async function courierStep(
 ): Promise<void> {
   await api('POST', `/courier/deliveries/${deliveryId}/${action}`, body, token, {
     'Idempotency-Key': randomUUID(),
+  });
+}
+
+/** The reference people see for an order (ADR-0050), as stored. */
+export async function orderRefOf(orderId: string): Promise<string> {
+  return withDb(async (db) => {
+    const res = await db.query<{ order_number: number }>(
+      'SELECT order_number FROM orders WHERE id = $1',
+      [orderId],
+    );
+    const number = res.rows[0]?.order_number;
+    if (!number) throw new Error(`no order ${orderId}`);
+    return `#${number}`;
   });
 }
 

@@ -8,6 +8,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/ui.dart';
 import '../support/support_pages.dart';
 import 'action_sheets.dart';
+import 'change_line.dart';
 import 'delivery_steps.dart';
 import 'external_apps.dart';
 import 'job_controller.dart';
@@ -93,6 +94,11 @@ class DeliveryCard extends ConsumerWidget {
                 key: const Key('delivery-status'),
                 style: theme.textTheme.headlineSmall,
               ),
+              Text(
+                AppStrings.of(context).cash.order(orderRef(d.orderNumber)),
+                key: const Key('delivery-order-number'),
+                style: theme.textTheme.titleMedium,
+              ),
               if (step.index case final index?) ...[
                 gap,
                 _Progress(index: index),
@@ -128,6 +134,14 @@ class DeliveryCard extends ConsumerWidget {
                       nominations.handCashTo(employer),
                       key: const Key('delivery-hand-cash'),
                     ),
+                  ?changeLine(
+                    context,
+                    key: const Key('delivery-change'),
+                    paysWithMinor: d.customerPaysWithMinor,
+                    changeMinor: d.changeNeededMinor,
+                    exponent: d.currencyExponent.toInt(),
+                    currency: d.currency,
+                  ),
                 ],
               ),
               gap,

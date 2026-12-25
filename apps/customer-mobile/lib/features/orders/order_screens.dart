@@ -17,9 +17,12 @@ import '../shop_providers.dart';
 import '../support/support_pages.dart';
 import 'amendment_card.dart';
 import 'cancel_order.dart';
+import 'cash_answer_card.dart';
 import 'delivery_pin.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
+import 'reorder_button.dart';
+import 'seller_line.dart';
 
 final orderProvider = FutureProvider.family<OrderDto, String>(
   (ref, orderId) => ref.watch(orderRepositoryProvider).order(orderId),
@@ -30,6 +33,15 @@ final ordersProvider = FutureProvider<List<OrderSummaryDto>>(
   (ref) => ref.watch(orderRepositoryProvider).orders(),
   retry: noRetry,
 );
+
+/// The statuses of an order that has ended, which can be ordered again (T-MOBILE-011).
+final _finished = <OrderDtoStatus>{
+  OrderDtoStatus.completed,
+  OrderDtoStatus.cancelled,
+  OrderDtoStatus.rejected,
+  OrderDtoStatus.expired,
+  OrderDtoStatus.fulfillmentFailed,
+};
 
 /// Live events that change what an order screen shows.
 const _orderEvents = {'order.status_changed', 'delivery.status_changed'};
@@ -92,6 +104,12 @@ class OrderScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Text(
+                    s.orderNumber(orderRef(order.orderNumber)),
+                    key: const Key('order-number'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  gap,
                   AmendmentRefusedNotice(orderId: orderId),
                   if (pending != null)
                     AmendmentCard(
@@ -106,11 +124,13 @@ class OrderScreen extends ConsumerWidget {
                     gap,
                   ],
                   OrderProgress(customerStatus: order.customerStatus),
+                  OrderSellerAndReceipt(order: order),
                   if (ended != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Text(ended, key: const Key('order-closed-reason')),
                     ),
+                  OrderCashSection(order: order),
                   if (deliveryInProgress(order.deliveryStatus))
                     DeliveryPinCard(orderId: orderId),
                   if (trackingPossible(order.deliveryStatus))
@@ -211,6 +231,10 @@ class OrderScreen extends ConsumerWidget {
                   ),
                   OrderCancelSection(order: order, offer: !answerable),
                   gap,
+                  if (_finished.contains(order.status)) ...[
+                    ReorderButton(orderId: orderId),
+                    const SizedBox(height: WasselSpace.s2),
+                  ],
                   OrderSupportButton(orderId: orderId),
                   const SizedBox(height: WasselSpace.s2),
                   OutlinedButton(
@@ -342,6 +366,10 @@ class _OrderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(order.storeName, style: theme.textTheme.titleMedium),
+                    Text(
+                      s.orderNumber(orderRef(order.orderNumber)),
+                      style: theme.textTheme.bodyMedium,
+                    ),
                     Text(
                       '${loc.formatMediumDate(at)} · ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
                       style: theme.textTheme.bodySmall?.copyWith(

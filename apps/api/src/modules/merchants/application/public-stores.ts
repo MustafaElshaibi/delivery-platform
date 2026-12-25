@@ -173,6 +173,27 @@ export class PublicStores {
   }
 
   /**
+   * The branches of `storeIds` that the list shows at the point (T-MOBILE-011), in the order of
+   * {@link page}: the same visibility, type, market and coverage rules; closed ones stay.
+   */
+  async among(
+    point: { lat: number; lng: number },
+    storeIds: readonly string[],
+    marketId?: string,
+  ): Promise<FeedStoreView[]> {
+    const market = await this.marketAt(point, marketId);
+    if (!market || storeIds.length === 0) return [];
+    const serving = await this.serving(market, point, { ids: storeIds });
+    const chosen = (await this.stores.openFacts([...serving.keys()], new Date()))
+      .map((f) => ({
+        key: { id: f.id, open: f.open, meters: metersTo(f, point) } satisfies FeedKey,
+        opensNext: f.opensNext,
+      }))
+      .sort((a, b) => compareFeedKeys(a.key, b.key));
+    return this.feedCards(market.marketId, serving, chosen);
+  }
+
+  /**
    * T-CATALOG-006: the branches {@link near} would show at the point whose name matches, or that
    * sell a matching product. Nothing outside that set is ever looked at. Open first, then the
    * quality of the match, then nearest (as {@link page} measures it), then id.
@@ -291,8 +312,29 @@ export class PublicStores {
     }));
   }
 
+  /**
+   * Of these branches and store types, the ones {@link near} would show at the point (the same
+   * visibility, delivery and coverage rules). For what points at a store or a type, as a banner.
+   */
+  async availableAmong(
+    market: MarketAtPoint,
+    point: { lat: number; lng: number },
+    wanted: { storeIds: string[]; kinds: string[] },
+  ): Promise<{ storeIds: ReadonlySet<string>; kinds: ReadonlySet<string> }> {
+    if (wanted.storeIds.length === 0 && wanted.kinds.length === 0) {
+      return { storeIds: new Set(), kinds: new Set() };
+    }
+    const serving = await this.serving(market, point, { only: wanted });
+    const kinds = await this.prisma.store.findMany({
+      where: { id: { in: [...serving.keys()] } },
+      select: { kind: true },
+      distinct: ['kind'],
+    });
+    return { storeIds: new Set(serving.keys()), kinds: new Set(kinds.map((k) => k.kind)) };
+  }
+
   /** The one market a customer at this point sees, or null when none delivers there. */
-  private async marketAt(
+  async marketAt(
     point: { lat: number; lng: number },
     marketId?: string,
   ): Promise<MarketAtPoint | null> {
@@ -314,7 +356,12 @@ export class PublicStores {
   private async serving(
     market: MarketAtPoint,
     point: { lat: number; lng: number },
-    filter: { kind?: string; q?: string },
+    filter: {
+      kind?: string;
+      q?: string;
+      ids?: readonly string[];
+      only?: { storeIds: string[]; kinds: string[] };
+    },
     take?: number,
   ): Promise<Map<string, string>> {
     const q = filter.q?.trim();
@@ -324,7 +371,15 @@ export class PublicStores {
         status: 'ACTIVE',
         merchant: { status: 'ACTIVE', marketId: market.marketId },
         storeType: offeredIn(market.marketId),
+        ...(filter.only
+          ? {
+              AND: {
+                OR: [{ id: { in: filter.only.storeIds } }, { kind: { in: filter.only.kinds } }],
+              },
+            }
+          : {}),
         ...(filter.kind ? { kind: filter.kind } : {}),
+        ...(filter.ids ? { id: { in: [...filter.ids] } } : {}),
         ...(q
           ? {
               OR: [

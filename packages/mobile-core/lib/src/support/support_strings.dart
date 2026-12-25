@@ -65,6 +65,7 @@ class SupportStrings {
   String failure(Object error) => switch (toApiFailure(error)) {
     ServerRejection(:final code, :final requestId) => switch (code) {
       'SUPPORT_TOO_MANY_OPEN_TICKETS' => _t(_S.errTooMany),
+      'SUPPORT_HOURLY_LIMIT' => _t(_S.errHourly),
       'SUPPORT_TICKET_NOT_FOUND' => _t(_S.errNotFound),
       'SUPPORT_TICKET_CLOSED' => closed,
       'SUPPORT_TICKET_REOPEN_EXPIRED' => reopenExpired,
@@ -122,6 +123,7 @@ enum _S {
   stResolved,
   stClosed,
   errTooMany,
+  errHourly,
   errNotFound,
   errOrder,
   errValidation,
@@ -171,6 +173,7 @@ const _ar = <_S, String>{
   _S.stClosed: 'مغلق',
   _S.errTooMany:
       'لديك أكبر عدد مسموح به من طلبات الدعم المفتوحة. ردّ على أحدها.',
+  _S.errHourly: 'أرسلت رسائل دعم كثيرة خلال وقت قصير. حاول مجددًا بعد ساعة.',
   _S.errNotFound: 'طلب الدعم غير موجود.',
   _S.errOrder: 'لم يُعثر على هذا الطلب.',
   _S.errValidation: 'تحقق من البيانات المدخلة.',
@@ -220,6 +223,8 @@ const _en = <_S, String>{
   _S.stClosed: 'Closed',
   _S.errTooMany:
       'You already have the most open tickets allowed. Reply to one of them.',
+  _S.errHourly:
+      'You sent many support messages in a short time. Try again in an hour.',
   _S.errNotFound: 'This ticket was not found.',
   _S.errOrder: 'This order was not found.',
   _S.errValidation: 'Check what you entered.',

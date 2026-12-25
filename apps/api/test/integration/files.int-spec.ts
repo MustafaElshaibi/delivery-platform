@@ -139,6 +139,8 @@ describe('Files on S3-compatible storage (real API + PostgreSQL + SeaweedFS)', (
     const own = (await view(courierA.auth, file.id).expect(200)).body.data;
     expect(own.urlExpiresAt).not.toBeNull();
     const signed = await fetch(own.url);
+    // A private file is never kept by a browser cache (ASVS 14.3.2).
+    expect(signed.headers.get('cache-control')).toBe('no-store');
     expect(signed.status).toBe(200);
     expect(new Uint8Array(await signed.arrayBuffer())).toEqual(PDF);
     // The same object without a signature is refused.

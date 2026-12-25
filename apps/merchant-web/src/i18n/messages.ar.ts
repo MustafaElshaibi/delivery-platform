@@ -1,6 +1,8 @@
 import type { Messages } from './messages.en';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
+import { importErrorsAr, importAr } from './import.ar';
 import { offerErrorsAr, offersAr } from './offers.ar';
+import { receiptAr } from './receipt.ar';
 import { settlementsAr } from './settlements.ar';
 import { supportAr, supportErrorsAr } from './support.ar';
 
@@ -32,6 +34,7 @@ export const ar: Messages = {
   },
   couriers: couriersAr,
   offers: offersAr,
+  receipt: receiptAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -134,13 +137,16 @@ export const ar: Messages = {
   },
 
   errors: {
+    RECEIPT_NOT_AVAILABLE: 'لا يوجد إيصال إلا للطلب الذي تم تسليمه.',
     ...courierErrorsAr,
     ...offerErrorsAr,
+    ...importErrorsAr,
     ...supportErrorsAr,
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
     FILE_CONTENT_REJECTED: 'رُفضت الصورة: ليست صورة يمكن قراءتها أو أبعادها كبيرة جدًا.',
     FILE_TYPE_NOT_ALLOWED: 'استخدم صورة PNG أو JPEG أو WebP.',
+    UPLOAD_HOURLY_LIMIT: 'رفعت ملفات كثيرة خلال وقت قصير. حاول مجددًا بعد ساعة.',
     FILE_TOO_LARGE: 'حجم الصورة أكبر من 5 ميغابايت.',
     IMAGE_NOT_USABLE: 'لا يمكن استخدام هذه الصورة. ارفعها مرة أخرى.',
     STORAGE_NOT_CONFIGURED: 'لا يمكن حفظ الصور على هذا الخادم بعد.',
@@ -224,7 +230,7 @@ export const ar: Messages = {
     codeFromApp: 'الرمز المكوّن من 6 أرقام من التطبيق',
     activate: 'تفعيل',
     verifyTitle: 'التحقق بخطوتين',
-    recoveryCode: 'رمز الاسترداد (xxxxx-xxxxx)',
+    recoveryCode: 'رمز الاسترداد',
     verify: 'تحقق',
     useAuthenticator: 'استخدم رمز تطبيق المصادقة',
     useRecovery: 'استخدم رمز استرداد',
@@ -438,6 +444,8 @@ export const ar: Messages = {
     },
   },
 
+  catalogImport: importAr,
+
   catalog: {
     noPicture: 'لا صورة',
     uploadPicture: 'رفع صورة',
@@ -495,6 +503,16 @@ export const ar: Messages = {
       `هل تريد وضع علامة «يحتاج إلى وصفة طبية» على ${name}؟ لن يمكن طلبه، والدعم فقط يمكنه التراجع عن ذلك.`,
     productAdded: 'تمت إضافة المنتج.',
     addProduct: 'إضافة المنتج',
+  },
+
+  waiting: {
+    title: (n: number) => (n === 1 ? 'طلب بانتظار ردّك' : `طلبات بانتظار ردّك: ${n}`),
+    order: 'الطلب',
+    open: 'فتح الطلبات',
+    more: (n: number) => `طلبات أخرى بالانتظار: ${n}`,
+    soundBlocked: 'المتصفح يمنع صوت التنبيه حتى تنقر على هذه الصفحة.',
+    enableSound: 'تشغيل الصوت',
+    soundOff: 'صوت التنبيه متوقف في هذا المتصفح.',
   },
 
   orders: {

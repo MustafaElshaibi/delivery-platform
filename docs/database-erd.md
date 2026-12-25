@@ -63,6 +63,7 @@ Nothing is deleted: cities and areas are deactivated.
 | `merchants` | merchants | Market FK; status `PENDING_REVIEW/ACTIVE/SUSPENDED/REJECTED` |
 | `store_types` | merchants | T-MERCHANT-007 (D-068, ADR-0046): `code` UNIQUE, format CHECK, never changes (trigger); name and Arabic name, `icon`, `sort_order`, ACTIVE/INACTIVE, `default_inventory_mode`, `asks_missing_items`, `hides_address`, `regulated`, `required_documents` (enum array), `version`. Seeded by migration. Runtime role cannot DELETE |
 | `store_type_markets` | merchants | PK (type, market); `enabled`, `updated_by`, `updated_at`; FKs RESTRICT; no row means not offered; no DELETE |
+| `banners` | banners | T-CONTENT-001 (D-070): market, `image_file_id` (UNIQUE; a files-module row, no foreign key), `alt_ar`, `alt_en` (1–150), at most one of `store_id` and `store_type_code` (CHECK, FKs RESTRICT), `starts_at` < `ends_at`, `position`, `enabled`, `version`, `removed_at`. The market never changes and a removed row never changes (trigger); the runtime role cannot DELETE |
 | `stores` | merchants | `kind` references `store_types.code` (RESTRICT); location CHECKs + GiST expression index; prep time 1–240; minimum order 0–10^15; `logo_file_id`, `cover_file_id` (T-MERCHANT-008) name files-module rows, without a foreign key, never the same one (CHECK) |
 | `merchant_applications` | merchants | T-MERCHANT-009 (ADR-0049): merchant (UNIQUE), first branch (UNIQUE), applicant, what was submitted, and once `outcome` APPROVED/REJECTED/CLOSED with decider and reason. Partial UNIQUE (applicant) while undecided; the decider is not the applicant (CHECK); submitted data and a decision never change (trigger); the runtime role cannot DELETE |
 | `store_coverage_areas` | merchants | Session 29 (T-GEO-008): areas a branch includes (SELECTED_AREAS) or excludes (CITY_WIDE); `stores.coverage_mode` and `stores.max_delivery_meters` (100–100000) complete it. Trigger: the area is in the branch's city; a branch's city cannot change while it has rows. Replaced as a whole on change |
@@ -93,6 +94,12 @@ Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 resu
 | `cart_items` | ordering | Quantity 1–1000; ≤ 50 options; selections only (no prices) |
 | `price_quotes` | pricing | Every component; amounts 0–10^15 except the signed rounding line; formula CHECK (base, exact payable, payable); rounding only for CASH; commission strategy CHECK; immutable (trigger + REVOKE UPDATE) |
 
+## Implemented: favourite stores (T-MOBILE-011; migration `favourite_stores`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `favourite_stores` | customers | Primary key (customer_id, store_id), so a store is marked once; deleted with the user or the store. At most 100 per customer (application, under a per-customer lock) |
+
 ## Implemented: couriers and deliveries (session 13; migrations `couriers`, `deliveries`, `courier_market`, `cash_collection`, `offer_reassignment`, `delivery_incidents`)
 
 | Table | Owner | Key constraints |
@@ -102,6 +109,7 @@ Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 resu
 | `deliveries` | delivery | `service_area_id`: the order's delivery zone, for pay by zone (null for older rows); order FK (RESTRICT); one live delivery per order, one active delivery per courier (partial unique); courier set exactly while assigned (CHECK); `deliveries_guard` trigger: D-005 edges, version +1, snapshot immutable, never deleted |
 | `delivery_assignments` | delivery | One ACTIVE per delivery; ended ones carry the reason; pay snapshot (`payout_minor`, `payout_rule_id`, `payout_rule_version`): all or nothing, ≥ 0 (CHECK), never changed (trigger `payout_snapshot_fixed`) |
 | `stored_files` | files | Metadata of objects in S3-compatible storage (T-STORAGE-001, ADR-0022): purpose, public or private, final key (server-generated), type, size, SHA-256, owner, upload window, status PENDING → READY / REJECTED / EXPIRED → DELETED. CHECKs per status; a trigger keeps facts and final states fixed; runtime role has no DELETE. The bytes live in the store |
+| `order_reminders` | ordering | T-ORDER-016: the store was reminded of an unanswered order, at most once (primary key `order_id`, FK RESTRICT). `reminded_at`. UPDATE/DELETE/TRUNCATE revoked from the runtime role. Partial index `orders_waiting_reminder_idx` on `orders (reminder_at) WHERE status = 'PLACED'` |
 | `order_cancellations` | ordering | D-007 record of a staff cancellation, one per order: previous state, actor (SUPPORT/ADMIN), reason code and note (CHECKs, explicit NOT NULL), inventory disposition (RELEASED only before acceptance, CHECK), payment consequence, delivery status (before pickup only) and courier at that moment, responsible party (default UNDETERMINED), `compensation_review` (always true until a policy is approved). UPDATE/DELETE/TRUNCATE revoked from the runtime role (ADR-0019) |
 | `delivery_confirmations` | delivery | (Session 28: `max_issues` snapshot, CHECK `issue_count <= max_issues`, fixed by the guard trigger.) D-025 PIN, one per assignment (unique), at most one PENDING/ACTIVE/LOCKED per delivery (partial unique). Only `pin_hash` = HMAC-SHA-256 hex (CHECK), never the code; per-status field CHECK; attempts ≤ max (1–10); trigger `delivery_confirmations_guard`: bindings fixed, `attempts`/`issue_count` never go down, CONFIRMED/SUPERSEDED final; DELETE/TRUNCATE revoked. `deliveries.pin_required` fixed at creation (trigger) (ADR-0018) |
 | `courier_payout_rules` | delivery | Versioned per (scope, scope_id) like `pricing_rules`: SERVICE_AREA > CITY > MARKET; FIXED (base) or BASE_PLUS_DISTANCE (base + per km); amounts 0…10^15 (CHECK); MARKET scope_id = market_id; immutable except `valid_until` once; DELETE/TRUNCATE revoked (ADR-0016) |
@@ -138,14 +146,28 @@ Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 resu
 | Table | Owner | Key constraints |
 |---|---|---|
 | `policy_revisions` | configuration | Append-only (trigger + REVOKE UPDATE/DELETE/TRUNCATE). UNIQUE (key, scope, subject_id, revision) for optimistic concurrency. One real FK per scope (country, market, region, city, service area, merchant, store, courier; ADR-0028) and a CHECK that exactly the scope's FK is set and equals `subject_id` (nil UUID for PLATFORM). Key format CHECK; revision ≥ 1; reason 3–500 characters; value a JSON object or NULL (override removed). Platform defaults seeded as revision 1. Scheduled changes (migration `policy_scheduling`): `effective_from` (NULL = at once; CHECK later than `created_at`) and `cancels_revision` (a cancellation row with no value; unique per subject; a trigger allows it only while the target is still pending). |
-| `courier_cash_handovers` | payments | Append-only (trigger + REVOKE). Amount 1–10^15; currency equals the market's (trigger); market FK. Cash in hand = collected − handed in. |
+| `courier_cash_handovers` | payments | Append-only (trigger + REVOKE). Amount 1–10^15; currency equals the market's (trigger); market FK. Cash in hand = collected − handed in − declared short. `receipt_number` is an identity column (shown `CR-000123`; gaps allowed); `answer_requested` is false only for rows older than T-SETTLEMENT-009; `received_by ≠ courier_id` for new rows (CHECK, NOT VALID). |
+| `courier_cash_coverage` | payments | Which collected payment a hand-in or remittance shortage covers (exactly one source, amount > 0). Trigger: this courier's collected platform cash in the same market and currency, never beyond the collected amount (payment row lock); deferred triggers: each hand-in and shortage is covered exactly. Append-only for every role |
+| `courier_cash_handover_answers` | payments | One per hand-in (primary key): `CONFIRMED`, or `DISPUTED` with a different amount and a note; the courier's own. Append-only |
+| `courier_cash_dispute_reviews` | payments | One per disputed hand-in, by someone who neither recorded it nor handed it in. Append-only; moves no money |
 | `cash_block_lifts` | ordering | Append-only for the runtime role (REVOKE). Staff reviews that lifted a customer’s no-show block (D-021, session 38). |
+
+## Implemented: customer cash answer, pays-with, own change (T-PAY-CASH-005; migration `customer_cash_answer`)
+
+No ledger effect: the books use what the courier recorded; releasing a tip waits for the accountant.
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `customer_cash_answers` | payments | One per payment (UNIQUE), append-only (trigger + REVOKE). A trigger requires a COLLECTED cash payment with the same order, market, currency, due and recorded amounts. CHECKs: `tip_amount_minor` only with TIP and equal to recorded − due > 0; `customer_amount_minor` only with WRONG, 0–10^15, not the recorded amount; no CORRECT above due, no NOT_TIP at or below it |
+| `customer_cash_answer_reviews` | payments | PK is the answer (one review), append-only; note 3–500 characters; only for WRONG and NOT_TIP (trigger) |
+| `courier_own_change_declarations` | delivery | Append-only; amount 0–10^15; `business_date` is the market city's local day; the latest of a day counts. Never platform cash |
+| `orders.customer_pays_with_minor` | ordering | NULL = not said; cash orders only, 0–10^15 (CHECK); not below the total at placement (application) |
 
 ## Implemented: orders and payments (session 12; migration `orders_payments`)
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `orders` | ordering | UNIQUE quote, UNIQUE (customer, idempotency key); amounts and formula CHECKs as quotes; PLACED ⇒ placed_at + acceptance_deadline; terminal ⇒ closed_reason + closed_at; `orders_guard` trigger: never deleted, snapshot immutable, only D-005 transitions, version +1, accept only before / expire only after the deadline. Customer, store, market and quote FKs RESTRICT (never cascade). **Limitation:** the deadline columns themselves stay writable (needed when an online order moves into PLACED), so the trigger enforces transitions against the *stored* deadline; only `OrderService.place` and `OrderLifecycle` write them |
+| `orders` | ordering | `order_number` (T-ORDER-015, [ADR-0050](adr/0050-order-numbers.md)): 8 digits from `next_order_number()` (sequence `order_number_seq` through a keyed one-to-one scramble), UNIQUE, CHECK on the range, immutable through `orders_guard`. UNIQUE quote, UNIQUE (customer, idempotency key); amounts and formula CHECKs as quotes; `seller_store_name(_ar)` and `seller_merchant_name(_ar)` snapshot who sold (T-ORDER-014, migration `order_seller_names`; rows older than it took the names current at migration time); PLACED ⇒ placed_at + acceptance_deadline; terminal ⇒ closed_reason + closed_at; `orders_guard` trigger: never deleted, snapshot immutable, only D-005 transitions, version +1, accept only before / expire only after the deadline. Customer, store, market and quote FKs RESTRICT (never cascade). **Limitation:** the deadline columns themselves stay writable (needed when an online order moves into PLACED), so the trigger enforces transitions against the *stored* deadline; only `OrderService.place` and `OrderLifecycle` write them |
 | `order_items`, `order_item_options` | ordering | Immutable snapshots (names, prices, quantity 1–1000) |
 | `order_revisions` | ordering | D-015 approved effective snapshots: UNIQUE (order, revision number), order FK RESTRICT, non-negative BIGINT amounts, insert trigger limits payable to the original confirmed total, immutable UPDATE/DELETE/TRUNCATE triggers and runtime REVOKE. `lines` contains every original order item id, effective quantity and line total; the original order and item rows stay unchanged. |
 | `order_status_history` | ordering | Append-only (trigger + REVOKE) |

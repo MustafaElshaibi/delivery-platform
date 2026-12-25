@@ -170,6 +170,32 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
       app.get(OrderFulfilmentAdapter).complete(tx, orderId, null, 'PLATFORM'),
     );
 
+  it('an online order has no cash to answer about and takes no pays-with (T-PAY-CASH-005)', async () => {
+    const p = await paid();
+    const view = await w.http().get(`/api/v1/orders/${p.orderId}`).set(p.customer.auth).expect(200);
+    expect(view.body.data).toMatchObject({ cashCheck: null, customerPaysWithMinor: null });
+    const res = await w
+      .http()
+      .post(`/api/v1/orders/${p.orderId}/cash-answer`)
+      .set(p.customer.auth)
+      .set('Idempotency-Key', key())
+      .send({ answer: 'CORRECT', recordedMinor: '0' });
+    expect([res.status, res.body.error.code]).toEqual([409, 'CASH_ANSWER_NOT_AVAILABLE']);
+    const { c, addressId, quote } = await w.quoteOnline();
+    const placed = await w
+      .http()
+      .post('/api/v1/orders')
+      .set(c.auth)
+      .set('Idempotency-Key', key())
+      .send({
+        quoteId: quote.body.data.quoteId,
+        addressId,
+        paymentMethod: 'ONLINE',
+        customerPaysWithMinor: '100000000',
+      });
+    expect([placed.status, placed.body.error.code]).toEqual([422, 'PAYS_WITH_NOT_CASH']);
+  });
+
   const customerCancel = (c: { auth: Auth }, orderId: string) =>
     w
       .http()

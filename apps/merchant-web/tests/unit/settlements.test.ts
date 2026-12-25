@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ar } from '../../src/i18n/messages.ar';
 import { en } from '../../src/i18n/messages.en';
 import {
+  debtNotice,
+  payableDate,
   payoutWording,
   position,
   signedMoney,
@@ -45,5 +47,33 @@ describe('statement helpers (T-WEB-005)', () => {
     expect(Object.keys(ar.settlements.statusNames).sort()).toEqual(
       Object.keys(en.settlements.statusNames).sort(),
     );
+  });
+  it('says the earliest date of a payment, never a promise (D-074l)', () => {
+    // Local midnight in Aden (UTC+3) of 14 January.
+    expect(payableDate('2035-01-13T21:00:00.000Z', 'en-GB')).toBe('14 Jan');
+    expect(payableDate('2035-01-14T05:00:00.000Z', 'en-GB')).toBe('14 Jan');
+    expect(en.settlements.payableFrom('14 Jan')).toBe('Payment from 14 Jan at the earliest');
+    expect(ar.settlements.payableFrom('14')).toContain('على أقرب تقدير');
+  });
+});
+
+describe('the store debt notice (D-074)', () => {
+  const view = (state: string | null, usesOwnCouriers = true, orderingLimited = false) => ({
+    usesOwnCouriers,
+    orderingLimited,
+    account: state === null ? null : { state },
+  });
+  it('warns, then asks to pay; staff only learn that ordering is limited', () => {
+    expect(debtNotice(view('OK'))).toBeNull();
+    expect(debtNotice(view('NO_LIMIT'))).toBeNull();
+    expect(debtNotice(view('WARNING'))).toBe('warning');
+    expect(debtNotice(view('OVER'))).toBe('over');
+    expect(debtNotice(view('OVER', false))).toBeNull();
+    expect(debtNotice(view(null, true, true))).toBe('limited');
+    expect(debtNotice(view(null))).toBeNull();
+    expect(en.settlements.debtOver).toBe(
+      'Pay Wassel to receive orders with your own couriers again.',
+    );
+    expect(ar.settlements.orderingLimited).not.toBe('');
   });
 });

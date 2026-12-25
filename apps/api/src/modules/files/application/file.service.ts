@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { accessRefusal, DomainError } from '../../../common/errors/domain-error.js';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import {
+  assertUnderHourlyQuota,
+  quotaWindowStart,
+} from '../../../platform/rate-limit/account-quota.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
@@ -108,6 +114,7 @@ export class FileService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly removal: FileRemovalRules,
     private readonly uploads: FileUploadRules,
@@ -128,6 +135,9 @@ export class FileService {
     switch (purpose) {
       case 'BRANDING_ASSET':
         return principal.permissions.has(Permission.BRANDING_MANAGE);
+      case 'HOME_BANNER':
+        // Attaching it to a banner checks the same permission (BannerAdmin).
+        return principal.permissions.has(Permission.BANNERS_MANAGE);
       case 'COURIER_DOCUMENT':
         return principal.permissions.has(Permission.COURIER_WORK);
       case 'PRODUCT_IMAGE':
@@ -161,6 +171,8 @@ export class FileService {
     switch (f.purpose) {
       case 'BRANDING_ASSET':
         return principal.permissions.has(Permission.BRANDING_MANAGE) ? 'staff' : null;
+      case 'HOME_BANNER':
+        return principal.permissions.has(Permission.BANNERS_MANAGE) ? 'staff' : null;
       case 'COURIER_DOCUMENT':
         if (f.ownerId === principal.userId) return 'own';
         return principal.permissions.has(Permission.COURIERS_MANAGE) ? 'staff' : null;
@@ -205,6 +217,16 @@ export class FileService {
     const contentType = input.contentType as AllowedType;
     const expiresAt = new Date(Date.now() + UPLOAD_WINDOW_MINUTES * 60_000);
     const row = await this.prisma.$transaction(async (tx) => {
+      // One account's uploads are serialized, so parallel requests cannot pass the quota.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`upload-quota:${principal.userId}`}))`;
+      assertUnderHourlyQuota(
+        await tx.storedFile.count({
+          where: { ownerId: principal.userId, createdAt: { gt: quotaWindowStart() } },
+        }),
+        this.env.ACCOUNT_UPLOADS_PER_HOUR,
+        'UPLOAD_HOURLY_LIMIT',
+        'You uploaded many files in a short time. Please try again later.',
+      );
       const id = (await tx.$queryRaw<{ id: string }[]>`SELECT uuidv7()::text AS id`)[0]!.id;
       return tx.storedFile.create({
         data: {
@@ -391,13 +413,17 @@ export class FileService {
     // Verification documents are kept (D-022 retention): nobody removes them here.
     if (!f || f.status !== 'READY' || MODULE_OWNED.has(f.purpose)) throw notFound();
     // A merchant's picture also needs a portal session and whatever its use requires.
+    // A banner's picture belongs to the platform, and not while a banner shows it.
     const allowed =
       f.purpose === 'BRANDING_ASSET'
         ? principal.permissions.has(Permission.BRANDING_MANAGE)
-        : f.ownerId === principal.userId &&
-          (!MERCHANT_PICTURES.has(f.purpose) ||
-            (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
-              (await this.removal.allows(f.purpose, f.id, principal))));
+        : f.purpose === 'HOME_BANNER'
+          ? principal.permissions.has(Permission.BANNERS_MANAGE) &&
+            (await this.removal.allows(f.purpose, f.id, principal))
+          : f.ownerId === principal.userId &&
+            (!MERCHANT_PICTURES.has(f.purpose) ||
+              (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
+                (await this.removal.allows(f.purpose, f.id, principal))));
     if (!allowed) throw accessRefusal(notFound());
     // The worker removes the bytes and retries, so a storage error cannot leave them behind.
     const done = await this.prisma.$transaction((tx) =>

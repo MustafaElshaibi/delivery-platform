@@ -11,11 +11,13 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import { lockMinutesAfter } from '../domain/client-policy.js';
 import {
+  constantTimeEqualHex,
   decryptSecret,
   encryptSecret,
   hmacCode,
   keyRing,
 } from '../infrastructure/security-crypto.js';
+import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { PasswordAttempts } from './password-attempts.service.js';
 import type { Principal, RequestContext } from './principal.js';
 import { SecondFactorPolicy } from './second-factor.js';
@@ -27,11 +29,10 @@ const RECOVERY_CODE_COUNT = 10;
 /** Wrong MFA codes allowed per session before the session is revoked. */
 export const MFA_MAX_FAILED_ATTEMPTS = 5;
 
+/** 112 random bits each (ASVS 11.5.1, D-117), in seven groups of four for reading and typing. */
 const newRecoveryCodes = () =>
   Array.from({ length: RECOVERY_CODE_COUNT }, () =>
-    randomBytes(5)
-      .toString('hex')
-      .replace(/(.{5})(.{5})/, '$1-$2'),
+    randomBytes(14).toString('hex').match(/.{4}/g)!.join('-'),
   );
 
 const invalidCode = () =>
@@ -42,7 +43,8 @@ const invalidCode = () =>
  * the pilot, enforced when ADMIN_MFA_REQUIRED=true).
  * - Secrets are AES-256-GCM encrypted at rest (MFA_ENCRYPTION_KEY; previous keys only read).
  * - Codes cannot be replayed: the last accepted time step is stored per user.
- * - Recovery codes are HMAC'd, single use, shown once.
+ * - Recovery codes are single use and shown once. Each is stored as Argon2id (own salt) over its
+ *   keyed HMAC, so a copy of the database alone does not allow guessing them (ASVS 6.5.2).
  */
 @Injectable()
 export class MfaService {
@@ -53,6 +55,7 @@ export class MfaService {
     private readonly audit: AuditLogService,
     private readonly policy: SecondFactorPolicy,
     private readonly notices: SecurityNotices,
+    private readonly hasher: PasswordHasher,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -90,6 +93,7 @@ export class MfaService {
     if (step === null) throw invalidCode();
 
     const recoveryCodes = newRecoveryCodes();
+    const hashes = await this.hashRecoveryCodes(user.id, recoveryCodes);
     await this.prisma.$transaction(async (tx) => {
       const enabled = await tx.user.updateMany({
         where: { id: user.id, mfaEnabledAt: null },
@@ -98,7 +102,7 @@ export class MfaService {
       if (enabled.count !== 1) {
         throw new DomainError('CONFLICT', 'MFA_ALREADY_ENABLED', 'MFA is already enabled.');
       }
-      await this.storeRecoveryCodes(tx, user.id, recoveryCodes);
+      await this.storeRecoveryCodes(tx, user.id, hashes);
       await this.notices.secondFactorAdded(tx, user);
       await tx.userSession.update({
         where: { id: principal.sessionId },
@@ -238,10 +242,11 @@ export class MfaService {
     context: RequestContext,
   ): Promise<{ recoveryCodes: string[] }> {
     const recoveryCodes = newRecoveryCodes();
+    const hashes = await this.hashRecoveryCodes(principal.userId, recoveryCodes);
     await this.prisma.$transaction(async (tx) => {
       await this.sessions.lockAccount(tx, principal.userId);
       await this.assertEnabled(tx, principal.userId);
-      await this.storeRecoveryCodes(tx, principal.userId, recoveryCodes);
+      await this.storeRecoveryCodes(tx, principal.userId, hashes);
       await this.notices.recoveryCodesReplaced(tx, principal.userId);
       await this.record(tx, principal, 'auth.mfa_recovery_codes_replaced', context);
     });
@@ -306,11 +311,38 @@ export class MfaService {
     }
   }
 
-  private async storeRecoveryCodes(tx: TransactionClient, userId: string, codes: string[]) {
+  /** Hashing is slow on purpose, so it happens before the transaction that stores the result. */
+  private hashRecoveryCodes(userId: string, codes: string[]): Promise<string[]> {
+    return Promise.all(codes.map((c) => this.hasher.hash(this.recoveryHmac(userId, c))));
+  }
+
+  private async storeRecoveryCodes(tx: TransactionClient, userId: string, hashes: string[]) {
     await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
     await tx.mfaRecoveryCode.createMany({
-      data: codes.map((c) => ({ userId, codeHash: this.recoveryHash(userId, c) })),
+      data: hashes.map((codeHash) => ({ userId, codeHash })),
     });
+  }
+
+  /** Marks the matching unused code as used. Of two requests with one code, one wins. */
+  private async useRecoveryCode(userId: string, code: string): Promise<boolean> {
+    const hmac = this.recoveryHmac(userId, code);
+    const unused = await this.prisma.mfaRecoveryCode.findMany({
+      where: { userId, usedAt: null },
+      select: { id: true, codeHash: true },
+    });
+    for (const row of unused) {
+      // Codes issued before Argon2id are the bare HMAC and stay usable until replaced.
+      const matches = row.codeHash.startsWith('$argon2')
+        ? await this.hasher.verify(row.codeHash, hmac)
+        : constantTimeEqualHex(row.codeHash, hmac);
+      if (!matches) continue;
+      const used = await this.prisma.mfaRecoveryCode.updateMany({
+        where: { id: row.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      return used.count === 1;
+    }
+    return false;
   }
 
   private record(
@@ -348,15 +380,7 @@ export class MfaService {
       return accepted === 1 ? 'totp' : null;
     }
     if (!input.recoveryCode) return null;
-    const used = await this.prisma.mfaRecoveryCode.updateMany({
-      where: {
-        userId: user.id,
-        usedAt: null,
-        codeHash: this.recoveryHash(user.id, input.recoveryCode),
-      },
-      data: { usedAt: new Date() },
-    });
-    return used.count === 1 ? 'recovery_code' : null;
+    return (await this.useRecoveryCode(user.id, input.recoveryCode)) ? 'recovery_code' : null;
   }
 
   /**
@@ -433,7 +457,7 @@ export class MfaService {
     });
   }
 
-  private recoveryHash(userId: string, code: string): string {
+  private recoveryHmac(userId: string, code: string): string {
     return hmacCode(this.env.OTP_HMAC_SECRET, `mfa-recovery:${userId}`, code.trim().toLowerCase());
   }
 }

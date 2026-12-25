@@ -4,7 +4,7 @@
 
 ## Conventions (summary) [Implemented]
 
-- **Base path:** `/api/v1`. JSON only, with a 100 kB request limit.
+- **Base path:** `/api/v1`. JSON only, with a 100 kB request limit (service-area boundaries 512 kB, the catalogue import 1 MB).
 - **Envelopes:**
   - Success: `{ success: true, data, meta: { requestId } }`
   - Error: `{ success: false, error: { code, message, details[] }, meta: { requestId } }`
@@ -33,6 +33,8 @@
 | 429 | `RATE_LIMITED` | Rate limit hit |
 | 500 | `INTERNAL_ERROR` | Unexpected error; no details exposed |
 | 503 | `SERVICE_UNAVAILABLE` | A dependency is down (readiness) |
+
+**Per-account limits** (all 429 with a stable code; only the per-minute limit sends `Retry-After`): signed-in changes, `ACCOUNT_WRITES_PER_MINUTE` (`RATE_LIMITED`); new orders, `ORDER_HOURLY_LIMIT`; new support tickets and messages, `SUPPORT_HOURLY_LIMIT`; new uploads, `UPLOAD_HOURLY_LIMIT`. A retry with the same `Idempotency-Key` does not count as a new order.
 
 Common module codes (each section below lists more):
 
@@ -67,7 +69,7 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/auth/mfa/verify` | bearer (MFA pending) | `{code}` or `{recoveryCode}`. 422 `MFA_CODE_INVALID`. |
 | GET / PATCH | `/me` | bearer | Profile, including `permissions` (effective permissions computed by the server, for UI only), `mfaEnabled`, `mfaState` (of this session, computed now) and `mfaRequired` (platform staff and merchant owners). PATCH updates `displayName`. |
 | GET | `/me/sessions` | bearer | Own active sessions |
-| DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404) |
+| DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404). Needs a recent proof of identity (403 `RECENT_AUTH_REQUIRED`, ASVS 7.5.2); sign-out uses `/auth/logout` and needs none |
 | POST | `/me/password` | bearer | Current password required; signs out other sessions. A wrong current password (here, on phone or email change and on password step-up) is 401 `INVALID_CREDENTIALS` and counts toward the sign-in lockout; a locked account gets the same answer and keeps its sessions. Clients must not treat this 401 as a lost session |
 | POST | `/me/phone/verification`, `/me/email/verification` | bearer | 202 `{challengeId}`. 429 `OTP_RESEND_TOO_SOON` / `OTP_LIMIT_REACHED`, 409 `ALREADY_VERIFIED`. |
 | POST | `/me/phone/change`, `/me/email/change` | bearer, recent auth (D-061b) | `{value, currentPassword}`, then confirm the code. 403 `RECENT_AUTH_REQUIRED`. The former contact is told afterwards |
@@ -88,7 +90,7 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | GET / PATCH / DELETE | `/me/addresses/:addressId` | `addresses.own` | **[Implemented]** PATCH: omitted fields are unchanged and `null` clears optional fields. DELETE is a soft delete. Another customer's address gives 404 `ADDRESS_NOT_FOUND`. |
 | POST | `/me/addresses/:addressId/default` | `addresses.own` | **[Implemented]** Exactly one default per customer |
 | POST | `/realtime/tickets` | any session | **[Implemented, session 24]** `{ticket, expiresIn: 30, path: "/api/v1/socket"}`: a single-use ticket for one Socket.IO connection of this session (web BFFs; mobile apps send their access token instead). See [realtime-events.md](realtime-events.md) |
-| GET | `/me/notifications?before&limit` | any session | **[Implemented, session 24]** In-app notifications of this account **in this application** (DC-002), newest first: `{items: [{id, type, data, createdAt, readAt}], nextCursor, unreadCount}`. `limit` 1–50 (default 20); `before` is the previous page's `nextCursor` (400 `INVALID_CURSOR` if it is not one of yours). `type` is a code (clients render the text and skip unknown types); `data` holds ids and codes only. Notifications whose content retention erased (90 days) are not listed or counted ([retention](retention.md)). See ADR-0015 |
+| GET | `/me/notifications?before&limit` | any session | **[Implemented, session 24]** In-app notifications of this account **in this application** (DC-002), newest first: `{items: [{id, type, data, createdAt, readAt}], nextCursor, unreadCount}`. `limit` 1–50 (default 20); `before` is the previous page's `nextCursor` (400 `INVALID_CURSOR` if it is not one of yours). `type` is a code (clients render the text and skip unknown types; `ORDER_AWAITING_ANSWER` in the merchant web application carries `{orderId, storeId}`, T-ORDER-016); `data` holds ids and codes only. Notifications whose content retention erased (90 days) are not listed or counted ([retention](retention.md)). See ADR-0015 |
 | GET | `/me/notifications/unread-count` | any session | **[Implemented]** `{count}` |
 | POST | `/me/notifications/:notificationId/read` | any session | **[Implemented]** Idempotent (keeps the first read time). Another account's or another application's notification: 404 `NOTIFICATION_NOT_FOUND` |
 | GET | `/me/device-tokens` | any session | **[Implemented, T-NOTIFY-003]** `{items: [{id, app, platform, locale, tokenHint, lastSeenAt}]}`: your active push devices in this application. The token is never returned in full (`tokenHint` is its last six characters). See ADR-0039 |
@@ -108,6 +110,19 @@ Admin (`store_types.manage`: Operations, super admins; audited):
 | PATCH | `/admin/store-types/:storeTypeId` | `{expectedVersion, ...fields, reason?}` (never `code`); 409 `STORE_TYPE_VERSION_CONFLICT`. Deactivating a type with branches needs `reason`. Turning `hidesAddress` off when it has branches needs step-up and `reason`. Ending `regulated` or dropping a required document of a regulated type needs `markets.activate` (403 `ACTIVATION_NOT_PERMITTED`), step-up (403 `RECENT_AUTH_REQUIRED`) and `reason` |
 | PUT | `/admin/store-types/:storeTypeId/markets/:marketId` | `{enabled, reason?}`. Enabling a regulated type needs the same three |
 
+### Home banners **[Implemented]** (T-CONTENT-001, D-070)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/banners?lat&lng&marketId` | public | Banners running now by the server's clock (`startsAt` ≤ now < `endsAt`), switched on, in the one market serving the point, ordered by `position`, then age. Market resolution as `GET /stores` (409 `MARKET_AMBIGUOUS`; `[]` where nothing delivers). One linked to a store is left out unless `GET /stores` would list that store at the point; one linked to a store type unless a store of that type would be listed. `{id, imageUrl, altAr, altEn, link}`; `link` is null or `{type: STORE\|STORE_TYPE, storeId, storeTypeCode}`. Nothing about the caller is recorded |
+| GET | `/admin/markets/:marketId/banners` | `banners.manage` | Every banner not removed, in the same order: the above plus `imageFileId`, the period, `position`, `enabled`, `state` (`OFF`, `SCHEDULED`, `ACTIVE`, `ENDED`), `version`, and `link.name`, `nameAr`, `available` (false: paused, closed or switched off) |
+| GET | `/admin/markets/:marketId/banner-targets?q` | `banners.manage` | `{stores, storeTypes}`: the market's branches not closed for good (at most 50, by name; `q` matches either name) and the types offered in the market |
+| POST | `/admin/markets/:marketId/banners` | `banners.manage` | `{imageFileId, altAr, altEn, link?, startsAt, endsAt, position, enabled}`; instants carry an offset or `Z`; texts 1–150; `position` 0–100000; `link` `{type: STORE, storeId}` or `{type: STORE_TYPE, storeTypeCode}`. 400 `BANNER_LINK_INVALID` (unknown, another market, closed branch, type not offered), `IMAGE_NOT_USABLE` (not a finished `HOME_BANNER` upload of the caller); 404 `MARKET_NOT_FOUND`; 409 `BANNER_IMAGE_IN_USE`; 422 `BANNER_LIMIT_REACHED` (100 per market) |
+| PATCH | `/admin/banners/:bannerId` | `banners.manage` | `{expectedVersion, ...any field above}`; `link: null` removes the link; a link already set is not judged again. A replaced picture is deleted. 409 `BANNER_VERSION_CONFLICT`; 404 `BANNER_NOT_FOUND` |
+| POST | `/admin/banners/:bannerId/removal` | `banners.manage` | `{expectedVersion}`. The row is kept, the picture deleted; a removed banner answers 404 |
+
+Every change writes an audit row (`banner.created`, `banner.updated` with before and after, `banner.removed`). There is no paid or promoted placement (D-073c).
+
 ### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)
 
 **Store applications (T-MERCHANT-009, [ADR-0049](adr/0049-store-applications.md)).** Customer app (`orders.own`, own application only):
@@ -126,6 +141,7 @@ Admin (`merchants.manage`: Operations, super admins; audited):
 |---|---|---|
 | GET / POST | `/admin/merchants` | List (`?status=`), create `{name, nameAr?, contactEmail?, contactPhone?, marketId}` → `PENDING_REVIEW` |
 | GET | `/admin/merchants/:merchantId` | Detail with branches, members, pending invitations |
+| GET | `/admin/merchants/:merchantId/account` | **D-074.** `{currency, exponent, debtMinor, limitMinor, warnAtPercent, state, limitScope, usesOwnCouriers}`; see [Store debt limit](#store-debt-limit-d-074) |
 | POST | `/admin/merchants/:merchantId/status` | `{status: ACTIVE \| SUSPENDED \| REJECTED, reason}`; 409 `MERCHANT_STATE_CONFLICT` |
 | POST | `/admin/merchants/:merchantId/stores` | Create branch `{name, nameAr?, kind, cityId, addressText, location, phone?, deliveryMode, inventoryMode?, prepTimeMinutes}`; `kind` is a store type code, active and enabled in the merchant's market (422 `STORE_TYPE_NOT_AVAILABLE`); `inventoryMode` defaults to the type's; 422 `STORE_CITY_OUTSIDE_MARKET`. Store responses carry `type {code, name, nameAr, icon}` |
 | PATCH | `/admin/stores/:storeId/admin-settings` | `{deliveryMode}` |
@@ -241,11 +257,14 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | PATCH / DELETE | `/cart/items/:itemId` | C | **[Implemented]** 404 `CART_ITEM_NOT_FOUND` for other customers' items |
 | DELETE | `/cart` | C | **[Implemented]** Empty the cart |
 | POST | `/checkout/quote` | C | **[Implemented]** `{addressId, paymentMethod, promoCode?}` → server-computed quote with `quoteId` and `expiresAt`, `discount {label, labelAr, amountMinor} \| null`, `promoNotice` and each line's `discountShareMinor` (see [offers and promo codes](#offers-and-promo-codes-t-promo-001-adr-0048)) |
-| POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT`, `CASH_ORDER_VALUE_LIMIT`, `CASH_ORDER_FREQUENCY_LIMIT` (D-021, see [cash order limits](#t-order-010-cash-order-limits)), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
+| POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. `customerPaysWithMinor?` (cash only): which note the customer will pay with; 422 `PAYS_WITH_TOO_LOW` below the total, `PAYS_WITH_TOO_HIGH`, `PAYS_WITH_NOT_CASH`. The order view returns `customerPaysWithMinor`, `customerPaysExact` (the stored amount was the original total: clients show the choice, and couriers get the current cash with change 0) and, once cash is collected, `cashCheck {dueMinor, recordedMinor, differenceMinor, answer, customerAmountMinor, tipAmountMinor, answeredAt, canAnswer, canTip, answerBy}`. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT`, `CASH_ORDER_VALUE_LIMIT`, `CASH_ORDER_FREQUENCY_LIMIT` (D-021, see [cash order limits](#t-order-010-cash-order-limits)), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
 | GET | `/checkout/quotes/:quoteId` | C (own) | **[Implemented]** A stored quote |
+| POST | `/orders/:orderId/reorder` | C (own) | **[Implemented]** Fill the cart again from a finished order (see [order again](#favourite-stores-and-order-again-t-mobile-011)) |
 | GET | `/orders`, `/orders/:orderId` | C (own) | **[Implemented]** Other customers' orders return 404; `customerStatus` computed on the server |
 | POST | `/orders/:orderId/cancel` **(I)** | C (own) | **[Implemented]** `{expectedStatus?, note?}`; free in AWAITING_PAYMENT/PLACED (D-007); 403 `ORDER_ACTION_NOT_ALLOWED` after acceptance (ask support); 409 `ORDER_STATE_CONFLICT` for a stale view |
 | GET | `/orders/:orderId/status-history` | C (own) | **[Implemented]** |
+| POST | `/orders/:orderId/cash-answer` **(I)** | C (own) | **[T-PAY-CASH-005]** `{answer: CORRECT\|TIP\|NOT_TIP\|WRONG, recordedMinor, customerAmountMinor?}` → the order. Once, within policy `payments.cash_answer` of the collection. 409 `CASH_ANSWER_NOT_AVAILABLE` (online, voided, not delivered), `CASH_ALREADY_ANSWERED`, `CASH_ANSWER_CLOSED`, `CASH_ANSWER_AMOUNT_CHANGED` (the recorded amount is not the one sent), `CASH_ANSWER_TIP_REFUNDED` (TIP when a refund of the payment is reserved or paid; lock order order → payment, as the refunds); 422 `CASH_ANSWER_EXTRA_UNNAMED` (CORRECT when more than due), `CASH_ANSWER_NO_EXTRA` (TIP/NOT_TIP otherwise), `CASH_ANSWER_AMOUNT_INVALID`. Changes no money; no answer means an overpayment |
+| GET | `/orders/:orderId/receipt` | C (own) | **[Implemented]** Receipt of a delivered order; 409 `RECEIPT_NOT_AVAILABLE` before that (see [order receipt](#order-receipt-t-order-014)) |
 | GET | `/orders/:orderId/delivery-pin` | C (own) | **[Implemented, session 25, D-025, ADR-0018]** `{pinRequired, confirmationId, state, expiresAt, attemptsLeft}`; never the code. `state` is null before a courier is assigned and after the delivery |
 | POST | `/orders/:orderId/delivery-pin` | C (own) | **[Implemented, session 25]** Issues a new 6-digit code (session 28; `issuesLeft` in every view; 409 `PIN_ISSUE_LIMIT` after the confirmation's limit) and returns it **in this response only** (`pin`); the previous code stops working; wrong attempts still count. Not idempotent-replayed (the response holds the code). 409 `PIN_LOCKED`, `HANDOVER_ALREADY_CONFIRMED`, `PIN_NOT_AVAILABLE` |
 | GET | `/orders/:orderId/tracking` | C (own) | **[Implemented, T-MOBILE-004]** `{state: NOT_STARTED\|ON_THE_WAY\|UNAVAILABLE\|ENDED, position: {lat,lng,recordedAt}\|null, destination, store\|null, straightLineMeters\|null, staleAfterSeconds, minIntervalSeconds, asOf}`; `Cache-Control: no-store`. A position only while the delivery is `EN_ROUTE` (or `PICKED_UP`, policy `delivery.tracking`), from the current courier's accepted fix, taken after pickup and their assignment, younger than the limit, and only if that courier holds no other delivery. Rounded; distance is a straight line (D-020). 404 for others' orders |
@@ -258,9 +277,11 @@ All merchant routes are scoped by membership. Branch routes carry the branch in 
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/merchant/orders?storeId&status` | **[Implemented]** `orders.handle` in the branch (404 outside it); newest 100; `itemCount` = units; `secondsToAccept` by the server clock (PLACED only); `deliveryStatus` and `deliveryIncident` `{cause, open, returnConfirmed}` (null without a failed delivery) |
+| GET | `/merchant/orders?storeId&status` | **[Implemented]** `orders.handle` in the branch (404 outside it). Every `PLACED` order comes first, by the earliest acceptance deadline (at most 500), so newer orders never push a waiting one off; then the newest 100 others (with `status`, only that status). `itemCount` = units; `secondsToAccept` by the server clock (PLACED only); `deliveryStatus` and `deliveryIncident` `{cause, open, returnConfirmed}` (null without a failed delivery) |
+| GET | `/merchant/orders/waiting` | **[Implemented, T-ORDER-016]** `orders.handle`. Orders that wait for an answer in every store where the caller may answer orders (none otherwise), at most 50, overdue reminders first, then the earliest deadline: `{items: [{orderId, orderNumber, storeId, storeName, secondsToAccept, secondsToReminder}]}`. Seconds are by the server clock; `secondsToReminder` 0 means the reminder time has passed. An order with a pending amendment is not listed (D-120). The portal polls it every 5 s (10 s while the live connection is up) |
 | GET, POST | `/merchant/orders/:orderId` and its actions | Another merchant's order answers like an unknown one: 404 `ORDER_NOT_FOUND` (confirm return: `INCIDENT_NOT_FOUND`) (T-SEC-001) |
 | GET | `/merchant/orders/:orderId` | **[Implemented]** Items with options, notes, missing-items choice, totals (incl. the cash rounding line), payment, history. No customer address or phone (D-023): whoever delivers sees them in the courier app |
+| GET | `/merchant/orders/:orderId/receipt` | **[Implemented]** The customer's receipt, the same body and nothing more; `orders.handle` in the order's branch (404 outside it); 409 `RECEIPT_NOT_AVAILABLE` |
 | POST | `/merchant/orders/:id/accept\|reject\|start-preparing\|ready` **(I)** | **[Implemented]** Body `{expectedStatus?, note?}` (+ `reasonCode` for reject: `OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`). 409 `ORDER_STATE_CONFLICT` on an invalid or stale state; 409 `ACCEPTANCE_DEADLINE_PASSED` after the D-006 deadline |
 | POST | `/merchant/orders/:id/unavailable-items` **(I)** | **[Implemented, D-015 part 2]** `orders.handle` in the order's branch. Body `{ expectedStatus?, items: [{ orderItemId, unavailableQuantity }] }`; Idempotency-Key required. PLACED before the D-006 deadline only. REMOVE_AND_CONTINUE inserts an approved revision and reduces stock and expected cash in one transaction; minimum failure or empty remainder cancels. CANCEL_ORDER cancels. ASK_ME creates a pending amendment when the market has an `ordering.amendments` policy, else 409 `AMENDMENT_POLICY_NOT_CONFIGURED` (see [pending amendments](#t-order-008-pending-amendments)). Older orders without a preference → 409 `MISSING_ITEMS_POLICY_REQUIRED`; the branch may reject. Online → 409 `ONLINE_REVISION_UNSUPPORTED`. 409 `ORDER_STATE_CONFLICT`, `ACCEPTANCE_DEADLINE_PASSED`, `REVISION_TOTAL_INCREASE`; 400 `UNAVAILABLE_QUANTITY_INVALID`. Customer and merchant read views show effective quantities and totals plus `confirmedPayableMinor` from the original snapshot. |
 | – | `/merchant/stores/:storeId/categories`, `…/products` | **[Implemented]** See the catalog table above (option groups are part of the product body; there are no separate option-group routes) |
@@ -269,6 +290,37 @@ All merchant routes are scoped by membership. Branch routes carry the branch in 
 | – | `/merchant/merchants/:merchantId/members`, `…/invitations` | **[Implemented]** See above (`members.manage`) |
 | GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4, R6]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5) |
 | POST | `/files/uploads` | **[Implemented]** Presigned upload; see [Files](#files-implemented-session-28-t-storage-001-adr-0022) |
+
+### Catalogue import from a file **[Implemented]** (T-CATALOG-007, D-070)
+
+All three need `merchant.portal` and the member's `catalog.manage` in the branch (outside the member's scope: 404; branch staff: 403).
+
+| Method | Path | Body / result |
+|---|---|---|
+| GET | `/merchant/stores/{storeId}/catalog/import/file?language=en\|ar` | `{fileName, content, rows}`: the branch's products as CSV text (byte-order mark, comma, every cell quoted). Only the titles when the branch has no products. A cell a spreadsheet would run as a formula starts with `'`, removed again on upload |
+| POST | `/merchant/stores/{storeId}/catalog/import/preview` | `{fileBase64}` → `{fingerprint, currency, rowCount, unchanged, newCategories, creates, updates (old and new values), errors [{row, column, code, message}] (first 500), errorCount, canImport}`. Saves nothing |
+| POST | `/merchant/stores/{storeId}/catalog/import` | `{fileBase64, fingerprint}` + `Idempotency-Key` → `{createdProducts, updatedProducts, createdCategories}`. One transaction: all or nothing, with the audit rows (`catalog.imported` and one per change) |
+
+**The file.** UTF-8 CSV, with or without a byte-order mark; separator comma, semicolon or tab (also Excel's `sep=` line). `.xlsx` is not accepted: the repository has no library that reads it safely. At most 512 KB and 2,000 rows. Columns, by English or Arabic title, in any order: `product_id`, `variant_id`, `category`, `category_ar`, `name`, `name_ar`, `description`, `variant`, `variant_ar`, `price`, `requires_prescription` (yes/no, نعم/لا). A missing column is like empty cells. An unknown title refuses the file.
+
+**How rows meet products.**
+- A row **with `product_id`** edits that product of this branch. Names never match anything.
+- A row **without** it is a new product; `category`, `name` and `price` are required. If its category already has a product of that name, it is an error (download the file to get the ids), so a hand-written file cannot be imported twice.
+- A **product with sizes** has one row per size (`variant_id`); product columns repeated on its rows must agree. A new product takes its sizes from several rows with the same category and name.
+- An **empty cell changes nothing**. A product the file does not mention is left as it is. Nothing is ever deleted, hidden, marked sold out, or restocked; choice groups and pictures are not in the file. New products in a `TRACKED` branch start with 0 stock.
+- A new category name is created. A file does not rename categories.
+- `requires_prescription`: `yes` marks; `no` on a marked product is refused (only platform staff clear it, D-069).
+- A file does not add sizes to, or remove them from, an existing product (D-080). A new product with sizes shows the lowest size price as its own (D-081).
+
+**Amounts** are read as text into minor units with the currency's decimals, never through floating point. Western, Arabic-Indic and Persian digits; `.` or `٫` before the decimals. `٬` groups thousands; `,` does so only when it cannot be read as a decimal (`1,500.00`, `1,234,567`). Refused, never rounded: more decimals than the currency has, `1,500`, `12,50`, signs, spaces, currency codes, more than 10^15 minor units.
+
+**Confirming.** The server reads the file again and plans it against the catalogue as it then is. The fingerprint covers the file and every category, product and size the plan can read (not the sold-out switches). Anything else: 409 `CATALOG_CHANGED`. The same key replays the first result (`Idempotent-Replayed`). The save holds the branch lock and the rows of the categories and of the products named in the file.
+
+File errors are 400: `IMPORT_EMPTY`, `IMPORT_TOO_LARGE`, `IMPORT_TOO_MANY_ROWS`, `IMPORT_NOT_CSV`, `IMPORT_NOT_UTF8`, `IMPORT_BROKEN_QUOTES`, `IMPORT_UNKNOWN_COLUMN`, `IMPORT_DUPLICATE_COLUMN`, `IMPORT_EXTRA_CELLS`. On confirm, 422 `IMPORT_HAS_ERRORS` or `IMPORT_NOTHING_TO_CHANGE`.
+
+Row codes: `REQUIRED`, `TOO_LONG`, `INVALID_CHARACTERS`, `INVALID_AMOUNT`, `AMBIGUOUS_AMOUNT`, `TOO_PRECISE`, `AMOUNT_TOO_LARGE`, `INVALID_YES_NO`, `PRODUCT_NOT_FOUND`, `VARIANT_NOT_FOUND`, `ALREADY_EXISTS`, `DUPLICATE_ROW`, `CONFLICTING_ROWS`, `CANNOT_CHANGE_SIZES`, `SIZE_ID_REQUIRED`, `DUPLICATE_SIZE_NAME`, `TOO_MANY_SIZES`, `AMBIGUOUS_CATEGORY`, `CATEGORY_CANNOT_BE_RENAMED`, `PRESCRIPTION_CLEAR_STAFF_ONLY`.
+
+Measured once in the development container (grocery branch, PostgreSQL in Docker): preview of 2,000 rows 0.1 s; saving 2,000 new products 26 s; saving 2,000 price changes 4 s. The save's limit is 60 s; while it runs, buyers of the products the file names wait.
 
 ### Courier **[Implemented, session 13]** (T-DELIVERY-001…007; permission `courier.work`)
 
@@ -282,8 +334,13 @@ All merchant routes are scoped by membership. Branch routes carry the branch in 
 | GET | `/courier/offers/current` | The pending offer or null: store, straight-line distances, cash to collect with `currencyExponent` (session 22), `secondsLeft` (server clock), and `payoutMinor`, the courier's pay fixed when offered (session 24, D-011; null only for older offers). `additions` (T-DELIVERY-012): the rates that could apply, fixed with the offer and used for the calculation if accepted, `{waiting: {perMinuteMinor, graceMinutes, capMinor}\|null, failedDeliveryMinor, returnTripMinor}`, or null when none is set (always on the store leg). No customer data (D-023) |
 | POST | `/courier/offers/:offerId/accept` **(I)** | Atomic; 409 `OFFER_NOT_AVAILABLE` / `DELIVERY_ALREADY_ASSIGNED` / `COURIER_HAS_ACTIVE_DELIVERY`, 403 `COURIER_NOT_ELIGIBLE`, 422 `CASH_EXPOSURE_LIMIT` (only when a limit is configured) |
 | POST | `/courier/offers/:offerId/decline` | The next courier is offered |
+| GET / POST | `/courier/me/own-change` | **T-PAY-CASH-005.** Platform courier's own change money (D-074f). GET: `{maximumMinor, currency, currencyExponent, businessDate, declaredMinor, declaredAt}` or null when policy `courier.own_change` is not set (or a merchant courier). POST `{amountMinor}`: the latest of the local day counts; 422 `OWN_CHANGE_NOT_ENABLED`, `OWN_CHANGE_TOO_HIGH`, `OWN_CHANGE_PLATFORM_ONLY`. Never blocks going on duty; never enters cash held, limits or books |
+| (both offer and current delivery) | | `customerPaysWithMinor`, `changeNeededMinor`: computed from the current cash to collect; both null when not said or when the note no longer covers it |
 | GET | `/courier/deliveries/current` | Active delivery with customer name, phone, address and items (only during the assignment); cash with `currencyExponent` (session 22); `payoutMinor` fixed at acceptance (session 24); `pinRequired` and `handover: {state: NOT_ISSUED\|ACTIVE\|EXPIRED\|LOCKED\|CONFIRMED, attemptsLeft}\|null` (session 25, D-025), never the code. **T-SUPPORT-002:** also `orderId`, so a support ticket can name the order. |
 | POST | `/courier/deliveries/:id/arrived\|picked-up\|departed\|delivered\|failed\|release` **(I)** | Body `{expectedStatus?}`; `delivered` adds `{collectedMinor, changeReturnedMinor?, disputed?, pin?}` → `collectionOutcome` (`pin`: the customer's 6 digits when `pinRequired`; 422 `PIN_REQUIRED`, `PIN_INCORRECT` with `attemptsLeft` in details, `PIN_EXPIRED`, `PIN_NOT_ISSUED`; 409 `PIN_LOCKED`. Wrong codes count even though the request fails, ADR-0018); `failed` adds `{cause, contactAttempts?, note?}` (D-009); `release` `{reason?}` before pickup only. 409 `ASSIGNMENT_NOT_CURRENT`, `DELIVERY_STATE_CONFLICT`, `ORDER_NOT_READY`, `RELEASE_NOT_ALLOWED`; 422 `CONTACT_ATTEMPTS_REQUIRED`, `WAIT_REQUIRED` |
+| GET | `/courier/cash` | My platform cash (T-SETTLEMENT-009): `{kind, employerName, currency, currencyExponent, heldMinor, openOrderCount, openOrders[≤200], openShortages[], awaitingAnswer[]}`. Cash of store deliveries belongs to the store and is not shown |
+| GET | `/courier/cash/hand-ins?limit&cursor` | My hand-ins, newest first (`meta.nextCursor`): receipt number, date, amount, receiver's display name, orders, my answer |
+| POST | `/courier/cash/hand-ins/{id}/answer` | `Idempotency-Key`. `{answer: CONFIRMED\|DISPUTED, claimedMinor?, note?}`; a dispute needs both (400 `INVALID_AMOUNT`, `REASON_REQUIRED`; 422 `DISPUTE_AMOUNT_MATCHES`). One answer, never changed (409 `HAND_IN_ALREADY_ANSWERED`); another courier's: 404 `HAND_IN_NOT_FOUND` |
 | GET | `/courier/earnings?since=` | **Implemented (session 24, T-DELIVERY-010).** Deliveries handed to the customer since `since` (at most 31 days back, else 400): `{since, currency, currencyExponent, totalMinor, count, deliveries[≤200]: {deliveryId, storeName, deliveredAt, payoutMinor}, additionsMinor, additions[]}`. `totalMinor` counts platform-leg deliveries handed to the customer; approved extra pay (waiting, failed delivery, return trip, bonus; T-DELIVERY-012) is listed separately in `additions` |
 | GET, POST | `/courier/deliveries/:deliveryId/incident-evidence` | T-DELIVERY-014 (`courier.work`). The courier holding a failed delivery lists and attaches their own files while the incident is open: `{fileId, note?}` of an own `INCIDENT_EVIDENCE` upload; 404 `INCIDENT_NOT_FOUND` for another courier; 409 `INCIDENT_ALREADY_RESOLVED`, `EVIDENCE_FILE_USED`; 422 `EVIDENCE_LIMIT_REACHED` (20) |
 | POST | `/courier/deliveries/:deliveryId/incident-evidence/:evidenceId/supersede` | `{reason}`: marks an own file as wrong (kept) while open |
@@ -338,11 +395,17 @@ Dispatch: without an applicable rule a delivery is not offered and is escalated 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/admin/couriers/:id/cash` | `courier_cash.read` | Now also `openShortageMinor` and `booksMinor`; held = collected − handed in − declared short; exposure adds unsettled shortages |
-| POST | `/admin/couriers/:id/cash/close` | `courier_cash.record` | `{countedMinor, expectedHeldMinor, reason?}`: 409 `CASH_CHANGED` when the cash in hand is no longer `expectedHeldMinor`; counted = handover; the rest of what is held = remittance shortage (reason 3–500 chars required, 400 `REASON_REQUIRED`). 422 `HANDOVER_EXCEEDS_HELD_CASH`, `NO_CASH_HELD`. Audited |
-| GET | `/admin/cash-discrepancies?marketId&status&courierId` | `courier_cash.read` | Newest first, at most 200, with `courierName` |
+| POST | `/admin/couriers/:id/cash/close` | `courier_cash.record` | `{countedMinor, expectedHeldMinor, reason?, paymentIds?}` (the counted amount covers the named orders first, then the oldest; the shortage is linked to the rest): 409 `CASH_CHANGED` when the cash in hand is no longer `expectedHeldMinor`; counted = handover; the rest of what is held = remittance shortage (reason 3–500 chars required, 400 `REASON_REQUIRED`). 422 `HANDOVER_EXCEEDS_HELD_CASH`, `NO_CASH_HELD`. Audited |
+| GET | `/admin/cash-discrepancies?marketId&status&courierId` | `courier_cash.read` | Newest first, at most 200, with `courierName` and, for a remittance shortage, the `orders` it concerns |
+| GET | `/admin/couriers/{courierId}/cash/handovers/{handoverId}` | `courier_cash.read` | The receipt: number `CR-000123` (permanent, gaps allowed), courier, who received it, orders and amounts, the courier's answer and the review (T-SETTLEMENT-009) |
+| GET | `/admin/cash-hand-ins/attention?marketId=` | `courier_cash.read` | Disputed hand-ins (reviewed ones marked) and hand-ins unanswered longer than `courier.cash_remittance` `dueAfterHours` |
+| POST | `/admin/cash-hand-ins/{id}/review` | `courier_cash.record`, recent sign-in | `{note}` (3–500). Not who recorded it (403 `FOUR_EYES_REQUIRED`), once (409 `HAND_IN_ALREADY_REVIEWED`), disputed only (422 `HAND_IN_NOT_DISPUTED`). Audited; changes no money: a correction is a ledger adjustment |
 | POST | `/admin/cash-discrepancies/:id/propose` | `courier_cash.record` | `{resolution: COURIER_RESPONSIBLE\|WRITE_OFF\|NO_LEDGER_EFFECT, reason}`; platform cash: shortages only, and never `NO_LEDGER_EFFECT`; merchant cash: only `NO_LEDGER_EFFECT` (ADR-0041) (422 `DISCREPANCY_NOT_RESOLVABLE`); 409 `DISCREPANCY_STATE_CONFLICT` |
 | POST | `/admin/cash-discrepancies/:id/approve` | `courier_cash.record` | Not the proposer (403 `FOUR_EYES_REQUIRED`); posts the resolution; 422 `DISCREPANCY_NOT_IN_BOOKS` for differences recorded before the books |
 | POST | `/admin/cash-discrepancies/:id/reject` | `courier_cash.record` | Not the proposer; back to OPEN; `{reason?}` in the audit log |
+| GET | `/admin/cash-answers?marketId&answer&reviewed&cursor&limit` | `courier_cash.read` | **T-PAY-CASH-005.** Customers' cash answers, newest first, paged; `reviewed=false` lists WRONG and NOT_TIP waiting |
+| POST | `/admin/cash-answers/:id/review` | `courier_cash.record` | Recent sign-in; `{note}` 3–500; once (409 `CASH_ANSWER_ALREADY_REVIEWED`); 422 `CASH_ANSWER_NEEDS_NO_REVIEW`; audited; no money moves |
+| GET | `/admin/couriers/:courierId/own-change` | `courier_cash.read` | Today's declared own change (null for a merchant courier) |
 | GET | `/admin/cash-reconciliation?marketId` | `courier_cash.read` | Per courier: held, books, difference, open shortages, oldest cash, overdue (policy `courier.cash_remittance`) |
 | GET | `/admin/cash-reconciliation/days?marketId&date` | `courier_cash.read` | Daily records of one local day |
 
@@ -387,11 +450,11 @@ Mutations need recent authentication. Approval posts the accrual to the ledger i
 | GET | `/admin/policies/:key/scopes/:scope/history?subjectId` | `policies.read` | Revisions newest first with the previous value, reason, actor, time; `status` (`CURRENT`, `SUPERSEDED`, `SCHEDULED`, `CANCELLED`, `CANCELLATION`), `effectiveFrom`, `cancelsRevision` |
 | POST | `/admin/policies/:key/scopes/:scope/scheduled/:revision/cancel?subjectId` | the policy's permission, recent auth as for PUT | `{reason, expectedRevision}`; cancels a pending scheduled change with a new revision. 404 `POLICY_SCHEDULE_NOT_FOUND`; 409 `POLICY_SCHEDULE_ALREADY_EFFECTIVE`, `POLICY_SCHEDULE_ALREADY_CANCELLED`, `POLICY_REVISION_CONFLICT`. Audited |
 
-**Scheduled changes (T-CONFIG-004):** `PUT` accepts an optional `effectiveFrom` (ISO 8601 with a time zone, in the future) for policies whose catalogue entry has `schedulable: true` (`payment.methods`, `order.minimum`, `courier.cash_limit`, `courier.cash_remittance`). Same permission and recent authentication as an immediate change. Errors: 400 `POLICY_NOT_SCHEDULABLE`, `POLICY_EFFECTIVE_DATE_INVALID`. The scope view lists pending changes in `upcoming`; `revision` counts every row, scheduled and cancellations included.
+**Scheduled changes (T-CONFIG-004):** `PUT` accepts an optional `effectiveFrom` (ISO 8601 with a time zone, in the future) for policies whose catalogue entry has `schedulable: true` (`payment.methods`, `order.minimum`, `courier.cash_limit`, `courier.cash_remittance`, `courier.own_change`). Same permission and recent authentication as an immediate change. Errors: 400 `POLICY_NOT_SCHEDULABLE`, `POLICY_EFFECTIVE_DATE_INVALID`. The scope view lists pending changes in `upcoming`; `revision` counts every row, scheduled and cancellations included.
 | GET | `/admin/couriers/:courierId/cash` | `courier_cash.read` | Cash in hand, deliveries in progress, exposure, effective limit and its source, handovers Session 43 (T-WEB-015): also `marketLimitMinor` (market default), `courierLimitMinor` (own override, null when none) and `remainingMinor` (limit − exposure, negative when over, null without a limit). Exposure comes from the same service assignment uses. T-DELIVERY-011: `kind` (`PLATFORM`\|`MERCHANT`) and `employerName` (the merchant of a merchant courier, else null), also in the responses of `handovers` and `close`, so no `couriers.manage` is needed to know whose courier this is |
-| POST | `/admin/couriers/:courierId/cash/handovers` | `courier_cash.record` | `{amountMinor, note?}`; never more than held (422 `HANDOVER_EXCEEDS_HELD_CASH`); append-only; audited |
+| POST | `/admin/couriers/:courierId/cash/handovers` | `courier_cash.record` | `{paymentIds (1–200 open orders), amountMinor, allowPartlyCoveredOrder?, note?}` (T-SETTLEMENT-009): the amount is what is still open on those orders (422 `HANDOVER_AMOUNT_MISMATCH`; with the flag it may fall short of part of the newest one, which stays open). 422 `HANDOVER_EXCEEDS_HELD_CASH`, `CASH_ORDER_NOT_ELIGIBLE` (another courier, market, merchant cash, not collected); 409 `CASH_ORDER_ALREADY_COVERED`; 403 `HANDOVER_SELF_RECORD`. The answer is the cash view with `recordedHandInId`; append-only; audited |
 
-Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalation`, `order.acceptance`, `checkout.quote`, `customer.cash_orders`, `delivery.unreachable`, `courier.cash_limit`, `merchant.invitation`; `delivery.tracking` (T-MOBILE-004); `customer.cash_value_limit`, `customer.cash_frequency_limit` (T-ORDER-010). A catalogue field with `optional: true` may be left out of the value. A market without a courier cash limit takes no cash orders: quotes are refused with 422 `PAYMENT_METHOD_UNAVAILABLE` (detail "no courier cash limit is configured for this market"); if the limit is removed after an order was taken, acceptance and manual assignment refuse with 422 `CASH_LIMIT_NOT_CONFIGURED` and the delivery escalates to Operations. History rows carry `createdByName`.
+Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalation`, `order.acceptance`, `checkout.quote`, `customer.cash_orders`, `delivery.unreachable`, `courier.cash_limit`, `merchant.invitation`; `delivery.tracking` (T-MOBILE-004); `customer.cash_value_limit`, `customer.cash_frequency_limit` (T-ORDER-010); `merchant.debt_limit` (D-074). A catalogue field with `optional: true` may be left out of the value. A market without a courier cash limit takes no cash orders: quotes are refused with 422 `PAYMENT_METHOD_UNAVAILABLE` (detail "no courier cash limit is configured for this market"); if the limit is removed after an order was taken, acceptance and manual assignment refuse with 422 `CASH_LIMIT_NOT_CONFIGURED` and the delivery escalates to Operations. History rows carry `createdByName`.
 
 **Sessions (DC-002):** a session's permissions are limited to its application; `GET /me` returns those. A customer-app session of a courier gets 403 on `/courier/*`.
 
@@ -399,7 +462,8 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET | `/admin/orders?status&storeId&marketId&q&cursor` | `orders.read` | Newest first, 50 a page; `q` = the end of an order id (e.g. `#44CD3D`) or the customer phone (400 `INVALID_SEARCH` otherwise); `nextCursor` (an order id; 400 `INVALID_CURSOR` when unknown). Rows `{id, status, customerStatus, deliveryStatus, storeId, storeName, marketId, paymentMethod, currency, currencyExponent, payableMinor, placedAt, createdAt}`: **no customer contact** |
+| GET | `/admin/orders?status&storeId&marketId&q&cursor` | `orders.read` | Newest first, 50 a page; `q` = the [order number](#order-numbers-t-order-015) (with or without `#`, Arabic-Indic digits accepted), the end of an order id (e.g. `#44CD3D`) or the customer phone (400 `INVALID_SEARCH` otherwise); `nextCursor` (an order id; 400 `INVALID_CURSOR` when unknown). Rows `{id, status, customerStatus, deliveryStatus, storeId, storeName, marketId, paymentMethod, currency, currencyExponent, payableMinor, placedAt, createdAt, orderNumber}`: **no customer contact** |
+| GET | `/admin/orders/awaiting-answer` | `orders.read` | **[Implemented, T-ORDER-016]** Orders that wait for their store, overdue reminders first, then the earliest deadline, at most 100: `{items: [{id, orderNumber, storeId, storeName, storePhone, placedAt, secondsToAccept, reminderDue}], storePhoneVisible, truncated}`. `storePhone` is filled only for a caller who also has `merchants.manage` or `support.manage` (else null and `storePhoneVisible: false`, D-121). No customer data |
 | GET | `/admin/orders/:id` | `orders.read` | The customer `OrderDto` plus `customerId`, `marketId`, `currencyExponent`, `history[]` (with notes), `delivery` (status, courier, escalation, `pinRequired`), `cancellation` (the D-007 record) and the hints `canCancel`, `inventoryChoiceNeeded`. **Audited** (`order.viewed`, D-023) |
 | POST | `/admin/orders/:id/cancel` **(I)** | `orders.cancel` | `{reasonCode: CUSTOMER_ASKED_SUPPORT\|STORE_CANNOT_FULFIL\|NO_COURIER_AVAILABLE\|DUPLICATE_ORDER\|SUSPECTED_FRAUD\|OTHER, note (3–1000), inventory: RELEASE\|WRITE_OFF, responsibleParty?, expectedStatus?}` → transition result. Cash orders in AWAITING_PAYMENT…READY: the delivery is cancelled (offers withdrawn, courier released, PIN void), stock released or written off (WRITE_OFF only after acceptance, else 400), cash voided, D-007 record, audit `order.cancelled_by_staff`. 409 `DELIVERY_ALREADY_PICKED_UP`, `ORDER_STATE_CONFLICT`; 422 `ONLINE_CANCELLATION_UNSUPPORTED`  Online orders (S6): captured money is refunded in the same transaction; the record's `paymentConsequence` is `CASH_VOIDED`, `ONLINE_VOIDED`, `ONLINE_REFUND_REQUESTED` or `ONLINE_PENDING_RECONCILIATION`. |
 | GET | `/admin/customers/:customerId/cash-block` | `users.read` | No-show review (D-021): `{blocked, noShows, threshold, windowDays, lastLift}` |
@@ -425,10 +489,10 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | DELETE | `/files/:fileId` | owner | A `STORE_LOGO` or `STORE_COVER` also needs `merchant.portal` and `store.settings` in every branch that shows it, else 404. A `PRODUCT_IMAGE` also needs `merchant.portal` and `catalog.manage` in every branch whose product shows it, else 404 (T-SEC-001, session 45b). |
-| POST | `/files/uploads` | per purpose | `{purpose: BRANDING_ASSET\|COURIER_DOCUMENT\|PRODUCT_IMAGE\|STORE_LOGO\|STORE_COVER\|MERCHANT_DOCUMENT, contentType, sizeBytes, fileName?}` → `{fileId, uploadUrl, method: PUT, headers: {Content-Type}, expiresAt}` (10 min; the exact size is signed). `BRANDING_ASSET` needs `branding.manage` (public; PNG/JPEG/WebP ≤ 2 MiB); `COURIER_DOCUMENT` needs `courier.work` (private, owned by the courier; PNG/JPEG/PDF ≤ 10 MiB); `PRODUCT_IMAGE` needs `merchant.portal` (public; PNG/JPEG/WebP ≤ 5 MiB; attached with `catalog.manage`, session 29). At completion every image is rewritten without identifying metadata (EXIF/GPS, XMP, IPTC, comments, PNG text; the JPEG orientation is kept) and refused above 8192 px a side or 50 MP (422 `FILE_CONTENT_REJECTED`). `MERCHANT_DOCUMENT` needs `merchant.portal` or `merchants.manage` (private; PNG/JPEG/PDF ≤ 10 MiB; session 33): `/files/:id` and DELETE answer 404 for it, even to the uploader. 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`; 403; 503 `STORAGE_NOT_CONFIGURED` |
+| POST | `/files/uploads` | per purpose | `{purpose: BRANDING_ASSET\|COURIER_DOCUMENT\|PRODUCT_IMAGE\|STORE_LOGO\|STORE_COVER\|HOME_BANNER\|MERCHANT_DOCUMENT, contentType, sizeBytes, fileName?}` → `{fileId, uploadUrl, method: PUT, headers: {Content-Type}, expiresAt}` (10 min; the exact size is signed). `BRANDING_ASSET` needs `branding.manage` (public; PNG/JPEG/WebP ≤ 2 MiB); `COURIER_DOCUMENT` needs `courier.work` (private, owned by the courier; PNG/JPEG/PDF ≤ 10 MiB); `PRODUCT_IMAGE` needs `merchant.portal` (public; PNG/JPEG/WebP ≤ 5 MiB; attached with `catalog.manage`, session 29). At completion every image is rewritten without identifying metadata (EXIF/GPS, XMP, IPTC, comments, PNG text; the JPEG orientation is kept) and refused above 8192 px a side or 50 MP (422 `FILE_CONTENT_REJECTED`). `HOME_BANNER` needs `banners.manage` (public; PNG/JPEG/WebP ≤ 2 MiB, 4096 px a side; T-CONTENT-001). `MERCHANT_DOCUMENT` needs `merchant.portal` or `merchants.manage` (private; PNG/JPEG/PDF ≤ 10 MiB; session 33): `/files/:id` and DELETE answer 404 for it, even to the uploader. 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`; 403; 503 `STORAGE_NOT_CONFIGURED` |
 | POST | `/files/:id/complete` | uploader | Reads the upload back: size and real type (file signature) must match, then stores it under its final key → `FileDto` READY. 422 `FILE_CONTENT_REJECTED` (file REJECTED, bytes removed); 409 `UPLOAD_MISSING`, `UPLOAD_EXPIRED`, `UPLOAD_NOT_PENDING`; 404 for anyone else |
 | GET | `/files/:id` | owner or purpose staff | `FileDto` with `url`: permanent for public files, presigned for 5 min for private ones (`urlExpiresAt`). Operations reading a courier's document is audited (`file.viewed`, D-023); others get 404 |
-| DELETE | `/files/:id` | owner (branding: `branding.manage`) | Status DELETED, record kept; audited. The bytes are removed by the worker shortly after (`files.file_deleted`, retried until storage accepts it) |
+| DELETE | `/files/:id` | owner (branding: `branding.manage`; banner pictures: `banners.manage`, and not while a banner shows them) | Status DELETED, record kept; audited. The bytes are removed by the worker shortly after (`files.file_deleted`, retried until storage accepts it) |
 | GET | `/admin/system/storage` | `audit.read` | `{configured, reachable, detail, publicBucket, privateBucket}`; no keys or addresses |
 
 ### Payments
@@ -474,11 +538,25 @@ Where the admin routes are indexed:
 
 **[Not built]** (in plan §11.3): a payment list (`/admin/payments`) and `POST /payments/:paymentId/refunds` (refunds are proposed per order instead). The plan's `payment-intents` route is `POST /orders/:orderId/payment/checkout-session`.
 
+## Store debt limit (D-074)
+
+A store with its own couriers keeps their cash and owes the platform the commission. `merchant.debt_limit` (scopes `MARKET`, `MERCHANT`; `policies.finance.manage`; fields `limit`, `warnAtPercent` 1–100, default 80) caps that debt. There is no default limit: without one nothing is refused.
+
+- **Debt:** `merchant_receivable` minus `merchant_payable` of the merchant in its market's books, never below zero. Commission of deliveries still in progress is not included.
+- **At or above the limit:** a `STORE_ONLY` branch takes no new order: `POST /checkout/quote` and `POST /orders` answer 422 `STORE_NOT_TAKING_ORDERS` (no details). A `STORE_FIRST_THEN_PLATFORM` branch keeps taking orders, and dispatch moves the delivery to platform couriers at once (leg change reason `STORE_DEBT_LIMIT`); without a `courier.cash_limit` in the market it is refused like `STORE_ONLY`. `PLATFORM_ONLY` is not affected. Orders already placed are not changed.
+- **Soft limit:** nothing is locked, so two orders at once may both pass just below it.
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| GET | `/admin/store-debts?marketId` | `settlements.read` | `{currency, exponent, marketLimitMinor, total, items[]}`: stores owing something, largest first, at most 100 of `total`; each `{merchantId, name, debtMinor, limitMinor, limitScope, state, usesOwnCouriers}` |
+| GET | `/admin/merchants/:merchantId/account` | `merchants.manage` | Debt, limit, its source (`limitScope`), `state` (`NO_LIMIT`, `OK`, `WARNING`, `OVER`) and `usesOwnCouriers` |
+| GET | `/merchant/merchants/:merchantId/account` | Any member | `{orderingLimited, usesOwnCouriers, account}`; `account` (amounts) only with `settlements.view`, otherwise null |
+
 ## Offers and promo codes (T-PROMO-001, ADR-0048)
 
 A customer sees a discount's name and amount, never who pays for it. Staff order detail adds `discountFunding`; the merchant order detail shows `merchantDiscountMinor` and `platformDiscountMinor`.
 
-Code refusals on `POST /checkout/quote` (422, `details[0].field = promoCode`): `PROMO_CODE_UNKNOWN` (also a draft, not yet started or another market's code), `PROMO_CODE_ENDED` (paused, ended or expired), `PROMO_CODE_EXHAUSTED`, `PROMO_CODE_NOT_APPLICABLE`, `PROMO_CODE_ALREADY_USED`. A code worth no more than the store's offer is not an error: `promoNotice = PROMO_STORE_OFFER_BETTER`. Between quote and order a stopped or exhausted promotion gives 409 `QUOTE_CHANGED`. The general rate limits apply.
+Code refusals on `POST /checkout/quote` (422, `details[0].field = promoCode`): `PROMO_CODE_UNKNOWN` (also a draft, not yet started or another market's code), `PROMO_CODE_ENDED` (paused, ended or expired), `PROMO_CODE_EXHAUSTED`, `PROMO_CODE_NOT_APPLICABLE`, `PROMO_CODE_ALREADY_USED`, `PROMO_CODE_STORE_COURIER` (D-074b: platform codes do not work at a store that uses its own couriers; also at `POST /orders` when the store changed since the quote). A code worth no more than the store's offer is not an error: `promoNotice = PROMO_STORE_OFFER_BETTER`. Between quote and order a stopped or exhausted promotion gives 409 `QUOTE_CHANGED`. The general rate limits apply.
 
 Store offers need the branch capability `offers.manage` (owners and managers; STAFF 403; another merchant 404):
 
@@ -499,7 +577,7 @@ Platform codes:
 |---|---|---|---|
 | GET | `/admin/promo-codes` | `promotions.read` | `?marketId&status`, paged |
 | POST | `/admin/promo-codes` | `promotions.manage` | Draft with code, market, budget, end and per-customer limit; 409 `PROMO_CODE_IN_USE` |
-| GET | `/admin/promo-codes/:codeId` | `promotions.read` | Adds `stores`: the 20 stores with the largest amounts, each `{storeId, storeName, uses, reservedMinor, spentMinor}` |
+| GET | `/admin/promo-codes/:codeId` | `promotions.read` | Adds `ownCourierStores` (chosen stores where the code cannot work, D-074b) and `stores`: the 20 stores with the largest amounts, each `{storeId, storeName, uses, reservedMinor, spentMinor}` |
 | POST | `/admin/promo-codes/:codeId/activate` | `promotions.approve` | Step-up, `{expectedVersion, reason}`; 403 `FOUR_EYES_REQUIRED` above the own-approval budget |
 | POST | `/admin/promo-codes/:codeId/resume` | `promotions.approve` | As activate |
 | POST | `/admin/promo-codes/:codeId/budget` | `promotions.approve` | As activate, with `budgetMinor`; only up to the own-approval budget |
@@ -520,6 +598,43 @@ Public: `GET /stores/:storeId/offers` answers `[{id, name, nameAr}]` of the runn
 A pending amendment on `GET /orders/:orderId` adds `proposedDiscountMinor`. Each order item carries `orderItemId`, the id the refund view's suggested shares name.
 
 Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION_STATE_CONFLICT`; 400 `PROMOTION_INVALID`, `PROMOTION_PRODUCTS_INVALID`, `PROMOTION_STORES_INVALID`; 422 `PROMOTION_LIMITS_NOT_CONFIGURED`, `PROMOTION_OVER_LIMIT`, `PROMOTION_BUDGET_NOT_RAISED`, `PROMOTION_RAISE_NEEDS_NEW_CODE` (a code's budget raised above the own-approval amount, in any state), `PROMOTION_STORE_LIMIT` (30 unfinished offers on the branch); 409 `PROMOTION_PAUSED_BY_STAFF` (merchant resume). A draft cannot be edited: end it and make another. Every write is audited.
+
+## Order numbers (T-ORDER-015)
+
+Every order has a unique 8-digit number, assigned by the database when it is placed and never changed ([ADR-0050](adr/0050-order-numbers.md)). Responses carry it as `orderNumber` (a string without `#`) wherever they show an order: customer, merchant, courier and staff order views and lists, deliveries, cash hand-ins and cash answers, compensation and pay additions, incidents, refunds, payment cases, reviews, support tickets and settlement lines (null where a record is not about an order). The statement lines CSV has an `order_number` column after `order_id`. Notification `data` includes `orderNumber` next to `orderId`, also for notifications stored before this existed, and the `{{orderRef}}` template variable is that number.
+
+It is a reference, not a secret: it grants nothing and no route takes it in place of the id. It is not a tax invoice number.
+
+## Order receipt (T-ORDER-014)
+
+`GET /orders/:orderId/receipt` (customer, own) and `GET /merchant/orders/:orderId/receipt`, for `COMPLETED` orders only. It is built from the order's own records (line snapshots, latest revision, payment, refunds), never from the current catalogue. It is **not a tax invoice**.
+
+- `number` (`#` and the [order number](#order-numbers-t-order-015)), `orderedAt`/`deliveredAt` with `...Local` strings (`YYYY-MM-DD HH:mm`) in `timeZone`, the time zone of the branch's city.
+- `seller {storeName, storeNameAr, merchantName, merchantNameAr}` as recorded when the order was placed; `deliveredBy` `WASSEL` or `STORE`, from the delivery leg that delivered.
+- `items` (only what was supplied), `discount {label, labelAr, amountMinor}`, `totals` (`itemsSubtotal - discount + deliveryFee + serviceFee + tax + cashRounding = payable`), `payment {method, paidMinor}` (what the courier recorded, or what was captured), `refunds [{amountMinor, refundedAtLocal}]` (succeeded only; a confirmed cash handover shows the amount handed over), `support {phone, email}` from the market's branding, or null.
+- Never: commission, store share, courier pay or identity, who funded the discount, ids, address or contact data.
+
+Related: `POST /checkout/quote` and `GET /checkout/quotes/:quoteId` carry `storeName`, `storeNameAr` and `deliveryProvider`; the customer's order carries `seller` and `deliveryProvider` (`WASSEL`, `STORE`, `STORE_OR_WASSEL`).
+
+## Favourite stores and order again (T-MOBILE-011)
+
+All routes need `orders.own` and act only on the signed-in customer.
+
+| Method and path | Behaviour |
+|---|---|
+| `GET /me/favourite-stores?lat&lng&marketId` | The favourites that `GET /stores` would show at the point, as the same cards (with `opensNext`), open first, then nearest, then id. Closed stores stay; a hidden store, or one that does not deliver to the point, is left out until it does. 409 `MARKET_AMBIGUOUS` as there |
+| `GET /me/favourite-stores/ids` | `{storeIds}`: every marked store, newest first, wherever the customer is |
+| `PUT /me/favourite-stores/:storeId` | `{status: "ok"}`. Repeating does nothing. 404 `STORE_NOT_FOUND` for a store that is not shown to customers and not marked yet; 422 `FAVOURITES_FULL` at 100 |
+| `DELETE /me/favourite-stores/:storeId` | `{status: "ok"}`, also when it was not marked |
+
+`POST /orders/:orderId/reorder` with `{replaceCart?}` answers 200 `{storeId, currency, filled, changes, priceChanges, cart}`:
+
+- The order must be the customer's (else 404 `ORDER_NOT_FOUND`) and finished: `COMPLETED`, `CANCELLED`, `REJECTED`, `EXPIRED` or `FULFILLMENT_FAILED` (else 422 `ORDER_STILL_OPEN`). Its store must be shown to customers (404 `STORE_NOT_FOUND`). A closed or busy store, or one that does not deliver to the address, is refused at the quote, as for any cart.
+- Lines and quantities are those of the latest revision. Each is checked by the catalog's cart and quote validation. Prices and options are today's; nothing is reserved.
+- `changes`: `{productName, productNameAr, variantName, reason, orderedQuantity, addedQuantity}` for each line left out (`addedQuantity: 0`) or reduced. `reason`: `REMOVED` (no longer on the menu), `UNAVAILABLE` (hidden or sold out, also a sold-out size or choice), `OPTION_GONE` (the size or choice no longer exists), `OPTIONS_CHANGED` (the product's choice rules changed), `PRESCRIPTION`, `STOCK` (tracked branches: reduced to, or left out for, the stock there is). A line that cannot be bought as it was is left out whole; no choice is dropped or swapped.
+- `priceChanges`: `{productName, productNameAr, variantName, oldUnitPriceMinor, newUnitPriceMinor}` for added lines whose price of one unit with its options differs. Offers, fees and minimum order are the quote's.
+- The cart is replaced, never merged. When it holds anything else: 409 `CART_NOT_EMPTY` (same store) or `CART_STORE_MISMATCH` (another store, `details[0].issue` its id) unless `replaceCart: true`. A cart that already holds exactly the result is left alone, so a repeated request is harmless.
+- `filled: false` (nothing can be bought): the cart is not touched.
 
 ## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
 
@@ -717,6 +832,8 @@ For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-ite
 **Party names (R11):** the admin `StatementDto`, `PayoutDto`, `DestinationDto` and `AdjustmentDto` carry `partyName`, the party's display name or `null` when unknown (never contact details); merchant and courier views are unchanged.
 
 The action routes answer with the updated statement. A stale `expectedVersion` is 409 `SETTLEMENT_VERSION_CONFLICT`, another `expectedHash` 409 `SETTLEMENT_HASH_MISMATCH`, a wrong state 409 `SETTLEMENT_NOT_DRAFT` or `SETTLEMENT_NOT_PENDING_APPROVAL`; the version and hash make a repeated request harmless, so these routes take no `Idempotency-Key`. Schedules are the policies `settlement.merchant_schedule` and `settlement.courier_schedule` (`frequency`, `weekday` 1 = Monday … 7 = Sunday, `dayOfMonth`, `cutoffLocalTime`, `timeZone` required, `generationDelayMinutes`, optional `minimumPayoutMinor`), changed through the policy API with `policies.finance.manage` and optionally `effectiveFrom`; no dashboard page edits them yet.
+
+**Waiting before payment (D-074l):** the schedules take an optional `payoutWaitDays` (0–60; absent means none). A statement may be paid from local midnight, in the schedule's time zone, of the local date of `periodEnd` plus that many days. Statement views and payout views (while `PREPARED` or `APPROVED`) carry `payableFrom` (null when nothing waits). Preparing, approving, marking sent and executing earlier is 422 `PAYOUT_WAITING_PERIOD` (`details[0] = {field: payableFrom, issue: <instant>}`); `amountMinor` uses only statements that may be paid already. Sent payouts and collections are not affected. A remainder carried into a later statement waits with that statement.
 
 ## Payouts, destinations and collections (T-SETTLEMENT-004 R6)
 

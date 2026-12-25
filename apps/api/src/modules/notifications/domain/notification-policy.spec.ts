@@ -21,6 +21,17 @@ describe('notification policy', () => {
     ]);
   });
 
+  it('an unanswered order tells the members who may answer it, in the merchant portal', () => {
+    const due = ev('order.acceptance_reminder_due', { orderId: 'o1', storeId: 's1' });
+    const data = { orderId: 'o1', storeId: 's1' };
+    expect(plan(due, parties, null, ['owner', 'staff'])).toEqual([
+      { userId: 'owner', app: 'MERCHANT_WEB', type: 'ORDER_AWAITING_ANSWER', data },
+      { userId: 'staff', app: 'MERCHANT_WEB', type: 'ORDER_AWAITING_ANSWER', data },
+    ]);
+    // The order no longer waits (or nobody may answer): nothing is recorded.
+    expect(plan(due, parties)).toEqual([]);
+  });
+
   it('carries the reason code, and nothing else from the payload', () => {
     const [n] = plan(
       ev('order.rejected', {
@@ -108,5 +119,26 @@ describe('notification policy', () => {
 
   it('ignores a courier decision it does not know', () => {
     expect(plan(ev('courier.decided', { courierId: 'c1', decision: 'other' }), null)).toEqual([]);
+  });
+});
+
+describe('cash hand-in notice (T-SETTLEMENT-009)', () => {
+  it('asks the courier in the courier app, without any amount', () => {
+    expect(
+      plan(
+        {
+          eventType: 'payment.cash_handed_in',
+          payload: { handoverId: 'h1', courierId: 'c1', amountMinor: '5000' },
+        },
+        null,
+      ),
+    ).toEqual([
+      {
+        userId: 'c1',
+        app: 'COURIER_APP',
+        type: 'CASH_HAND_IN_TO_CONFIRM',
+        data: { handoverId: 'h1' },
+      },
+    ]);
   });
 });

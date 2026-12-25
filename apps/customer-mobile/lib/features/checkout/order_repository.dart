@@ -33,6 +33,7 @@ class OrderRepository {
     required String addressId,
     required String idempotencyKey,
     PlaceOrderDtoMissingItemsPolicy? missingItemsPolicy,
+    String? customerPaysWithMinor,
   }) async => (await callApi(
     () => _mobile.api.orders.ordersPlace(
       idempotencyKey: idempotencyKey,
@@ -41,6 +42,7 @@ class OrderRepository {
         addressId: addressId,
         paymentMethod: PlaceOrderDtoPaymentMethod.cash,
         missingItemsPolicy: missingItemsPolicy,
+        customerPaysWithMinor: customerPaysWithMinor,
       ),
     ),
   )).data;
@@ -56,6 +58,26 @@ class OrderRepository {
       orderId: orderId,
       idempotencyKey: idempotencyKey,
       body: OrderActionDto(expectedStatus: expectedStatus),
+    ),
+  );
+
+  /// Says whether the recorded cash is right (T-PAY-CASH-005). [recordedMinor] is the amount the
+  /// screen showed; [customerAmountMinor] only with a different amount.
+  Future<void> answerCash({
+    required String orderId,
+    required CashAnswerBodyDtoAnswer answer,
+    required String recordedMinor,
+    String? customerAmountMinor,
+    required String idempotencyKey,
+  }) => callApi(
+    () => _mobile.api.orders.orderCashAnswerAnswer(
+      orderId: orderId,
+      idempotencyKey: idempotencyKey,
+      body: CashAnswerBodyDto(
+        answer: answer,
+        recordedMinor: recordedMinor,
+        customerAmountMinor: customerAmountMinor,
+      ),
     ),
   );
 
@@ -89,6 +111,11 @@ class OrderRepository {
 
   Future<OrderDto> order(String orderId) async =>
       (await callApi(() => _mobile.api.orders.ordersGet(orderId: orderId)))
+          .data;
+
+  /// The receipt of a delivered order.
+  Future<ReceiptDto> receipt(String orderId) async =>
+      (await callApi(() => _mobile.api.orders.ordersReceipt(orderId: orderId)))
           .data;
 
   /// Whether the handover of [orderId] needs the delivery code (D-025), never the code itself.

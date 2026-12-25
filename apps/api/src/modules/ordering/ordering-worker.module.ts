@@ -10,6 +10,7 @@ import { PromotionsCoreModule } from '../promotions/promotions.public.js';
 import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.js';
 import { OrderPaymentAdapter } from './application/order-payment.adapter.js';
 import { OrderLifecycle } from './application/order-lifecycle.js';
+import { OrderReminders } from './application/order-reminders.js';
 import { OrderRevisions } from './application/order-revisions.js';
 import {
   OrderDeadlineConsumer,
@@ -17,7 +18,7 @@ import {
   OrderDeadlineSweeper,
 } from './infrastructure/order-deadlines.js';
 
-/** Worker-side ordering: acceptance-deadline jobs and the recovery sweep (D-006). */
+/** Worker-side ordering: reminder and acceptance-deadline jobs and the recovery sweep (D-006). */
 @Module({
   imports: [
     WorkerMessagingModule,
@@ -33,6 +34,7 @@ import {
   providers: [
     OrderLifecycle,
     OrderRevisions,
+    OrderReminders,
     OrderFulfilmentAdapter,
     OrderPaymentAdapter,
     OrderDeadlineScheduler,

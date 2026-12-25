@@ -8,6 +8,7 @@ import '../core/providers.dart';
 import 'addresses/address_repository.dart';
 import 'cart/cart_repository.dart';
 import 'checkout/order_repository.dart';
+import 'favourites/favourite_repository.dart';
 import 'reviews/review_repository.dart';
 import 'stores/store_repository.dart';
 
@@ -92,6 +93,17 @@ final browseProvider = FutureProvider<BrowseResult?>((ref) async {
   final address = await ref.watch(deliveryAddressProvider.future);
   if (address == null) return null;
   return stores.browse(
+    GeoPoint(address.location.lat.toDouble(), address.location.lng.toDouble()),
+    marketId: address.marketId,
+  );
+}, retry: noRetry);
+
+/// The banners of the delivery address's market. The home shows nothing while they are unknown.
+final bannersProvider = FutureProvider<List<PublicBannerDto>>((ref) async {
+  final stores = ref.watch(storeRepositoryProvider);
+  final address = await ref.watch(deliveryAddressProvider.future);
+  if (address == null) return const [];
+  return stores.banners(
     GeoPoint(address.location.lat.toDouble(), address.location.lng.toDouble()),
     marketId: address.marketId,
   );
@@ -283,6 +295,19 @@ class CartController extends AsyncNotifier<CartDto> {
   Future<CartDto> remove(String itemId) => _apply(() => _repo.remove(itemId));
 
   Future<CartDto> clear() => _apply(_repo.clear);
+
+  /// Order again: the server's report, after the cart it returned is shown.
+  Future<ReorderDto> reorder(
+    String orderId, {
+    required bool replaceCart,
+  }) async {
+    late ReorderDto result;
+    await _apply(() async {
+      result = await _repo.reorder(orderId, replaceCart: replaceCart);
+      return result.cart;
+    });
+    return result;
+  }
 }
 
 final cartProvider = AsyncNotifierProvider<CartController, CartDto>(
@@ -295,3 +320,51 @@ final cartCountProvider = Provider<int>((ref) {
   final items = ref.watch(cartProvider).value?.items ?? const <CartItemDto>[];
   return items.fold(0, (sum, item) => sum + item.quantity.toInt());
 });
+
+final favouriteRepositoryProvider = Provider(
+  (ref) => FavouriteRepository(ref.watch(mobileApiProvider)),
+);
+
+/// The stores the customer marked. A change is shown once the server has taken it.
+class FavouriteIds extends AsyncNotifier<Set<String>> {
+  @override
+  Future<Set<String>> build() async {
+    if (_sessionKey(ref) == null) return const {};
+    return ref.watch(favouriteRepositoryProvider).ids();
+  }
+
+  Future<void> mark(String storeId, bool marked) async {
+    final repository = ref.read(favouriteRepositoryProvider);
+    await (marked ? repository.add(storeId) : repository.remove(storeId));
+    if (!ref.mounted) return;
+    final ids = {...?state.value};
+    marked ? ids.add(storeId) : ids.remove(storeId);
+    state = AsyncData(ids);
+  }
+}
+
+final favouriteIdsProvider = AsyncNotifierProvider<FavouriteIds, Set<String>>(
+  FavouriteIds.new,
+  retry: noRetry,
+);
+
+/// The favourites that can be shown at the delivery address, and how many are marked in all.
+/// Null when there is no address yet.
+final favouriteStoresProvider =
+    FutureProvider.autoDispose<({List<PublicStoreDto> stores, int marked})?>((
+      ref,
+    ) async {
+      final repository = ref.watch(favouriteRepositoryProvider);
+      final address = await ref.watch(deliveryAddressProvider.future);
+      if (address == null) return null;
+      final marked = (await ref.watch(favouriteIdsProvider.future)).length;
+      if (marked == 0) return (stores: const <PublicStoreDto>[], marked: 0);
+      final stores = await repository.list(
+        GeoPoint(
+          address.location.lat.toDouble(),
+          address.location.lng.toDouble(),
+        ),
+        marketId: address.marketId,
+      );
+      return (stores: stores, marked: marked);
+    }, retry: noRetry);

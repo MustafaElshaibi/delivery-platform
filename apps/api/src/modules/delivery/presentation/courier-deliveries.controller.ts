@@ -123,6 +123,7 @@ export class CurrentDeliveryDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ format: 'uuid', description: 'For a support ticket about this delivery' })
   orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ enum: DELIVERY_STATUSES }) status!: string;
   @ApiProperty() version!: number;
   @ApiProperty({ example: 'READY' }) orderStatus!: string;
@@ -132,6 +133,18 @@ export class CurrentDeliveryDto {
   @ApiProperty({ type: CustomerContactDto }) customer!: CustomerContactDto;
   @ApiProperty({ type: [HandoverItemDto] }) items!: HandoverItemDto[];
   @ApiProperty() cashToCollectMinor!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The note the customer said they will pay with; null when not said or too small',
+  })
+  customerPaysWithMinor!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Change to bring, from the current cash to collect; null when not said',
+  })
+  changeNeededMinor!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty({ type: 'integer', example: 2, description: 'Minor digits of the currency' })
   currencyExponent!: number;

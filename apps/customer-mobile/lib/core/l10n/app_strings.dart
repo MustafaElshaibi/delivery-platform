@@ -276,6 +276,37 @@ class AppStrings {
   String get total => _t(_K.total);
   String get placeOrder => _t(_K.placeOrder);
   String get quoteChanged => _t(_K.quoteChanged);
+  String get paysWithTitle => _t(_K.paysWithTitle);
+  String get paysWithUnknown => _t(_K.paysWithUnknown);
+  String get paysWithExact => _t(_K.paysWithExact);
+  String get paysWithOther => _t(_K.paysWithOther);
+  String get paysWithAmount => _t(_K.paysWithAmount);
+  String get paysWithTooLow => _t(_K.paysWithTooLow);
+  String get paysExactLine => _t(_K.paysExactLine);
+  String paysWithLine(String amount) =>
+      _t(_K.paysWithLineTpl).replaceAll('{amount}', amount);
+  String get cashCardTitle => _t(_K.cashCardTitle);
+  String cashQuestion(String amount) =>
+      _t(_K.cashQuestionTpl).replaceAll('{amount}', amount);
+  String cashExtraQuestion(String amount) =>
+      _t(_K.cashExtraQuestionTpl).replaceAll('{amount}', amount);
+  String get cashCorrect => _t(_K.cashCorrect);
+  String get cashTip => _t(_K.cashTip);
+  String get cashNotTip => _t(_K.cashNotTip);
+  String get cashOtherAmount => _t(_K.cashOtherAmount);
+  String get cashPaidField => _t(_K.cashPaidField);
+  String cashPaidInvalid(String amount) =>
+      _t(_K.cashPaidInvalidTpl).replaceAll('{amount}', amount);
+  String get cashSend => _t(_K.cashSend);
+  String get cashSaved => _t(_K.cashSaved);
+  String cashSaidCorrect(String amount) =>
+      _t(_K.cashSaidCorrect).replaceAll('{amount}', amount);
+  String cashSaidTip(String amount) =>
+      _t(_K.cashSaidTip).replaceAll('{amount}', amount);
+  String cashSaidNotTip(String amount) =>
+      _t(_K.cashSaidNotTip).replaceAll('{amount}', amount);
+  String cashSaidWrong(String amount) =>
+      _t(_K.cashSaidWrong).replaceAll('{amount}', amount);
   String get promoCode => _t(_K.promoCode);
   String get applyCode => _t(_K.applyCode);
   String get removeCode => _t(_K.removeCode);
@@ -350,6 +381,8 @@ class AppStrings {
   String get verifyToOrder => _t(_K.verifyToOrder);
   String get orderPlacedTitle => _t(_K.orderPlacedTitle);
   String get orderTitle => _t(_K.orderTitle);
+  String orderNumber(String ref) =>
+      _t(_K.orderNumberTpl).replaceAll('{ref}', ref);
   String get pinTitle => _t(_K.pinTitle);
   String get pinShow => _t(_K.pinShow);
   String get pinNew => _t(_K.pinNew);
@@ -423,6 +456,14 @@ class AppStrings {
 
   /// Message for a stable API error code, or null when the app has none for it.
   String? forCode(String code) => switch (code) {
+    'CASH_ANSWER_NOT_AVAILABLE' => _t(_K.errCashAnswerNotAvailable),
+    'CASH_ALREADY_ANSWERED' => _t(_K.errCashAlreadyAnswered),
+    'CASH_ANSWER_CLOSED' => _t(_K.errCashAnswerClosed),
+    'CASH_ANSWER_AMOUNT_CHANGED' => _t(_K.errCashAnswerChanged),
+    'CASH_ANSWER_AMOUNT_INVALID' => _t(_K.errCashAnswerAmount),
+    'PAYS_WITH_TOO_LOW' => _t(_K.errPaysWithTooLow),
+    'PAYS_WITH_TOO_HIGH' => _t(_K.errPaysWithTooHigh),
+    'CASH_ANSWER_TIP_REFUNDED' => _t(_K.errCashTipRefunded),
     'INVALID_CREDENTIALS' => _t(_K.errInvalidCredentials),
     'ACCOUNT_SUSPENDED' => _t(_K.errSuspended),
     'CLIENT_NOT_ALLOWED' => _t(_K.errClientNotAllowed),
@@ -449,6 +490,8 @@ class AppStrings {
     'STORE_UNAVAILABLE' => _t(_K.errStoreUnavailable),
     // A branch with only its own couriers, and none now (D-014).
     'DELIVERY_UNAVAILABLE' => _t(_K.errStoreCannotDeliver),
+    // The store is limited for a reason the customer is not told (D-074).
+    'STORE_NOT_TAKING_ORDERS' => _t(_K.errStoreNotTakingOrders),
     'OUTSIDE_SERVICE_AREA' => _t(_K.errOutsideArea),
     'ADDRESS_MARKET_MISMATCH' => _t(_K.errAddressOtherMarket),
     'ADDRESS_MARKET_UNAVAILABLE' ||
@@ -463,6 +506,7 @@ class AppStrings {
     'CASH_ORDER_FREQUENCY_LIMIT' => _t(_K.errCashFrequencyLimit),
     'CASH_ORDER_REVIEW_REQUIRED' => _t(_K.errCashReview),
     'PHONE_NOT_VERIFIED' => _t(_K.verifyToOrder),
+    'ORDER_HOURLY_LIMIT' => _t(_K.errOrderHourly),
     'MISSING_ITEMS_POLICY_REQUIRED' => _t(_K.errMissingPolicy),
     'QUOTE_CHANGED' => _t(_K.quoteChanged),
     'PROMO_CODE_UNKNOWN' => _t(_K.promoUnknown),
@@ -470,6 +514,7 @@ class AppStrings {
     'PROMO_CODE_EXHAUSTED' => _t(_K.promoExhausted),
     'PROMO_CODE_NOT_APPLICABLE' => _t(_K.promoNotApplicable),
     'PROMO_CODE_ALREADY_USED' => _t(_K.promoUsed),
+    'PROMO_CODE_STORE_COURIER' => _t(_K.promoStoreCourier),
     'ADDRESS_LIMIT_REACHED' => _t(_K.errAddressLimit),
     'INVALID_LOCATION' => _t(_K.errInvalidLocation),
     'STORE_NOT_FOUND' ||
@@ -527,6 +572,37 @@ class AppStrings {
 }
 
 enum _K {
+  paysExactLine,
+  errCashTipRefunded,
+  paysWithTitle,
+  paysWithUnknown,
+  paysWithExact,
+  paysWithOther,
+  paysWithAmount,
+  paysWithTooLow,
+  paysWithLineTpl,
+  cashCardTitle,
+  cashQuestionTpl,
+  cashExtraQuestionTpl,
+  cashCorrect,
+  cashTip,
+  cashNotTip,
+  cashOtherAmount,
+  cashPaidField,
+  cashPaidInvalidTpl,
+  cashSend,
+  cashSaved,
+  cashSaidCorrect,
+  cashSaidTip,
+  cashSaidNotTip,
+  cashSaidWrong,
+  errCashAnswerNotAvailable,
+  errCashAlreadyAnswered,
+  errCashAnswerClosed,
+  errCashAnswerChanged,
+  errCashAnswerAmount,
+  errPaysWithTooLow,
+  errPaysWithTooHigh,
   amTitle,
   amRemovedTpl,
   amReducedTpl,
@@ -605,6 +681,7 @@ enum _K {
   errInvalidPhone,
   errValidation,
   errRateLimited,
+  errOrderHourly,
   errResendTooSoon,
   errOtpLimit,
   errVerificationFailed,
@@ -774,6 +851,7 @@ enum _K {
   promoExhausted,
   promoNotApplicable,
   promoUsed,
+  promoStoreCourier,
   storeOffersTpl,
   discountNamedTpl,
   missingItemsTitle,
@@ -783,6 +861,7 @@ enum _K {
   verifyToOrder,
   orderPlacedTitle,
   orderTitle,
+  orderNumberTpl,
   pinTitle,
   pinShow,
   pinNew,
@@ -814,6 +893,7 @@ enum _K {
   errInsufficientStock,
   errStoreClosed,
   errStoreCannotDeliver,
+  errStoreNotTakingOrders,
   errStoreBusy,
   errStoreUnavailable,
   errOutsideArea,
@@ -879,6 +959,38 @@ enum _K {
 }
 
 const _ar = <_K, String>{
+  _K.paysExactLine: 'ستدفع المبلغ بالضبط',
+  _K.errCashTipRefunded:
+      'هذا المبلغ يُعاد إليك، فلا يمكن أن يكون إكرامية أيضًا',
+  _K.paysWithTitle: 'بأي مبلغ ستدفع؟ (اختياري)',
+  _K.paysWithUnknown: 'لا أعرف',
+  _K.paysWithExact: 'المبلغ بالضبط',
+  _K.paysWithOther: 'مبلغ أكتبه',
+  _K.paysWithAmount: 'المبلغ الذي ستدفع به',
+  _K.paysWithTooLow: 'اكتب مبلغًا لا يقل عن الإجمالي',
+  _K.paysWithLineTpl: 'ستدفع بمبلغ {amount}',
+  _K.cashCardTitle: 'النقد الذي دفعته',
+  _K.cashQuestionTpl: 'سجّل المندوب {amount}. هل هذا صحيح؟',
+  _K.cashExtraQuestionTpl: 'دفعت {amount} أكثر من الإجمالي. ما هي هذه الزيادة؟',
+  _K.cashCorrect: 'نعم، صحيح',
+  _K.cashTip: 'إكرامية للمندوب',
+  _K.cashNotTip: 'ليست إكرامية، أريد استردادها',
+  _K.cashOtherAmount: 'دفعت مبلغًا آخر',
+  _K.cashPaidField: 'المبلغ الذي دفعته',
+  _K.cashPaidInvalidTpl: 'اكتب المبلغ الذي دفعته، ويجب أن يختلف عن {amount}',
+  _K.cashSend: 'إرسال',
+  _K.cashSaved: 'شكرًا، حفظنا ردّك',
+  _K.cashSaidCorrect: 'قلت إن المبلغ المسجَّل صحيح: {amount}',
+  _K.cashSaidTip: 'قلت إن الزيادة {amount} إكرامية للمندوب',
+  _K.cashSaidNotTip: 'قلت إن الزيادة {amount} ليست إكرامية. ستتحقق واصل من ذلك',
+  _K.cashSaidWrong: 'قلت إنك دفعت {amount}. ستتحقق واصل من ذلك',
+  _K.errCashAnswerNotAvailable: 'لا يمكن الرد على النقد لهذا الطلب',
+  _K.errCashAlreadyAnswered: 'سبق أن رددت على هذا الطلب',
+  _K.errCashAnswerClosed: 'انتهى وقت الرد على هذا الطلب',
+  _K.errCashAnswerChanged: 'تغيّر المبلغ المسجَّل. راجعه ثم أجب من جديد',
+  _K.errCashAnswerAmount: 'المبلغ المكتوب غير صالح',
+  _K.errPaysWithTooLow: 'المبلغ الذي ستدفع به أقل من الإجمالي',
+  _K.errPaysWithTooHigh: 'المبلغ الذي ستدفع به أكبر من المسموح',
   _K.amTitle: 'لا يستطيع المتجر توفير جزء من طلبك',
   _K.amRemovedTpl: 'حُذف (كان {old})',
   _K.amReducedTpl: 'كان {old}، وأصبح {new}',
@@ -964,6 +1076,7 @@ const _ar = <_K, String>{
   _K.errInvalidPhone: 'رقم الجوال غير صحيح.',
   _K.errValidation: 'تحقق من البيانات المدخلة.',
   _K.errRateLimited: 'محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
+  _K.errOrderHourly: 'أرسلت طلبات كثيرة خلال وقت قصير. حاول مجددًا بعد ساعة.',
   _K.errResendTooSoon: 'انتظر قليلًا قبل طلب رمز جديد.',
   _K.errOtpLimit: 'تجاوزت عدد الرموز المسموح. حاول لاحقًا.',
   _K.errVerificationFailed: 'الرمز غير صحيح أو منتهي الصلاحية.',
@@ -1162,6 +1275,7 @@ const _ar = <_K, String>{
   _K.promoExhausted: 'نفدت ميزانية هذا الرمز.',
   _K.promoNotApplicable: 'لا ينطبق هذا الرمز على هذا الطلب.',
   _K.promoUsed: 'استخدمتَ هذا الرمز من قبل بالعدد المسموح.',
+  _K.promoStoreCourier: 'لا يعمل هذا الرمز في هذا المتجر لأنه يوصّل بموصّليه.',
   _K.storeOffersTpl: 'عروض المتجر: {names}',
   _K.discountNamedTpl: 'الخصم: {name}',
   _K.quoteChanged: 'تغيّرت الأسعار أو التوفر. راجع الإجمالي الجديد ثم أكّد.',
@@ -1172,6 +1286,7 @@ const _ar = <_K, String>{
   _K.verifyToOrder: 'أكّد رقم جوالك لإتمام الطلب.',
   _K.orderPlacedTitle: 'تم إرسال طلبك',
   _K.orderTitle: 'تفاصيل الطلب',
+  _K.orderNumberTpl: 'الطلب {ref}',
   _K.pinTitle: 'رمز التسليم',
   _K.pinShow: 'إظهار رمز التسليم',
   _K.pinNew: 'رمز جديد',
@@ -1204,6 +1319,7 @@ const _ar = <_K, String>{
   _K.errInsufficientStock: 'الكمية المطلوبة غير متوفرة.',
   _K.errStoreClosed: 'المتجر مغلق الآن.',
   _K.errStoreCannotDeliver: 'لا يستطيع هذا المتجر توصيل الطلبات الآن.',
+  _K.errStoreNotTakingOrders: 'لا يستطيع هذا المتجر استقبال الطلبات الآن.',
   _K.errStoreBusy: 'المتجر مشغول الآن. حاول بعد قليل.',
   _K.errStoreUnavailable: 'المتجر لا يستقبل الطلبات الآن.',
   _K.errOutsideArea: 'هذا العنوان خارج منطقة توصيل المتجر.',
@@ -1245,6 +1361,41 @@ const _ar = <_K, String>{
 };
 
 const _en = <_K, String>{
+  _K.paysExactLine: 'You will pay the exact amount',
+  _K.errCashTipRefunded:
+      'This money is being returned to you, so it cannot also be a tip',
+  _K.paysWithTitle: 'What will you pay with? (optional)',
+  _K.paysWithUnknown: 'I do not know',
+  _K.paysWithExact: 'The exact amount',
+  _K.paysWithOther: 'Another amount',
+  _K.paysWithAmount: 'Amount you will pay with',
+  _K.paysWithTooLow: 'Enter an amount of at least the total',
+  _K.paysWithLineTpl: 'You will pay with {amount}',
+  _K.cashCardTitle: 'The cash you paid',
+  _K.cashQuestionTpl: 'The courier recorded {amount}. Is it right?',
+  _K.cashExtraQuestionTpl:
+      'You paid {amount} more than the total. What was it?',
+  _K.cashCorrect: 'Yes, it is right',
+  _K.cashTip: 'A tip for the courier',
+  _K.cashNotTip: 'Not a tip, I should get it back',
+  _K.cashOtherAmount: 'I paid another amount',
+  _K.cashPaidField: 'The amount you paid',
+  _K.cashPaidInvalidTpl: 'Enter what you paid. It must differ from {amount}',
+  _K.cashSend: 'Send',
+  _K.cashSaved: 'Thank you, your answer was saved',
+  _K.cashSaidCorrect: 'You said the recorded amount is right: {amount}',
+  _K.cashSaidTip: 'You said the extra {amount} was a tip for the courier',
+  _K.cashSaidNotTip:
+      'You said the extra {amount} was not a tip. Wassel will check it',
+  _K.cashSaidWrong: 'You said you paid {amount}. Wassel will check it',
+  _K.errCashAnswerNotAvailable: 'The cash of this order cannot be answered',
+  _K.errCashAlreadyAnswered: 'You already answered for this order',
+  _K.errCashAnswerClosed: 'The time to answer for this order has passed',
+  _K.errCashAnswerChanged:
+      'The recorded amount changed. Check it and answer again',
+  _K.errCashAnswerAmount: 'The amount you entered is not valid',
+  _K.errPaysWithTooLow: 'The amount you will pay with is below the total',
+  _K.errPaysWithTooHigh: 'The amount you will pay with is too large',
   _K.amTitle: 'The store cannot supply part of your order',
   _K.amRemovedTpl: 'removed (was {old})',
   _K.amReducedTpl: '{old} → {new}',
@@ -1331,6 +1482,8 @@ const _en = <_K, String>{
   _K.errInvalidPhone: 'The mobile number is not valid.',
   _K.errValidation: 'Check what you entered.',
   _K.errRateLimited: 'Too many attempts. Wait a moment and try again.',
+  _K.errOrderHourly:
+      'You placed many orders in a short time. Try again in an hour.',
   _K.errResendTooSoon: 'Wait a moment before asking for a new code.',
   _K.errOtpLimit: 'You have asked for too many codes. Try again later.',
   _K.errVerificationFailed: 'The code is wrong or has expired.',
@@ -1537,6 +1690,8 @@ const _en = <_K, String>{
   _K.promoExhausted: 'This code has run out.',
   _K.promoNotApplicable: 'This code does not apply to this order.',
   _K.promoUsed: 'You have already used this code as often as allowed.',
+  _K.promoStoreCourier:
+      'This code does not work at this store because it uses its own couriers.',
   _K.storeOffersTpl: 'Store offers: {names}',
   _K.discountNamedTpl: 'Discount: {name}',
   _K.quoteChanged:
@@ -1548,6 +1703,7 @@ const _en = <_K, String>{
   _K.verifyToOrder: 'Confirm your number to place the order.',
   _K.orderPlacedTitle: 'Order placed',
   _K.orderTitle: 'Order details',
+  _K.orderNumberTpl: 'Order {ref}',
   _K.pinTitle: 'Delivery code',
   _K.pinShow: 'Show my delivery code',
   _K.pinNew: 'New code',
@@ -1581,6 +1737,7 @@ const _en = <_K, String>{
   _K.errInsufficientStock: 'Not enough in stock.',
   _K.errStoreClosed: 'The store is closed now.',
   _K.errStoreCannotDeliver: 'This store cannot deliver orders right now.',
+  _K.errStoreNotTakingOrders: 'This store cannot take orders right now.',
   _K.errStoreBusy: 'The store is busy now. Try again shortly.',
   _K.errStoreUnavailable: 'The store is not taking orders now.',
   _K.errOutsideArea: 'This address is outside the store\'s delivery area.',

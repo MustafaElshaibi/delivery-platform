@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../../common/errors/domain-error.js';
 import { captureError } from '../observability/error-reporting.js';
-import { isRefusal, SecurityEventLog } from '../observability/security-events.js';
+import { SecurityEventLog, securityEventOf } from '../observability/security-events.js';
 import { mapError } from './error-mapping.js';
 import { getRequestId } from './request-id.js';
 import type { ErrorEnvelope } from './envelope.js';
@@ -36,14 +36,18 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       captureError(exception, 'http', { method: req.method, requestId });
     }
 
-    const hidden = exception instanceof DomainError && exception.accessRefused === true;
-    if (hidden || isRefusal(mapped.status, mapped.code)) {
-      // Set by AuthGuard; absent for anonymous requests. Only ids, never who the person is.
-      const { principal } = req as Request & {
-        principal?: { userId: string; sessionId: string };
-      };
+    // Set by AuthGuard; absent for anonymous requests. Only ids, never who the person is.
+    const { principal } = req as Request & {
+      principal?: { userId: string; sessionId: string };
+    };
+    const event = securityEventOf(mapped.status, mapped.code, {
+      ownershipRefused: exception instanceof DomainError && exception.accessRefused === true,
+      signedIn: principal !== undefined,
+    });
+    if (event) {
       const route = (req.route as { path?: string } | undefined)?.path;
-      const line = this.securityEvents.record({
+      // No message and no details: both can repeat what the client sent.
+      const line = this.securityEvents.record(event, {
         status: mapped.status,
         code: mapped.code,
         method: req.method,
@@ -52,7 +56,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         sessionId: principal?.sessionId,
         requestId: getRequestId(req),
       });
-      if (line) this.logger.warn(line, 'Access refused');
+      if (line) {
+        this.logger.warn(line, event === 'access_refused' ? 'Access refused' : 'Request refused');
+      }
     }
 
     if (res.headersSent) {

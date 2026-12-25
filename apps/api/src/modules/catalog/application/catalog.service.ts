@@ -242,23 +242,10 @@ export class CatalogService {
     input: { name: string; nameAr?: string | null; sortOrder?: number },
     actor: Actor,
   ) {
-    const name = text(input.name, 'name', 100);
-    const nameAr = optionalText(input.nameAr, 'nameAr', 100);
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const c = await tx.category.create({
-          data: { storeId, name, nameAr, sortOrder: input.sortOrder ?? 0 },
-        });
-        await this.record(tx, actor, 'catalog.category_created', 'category', c.id, { storeId });
-        return {
-          id: c.id,
-          name: c.name,
-          nameAr: c.nameAr,
-          sortOrder: c.sortOrder,
-          isActive: c.isActive,
-          products: [],
-        };
-      });
+      return await this.prisma.$transaction((tx) =>
+        this.createCategoryIn(tx, storeId, input, actor),
+      );
     } catch (error) {
       if ((error as { code?: string }).code === 'P2002') {
         throw new DomainError(
@@ -269,6 +256,30 @@ export class CatalogService {
       }
       throw error;
     }
+  }
+
+  /** The same inside a caller's transaction (catalogue import). */
+  async createCategoryIn(
+    tx: TransactionClient,
+    storeId: string,
+    input: { name: string; nameAr?: string | null; sortOrder?: number },
+    actor: Actor,
+  ): Promise<CategoryView> {
+    const name = text(input.name, 'name', 100);
+    const nameAr = optionalText(input.nameAr, 'nameAr', 100);
+    await this.lockBranch(tx, storeId);
+    const c = await tx.category.create({
+      data: { storeId, name, nameAr, sortOrder: input.sortOrder ?? 0 },
+    });
+    await this.record(tx, actor, 'catalog.category_created', 'category', c.id, { storeId });
+    return {
+      id: c.id,
+      name: c.name,
+      nameAr: c.nameAr,
+      sortOrder: c.sortOrder,
+      isActive: c.isActive,
+      products: [],
+    };
   }
 
   async updateCategory(
@@ -308,6 +319,19 @@ export class CatalogService {
     input: CreateProductInput,
     actor: Actor,
   ): Promise<ProductView> {
+    const productId = await this.prisma.$transaction((tx) =>
+      this.createProductIn(tx, storeId, input, actor),
+    );
+    return this.product(storeId, productId);
+  }
+
+  /** The same inside a caller's transaction (catalogue import); returns the new id. */
+  async createProductIn(
+    tx: TransactionClient,
+    storeId: string,
+    input: CreateProductInput,
+    actor: Actor,
+  ): Promise<string> {
     const name = text(input.name, 'name', 150);
     const nameAr = optionalText(input.nameAr, 'nameAr', 150);
     const description = input.description ? input.description.trim().slice(0, 1000) : null;
@@ -370,46 +394,43 @@ export class CatalogService {
       'optionGroups',
     );
 
-    const productId = await this.prisma.$transaction(async (tx) => {
-      // Same lock as the inventory-mode switch; the mode is read inside this transaction.
-      await this.inventory.lockStore(tx, storeId);
-      const store = await this.stores.view(storeId, tx);
-      const category = await tx.category.findFirst({
-        where: { id: input.categoryId, storeId },
-        select: { id: true },
-      });
-      if (!category) throw categoryNotFound();
-      const product = await tx.product.create({
-        data: {
-          storeId,
-          categoryId: category.id,
-          name,
-          nameAr,
-          description,
-          priceMinor,
-          sortOrder: input.sortOrder ?? 0,
-          requiresPrescription: input.requiresPrescription ?? false,
-          variants: { create: variants },
-          optionGroups: {
-            create: groups.map(({ options, ...g }) => ({ ...g, options: { create: options } })),
-          },
-        },
-        include: { variants: { select: { id: true } } },
-      });
-      if (store.inventoryMode === 'TRACKED') {
-        const units = product.variants.length > 0 ? product.variants.map((v) => v.id) : [null];
-        for (const variantId of units)
-          await this.inventory.ensureItem(tx, { storeId, productId: product.id, variantId });
-      }
-      await this.record(tx, actor, 'catalog.product_created', 'product', product.id, {
-        storeId,
-        priceMinor: priceMinor.toString(),
-        variants: variants.length,
-        ...(product.requiresPrescription ? { requiresPrescription: true } : {}),
-      });
-      return product.id;
+    // Same lock as the inventory-mode switch; the mode is read inside this transaction.
+    await this.lockBranch(tx, storeId);
+    const store = await this.stores.view(storeId, tx);
+    const category = await tx.category.findFirst({
+      where: { id: input.categoryId, storeId },
+      select: { id: true },
     });
-    return this.product(storeId, productId);
+    if (!category) throw categoryNotFound();
+    const product = await tx.product.create({
+      data: {
+        storeId,
+        categoryId: category.id,
+        name,
+        nameAr,
+        description,
+        priceMinor,
+        sortOrder: input.sortOrder ?? 0,
+        requiresPrescription: input.requiresPrescription ?? false,
+        variants: { create: variants },
+        optionGroups: {
+          create: groups.map(({ options, ...g }) => ({ ...g, options: { create: options } })),
+        },
+      },
+      include: { variants: { select: { id: true } } },
+    });
+    if (store.inventoryMode === 'TRACKED') {
+      const units = product.variants.length > 0 ? product.variants.map((v) => v.id) : [null];
+      for (const variantId of units)
+        await this.inventory.ensureItem(tx, { storeId, productId: product.id, variantId });
+    }
+    await this.record(tx, actor, 'catalog.product_created', 'product', product.id, {
+      storeId,
+      priceMinor: priceMinor.toString(),
+      variants: variants.length,
+      ...(product.requiresPrescription ? { requiresPrescription: true } : {}),
+    });
+    return product.id;
   }
 
   async updateProduct(
@@ -418,6 +439,20 @@ export class CatalogService {
     input: UpdateProductInput,
     actor: Actor,
   ): Promise<ProductView> {
+    await this.prisma.$transaction((tx) =>
+      this.updateProductIn(tx, storeId, productId, input, actor),
+    );
+    return this.product(storeId, productId);
+  }
+
+  /** The same inside a caller's transaction (catalogue import). */
+  async updateProductIn(
+    tx: TransactionClient,
+    storeId: string,
+    productId: string,
+    input: UpdateProductInput,
+    actor: Actor,
+  ): Promise<void> {
     const data: {
       categoryId?: string;
       name?: string;
@@ -452,40 +487,71 @@ export class CatalogService {
       }
       data.imageFileId = input.imageFileId;
     }
-    await this.prisma.$transaction(async (tx) => {
-      if (input.categoryId !== undefined) {
-        const category = await tx.category.findFirst({
-          where: { id: input.categoryId, storeId },
-          select: { id: true },
-        });
-        if (!category) throw categoryNotFound();
-        data.categoryId = category.id;
-      }
-      if (input.requiresPrescription === false) {
-        const marked = await tx.product.findFirst({
-          where: { id: productId, storeId, deletedAt: null, requiresPrescription: true },
-          select: { id: true },
-        });
-        if (marked) {
-          throw new DomainError(
-            'FORBIDDEN',
-            'PRESCRIPTION_CLEAR_STAFF_ONLY',
-            'Only platform support can remove the prescription mark.',
-            [{ field: 'requiresPrescription', issue: 'ask support' }],
-          );
-        }
-      }
-      const updated = await tx.product.updateMany({
-        where: { id: productId, storeId, deletedAt: null },
-        data: { ...data, version: { increment: 1 } },
+    if (input.categoryId !== undefined) {
+      const category = await tx.category.findFirst({
+        where: { id: input.categoryId, storeId },
+        select: { id: true },
       });
-      if (updated.count === 0) throw productNotFound();
-      await this.record(tx, actor, 'catalog.product_updated', 'product', productId, {
-        changed: Object.keys(data),
-        ...(data.priceMinor !== undefined ? { priceMinor: data.priceMinor.toString() } : {}),
+      if (!category) throw categoryNotFound();
+      data.categoryId = category.id;
+    }
+    if (input.requiresPrescription === false) {
+      const marked = await tx.product.findFirst({
+        where: { id: productId, storeId, deletedAt: null, requiresPrescription: true },
+        select: { id: true },
       });
+      if (marked) {
+        throw new DomainError(
+          'FORBIDDEN',
+          'PRESCRIPTION_CLEAR_STAFF_ONLY',
+          'Only platform support can remove the prescription mark.',
+          [{ field: 'requiresPrescription', issue: 'ask support' }],
+        );
+      }
+    }
+    const updated = await tx.product.updateMany({
+      where: { id: productId, storeId, deletedAt: null },
+      data: { ...data, version: { increment: 1 } },
     });
-    return this.product(storeId, productId);
+    if (updated.count === 0) throw productNotFound();
+    await this.record(tx, actor, 'catalog.product_updated', 'product', productId, {
+      changed: Object.keys(data),
+      ...(data.priceMinor !== undefined ? { priceMinor: data.priceMinor.toString() } : {}),
+    });
+  }
+
+  /**
+   * A size's name, Arabic name or price. Only the catalogue import changes these; the caller holds
+   * the branch lock and has checked that the size is one of this branch's product.
+   */
+  async updateVariantIn(
+    tx: TransactionClient,
+    productId: string,
+    variantId: string,
+    input: { name?: string; nameAr?: string; priceMinor?: bigint },
+    actor: Actor,
+  ): Promise<void> {
+    const data: { name?: string; nameAr?: string | null; priceMinor?: bigint } = {};
+    if (input.name !== undefined) data.name = text(input.name, 'name', 100);
+    if (input.nameAr !== undefined) data.nameAr = optionalText(input.nameAr, 'nameAr', 100);
+    if (input.priceMinor !== undefined)
+      data.priceMinor = money(input.priceMinor.toString(), 'priceMinor');
+    const updated = await tx.productVariant.updateMany({
+      where: { id: variantId, productId },
+      data,
+    });
+    if (updated.count === 0) throw productNotFound();
+    await tx.product.update({ where: { id: productId }, data: { version: { increment: 1 } } });
+    await this.record(tx, actor, 'catalog.product_updated', 'product', productId, {
+      variantId,
+      changed: Object.keys(data),
+      ...(data.priceMinor !== undefined ? { priceMinor: data.priceMinor.toString() } : {}),
+    });
+  }
+
+  /** Serialises everything that adds to a branch's catalogue, and the inventory-mode switch. */
+  lockBranch(tx: TransactionClient, storeId: string): Promise<void> {
+    return this.inventory.lockStore(tx, storeId);
   }
 
   /** Soft delete: past orders keep their snapshot; the product disappears from the catalog. */

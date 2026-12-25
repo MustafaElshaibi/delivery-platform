@@ -86,6 +86,11 @@ export const listOrders = createServerFn({ method: 'GET' })
     ),
   );
 
+/** Orders whose store has not answered, overdue reminders first (T-ORDER-016). */
+export const listWaitingOrders = createServerFn({ method: 'GET' }).handler(async () =>
+  call((api) => api.GET('/api/v1/admin/orders/awaiting-answer')),
+);
+
 export const getOrder = createServerFn({ method: 'GET' })
   .validator(z.object({ orderId: z.uuid() }))
   .handler(async ({ data }) =>

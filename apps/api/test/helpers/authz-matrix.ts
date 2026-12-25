@@ -63,6 +63,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'geo.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'merchants.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'store_types.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'banners.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.cancel': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read+users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -168,6 +169,10 @@ export const ROUTES: Record<string, string[]> = {
     GET /me/merchant-application
     GET /me/merchant-application/options
     POST /me/merchant-application
+    GET /me/favourite-stores
+    GET /me/favourite-stores/ids
+    PUT /me/favourite-stores/:storeId
+    DELETE /me/favourite-stores/:storeId
     GET /cart
     DELETE /cart
     POST /cart/items
@@ -179,16 +184,19 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders
     GET /orders/:orderId
     GET /orders/:orderId/status-history
+    GET /orders/:orderId/receipt
     GET /orders/:orderId/tracking
     GET /orders/:orderId/review
     PUT /orders/:orderId/review
     POST /orders/:orderId/cancel
+    POST /orders/:orderId/reorder
     POST /orders/:orderId/amendment/approve
     POST /orders/:orderId/amendment/decline
     POST /orders/:orderId/payment/checkout-session
     GET /orders/:orderId/payment
     GET /orders/:orderId/delivery-pin
     POST /orders/:orderId/delivery-pin
+    POST /orders/:orderId/cash-answer
   `),
   'merchant.portal': lines(`
     GET /merchant/applications
@@ -203,6 +211,9 @@ export const ROUTES: Record<string, string[]> = {
     PUT /merchant/stores/:storeId/busy
     GET /merchant/stores/:storeId/catalog
     POST /merchant/stores/:storeId/categories
+    GET /merchant/stores/:storeId/catalog/import/file
+    POST /merchant/stores/:storeId/catalog/import/preview
+    POST /merchant/stores/:storeId/catalog/import
     PATCH /merchant/stores/:storeId/categories/:categoryId
     POST /merchant/stores/:storeId/products
     PATCH /merchant/stores/:storeId/products/:productId
@@ -221,6 +232,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /merchant/stores/:storeId/offers/:offerId/budget
     GET /merchant/merchants/:merchantId/settlements
     GET /merchant/merchants/:merchantId/settlements/:statementId
+    GET /merchant/merchants/:merchantId/account
     GET /merchant/merchants/:merchantId/members
     POST /merchant/merchants/:merchantId/invitations
     DELETE /merchant/merchants/:merchantId/members/:memberId
@@ -233,7 +245,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /merchant/merchants/:merchantId/couriers/nominations/:nominationId/revoke
     POST /merchant/merchants/:merchantId/couriers/:courierId/end
     GET /merchant/orders
+    GET /merchant/orders/waiting
     GET /merchant/orders/:orderId
+    GET /merchant/orders/:orderId/receipt
     POST /merchant/orders/:orderId/accept
     POST /merchant/orders/:orderId/unavailable-items
     POST /merchant/orders/:orderId/reject
@@ -245,6 +259,11 @@ export const ROUTES: Record<string, string[]> = {
     GET /courier/me
     PUT /courier/me/availability
     POST /courier/me/location
+    GET /courier/cash
+    GET /courier/cash/hand-ins
+    POST /courier/cash/hand-ins/:id/answer
+    GET /courier/me/own-change
+    POST /courier/me/own-change
     GET /courier/earnings
     GET /courier/earnings/statements
     GET /courier/earnings/statements/:statementId
@@ -301,6 +320,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/settlements/reports/payouts
     GET /admin/settlements/reports/payouts.csv
     GET /admin/settlements/reports/in-flight
+    GET /admin/store-debts
     GET /admin/settlements/runs
     GET /admin/settlements/statements
     GET /admin/settlements/statements/:statementId
@@ -449,7 +469,11 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'courier_cash.read': lines(`
     GET /admin/couriers/:courierId/cash
+    GET /admin/couriers/:courierId/cash/handovers/:handoverId
+    GET /admin/cash-hand-ins/attention
     GET /admin/cash-discrepancies
+    GET /admin/cash-answers
+    GET /admin/couriers/:courierId/own-change
     GET /admin/cash-reconciliation
     GET /admin/cash-reconciliation/days
   `),
@@ -461,9 +485,11 @@ export const ROUTES: Record<string, string[]> = {
   'courier_cash.record': lines(`
     POST /admin/couriers/:courierId/cash/handovers
     POST /admin/couriers/:courierId/cash/close
+    POST /admin/cash-hand-ins/:id/review
     POST /admin/cash-discrepancies/:id/propose
     POST /admin/cash-discrepancies/:id/approve
     POST /admin/cash-discrepancies/:id/reject
+    POST /admin/cash-answers/:id/review
   `),
   'couriers.manage': lines(`
     GET /admin/couriers
@@ -512,6 +538,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/merchants
     POST /admin/merchants
     GET /admin/merchants/:merchantId
+    GET /admin/merchants/:merchantId/account
     POST /admin/merchants/:merchantId/status
     POST /admin/merchants/:merchantId/stores
     PATCH /admin/stores/:storeId/admin-settings
@@ -532,13 +559,24 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/merchants/:merchantId/documents/:documentId/review
     POST /admin/merchants/:merchantId/documents/:documentId/withdrawal
   `),
+  'banners.manage': lines(`
+    GET /admin/markets/:marketId/banners
+    GET /admin/markets/:marketId/banner-targets
+    POST /admin/markets/:marketId/banners
+    PATCH /admin/banners/:bannerId
+    POST /admin/banners/:bannerId/removal
+  `),
   'store_types.manage': lines(`
     GET /admin/store-types
     POST /admin/store-types
     PATCH /admin/store-types/:storeTypeId
     PUT /admin/store-types/:storeTypeId/markets/:marketId
   `),
-  'orders.read': ['GET /admin/orders', 'GET /admin/orders/:orderId'],
+  'orders.read': [
+    'GET /admin/orders',
+    'GET /admin/orders/awaiting-answer',
+    'GET /admin/orders/:orderId',
+  ],
   'orders.cancel': ['POST /admin/orders/:orderId/cancel'],
   'policies.read': lines(`
     GET /admin/policies
@@ -621,6 +659,7 @@ export const ROUTES: Record<string, string[]> = {
  */
 export const PUBLIC_ROUTES: string[] = [
   'GET /address-rules/:country',
+  'GET /banners',
   'GET /branding',
   'GET /categories',
   // Meta's check of the receipt URL; gated by the account's verify token.
@@ -678,7 +717,7 @@ const GEOGRAPHY = 'Open: geography and market configuration, commercial activati
 export const STEP_UP: Record<string, StepUp> = {
   // Own account, own session, files.
   'PATCH /me': no(OWN),
-  'DELETE /me/sessions/:sessionId': no('ends a session of the same account only'),
+  'DELETE /me/sessions/:sessionId': yes,
   'POST /me/password': no(OWN_CREDENTIAL),
   'POST /me/phone/change': yes,
   'POST /me/email/change': yes,
@@ -710,6 +749,9 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /me/addresses/:addressId/default': no(OWN),
 
   // Customer ordering.
+  'PUT /me/favourite-stores/:storeId': no(OWN),
+  'DELETE /me/favourite-stores/:storeId': no(OWN),
+  'POST /orders/:orderId/reorder': no(OWN_ORDER),
   'DELETE /cart': no(OWN_ORDER),
   'POST /cart/items': no(OWN_ORDER),
   'PATCH /cart/items/:itemId': no(OWN_ORDER),
@@ -721,13 +763,16 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /orders/:orderId/amendment/decline': no(OWN_ORDER),
   'POST /orders/:orderId/payment/checkout-session': no('pays the own order at the provider'),
   'POST /orders/:orderId/delivery-pin': no(OWN_ORDER),
+  'POST /orders/:orderId/cash-answer': no(OWN_ORDER),
   'PUT /orders/:orderId/review': no(OWN_ORDER),
 
   // Courier work.
   'PUT /courier/me/availability': no(COURIER),
   'POST /courier/me/location': no(COURIER),
+  'POST /courier/me/own-change': no(COURIER),
   'POST /courier/offers/:offerId/accept': no(COURIER),
   'POST /courier/offers/:offerId/decline': no(COURIER),
+  'POST /courier/cash/hand-ins/:id/answer': no(COURIER),
   'POST /courier/deliveries/:deliveryId/arrived': no(COURIER),
   'POST /courier/deliveries/:deliveryId/picked-up': no(COURIER),
   'POST /courier/deliveries/:deliveryId/departed': no(COURIER),
@@ -760,6 +805,8 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /merchant/stores/:storeId/closures': no(BRANCH),
   'DELETE /merchant/stores/:storeId/closures/:closureId': no(BRANCH),
   'POST /merchant/stores/:storeId/categories': no(BRANCH),
+  'POST /merchant/stores/:storeId/catalog/import/preview': no(BRANCH),
+  'POST /merchant/stores/:storeId/catalog/import': no(BRANCH),
   'PATCH /merchant/stores/:storeId/categories/:categoryId': no(BRANCH),
   'POST /merchant/stores/:storeId/products': no(BRANCH),
   'PATCH /merchant/stores/:storeId/products/:productId': no(BRANCH),
@@ -831,6 +878,10 @@ export const STEP_UP: Record<string, StepUp> = {
     'Open: verification decision, not a member or payout action',
   ),
 
+  // Home banners (T-CONTENT-001): content, no money or access; every change is audited.
+  'POST /admin/markets/:marketId/banners': no('content only, audited'),
+  'PATCH /admin/banners/:bannerId': no('content only, audited'),
+  'POST /admin/banners/:bannerId/removal': no('content only, audited'),
   // Store types (D-068). The service asks for step-up where a change calls for it.
   'POST /admin/store-types': no('Open: a new type is offered nowhere until enabled'),
   'PATCH /admin/store-types/:storeTypeId': no(
@@ -898,9 +949,11 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/courier-pay-addition-reversals/:id/reject': yes,
   'POST /admin/couriers/:courierId/cash/handovers': yes,
   'POST /admin/couriers/:courierId/cash/close': yes,
+  'POST /admin/cash-hand-ins/:id/review': yes,
   'POST /admin/cash-discrepancies/:id/propose': yes,
   'POST /admin/cash-discrepancies/:id/approve': yes,
   'POST /admin/cash-discrepancies/:id/reject': yes,
+  'POST /admin/cash-answers/:id/review': yes,
 
   // Settlement, payouts, destinations, collections, ledger corrections.
   'POST /admin/settlements/runs': yes,
@@ -1030,8 +1083,11 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'ledger.adjustments': true,
   'settlement.courier_receivable_offset': true,
   'courier.cash_limit': true,
+  'merchant.debt_limit': true,
   'promotions.limits': true,
   'courier.cash_remittance': true,
+  'courier.own_change': true,
+  'payments.cash_answer': true,
   'payments.reconciliation': true,
   'payments.webhooks': true,
   'retention.payment_webhook_payloads': true,

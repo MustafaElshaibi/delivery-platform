@@ -221,11 +221,32 @@ export class RateLimitGuard implements CanActivate {
       throw new ApiError(429, ErrorCode.RATE_LIMITED, 'Too many requests. Please retry later.');
     }
   }
+
+  /** One account's changing requests, whatever address they come from (ASVS 2.4.1). */
+  async checkAccountWrite(userId: string, response: Response): Promise<void> {
+    const retryAfterMs = await this.hit({
+      name: 'account-write',
+      key: userId,
+      limit: this.env.ACCOUNT_WRITES_PER_MINUTE,
+      windowMs: 60_000,
+      blockMs: 60_000,
+      sensitive: false,
+    });
+    if (retryAfterMs > 0) {
+      response.setHeader('Retry-After', Math.ceil(retryAfterMs / 1000));
+      throw new ApiError(429, ErrorCode.RATE_LIMITED, 'Too many requests. Please retry later.');
+    }
+  }
 }
 
-/** Runs after global authentication and permissions, when the verified principal is available. */
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Per-account limits. Runs after global authentication and permissions, when the verified
+ * principal is available. Courier location has its own limit and uses up none of the other.
+ */
 @Injectable()
-export class CourierLocationRateLimitGuard implements CanActivate {
+export class AccountRateLimitGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly rateLimit: RateLimitGuard,
@@ -233,25 +254,27 @@ export class CourierLocationRateLimitGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== 'http') return true;
-    if (
-      !this.reflector.getAllAndOverride<boolean>(COURIER_LOCATION_RATE_LIMIT, [
-        context.getHandler(),
-        context.getClass(),
-      ])
-    )
-      return true;
+    const location = this.reflector.getAllAndOverride<boolean>(COURIER_LOCATION_RATE_LIMIT, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
     const http = context.switchToHttp();
     const req = http.getRequest<Request & { principal?: { userId: string } }>();
-    if (!req.principal) {
-      throw new ApiError(401, ErrorCode.UNAUTHENTICATED, 'Authentication is required.');
+    if (location) {
+      if (!req.principal) {
+        throw new ApiError(401, ErrorCode.UNAUTHENTICATED, 'Authentication is required.');
+      }
+      await this.rateLimit.checkCourierLocation(req.principal.userId, http.getResponse<Response>());
+    } else if (req.principal && !READ_METHODS.has(req.method)) {
+      // Public routes carry no principal; the per-address limits cover them.
+      await this.rateLimit.checkAccountWrite(req.principal.userId, http.getResponse<Response>());
     }
-    await this.rateLimit.checkCourierLocation(req.principal.userId, http.getResponse<Response>());
     return true;
   }
 }
 
 @Module({
-  providers: [RateLimitGuard, CourierLocationRateLimitGuard],
-  exports: [RateLimitGuard, CourierLocationRateLimitGuard],
+  providers: [RateLimitGuard, AccountRateLimitGuard],
+  exports: [RateLimitGuard, AccountRateLimitGuard],
 })
 export class RateLimitModule {}

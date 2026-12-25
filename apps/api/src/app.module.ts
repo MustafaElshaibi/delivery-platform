@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from './config/config.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
+import { BannersModule } from './modules/banners/banners.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
+import { FavouriteStoresModule } from './modules/customers/favourite-stores.module.js';
 import { RetentionModule } from './modules/retention/retention.module.js';
 import { ConfigurationModule } from './modules/configuration/configuration.module.js';
 import { DeliveryModule } from './modules/delivery/delivery.module.js';
@@ -19,6 +21,7 @@ import { SettlementModule } from './modules/settlement/settlement.module.js';
 import { OutgoingMoneyApiModule } from './modules/outgoing-money/outgoing-money-api.module.js';
 import { SupportModule } from './modules/support/support.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
+import { StoreDebtModule } from './modules/store-debt/store-debt.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { PromotionsModule } from './modules/promotions/promotions.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
@@ -30,7 +33,7 @@ import { LoggingModule } from './platform/logging/logging.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { FailedJobsModule } from './platform/messaging/failed-jobs.module.js';
 import {
-  CourierLocationRateLimitGuard,
+  AccountRateLimitGuard,
   RateLimitGuard,
   RateLimitModule,
 } from './platform/rate-limit/rate-limit.js';
@@ -57,8 +60,10 @@ import { FilesModule } from './modules/files/files.module.js';
     CatalogModule,
     PricingModule,
     PromotionsModule,
+    BannersModule,
     PaymentsModule,
     SettlementModule,
+    StoreDebtModule,
     OutgoingMoneyApiModule,
     OrderingModule,
     DeliveryModule,
@@ -71,13 +76,14 @@ import { FilesModule } from './modules/files/files.module.js';
     SupportModule,
     ReviewsModule,
     AuditLogModule,
+    FavouriteStoresModule,
   ],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useExisting: RateLimitGuard },
     { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_GUARD, useExisting: PermissionsGuard },
-    { provide: APP_GUARD, useExisting: CourierLocationRateLimitGuard },
+    { provide: APP_GUARD, useExisting: AccountRateLimitGuard },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
   ],

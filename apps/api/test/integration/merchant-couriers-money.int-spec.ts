@@ -191,7 +191,14 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
     const handover = await http()
       .post(`/api/v1/admin/couriers/${courierId}/cash/handovers`)
       .set(finance)
-      .send({ amountMinor: '1000' });
+      .send({
+        // A merchant's cash (or an unknown id) is never accepted as the platform's.
+        paymentIds: [
+          (await prisma.payment.findFirst({ where: { collectedBy: courierId } }))?.id ??
+            randomUUID(),
+        ],
+        amountMinor: '1000',
+      });
     expect(handover.status).toBe(422);
     const close = await http()
       .post(`/api/v1/admin/couriers/${courierId}/cash/close`)
@@ -410,6 +417,37 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
     await expectBalanced(shop.geo.marketId);
   });
 
+  it('a store at its debt limit: the platform courier collects, N1, and the debt goes down (D-074)', async () => {
+    const shop = await workedShop('STORE_FIRST_THEN_PLATFORM');
+    const own = await storeCourier(shop);
+    const platform = await platformCourier(shop);
+    await delivered(shop, own);
+    const account = async () =>
+      (
+        await http()
+          .get(`/api/v1/admin/merchants/${shop.shop.merchantId}/account`)
+          .set(ops)
+          .expect(200)
+      ).body.data;
+    expect((await account()).debtMinor).toBe('36793');
+    await orders.setPolicy(finance, 'merchant.debt_limit', 'MARKET', shop.geo.marketId, {
+      limit: { amountMinor: '36793', currency: 'YER' },
+    });
+    const t = await delivered(shop, platform);
+    expect(await collectionPostings(t.orderId)).toEqual([
+      { rule: 'cash.delivery_collected.platform_courier', lines: N1 },
+    ]);
+    expect(
+      await prisma.deliveryFeeOwnershipChange.findMany({
+        where: { deliveryId: t.deliveryId },
+        select: { reason: true, deliveryFeeMinor: true },
+      }),
+    ).toEqual([{ reason: 'STORE_DEBT_LIMIT', deliveryFeeMinor: 65000n }]);
+    // The store's sales on the platform leg are owed to it, which pays the debt down.
+    expect((await account()).debtMinor).toBe('0');
+    await expectBalanced(shop.geo.marketId);
+  });
+
   it('delivered later by support: N6 on the store leg, N1 on the platform leg', async () => {
     const later = async (shop: Shop, courier: { auth: Auth }) => {
       const t = await departed(shop, courier);
@@ -582,9 +620,13 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
       ['merchant_payable', '208207'],
       ['merchant_receivable', '-36793'],
     ]);
+    const { orderNumber } = await prisma.order.findUniqueOrThrow({
+      where: { id: second.orderId },
+    });
     expect(detail.body.data.feeOwnershipChanges).toEqual([
       {
         orderId: second.orderId,
+        orderNumber: String(orderNumber),
         deliveryFeeMinor: '65000',
         currency: 'YER',
         reason: 'STORE_LEG_DECLINED',

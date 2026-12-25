@@ -18,6 +18,9 @@ abstract final class Routes {
   static const orders = '/orders';
   static const notifications = '/notifications';
 
+  /// Favourite stores (T-MOBILE-011).
+  static const favourites = '/favourites';
+
   /// Store courier nominations (T-DELIVERY-011).
   static const nominations = '/nominations';
 
@@ -50,6 +53,7 @@ abstract final class Routes {
   /// The stores of one kind (T-MOBILE-010).
   static String kind(String code) => '/kinds/${Uri.encodeComponent(code)}';
   static String order(String orderId) => '/orders/$orderId';
+  static String receipt(String orderId) => '/orders/$orderId/receipt';
 
   /// Reachable while signed out.
   static const public = {signIn, register, resetPassword};

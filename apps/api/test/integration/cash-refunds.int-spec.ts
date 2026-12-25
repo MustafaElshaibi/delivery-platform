@@ -813,8 +813,10 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
     const t = await delivered(10000n, { handIn: false });
     expect((await refundsOfOrder(t.orderId)).refundableMinor).toBeNull();
     await handIn(t.courierId, t.collected);
+    const { orderNumber } = await prisma.order.findUniqueOrThrow({ where: { id: t.orderId } });
     expect(await refundsOfOrder(t.orderId)).toEqual({
       orderId: t.orderId,
+      orderNumber: String(orderNumber),
       currency: 'YER',
       refundableMinor: '10000',
       refundableMethod: 'CASH',

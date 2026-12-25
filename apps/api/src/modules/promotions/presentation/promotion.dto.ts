@@ -173,9 +173,21 @@ export class CodeStoreUseDto {
   @ApiProperty() spentMinor!: string;
 }
 
+export class CodeStoreDto {
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ type: String, nullable: true }) storeName!: string | null;
+}
+
 export class PromoCodeDetailDto extends PromotionDto {
   @ApiProperty({ type: [CodeStoreUseDto], description: 'The 20 stores with the largest amounts' })
   stores!: CodeStoreUseDto[];
+
+  @ApiProperty({
+    type: [CodeStoreDto],
+    description:
+      'Chosen stores that may deliver with their own couriers now: the code never applies there',
+  })
+  ownCourierStores!: CodeStoreDto[];
 }
 
 export class PublicStoreOfferDto {

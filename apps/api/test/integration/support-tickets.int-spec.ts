@@ -1,3 +1,4 @@
+import { MerchantQueries } from '../../src/modules/merchants/application/merchant-queries.js';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -122,6 +123,7 @@ describe('Support tickets (real API + PostgreSQL)', () => {
       new OrderParties(prisma),
       new OutboxWriter(),
       new TicketParties(prisma),
+      new MerchantQueries(prisma),
     ).onModuleInit();
     world = marketplace(app);
     orders = ordering(world);
@@ -213,6 +215,7 @@ describe('Support tickets (real API + PostgreSQL)', () => {
           'messages',
           'number',
           'orderId',
+          'orderNumber',
           'resolvedAt',
           'status',
           'subject',

@@ -583,6 +583,49 @@ export async function placeOrder(
   return order.id;
 }
 
+/**
+ * The branch's merchant owes the platform this much in the books (test database only): the
+ * commission of store-courier cash orders, which the API suite posts for real.
+ */
+export async function seedStoreDebt(branch: OrderingBranch, amountMinor: number): Promise<void> {
+  await withDb(async (db) => {
+    await db.query('BEGIN');
+    const { rows } = await db.query<{ code: string; id: string }>(
+      `INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side, market_id)
+       SELECT gen_random_uuid(), v.code, v.owner_type::"LedgerOwnerType", v.owner_id, 'YER', 'DEBIT', $2
+         FROM stores s, LATERAL (VALUES
+           ('merchant_receivable', 'MERCHANT', s.merchant_id),
+           ('platform_cash', 'PLATFORM', NULL::uuid)) AS v(code, owner_type, owner_id)
+        WHERE s.id = $1
+       RETURNING code, id`,
+      [branch.storeId, branch.marketId],
+    );
+    const account = (code: string) => rows.find((r) => r.code === code)!.id;
+    const tx = await db.query<{ id: string }>(
+      `INSERT INTO ledger_transactions (id, kind, source_type, source_id, market_id, occurred_at)
+       VALUES (gen_random_uuid(), 'e2e.seed', 'e2e', gen_random_uuid()::text, $1, now())
+       RETURNING id`,
+      [branch.marketId],
+    );
+    await db.query(
+      `INSERT INTO ledger_entries (id, transaction_id, account_id, direction, amount_minor, currency)
+       VALUES (gen_random_uuid(), $1, $2, 'DEBIT', $4, 'YER'),
+              (gen_random_uuid(), $1, $3, 'CREDIT', $4, 'YER')`,
+      [tx.rows[0]!.id, account('merchant_receivable'), account('platform_cash'), amountMinor],
+    );
+    await db.query('COMMIT');
+  });
+}
+
+/** Moves an order's reminder time into the past (test database only). */
+export async function passReminderTime(orderId: string): Promise<void> {
+  await withDb((db) =>
+    db.query("UPDATE orders SET reminder_at = now() - interval '1 second' WHERE id = $1", [
+      orderId,
+    ]),
+  );
+}
+
 /** Moves an order's acceptance deadline into the past (test database only). */
 export async function passAcceptanceDeadline(orderId: string): Promise<void> {
   await withDb((db) =>
@@ -619,6 +662,19 @@ async function unusedPhone(): Promise<string> {
       const taken = await db.query('SELECT 1 FROM users WHERE phone = $1', [phone]);
       if (taken.rowCount === 0) return phone;
     }
+  });
+}
+
+/** The reference people see for an order (ADR-0050), as stored. */
+export async function orderRefOf(orderId: string): Promise<string> {
+  return withDb(async (db) => {
+    const res = await db.query<{ order_number: number }>(
+      'SELECT order_number FROM orders WHERE id = $1',
+      [orderId],
+    );
+    const number = res.rows[0]?.order_number;
+    if (!number) throw new Error(`no order ${orderId}`);
+    return `#${number}`;
   });
 }
 

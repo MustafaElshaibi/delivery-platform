@@ -1,7 +1,10 @@
+import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
+import { cashAnswerErrorsAr, cashAnswersAr } from './cash-answers.ar';
 import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
+import { bannerErrorsAr, bannersAr } from './banners.ar';
 import { promotionErrorsAr, promotionsAr } from './promotions.ar';
 import type { Messages } from './messages.en';
 
@@ -16,10 +19,13 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
   promotions: promotionsAr,
+  banners: bannersAr,
   finance: financeAr,
+  handIns: cashHandInsAr,
   outgoing: outgoingAr,
   refunds: refundsAr,
   merchantCouriers: merchantCouriersAr,
+  cashAnswers: cashAnswersAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -143,7 +149,9 @@ export const ar: Messages = {
   },
 
   errors: {
+    ...cashHandInErrorsAr,
     ...promotionErrorsAr,
+    ...bannerErrorsAr,
     STORE_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
     STORE_PICTURE_NOT_FOUND: 'أُزيلت هذه الصورة من قبل. أعد تحميل الصفحة.',
     PRODUCT_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
@@ -164,6 +172,7 @@ export const ar: Messages = {
     REVIEW_ALREADY_HIDDEN: 'أخفى موظف آخر هذا التقييم بالفعل.',
     REVIEW_NOT_HIDDEN: 'هذا التقييم غير مخفي.',
     ...merchantCourierErrorsAr,
+    ...cashAnswerErrorsAr,
     SUPPORT_TICKET_NOT_FOUND: 'هذه التذكرة غير موجودة.',
     SUPPORT_TICKET_CHANGED: 'غيّر شخص آخر هذه التذكرة. أُعيد تحميلها: راجعها وحاول مجددًا.',
     SUPPORT_TICKET_CLOSED: 'هذه التذكرة مغلقة.',
@@ -200,6 +209,10 @@ export const ar: Messages = {
     ADDITION_ALREADY_DECIDED: 'سبق البت في هذا الاقتراح.',
     DELIVERY_MARKET_MISMATCH: 'هذا التوصيل يتبع سوقًا آخر.',
     NO_COURIER: 'لا يوجد مندوب لهذا التوصيل.',
+    UPLOAD_HOURLY_LIMIT: 'رفعت ملفات كثيرة خلال وقت قصير. حاول مجددًا بعد ساعة.',
+    SMTP_HOST_NOT_ALLOWED:
+      'خادم البريد هذا ليس في القائمة المسموحة لهذا التثبيت. اطلب من مشغّل الخادم إضافته.',
+    SMTP_PORT_NOT_ALLOWED: 'منفذ خادم البريد هذا غير مسموح في هذا التثبيت.',
     TEST_SEND_LIMIT: 'رسائل تجريبية كثيرة خلال الساعة الماضية.',
     INVALID_PHONE: 'أدخل الرقم بالصيغة الدولية بدءًا بعلامة +.',
     PREFIX_TAKEN: 'هذه الأرقام الأولى مسجلة لمشغل آخر.',
@@ -303,7 +316,7 @@ export const ar: Messages = {
     ORDER_STATE_CONFLICT: 'تغيّر الطلب في الأثناء. أُعيد تحميله؛ تحقق منه مجددًا.',
     ORDER_NOT_FOUND: 'هذا الطلب غير موجود.',
     INVALID_SEARCH:
-      'أدخل رقم الطلب المرجعي (مثل #44CD3D) أو اسمًا أو بريدًا أو آخر 4 أرقام على الأقل من الجوال.',
+      'أدخل رقم الطلب (مثل ‎#48213907) أو اسمًا أو بريدًا أو آخر 4 أرقام على الأقل من الجوال.',
     PIN_NOT_AVAILABLE: 'لم يعد لهذا التوصيل رمز يمكن تأكيده. أُعيد التحميل.',
     INVALID_AMOUNT: 'أدخل مبلغًا موجبًا.',
     PAYOUT_NOT_CONFIGURED:
@@ -340,7 +353,7 @@ export const ar: Messages = {
     codeFromApp: 'الرمز المكوّن من 6 أرقام من التطبيق',
     activate: 'تفعيل',
     verifyTitle: 'التحقق بخطوتين',
-    recoveryCode: 'رمز الاسترداد (xxxxx-xxxxx)',
+    recoveryCode: 'رمز الاسترداد',
     verify: 'تحقق',
     useAuthenticator: 'استخدم رمز تطبيق المصادقة',
     useRecovery: 'استخدم رمز استرداد',
@@ -649,6 +662,20 @@ export const ar: Messages = {
     servesNobody: 'هذا الفرع لا يخدم أي منطقة بعد: لا يراه العملاء ولا يمكن فتحه.',
   },
   merchant: {
+    debtTitle: 'ما على المتجر للمنصة',
+    debt: 'الدين',
+    debtLimit: 'الحد',
+    debtNoLimit: 'لم يُضبط حد: لا يُرفض شيء. يُضبط من السياسات (حد دين المتجر).',
+    debtSource: { MARKET: 'من السوق', MERCHANT: 'مضبوط لهذا المتجر' } as Record<string, string>,
+    debtState: {
+      NO_LIMIT: 'بلا حد',
+      OK: 'دون الحد',
+      WARNING: 'قريب من الحد',
+      OVER: 'بلغ الحد: الطلبات بمندوبيه مقيّدة',
+    } as Record<string, string>,
+    debtAtLimit: 'بلغ الحد',
+    debtNoOwnCouriers: 'لا يستخدم أي فرع مندوبي المتجر، فلا يتقيّد شيء.',
+    debtInProgress: 'لا تُحتسب عمولة التوصيلات الجارية.',
     loadFailed: 'تعذّر تحميل التاجر. حاول مرة أخرى.',
     back: 'كل التجار',
     onboarding: 'حالة الانضمام',
@@ -795,12 +822,6 @@ export const ar: Messages = {
     marketDefault: 'الافتراضي للسوق',
     change: 'تغيير',
     collectedHandedIn: 'المحصَّل / المسلَّم، منذ البداية',
-    positiveAmount: 'أدخل مبلغًا موجبًا.',
-    handedIn: (currency: string) => `النقد المسلَّم (${currency})`,
-    receipt: 'رقم الإيصال أو ملاحظة',
-    record: 'تسجيل التسليم',
-    handovers: 'عمليات التسليم',
-    noneRecorded: 'لم يُسجَّل شيء.',
     books: 'في الدفاتر',
     openShortage: 'عجز مُعلن لم يُسوَّ',
     booksDiffer: 'الدفاتر تختلف عن النقد المسجّل: غالبًا نقد حُصّل قبل وجود الدفاتر. هذا ليس عجزًا.',
@@ -814,7 +835,6 @@ export const ar: Messages = {
     willBeShort: (amount: string) => `سيُسجَّل ${amount} عجزًا.`,
     differences: 'فروقات هذا المندوب',
   },
-
   recon: {
     title: 'مطابقة النقد',
     intro:
@@ -1225,6 +1245,18 @@ export const ar: Messages = {
   },
 
   orders: {
+    waiting: {
+      title: 'بانتظار ردّ المتجر',
+      intro: 'طلبات لم يردّ عليها المتجر، المتأخرة أولًا. اتصل بالمتجر قبل أن تنتهي مهلة الطلب.',
+      none: 'لا يوجد طلب بانتظار متجر.',
+      timeLeft: 'الوقت المتبقي',
+      reminder: 'التذكير',
+      overdue: 'متأخر',
+      notYet: 'لم يحن بعد',
+      phone: 'هاتف المتجر',
+      noPhone: 'لا يوجد هاتف محفوظ',
+      truncated: 'تظهر الطلبات الأكثر إلحاحًا فقط.',
+    },
     custody: {
       title: 'تغيير المندوب بعد الاستلام',
       help: 'سجّل هذا فقط بعد أن يسلّم المندوب الأول البضاعة للمندوب الجديد. المندوب الجديد يحصّل المبلغ عند الباب، وأي نقد يحمله الأول من طلبات أخرى يبقى معه.',
@@ -1238,8 +1270,8 @@ export const ar: Messages = {
     },
     title: 'الطلبات',
     intro:
-      'ابحث عن طلب برقمه المرجعي (مثل #44CD3D) أو برقم جوال العميل. فتح الطلب يُظهر بيانات العميل ويُسجَّل في سجل التدقيق.',
-    search: 'المرجع أو جوال العميل',
+      'ابحث عن طلب برقمه (مثل ‎#48213907) أو برقم جوال العميل. فتح الطلب يُظهر بيانات العميل ويُسجَّل في سجل التدقيق.',
+    search: 'رقم الطلب أو جوال العميل',
     find: 'بحث',
     clear: 'مسح',
     allStatuses: 'كل الحالات',

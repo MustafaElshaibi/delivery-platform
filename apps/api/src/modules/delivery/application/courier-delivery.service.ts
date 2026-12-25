@@ -18,11 +18,13 @@ import {
   type DeliveryStatus,
   deliveryStateConflict,
 } from '../domain/delivery-state.js';
+import { changeFor } from '../domain/change.js';
 import { custodyOf } from '../domain/delivery-leg.js';
 import { type CourierHandoverView, DeliveryPinService } from './delivery-pin.service.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 export type CourierAction =
   'arrived' | 'picked-up' | 'departed' | 'delivered' | 'release' | 'failed';
@@ -70,6 +72,7 @@ export interface CurrentDeliveryView {
   deliveryId: string;
   /** For a support ticket about this delivery (T-SUPPORT-002). */
   orderId: string;
+  orderNumber: string;
   status: DeliveryStatus;
   version: number;
   orderStatus: string;
@@ -85,6 +88,10 @@ export interface CurrentDeliveryView {
   };
   items: { name: string; quantity: number }[];
   cashToCollectMinor: string;
+  /** The note the customer said they will pay with, while it still covers the total. */
+  customerPaysWithMinor: string | null;
+  /** Change to bring for that note; null when not said. */
+  changeNeededMinor: string | null;
   currency: string;
   /** Minor digits of [currency], so the app formats and parses cash without guessing. */
   currencyExponent: number;
@@ -121,6 +128,7 @@ const notFound = () =>
 @Injectable()
 export class CourierDeliveryService {
   constructor(
+    private readonly orderRefs: OrderParties,
     private readonly prisma: PrismaService,
     private readonly idempotency: IdempotencyService,
     private readonly outbox: OutboxWriter,
@@ -158,6 +166,7 @@ export class CourierDeliveryService {
     return {
       deliveryId: d.id,
       orderId: d.orderId,
+      orderNumber: (await this.orderRefs.numbers([d.orderId])).get(d.orderId) ?? '',
       status: d.status,
       version: d.version,
       orderStatus: details.orderStatus,
@@ -173,6 +182,11 @@ export class CourierDeliveryService {
       },
       items: details.items,
       cashToCollectMinor: d.expectedCashMinor.toString(),
+      ...changeFor(
+        details.customerPaysWithMinor,
+        d.expectedCashMinor,
+        details.originalPayableMinor,
+      ),
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
       payoutMinor: assignment?.payoutMinor?.toString() ?? null,

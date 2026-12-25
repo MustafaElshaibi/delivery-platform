@@ -7,7 +7,7 @@ import { IdempotencyService } from '../../../platform/idempotency/idempotency.se
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { type DeliveryIncidentSummary, DeliveryService } from '../../delivery/delivery.public.js';
-import { MembershipAccess } from '../../merchants/merchants.public.js';
+import { MembershipAccess, MerchantQueries } from '../../merchants/merchants.public.js';
 import { RefundsService } from '../../payments/payments.public.js';
 import {
   customerStatusOf,
@@ -15,9 +15,11 @@ import {
   type OrderStatus,
   type RefundStatus,
 } from '../domain/order-state.js';
+import { orderNumberText } from '../domain/order-number.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound } from './order.service.js';
 import { OrderRevisions } from './order-revisions.js';
+import { waitingOrders } from './waiting-orders.js';
 import { revisionLines } from '../domain/order-revision.js';
 import type { UnavailableLine } from '../domain/order-revision.js';
 
@@ -30,8 +32,22 @@ export const REJECT_REASONS = [
 ] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
+/** The most waiting orders one alert read returns, and the most a board shows. */
+const WAITING_MAX = 50;
+const WAITING_BOARD_MAX = 500;
+
+export interface WaitingOrderSummary {
+  orderId: string;
+  orderNumber: string;
+  storeId: string;
+  storeName: string;
+  secondsToAccept: number;
+  secondsToReminder: number;
+}
+
 export interface MerchantOrderSummary {
   id: string;
+  orderNumber: string;
   status: OrderStatus;
   customerStatus: string;
   version: number;
@@ -101,6 +117,7 @@ export class OrderActions {
     private readonly deliveries: DeliveryService,
     private readonly revisions: OrderRevisions,
     private readonly refunds: RefundsService,
+    private readonly merchants: MerchantQueries,
   ) {}
 
   async unavailableItems(
@@ -227,23 +244,61 @@ export class OrderActions {
     );
   }
 
-  /** The branch's orders for the merchant portal (newest first, 100). */
+  /**
+   * The orders waiting for an answer in every branch where the member may answer, the most urgent
+   * first (T-ORDER-016): what the portal's alert shows on any page.
+   */
+  async waitingForMember(principal: Principal): Promise<WaitingOrderSummary[]> {
+    const storeIds = await this.access.storeIdsWith(principal, 'orders.handle', { write: true });
+    if (!storeIds.length) return [];
+    const rows = await waitingOrders(this.prisma, storeIds, WAITING_MAX);
+    const names = await this.merchants.storeNames([...new Set(rows.map((r) => r.storeId))]);
+    return rows.map((r) => ({
+      orderId: r.id,
+      orderNumber: orderNumberText(r.orderNumber),
+      storeId: r.storeId,
+      storeName: names.get(r.storeId) ?? '',
+      secondsToAccept: r.secondsToAccept,
+      secondsToReminder: r.secondsToReminder,
+    }));
+  }
+
+  /**
+   * The branch's orders for the merchant portal: first every order waiting for an answer (PLACED),
+   * the earliest deadline first, then the newest 100 of the others. Newer orders therefore never
+   * push one that still needs an answer off the board.
+   */
   async listForStore(
     principal: Principal,
     storeId: string,
     status?: OrderStatus,
   ): Promise<MerchantOrderSummary[]> {
     await this.access.forStore(principal, storeId, 'orders.handle', { write: false });
-    const rows = await this.prisma.order.findMany({
-      where: { storeId, ...(status ? { status } : {}) },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      include: {
-        items: { select: { quantity: true } },
-        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 },
-        amendments: { where: { status: 'PENDING' }, take: 1 },
-      },
-    });
+    const include = {
+      items: { select: { quantity: true } },
+      revisions: { orderBy: { revisionNumber: 'desc' as const }, take: 1 },
+      amendments: { where: { status: 'PENDING' as const }, take: 1 },
+    };
+    const waiting =
+      !status || status === 'PLACED'
+        ? await this.prisma.order.findMany({
+            where: { storeId, status: 'PLACED' },
+            orderBy: [{ acceptanceDeadline: 'asc' }, { id: 'asc' }],
+            // Far above what can wait at once: unanswered orders expire within minutes.
+            take: WAITING_BOARD_MAX,
+            include,
+          })
+        : [];
+    const others =
+      status === 'PLACED'
+        ? []
+        : await this.prisma.order.findMany({
+            where: { storeId, status: status ?? { not: 'PLACED' } },
+            orderBy: { createdAt: 'desc' },
+            take: 100,
+            include,
+          });
+    const rows = [...waiting, ...others];
     const now = await this.dbNow();
     const ids = rows.map((o) => o.id);
     const delivery = await this.deliveries.statusByOrder(ids);
@@ -373,6 +428,7 @@ export class OrderActions {
 function summary(
   o: {
     id: string;
+    orderNumber: number;
     status: OrderStatus;
     version: number;
     currency: string;
@@ -391,6 +447,7 @@ function summary(
 ): MerchantOrderSummary {
   return {
     id: o.id,
+    orderNumber: orderNumberText(o.orderNumber),
     status: o.status,
     customerStatus: customerStatusOf({ order: o.status, delivery, refund }).customerStatus,
     deliveryStatus: delivery ?? null,

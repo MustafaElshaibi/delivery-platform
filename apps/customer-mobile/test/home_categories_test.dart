@@ -307,6 +307,7 @@ void main() {
   testWidgets('the order on its way is shown, and opens', (tester) async {
     final summary = {
       'id': 'order-1',
+      'orderNumber': '48213907',
       'storeId': ShopApi.storeId,
       'storeName': 'Zurbian House',
       'status': 'PREPARING',
@@ -336,6 +337,9 @@ void main() {
     expect(find.text(ar.signOut), findsNothing);
 
     await tapKey(tester, 'open-account');
+    // The account list is longer than the screen.
+    await tester.ensureVisible(find.byKey(const Key('account-sign-out')));
+    await tester.pump();
     await tapKey(tester, 'account-sign-out');
     expect(find.text(ar.signOutConfirm), findsOneWidget);
     await tapText(tester, ar.cancel);

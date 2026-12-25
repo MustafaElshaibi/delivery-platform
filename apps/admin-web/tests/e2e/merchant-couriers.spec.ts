@@ -11,6 +11,7 @@ import {
   setSeedToken,
   unusedPhone,
   withDb,
+  orderRefOf,
 } from './delivery-seed';
 import { ADMIN_PASSWORD } from './env';
 import { operationsSignIn, staffAccount } from './staff';
@@ -132,7 +133,7 @@ test('Operations approves a nominated store courier and moves a delivery to the 
   const orderId = await placeOrder(branch);
   await merchantAction(branch, orderId, 'accept', 'PLACED');
   await escalate(orderId);
-  const ref = `#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+  const ref = await orderRefOf(orderId);
 
   await test.step('staff give the waiting delivery to platform couriers', async () => {
     await page.getByRole('link', { name: 'Deliveries' }).click();
@@ -151,6 +152,13 @@ test('Operations approves a nominated store courier and moves a delivery to the 
     await expect(page.getByRole('status')).toHaveText(
       `Order ${ref} is now offered to platform couriers.`,
     );
+  });
+
+  await test.step('the merchant page shows the debt and that no limit is set', async () => {
+    await page.goto(`/merchants/${merchantId}`);
+    const account = page.getByTestId('store-account');
+    await expect(account.getByTestId('store-debt')).toBeVisible();
+    await expect(page.getByText('No limit is set: nothing is refused.')).toBeVisible();
   });
 
   await test.step('the order page shows the platform leg and no second move', async () => {

@@ -138,6 +138,7 @@ class ShopApi {
             for (final order in placedByKey.values)
               {
                 'id': order['id'],
+                'orderNumber': '48213907',
                 'storeId': storeId,
                 'storeName': 'Zurbian House',
                 'status': 'PLACED',
@@ -332,6 +333,9 @@ class ShopApi {
     'quoteId': id,
     'expiresAt': '2026-11-27T10:15:00.000Z',
     'storeId': storeId,
+    'storeName': 'Zurbian House',
+    'storeNameAr': 'بيت الزربيان',
+    'deliveryProvider': 'WASSEL',
     'currency': 'YER',
     'paymentMethod': 'CASH',
     'lines': [
@@ -369,8 +373,11 @@ class ShopApi {
 
   static Map<String, Object?> order(String id) => {
     'id': id,
+    'orderNumber': '48213907',
     'storeId': storeId,
     'storeName': 'Zurbian House',
+    'seller': {'storeName': 'Zurbian House', 'storeNameAr': 'بيت الزربيان'},
+    'deliveryProvider': 'WASSEL',
     'status': 'PLACED',
     'customerStatus': 'WAITING_FOR_STORE',
     'courierAssigned': false,
@@ -418,6 +425,9 @@ class ShopApi {
     },
     'notes': null,
     'missingItemsPolicy': null,
+    'customerPaysWithMinor': null,
+    'customerPaysExact': false,
+    'cashCheck': null,
     'payment': {
       'method': 'CASH',
       'status': 'PENDING',

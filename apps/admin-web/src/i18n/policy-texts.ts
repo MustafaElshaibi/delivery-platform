@@ -193,6 +193,13 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'قبول العرض أو التعيين التالي. النقد المحمول فعلًا لا يُمحى أبدًا.',
     fields: { limit: 'الحد' },
   },
+  'merchant.debt_limit': {
+    title: 'حد دين المتجر',
+    description:
+      'أقصى ما يجوز أن يدين به المتجر للمنصة (عمولة النقد الذي حصّله مندوبوه). عند بلوغه تتوقف الطلبات بمندوبي المتجر: فرع «المتجر أولًا» يوصل طلباته مندوبو المنصة، وفرع مندوبي المتجر فقط لا يستقبل طلبات جديدة. من دون حد لا يُرفض شيء (D-074).',
+    appliesTo: 'العروض والطلبات الجديدة والإسناد. الطلبات القائمة لا تتغير.',
+    fields: { limit: 'الحد', warnAtPercent: 'تنبيه المتجر ابتداءً من (٪ من الحد)' },
+  },
   'customer.no_show_review': {
     title: 'مراجعة تعذّر الاستلام',
     description:
@@ -227,6 +234,20 @@ const AR: Record<string, PolicyTexts> = {
       maxAttemptsPerPayment: 'عدد محاولات الدفع المسموحة',
     },
   },
+  'payments.cash_answer': {
+    title: 'الرد على النقد المسجَّل',
+    description:
+      'المدة بعد التوصيل النقدي التي يستطيع فيها العميل تأكيد المبلغ المسجَّل وهل الزيادة إكرامية (D-074g). عدم الرد يعني دفعًا زائدًا. 72 ساعة قيمة للتطوير وليست قاعدة معتمدة.',
+    appliesTo: 'كل توصيل نقدي لم يُرد عليه، بما فيه ما سُلِّم من قبل.',
+    fields: { hours: 'الرد خلال' },
+  },
+  'courier.own_change': {
+    title: 'فكة المندوب الخاصة',
+    description:
+      'أقصى مبلغ من فكته الخاصة يصرّح به مندوب المنصة في بداية المناوبة (D-074f). من دون قيمة لا يُسأل المناديب. ليس نقدًا للمنصة ولا يُحسب ضمن حد النقد.',
+    appliesTo: 'التصريح التالي. التصريحات السابقة تبقى.',
+    fields: { maximum: 'الحد الأقصى' },
+  },
   'courier.cash_remittance': {
     title: 'تسليم نقد المندوب',
     description:
@@ -236,7 +257,8 @@ const AR: Record<string, PolicyTexts> = {
   },
   'settlement.merchant_schedule': {
     title: 'جدول تسوية التجار',
-    description: 'متى تُقفل فترة كشف تسوية التاجر ومتى يُنشأ الكشف. المنطقة الزمنية مطلوبة.',
+    description:
+      'متى تُقفل فترة كشف تسوية التاجر ومتى يُنشأ الكشف. المنطقة الزمنية مطلوبة. ومهلة الانتظار تؤخر دفع الكشف هذا العدد من الأيام بعد انتهاء فترته (D-074l).',
     appliesTo: 'مواعيد الإقفال من لحظة سريان التغيير. تحتفظ الدورات المنشأة سابقًا بمواعيدها.',
     fields: {
       frequency: 'التكرار',
@@ -246,6 +268,7 @@ const AR: Record<string, PolicyTexts> = {
       timeZone: 'المنطقة الزمنية',
       generationDelayMinutes: 'إنشاء الكشف بعد الإقفال بـ',
       minimumPayoutMinor: 'الحد الأدنى للدفع',
+      payoutWaitDays: 'الانتظار قبل دفع الكشف',
     },
   },
   'settlement.courier_schedule': {
@@ -260,6 +283,7 @@ const AR: Record<string, PolicyTexts> = {
       timeZone: 'المنطقة الزمنية',
       generationDelayMinutes: 'إنشاء الكشف بعد الإقفال بـ',
       minimumPayoutMinor: 'الحد الأدنى للدفع',
+      payoutWaitDays: 'الانتظار قبل دفع الكشف',
     },
   },
   'settlement.payouts': {

@@ -15,6 +15,7 @@ import {
   type LegChangeReasonValue,
   storeLegExceeded,
 } from '../domain/delivery-leg.js';
+import { StoreDebts } from '../../store-debt/store-debt.public.js';
 import { CashExposureService } from './cash-exposure.service.js';
 import { StoreCouriers } from './store-couriers.js';
 import { payoutNotConfigured } from '../domain/payout-rules.js';
@@ -71,6 +72,7 @@ export class DispatchService {
     private readonly rates: AdditionRates,
     private readonly pins: DeliveryPinService,
     private readonly storeCouriers: StoreCouriers,
+    private readonly storeDebts: StoreDebts,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DispatchService.name);
@@ -205,6 +207,12 @@ export class DispatchService {
       // D-014: only a STORE_FIRST delivery leaves its store leg.
       const fallback = onStoreLeg && d.mode === 'STORE_FIRST_THEN_PLATFORM';
       if (fallback) {
+        // D-074: a store at its debt limit does not keep more cash: the platform collects it.
+        const debt = await this.storeDebts.effectFor(
+          { merchantId, marketId: d.marketId, deliveryMode: 'STORE_FIRST_THEN_PLATFORM' },
+          tx,
+        );
+        if (debt === 'SKIP_STORE_COURIERS') return fallBack('STORE_DEBT_LIMIT');
         if (!(await this.storeCouriers.serves({ merchantId, storeId: d.storeId }, tx))) {
           return fallBack('NO_STORE_COURIER');
         }

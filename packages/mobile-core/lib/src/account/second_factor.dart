@@ -15,9 +15,17 @@ MfaVerifyDto? parseSecondFactor(String input, {required bool recovery}) {
         : null;
   }
   final hex = value.toLowerCase();
-  if (!RegExp(r'^[0-9a-f]{10}$').hasMatch(hex)) return null;
+  // Seven groups of four, or two of five for a code issued before D-117.
+  final group = switch (hex.length) {
+    28 => 4,
+    10 => 5,
+    _ => 0,
+  };
+  if (group == 0 || !RegExp(r'^[0-9a-f]+$').hasMatch(hex)) return null;
   return MfaVerifyDto(
-    recoveryCode: '${hex.substring(0, 5)}-${hex.substring(5)}',
+    recoveryCode: [
+      for (var i = 0; i < hex.length; i += group) hex.substring(i, i + group),
+    ].join('-'),
   );
 }
 

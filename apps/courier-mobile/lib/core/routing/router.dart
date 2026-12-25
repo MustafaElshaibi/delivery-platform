@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/account/account_screen.dart';
 import '../../features/account/security_page.dart';
+import '../../features/cash/my_cash_screen.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/second_factor_page.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
+import '../../features/evidence/evidence_controller.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/support/support_pages.dart';
@@ -25,7 +29,13 @@ import 'gate.dart';
 /// changes, so the navigation stack survives updates.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
-  ref.listen(sessionStateProvider, (_, _) => refresh.value++);
+  ref.listen(sessionStateProvider, (_, next) {
+    // However the session ended, its last incident report does not stay on the phone (D-095).
+    if (next.value is SignedOut) {
+      unawaited(ref.read(evidenceStoreProvider).write(null));
+    }
+    refresh.value++;
+  });
   ref.listen(dutyProvider.select((d) => d.hasValue), (_, _) => refresh.value++);
 
   final router = GoRouter(
@@ -91,6 +101,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.nominations,
         builder: (_, _) => const NominationsScreen(),
       ),
+      GoRoute(path: Routes.cash, builder: (_, _) => const MyCashScreen()),
       GoRoute(path: Routes.security, builder: (_, _) => const SecurityPage()),
       GoRoute(path: Routes.support, builder: (_, _) => const SupportListPage()),
       // Before the ticket route, which would otherwise take "new" for an id.

@@ -13,6 +13,7 @@
 - **Generated clients:**
   - TypeScript comes from `packages/api-spec/openapi.json`. The tool is chosen in T-FOUND-017, with `openapi-typescript` plus `openapi-fetch` recommended because they are lightweight and type-only.
   - Dart uses `openapi-generator` (`dart-dio`) in T-FOUND-018.
+- **Order numbers.** People see `#` and the server's `orderNumber` (T-ORDER-015). No client computes a reference from an id; ids stay in routes and keys only.
 - **UI states.** Loading, empty, error and offline states are explicit. Errors are shown from `error.code` mapped to localised messages.
 - **Language and layout.** Arabic is the primary language, with RTL layouts, and English is secondary.
 
@@ -114,6 +115,11 @@ The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refre
 **Look (T-DESIGN-004):** [design-system.md](design-system.md), "In the merchant portal".
 
 **Customer home by kind (T-MOBILE-010):** home shows the delivery address, the order on its way (from `GET /orders`; nothing on failure), a grid of the kinds `GET /store-types` returns for the address, and what is open now. With one kind the grid is skipped and its stores show directly, with filters. `/kinds/:code` lists one kind with "Open now" and "4 stars and more", pages while scrolling and refreshes on pull. Order, open state and next opening come from the server. A store shows its cover and logo, or an icon from its type's icon key (a plain storefront for an unknown key).
+
+**Home banners (T-CONTENT-001):**
+
+- **Admin console** `/banners` (`banners.manage`), one market at a time: add a banner with its picture, the alternative text in Arabic and English, a period and a position; link it to one store or one store kind of that market, or to nothing; switch it off, edit it or remove it. Times are entered and shown in the browser's time zone. The list says whether each banner is off, scheduled, running or ended, as the server computed it.
+- **Customer app:** a row under the search box (under the delivery address when the market lists no store), in the order staff gave. The customer swipes it; it never advances by itself. It takes no room with no banners, while they load or when the request fails. A banner opens its store or kind; its alternative text in the app's language is what a screen reader says, and what shows if the picture cannot be fetched. The list is read again when the delivery address changes and on pull to refresh, so a banner that ends while the home is open stays until then.
 
 **Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
 
@@ -272,6 +278,15 @@ API and rules: [ADR-0040](adr/0040-support-tickets.md). Requesters list, open, r
 ## Courier application (T-MOBILE-008)
 
 Customer app, account area, "Become a courier" (`/courier-application`): the city (`GET /me/courier-application/cities`) and vehicle; no documents, since the API takes none. States: not applied (form), waiting, approved (work is in the courier app with the same account), rejected with the reason (may apply again), suspended with the reason, employment ended (may apply again). An unverified phone is sent to verification first. A waiting store nomination is linked, not repeated. There is no notification of the decision: the screen reads it again on resume and on pull.
+
+## Favourite stores and order again (T-MOBILE-011)
+
+API and rules: [api-contracts.md](api-contracts.md), "Favourite stores and order again".
+
+- **Favourites:** the heart in a store's app bar adds or removes it. `/favourites` opens from the home app bar and from the account area, and lists the favourites that the store list would show at the current delivery address, so a closed store is listed as closed and a hidden or out-of-area store is left out.
+- **Order again:** a button on a finished order. It asks the server to fill the cart, then shows what was left out or reduced and why, and which prices changed. A cart that already holds items is replaced only after the customer confirms. When nothing can be bought, the cart is left as it was. The app computes no price.
+- **Text:** Arabic and English, in `features/favourites/favourite_strings.dart` and `features/orders/reorder_strings.dart`.
+- **Not checked on a phone:** covered by widget tests (`test/favourites_reorder_test.dart`) only.
 
 ## Live updates (T-RT-001/002, implemented in session 24)
 

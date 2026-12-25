@@ -59,7 +59,7 @@ D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in 
 | Reviews (T-REVIEW-001) | another customer reading or writing a review (404); branch reviews by another merchant (404) and by staff members of the merchant without `reviews.view` (403). `reviews.int-spec.ts` adds another branch's manager and checks that merchant and public answers carry no customer or courier | |
 | Account | sessions, notification read, own push device tokens (T-NOTIFY-003), verification confirm, lists | MFA-pending sessions per route |
 | Customer payments and amendments | checkout session and payment status (`online-payments.int-spec.ts`), amendment approve and decline (`order-revisions.int-spec.ts`) | |
-| Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
+| Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members. The catalogue import's file and preview are in the table, its confirmation and a foreign product id inside a file in `catalog-import.int-spec.ts` | |
 | Store offers (ADR-0048) | list, read, draft, activate, pause, resume, budget, end by another merchant (404) and by STAFF (403); another branch's offer id under one's own branch. Platform codes are staff routes by permission. `/admin/store-offers` needs `promotions.read` or `promotions.manage` and only stops an offer | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
 | Merchant orders | list, read, accept, reject, prepare, ready, confirm return; unavailable-items checks `orders.handle` and branch membership (cross-merchant 404 in `order-revisions.int-spec.ts`) | |
@@ -91,6 +91,8 @@ Outgoing money (T-PAYMENT-008, ADR-0043): `payments.outgoing.hold` (FINANCE, OPS
 Prescription mark (T-CATALOG-005, D-069): the branch product list and setting or removing the mark are `merchants.manage`, without step-up, with a reason and an audit row. A merchant with `catalog.manage` may only turn the mark on.
 
 Store types (T-MERCHANT-007, ADR-0046): `store_types.manage` belongs to OPS_ADMIN and SUPER_ADMIN, as `merchants.manage` does. For a regulated type, enabling it in a market, ending `regulated` or dropping a required document also needs `markets.activate`, step-up and a reason; the service decides, so the matrix marks these routes `no` and `store-types.int-spec.ts` proves the three checks. Turning `hidesAddress` off for a type with branches needs step-up and a reason (not `markets.activate`). Withdrawing a document's acceptance is `merchants.manage`.
+
+Home banners (T-CONTENT-001): `banners.manage` belongs to OPS_ADMIN and SUPER_ADMIN, without step-up (content only, audited). It covers the `/admin/markets/:marketId/banner*` and `/admin/banners/*` routes and uploading `HOME_BANNER` pictures. `GET /banners` is public. `banners.int-spec.ts` refuses Finance, Support, a merchant owner and a customer.
 
 Public routes: `POST /payments/webhooks/:providerKey/:configId` (T-PAYMENT-003) is `@Public()` and gated only by the provider signature over the raw body; `payment-webhooks.int-spec.ts` asserts that it is marked public, refuses an unsigned request with 400 (never 401) and stores nothing for a refused one.
 

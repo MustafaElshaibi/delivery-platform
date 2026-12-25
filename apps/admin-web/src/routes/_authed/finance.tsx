@@ -81,6 +81,11 @@ function FinanceLayout() {
           </Link>
         )}
         {settle && (
+          <Link to="/finance/store-debts" className="tab">
+            {t.finance.tabs.storeDebts}
+          </Link>
+        )}
+        {settle && (
           <Link to="/finance/collections" className="tab">
             {t.finance.tabs.collections}
           </Link>

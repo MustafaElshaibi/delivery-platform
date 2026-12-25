@@ -25,7 +25,7 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   await prisma.courierLocationPing.deleteMany();
   await prisma.courierProfileStore.deleteMany();
   await prisma.$executeRawUnsafe(
-    'DELETE FROM courier_profiles WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments UNION SELECT courier_id FROM policy_revisions WHERE courier_id IS NOT NULL)',
+    'DELETE FROM courier_profiles WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments UNION SELECT courier_id FROM policy_revisions WHERE courier_id IS NOT NULL UNION SELECT courier_id FROM courier_own_change_declarations)',
   );
   await prisma.mfaRecoveryCode.deleteMany();
   await prisma.verificationChallenge.deleteMany();
@@ -365,9 +365,43 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
     const verify = (body: object) =>
       http().post('/api/v1/auth/mfa/verify').set('Authorization', `Bearer ${token}`).send(body);
 
+    // 112 random bits each (ASVS 11.5.1).
+    for (const code of recoveryCodes) expect(code).toMatch(/^[0-9a-f]{4}(-[0-9a-f]{4}){6}$/);
+    expect(new Set(recoveryCodes).size).toBe(recoveryCodes.length);
+
+    // Stored with a password hashing function and a salt each, not as the code or a bare hash.
+    const stored = await prisma.mfaRecoveryCode.findMany({
+      where: { user: { email: superAdmin.email } },
+    });
+    expect(stored).toHaveLength(recoveryCodes.length);
+    expect(stored.every((row) => row.codeHash.startsWith('$argon2id$'))).toBe(true);
+    expect(new Set(stored.map((row) => row.codeHash.split('$')[4])).size).toBe(stored.length);
+
     // The code used for activation (same time step) is a replay.
     // Same time step as activation, regardless of when this runs: always a replay.
     await verify({ code: totp.generate({ timestamp: activatedAt }) }).expect(422);
+    // Two requests with one code at once: exactly one of them gets it.
+    const rivals = await Promise.all(
+      [0, 1].map(async () => {
+        const rival = await http()
+          .post('/api/v1/auth/login')
+          .send({ identifier: superAdmin.email, password: PASSWORD, clientType: 'ADMIN_WEB' })
+          .expect(200);
+        return rival.body.data.accessToken as string;
+      }),
+    );
+    const outcomes = await Promise.all(
+      rivals.map((rival) =>
+        http()
+          .post('/api/v1/auth/mfa/verify')
+          .set('Authorization', `Bearer ${rival}`)
+          .send({ recoveryCode: recoveryCodes[1] }),
+      ),
+    );
+    expect(outcomes.map((response) => response.status).sort()).toEqual([200, 422]);
+    // A used code stays used.
+    await verify({ recoveryCode: recoveryCodes[1] }).expect(422);
+
     await verify({ recoveryCode: recoveryCodes[0] }).expect(200);
     await me(token).expect(200);
 

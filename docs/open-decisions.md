@@ -12,6 +12,7 @@ This register tracks decisions that need the product owner's approval. A decisio
 
 | Date | Decision | Approved by | Notes |
 |---|---|---|---|
+| 2026-12-24 | D-074a to D-074n (promo codes in the books, codes at stores with their own courier, wrong or missing items, refused prepared food, one bank, change money, tips, the order cash box, time to complain, fee and second trip, refund routes, when stores are paid, wrong courier pay, goodwill) | Product owner (session 57) | Business choices only. The accountant still confirms accounts and entries; maximum amounts stay open |
 | 2026-11-29 | DC-001 scopes and requirements restated; D-011 (commission, delivery fees, courier earnings); D-012 (cash exposure display, remittance schedule); D-007/D-009 (compensation policy model, incident categories); D-012/D-013 (accounting architecture and reports); D-023 (retention administration); D-018a (Stripe Connect evaluation, future providers); D-019 (evaluation order, email provider architecture); D-020 (map provider architecture); **D-026 (VPS topologies A/B/C)**; **MinIO object storage**; D-024 (backup implementation); **Wassel branding**; **D-025 updated defaults (6 digits, 30 min)**; DC-003 (market selection through checkout, branch coverage); D-004/D-017c (country activation permissions); international phones and addresses | Product owner (session 28 brief) | See "Decisions approved 2026-11-29 (session 28)". The production-activation requirements in "Still open" remain |
 | 2026-11-24 | D-001, D-002 (Option A), D-003, D-013, D-014, D-016, D-017, D-018 | Product owner (session 2 brief) | Conditions recorded per decision below |
 | 2026-11-25 | D-017c (OPS_ADMIN gets `geo.manage`) | Product owner (session 8, "Yes, grant it") | Operations manages cities and service areas; Finance and Support do not |
@@ -307,6 +308,7 @@ A change applies to operations that start after it. Values read when an operatio
 
 ### D-021 Established customer: **APPROVED**
 - Default threshold **5 successfully completed orders** (configurable). Limits stay **1 active cash order** (new) and **2** (established), configurable.
+- **Changed 2026-12-25 (D-112, not built yet):** orders for a later time get their own allowance of 1 (2 if established) and do not count here.
 - Optional conditions: verified phone (always mandatory for real ordering), minimum account age, completed orders, no fraud restriction, no unresolved financial obligation, recent confirmed customer-caused no-shows. Only COMPLETED orders count. Limits are enforced atomically. No permanent suspension from an automated counter; review with audit history.
 
 ### D-022 / T-AUTH-019 Existing-account merchant invitations: **APPROVED**
@@ -426,7 +428,7 @@ Each has a recommended default. Nothing here is implemented as a final business 
 | **D-029** Payment window | How long may an online order stay `AWAITING_PAYMENT` per market, and how long is the grace period during which a capture made before the deadline is still applied? The provider's hosted page has its own minimum lifetime (to be verified) | **30 min window, 5 min grace** (to be confirmed against the provider minimum in S2). No built-in default is seeded until you confirm | Turning on card payments in any market (test mode included) |
 | **D-030** Refund that fails after success | D-005 fixes refunds as `REQUESTED → PROCESSING → SUCCEEDED \| FAILED \| UNKNOWN`. Some providers can report that a succeeded refund later failed. Do you approve the extra edge `SUCCEEDED → FAILED`, allowed only from verified provider evidence, which reinstates the refund liability? | **Approve**, provider evidence only, with a reconciliation case. Until then the event opens a case and changes nothing | Automatic handling of that rare event |
 | **D-031** Failed refund, alternative disbursement | When a provider refund definitively fails (for example a closed card), how is the customer repaid, given that there is no customer wallet (D-012)? | **One provider retry, then a bank transfer or cash disbursement** recorded with evidence and confirmed by a second person (four eyes). The liability stays open until then | Closing failed refunds (S4/S7) |
-| **D-032** Who bears refunds and fees | For refunds after completion, or after a failed fulfilment, who bears the cost (merchant, platform or courier) for each reason, and is commission reversed? Who bears payment processing fees, including fees the provider keeps on refunded or unapplied captures? | **Line-traceable refunds for merchant-caused reasons reverse the merchant allocation and the commission; platform-caused ones are platform expense; processing fees are platform expense in test mode.** Needs commercial and accounting review | The posting of manual refunds after completion (S4 fails closed until Finance chooses per refund) and fee postings for real money |
+| **D-032** Who bears refunds and fees | For refunds after completion, or after a failed fulfilment, who bears the cost (merchant, platform or courier) for each reason, and is commission reversed? Who bears payment processing fees, including fees the provider keeps on refunded or unapplied captures? | **Line-traceable refunds for merchant-caused reasons reverse the merchant allocation and the commission; platform-caused ones are platform expense; processing fees are platform expense in test mode.** Needs commercial and accounting review. **2026-12-24: who pays for wrong or missing items and for refused prepared food is approved (D-074c, D-074d); the rest stays open** | The posting of manual refunds after completion (S4 fails closed until Finance chooses per refund) and fee postings for real money |
 | **D-033** Reconciliation thresholds | Backoff schedule, escalation thresholds and the "not found at the provider" rule (minimum age, number of confirmations, four eyes) | **First check 60 s, ×2 up to 1 h, escalate after 8 checks or 6 h; "not found" only after 48 h and 3 confirmations at least 1 h apart, with four eyes** | Nothing; configurable defaults |
 | **D-035** Extra online payment edges (**APPROVED 2026-12-11**, owner) | The obligation mirrors its provider attempt. That needs edges the D-005 online diagram does not show: `REQUIRES_ACTION → CAPTURED/UNKNOWN/EXPIRED/VOIDED`, `UNKNOWN → REQUIRES_ACTION/PENDING/EXPIRED/VOIDED`, `PENDING → VOIDED` (the obligation is withdrawn when the order closes before capture; an uncertain attempt is still reconciled). Approve? | **Approve**; marked "proposed" in [order-lifecycle.md §3](order-lifecycle.md#3-payments-owner-payments) | S1 (the online path cannot work with only the D-005 edges) |
 | **D-034** Disputes and chargebacks | How are provider disputes handled (evidence submission, who bears the loss, effect on merchant settlement)? | **Out of scope for test mode:** dispute events are stored and open a record-only case. A design is required before production | Production card payments |
@@ -525,6 +527,15 @@ D-061a to D-061c were approved on 2026-12-23 and are built as far as their rows 
 
 **Open (T-MERCHANT-009):** an applicant has a phone account, and the merchant console signs in with email and password (D-002). The app therefore asks them to add and confirm an email first. Should the console also accept a verified phone number?
 
+### Raised while building home banners (T-CONTENT-001): **OPEN**
+
+| ID | Question | Built until then (the cautious choice) | Blocks |
+|---|---|---|---|
+| **D-085** Who publishes banners | D-070 says "staff" and names no role. May anyone else than Super Admin and Operations manage them, and does a banner need a second person's approval before it shows? | `banners.manage` for Super Admin and Operations, one person, every change audited. No step-up: a banner changes no money or access | Nothing |
+| **D-086** How many banners | Is there a limit per market? | At most 100 banners that are not removed, a technical bound. No limit on how many run at once | Nothing |
+| **D-087** A banner that leads nowhere from here | A store that is closed for now or busy is still listed, so its banner shows. A banner for a kind with no store at the customer's address is hidden. Is that right, and may a banner have no link at all? | As described; a banner without a link shows to everyone the market serves | Nothing |
+| **D-088** One picture or one per language | The text inside a picture is in one language. Do banners need an Arabic and an English picture? | One picture, with the alternative text in both languages, as for every other picture in the product | Nothing |
+
 ### Raised with the design system (session 55, [`design-system.md`](design-system.md)): **OPEN**
 
 Called D-068a to D-068d in commits before 2026-12-24; renumbered because D-068 is the kinds of store.
@@ -582,6 +593,18 @@ Called D-068a to D-068d in commits before 2026-12-24; renumbered because D-068 i
 | Session 12 | New permission `pricing.manage` for delivery-fee and commission rules, granted to FINANCE and SUPER_ADMIN (least privilege; Operations does not get it). Reversible: change the role mapping in `permissions.ts`. |
 | Session 40 | Compensation (T-DELIVERY-014), engineering choices, reversible: `compensation.read` for Operations, Finance, Support; `compensation.manage` for Finance and SUPER_ADMIN; manual amounts only; the party held responsible is not compensated and UNDETERMINED blocks a proposal; approval does not post to the ledger (waits for the D-013 accounting review, T-SETTLEMENT-006). **Open:** compensation rates and per-reason rules; the brief's incident category list is not in the repository (the 8 D-009 causes are used). |
 
+### Raised while building favourites and order again (T-MOBILE-011): **OPEN**
+
+Each has the cautious choice in place; all are reversible.
+
+| Question | In place now |
+|---|---|
+| May a customer order an unfinished order again? | No: only finished orders (422 `ORDER_STILL_OPEN`) |
+| Items removed before acceptance: does "order again" add them back? | No: it repeats what the order ended with |
+| Does "order again" add to a cart from the same store, or replace it? | It replaces, after the customer confirms. Adding one item at a time still adds |
+| A product whose size or choice is gone: add it without it? | No: the line is left out and named |
+| How many favourite stores may a customer keep? | 100, a technical bound |
+
 ## Growth phase (2026-12-23)
 
 The owner's words: "take best decision you see. And improve the idea. I wanna the platform to be big like Talabat and can I add the restaurants, shops, markets, and anything I want, pharmacy, and home food". Plan and order of work: [`growth-plan.md`](growth-plan.md).
@@ -593,3 +616,91 @@ The owner's words: "take best decision you see. And improve the idea. I wanna th
 | **D-070** Growth features | Which features follow store types? | Category home, search, store pictures, favourites and order again, store applications, catalogue import, banners, later-time orders, in the order of `growth-plan.md` | **Approved** (2026-12-23, "take best decision"). No customer wallet |
 | **D-071** Offers and promo codes | Who pays for a discount: the platform, the store, or both? Is commission taken on the price before or after it? | The platform pays for platform codes, the store pays for its own offers, never both on one order at first; commission on the price after a store's own offer and before a platform code; each code has a budget, an end date and a limit per customer. Amounts, budgets and limits are settings | **Approved** (2026-12-23, "use your discount plan"). The accountant still confirms the ledger postings, which stay development rules until then (D-055, T-REQ-005) |
 | **D-072** Medicines on prescription | May they be sold and delivered, who checks the prescription, and how long is its picture kept? | Not at launch. Items sold without a prescription first, after legal advice | **Open.** Needs legal advice |
+
+## Accounting review choices (2026-12-24)
+
+The owner made these choices during steps 1 to 5 of a draft accounting review. The review was written by an AI assistant. **It is not an accountant's approval:** every posting rule stays a development rule (D-055, T-REQ-005), and a licensed accountant must confirm the entries. No amounts are approved.
+
+| ID | Choice | Decision | Status |
+|---|---|---|---|
+| **D-074a** Platform promo codes in the books | An expense, or a reduction of income? | They reduce the platform's income on that order, down to zero. Anything above that is a marketing expense. Recognised at delivery. Who pays does not change (D-071) | **Approved by the owner.** Accounts and entries wait for the accountant. Today the whole amount is `expense_platform_discount` (T-PROMO-002) |
+| **D-074b** Platform codes at stores with their own courier | May a code be used where the store keeps the cash? | Not at a store that may deliver with its own courier (`STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM`), until the store contract allows set-off | **Approved by the owner.** The system refuses it since session 58 (T-PROMO-002); orders placed before keep their discount |
+| **D-074c** Wrong or missing item after delivery | Who pays? (part of D-032) | Four results, with photo evidence and a maximum amount. **Store at fault:** the store pays. **Platform or its courier at fault:** the platform pays, and two people review the courier. **Claim not proved:** nobody pays. **Cause unknown:** the platform may pay a small goodwill amount. (First recorded as "the store, otherwise the platform"; replaced the same day, because that also covered false claims) | **Approved by the owner.** Open: the amounts, the time limit to complain, whether commission is returned, and the entries (T-PAYMENT-009) |
+| **D-074d** Customer refuses prepared food | Is the store paid? (part of D-032, D-009) | The platform pays the store only with proof that it prepared the food, up to a maximum, and not for repeated cases. Two people still approve each payment. The same for food prepared before an order is cancelled. Not at stores that use their own courier, unless the platform caused the cancellation | **Approved by the owner.** Open: the maximum, what counts as repeated, and the entries (T-DELIVERY-014) |
+| **D-074e** Where office cash is deposited | A bank, an exchange company, or both? | One bank licensed by the Central Bank in Aden, not both kinds. Al Qutaibi Islamic Bank or another | **Approved by the owner; the bank is not chosen.** Its licence, company account, deposit limits, statement file and two-person approval must be checked first (T-SETTLEMENT-008) |
+| **D-074f** Change money for couriers | Does the platform give couriers cash for change? | Not at launch. Couriers bring their own small change, declare it at the start of the shift, up to a maximum. If it is stolen, the platform repays up to the declared amount, with a police report and two people's approval | **Approved by the owner.** Open: the maximum, and whether the law lets the platform require it (lawyer). Declaring it is built (session 58) and stays off until Finance sets a maximum in `courier.own_change` |
+| **D-074g** Courier tips | May a courier keep one? | Yes, when the customer clearly gives it. It is not the platform's money and has no entry in the books. Any other extra cash is an overpayment | **Approved by the owner.** The customer confirms it in the app since session 58; the time to answer (72 hours) is a development value |
+| **D-074h** Order cash box | May company costs (rent, salaries) be paid from it? | No. Money moves between the order books and the company books only as a recorded transfer | **Approved by the owner.** The account and entries wait for the accountant (T-SETTLEMENT-008) |
+| **D-074i** Time to complain | How long after delivery may a customer report a wrong or missing item? | 24 hours for food, 3 days for other goods. For defects, what the law says | **Approved by the owner.** The lawyer confirms the period for defects (T-PAYMENT-009) |
+| **D-074j** Delivery fee and second trip | Whole order wrong: is the delivery fee returned? Who pays to bring a missing item? | The fee is returned, and the party at fault bears it. The party at fault also pays the second trip, never the customer. Sending the missing item is offered before a refund | **Approved by the owner.** The entries wait for the accountant; charging a store needs a contract clause (T-PAYMENT-009) |
+| **D-074k** How a cash refund reaches the customer | Office, bank transfer, or a courier? | At launch: cash at the office or a bank transfer. Brought by a courier: soon after launch | **Approved by the owner.** Refund cash held by a courier needs its own rule |
+| **D-074l** When stores are paid | At once after the week closes, or later? | 3 days after the week closes, so that most complaints arrive first. Adds to D-037, which has no waiting time | **Approved by the owner.** Enforced since session 58 where the store schedule has `payoutWaitDays` (T-SETTLEMENT-007); the Aden command sets 3 days |
+| **D-074m** Wrong courier pay | May recorded pay be reduced? (part of D-064) | Only for a proved mistake, with two people and proof; the courier is told first. Accepted pay is otherwise never reduced (D-011) | **Approved by the owner.** `adjustment.courier_pay_reduction` stays blocked until the accountant confirms the entries (T-DELIVERY-012) |
+| **D-074n** Goodwill on store-courier orders | May the platform pay the customer a goodwill amount there? | No | **Approved by the owner** (T-PAYMENT-009) |
+
+Unchanged: a courier's cash shortage waits in suspense until two people review it (D-012).
+
+## Tax and documents (2026-12-25): **OPEN**, except D-078
+
+Raised by step 6 of the draft accounting review ([tax and documents](accounting-review-step-6-tax.md)), written by an AI assistant. Only D-078 is approved: no tax is calculated, and no account or posting rule changed.
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-075** Sales tax | Does tax apply to the platform's commission and delivery fee, or to stores' sales it takes orders for; at what rate; and must the platform register? | **Calculate no tax until the accountant answers questions 1 to 6 in writing.** Then build tax on the platform's own supplies only, switched off until turned on | Real-money launch; tax accounts and new rule versions |
+| **D-076** Prices and tax | Do customer prices include tax, and is tax on commission added to the agreed rate? | **Customer prices include tax; commission plus tax in the store contract** | Store contract wording, price display |
+| **D-077** Tax documents | Which invoices and credit notes are issued, by whom, in whose name, with what numbering? | **Platform invoices its commission and delivery fee; numbered credit notes; a series per issuer, market and type** | Invoices and credit notes |
+| **D-078** Unique order number | The receipt number is six characters of the order identifier and is not guaranteed unique. Give orders a unique number? | **Yes, before launch. Approved by the owner on 2026-12-25** (T-ORDER-015). It is an order reference, not a tax invoice number (D-077) | Nothing; reliable reference on receipts and support |
+
+## Catalogue import (session 59, T-CATALOG-007)
+
+Product rules that D-070 does not settle. The software takes the careful choice until the owner decides.
+
+| ID | Question | Current behaviour | Status |
+|---|---|---|---|
+| **D-080** Sizes and choices by file | May a file add or remove the sizes or choice groups of a product that already exists? | No. It can change a size's name, Arabic name and price (which the portal's product form cannot yet do), and can create a new product with its sizes. Adding a size changes what is sold and stocked, so it is refused | **Open** |
+| **D-081** Price of a new product with sizes | The portal asks the seller for a product price besides the sizes. A file has no row for it | The lowest size price | **Open** |
+
+## Orders for a later time (T-ORDER-011): **APPROVED**
+
+Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the options for each. **The owner approved every recommendation on 2026-12-25.** Nothing is built yet. All numbers are settings.
+
+| ID | Question | Recommended default | Status |
+|---|---|---|---|
+| **D-100** How far ahead | How far ahead may a customer order, and with how little notice? | Up to 3 days; at least 2 hours, a store may require up to 24 | **Approved** (owner, 2026-12-25) |
+| **D-101** Window or exact time | Does the customer pick a time window or a minute? | One-hour windows | **Approved** (owner, 2026-12-25) |
+| **D-102** Who switches it on | Which stores offer it? | Allowed per market and kind of store by the owner; then the store switches it on, off by default | **Approved** (owner, 2026-12-25) |
+| **D-103** When the store accepts | At once or on the day? | Within 30 minutes (of next opening, if closed), never later than it can still be made; no answer expires the order | **Approved** (owner, 2026-12-25) |
+| **D-104** Refusing after acceptance | May the store cancel an accepted order? | Only through support, as today | **Approved** (owner, 2026-12-25) |
+| **D-105** Changed price or offer | Which price and discount apply? | Fixed at ordering; a code or offer that ends before delivery still counts | **Approved** (owner, 2026-12-25) |
+| **D-106** Stock and portions | Stores that count stock, and daily portions for home food? | First version only stores without counted stock; daily portions later | **Approved** (owner, 2026-12-25) |
+| **D-107** Orders per window | How many orders may one window take? | 5 by default, set by the store | **Approved** (owner, 2026-12-25) |
+| **D-108** Hours, holidays, later closure | What if the store closes or is paused after the order? | Only windows inside opening hours; ordering allowed while closed now; a closure or pause cancels nothing by itself, the store and staff see the orders | **Approved** (owner, 2026-12-25) |
+| **D-109** Customer cancellation | Until when, and is there a fee? | Free until accepted, then until 2 hours (or the store's longer notice) before the window unless cooking started; then support; no fee | **Approved** (owner, 2026-12-25) |
+| **D-110** Courier search | When, and what if nobody is found? | About 40 minutes before the window; flag to Operations; no automatic cancellation | **Approved** (owner, 2026-12-25) |
+| **D-111** Cash and no-show risk | Who may order for later with cash? | Customers with at least 1 completed order; existing value limit and no-show block apply | **Approved** (owner, 2026-12-25) |
+| **D-112** Open orders per customer | Do later orders use the D-021 limit? | A separate allowance of 1 (2 if established); changes D-021 | **Approved** (owner, 2026-12-25) |
+| **D-113** Card payment timing | When is a card order paid? | First version cash only; when cards go live, pay at ordering with a full refund if it ends in time | **Approved** (owner, 2026-12-25) |
+| **D-114** Store debt limit | What happens to placed orders when a store passes its limit? | No change: placed orders are delivered | **Approved** (owner, 2026-12-25) |
+| **D-115** Order again | Is the time copied? | No: chosen again at checkout | **Approved** (owner, 2026-12-25) |
+| **D-116** Reminders | How do the store and customer learn that something is due? | Portal alerts, a staff list and customer notifications now; SMS to stores when a provider exists | **Approved** (owner, 2026-12-25) |
+
+## Security findings follow-up (session 59, T-SEC-004): **APPROVED**
+
+**The owner approved every recommendation on 2026-12-25** ([security review](security-review.md)).
+
+| ID | Question | Decision | Status |
+|---|---|---|---|
+| **D-095** Courier's incident reference after sign-out | The courier app keeps the reference of its last incident report (delivery and store name) on the phone after sign-out, so photos can be added later. Clear it at sign-out, at the cost of that? | Cleared when the session ends, for whatever reason; photos must be added before signing out. **Built** | **Approved** (owner, 2026-12-25) |
+| **D-096** Concurrent sessions | Should an account have a maximum number of sessions, and what happens at it? | No maximum for now, documented. People see and end their own sessions | **Approved** (owner, 2026-12-25) |
+| **D-097** Key rotation periods | How often are keys, passwords and provider secrets rotated on schedule? | Yearly, and at once after suspected exposure or when a person who could read the key leaves ([cryptography](cryptography.md)) | **Approved** (owner, 2026-12-25) |
+| **D-098** Data classification | Are the four levels and their requirements right, and what are the missing retention periods (with D-023)? | The four levels as written ([data protection](data-protection.md)). Retention periods stay open for the lawyer (D-023) | **Approved** (owner, 2026-12-25) |
+| **D-099** Limit numbers and mail hosts | Are the per-account limits right for real use (`ACCOUNT_*`), and which SMTP hosts may the admin pages use (`SMTP_ALLOWED_HOSTS`)? | 120 changes a minute; an hour: 20 orders, 10 tickets, 60 messages, **500 uploads** (raised from 200). Check the numbers in the pilot. The mail server is named once the email provider is chosen; until then no SMTP host is allowed in a deployed environment | **Approved** (owner, 2026-12-25) |
+| **D-117** Sign-in code strength | Lengthen recovery codes from 40 to at least 112 bits (longer to type), and accept only the current TOTP step (stricter about phone clocks)? | Recovery codes of 112 bits, seven groups of four (**built**); older short codes work until replaced. The TOTP window stays one step either side, so that a phone clock slightly off does not lock people out (ASVS 6.5.5 accepted as not met) | **Approved** (owner, 2026-12-25) |
+| **D-118** Password and SMS risk | Check passwords against a full breached set (a data set or a service), and offer something stronger than SMS codes or explain the risk? | Not before launch: keep the bundled list of 10,000 and SMS, look at both again after the pilot (ASVS 6.2.12 and 6.6.1 accepted as not met) | **Approved** (owner, 2026-12-25) |
+
+## Unanswered order reminder (T-ORDER-016): raised while building
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-120** Reminder while the customer decides | An order with a pending amendment (D-015 ASK_ME) is `PLACED` but the store cannot accept it. Should the store still be reminded? | No reminder, portal alert or staff list entry while the amendment is pending. If the customer approves and the reminder time has passed, the sweeper reminds then. The order stays on the order board | **Approved** (owner, 2026-12-25) |
+| **D-121** Store phone for Support and Finance | They may see orders but not merchant records, so the staff list shows them no store phone. Should Support see it, to call the store? | Support sees it, Finance does not: the phone is shown with `merchants.manage` or `support.manage` (Operations admin, Support, Super admin). No permission was added or widened | **Approved** (owner, 2026-12-25) |

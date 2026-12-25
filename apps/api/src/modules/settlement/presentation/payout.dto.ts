@@ -273,6 +273,13 @@ export class PayoutDto {
   @NullableText() closeReason!: string | null;
   @NullableId() ledgerTransactionId!: string | null;
   @NullableId() retryOfPayoutId!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'A payout not sent yet waits until this instant (D-074l); otherwise null',
+  })
+  payableFrom!: string | null;
   @NullableText() providerKey!: string | null;
   @NullableText() providerRef!: string | null;
   @NullableTime() unknownSince!: string | null;
@@ -355,10 +362,17 @@ export class PartyStatementWithPayoutsDto extends PartyStatementDetailDto {
 /** A delivery fee that moved from the merchant to the platform (D-014). */
 export class FeeOwnershipChangeDto {
   @Id() orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() deliveryFeeMinor!: string;
   @ApiProperty() currency!: string;
   @ApiProperty({
-    enum: ['STORE_LEG_TIMEOUT', 'STORE_LEG_DECLINED', 'NO_STORE_COURIER', 'STAFF'],
+    enum: [
+      'STORE_LEG_TIMEOUT',
+      'STORE_LEG_DECLINED',
+      'NO_STORE_COURIER',
+      'STORE_DEBT_LIMIT',
+      'STAFF',
+    ],
   })
   reason!: string;
   @ApiProperty({ format: 'date-time' }) changedAt!: string;

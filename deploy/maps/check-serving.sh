@@ -102,7 +102,7 @@ check 'a storage path is still proxied' test "$(request /public-bucket/photo.jpg
 check '  by the storage' body 'from storage'
 check '  without the tile cache header' no header 'cache-control:.*immutable'
 check 'an upload is still proxied' test "$(request /private-bucket/a -X PUT --data x)" = 200
-# Other spellings of a tile address, and plain HTTP (redirected to HTTPS as before).
+# Other spellings of a tile address, and plain HTTP (redirected only where a browser can arrive).
 request '//map-tiles/v1/15/1/2.png' >/dev/null
 request '/MAP-TILES/v1/15/1/2.png' >/dev/null
 request '/map-tiles%2fv1/15/1/2.png' >/dev/null
@@ -113,7 +113,19 @@ plain() {
 check 'plain HTTP redirects a tile' test "$(plain /map-tiles/v1/15/1/2.png)" = 308
 check '  to HTTPS' header 'location: https://files.localhost/map-tiles/v1/15/1/2.png'
 check 'plain HTTP redirects a storage path' test "$(plain /public-bucket/plain.jpg)" = 308
-check 'other sites still redirect' test "$(curl -s -o /dev/null -w '%{http_code}' --resolve "api.localhost:$http:127.0.0.1" "http://api.localhost:$http/x")" = 308
+check 'plain HTTP refuses an upload' test "$(curl -s -o /dev/null -w '%{http_code}' \
+  -X PUT --data x --resolve "files.localhost:$http:127.0.0.1" \
+  "http://files.localhost:$http/private-bucket/a")" = 403
+other() { # host [curl options]; status of a plain HTTP request to another site
+  local host=$1
+  shift
+  curl -s -o /dev/null -w '%{http_code}' "$@" \
+    --resolve "$host:$http:127.0.0.1" "http://$host:$http/x"
+}
+check 'plain HTTP to the API is refused' test "$(other api.localhost)" = 403
+check '  whatever the method' test "$(other api.localhost -X POST --data x)" = 403
+check 'the consoles still redirect' test "$(other admin.localhost)" = 308
+check '  both of them' test "$(other merchant.localhost)" = 308
 
 sleep 2
 compose logs proxy >"$tmp/log" 2>&1

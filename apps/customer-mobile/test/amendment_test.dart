@@ -593,6 +593,7 @@ void main() {
 
   Map<String, Object?> summary(String id, String customerStatus) => {
     'id': id,
+    'orderNumber': '48213907',
     'storeId': ShopApi.storeId,
     'storeName': 'Zurbian House',
     'status': 'PLACED',

@@ -456,6 +456,7 @@ describe('Reviews (real API + PostgreSQL)', () => {
         'edited',
         'id',
         'orderId',
+        'orderNumber',
         'storeRating',
         'updatedAt',
       ]);

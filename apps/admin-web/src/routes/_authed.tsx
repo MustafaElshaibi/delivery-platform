@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { BrandMark } from '../components/brand-mark';
@@ -29,13 +29,12 @@ export const Route = createFileRoute('/_authed')({
 function AuthedLayout() {
   const t = useT();
   const { profile } = Route.useRouteContext();
-  const navigate = useNavigate();
   const logoutFn = useServerFn(logout);
   const hydrated = useHydrated();
   const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <div className="min-h-dvh lg:ps-64">
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 lg:-ms-64">
+    <div className="min-h-dvh lg:ps-64 print:ps-0">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 lg:-ms-64 print:hidden">
         <Button
           variant="quiet"
           size="sm"
@@ -59,15 +58,16 @@ function AuthedLayout() {
             variant="quiet"
             size="sm"
             onClick={async () => {
-              await logoutFn();
-              await navigate({ to: '/login' });
+              // A full page load, so nothing read in this session stays in memory (ASVS 14.3.1),
+              // also when the server could not be reached.
+              await logoutFn().finally(() => window.location.assign('/login'));
             }}
           >
             {t.common.signOut}
           </Button>
         </span>
       </header>
-      <aside className="fixed start-0 top-16 bottom-0 z-10 hidden w-64 overflow-y-auto border-e border-border bg-surface lg:block">
+      <aside className="fixed start-0 top-16 bottom-0 z-10 hidden w-64 overflow-y-auto border-e border-border bg-surface lg:block print:hidden">
         <SideNav profile={profile} />
       </aside>
       {menuOpen && (

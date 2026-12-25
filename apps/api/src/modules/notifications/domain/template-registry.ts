@@ -76,7 +76,7 @@ const v = (
 });
 
 const CODE = v('code', '123456', 'The one-time code', { sensitive: true, mustUse: true });
-const ORDER_REF = v('orderRef', 'A1B2C3D4', 'Short reference of the order (not the full id)');
+const ORDER_REF = v('orderRef', '48213907', 'The order number (not the order id)');
 const REASON = v('reasonCode', 'OUT_OF_STOCK', 'Machine reason code, when there is one', {
   optional: true,
 });
@@ -168,12 +168,14 @@ export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
   orderKey('order.cancelled', 'The order was cancelled by staff'),
   orderKey('order.revised', 'The store revised the order before accepting'),
   orderKey('order.amendment_requested', 'The store asks the customer to approve a change'),
+  orderKey('order.awaiting_answer', 'The store has not answered an order yet'),
   orderKey('order.on_the_way', 'The courier picked the order up'),
   orderKey('order.delivered', 'The order was delivered'),
   orderKey('order.not_delivered', 'The order could not be delivered'),
   deliveryKey('delivery.assigned', 'Operations assigned a delivery to the courier'),
   deliveryKey('delivery.handover_confirmed', 'Support confirmed the handover to the courier'),
   deliveryKey('delivery.cancelled', 'Staff cancelled the delivery before pickup'),
+  courierKey('courier.cash_to_confirm', 'Finance recorded cash the courier handed in'),
   ticketKey('support.ticket_replied', 'Support replied to a ticket'),
   ticketKey('support.ticket_resolved', 'Support resolved a ticket'),
   courierKey('courier.application_approved', 'Operations approved a courier application'),
@@ -346,12 +348,14 @@ export const KEY_OF_NOTIFICATION_TYPE: ReadonlyMap<string, string> = new Map([
   ['ORDER_CANCELLED', 'order.cancelled'],
   ['ORDER_REVISED', 'order.revised'],
   ['ORDER_AMENDMENT_REQUESTED', 'order.amendment_requested'],
+  ['ORDER_AWAITING_ANSWER', 'order.awaiting_answer'],
   ['ORDER_ON_THE_WAY', 'order.on_the_way'],
   ['ORDER_DELIVERED', 'order.delivered'],
   ['ORDER_NOT_DELIVERED', 'order.not_delivered'],
   ['DELIVERY_ASSIGNED', 'delivery.assigned'],
   ['DELIVERY_HANDOVER_CONFIRMED', 'delivery.handover_confirmed'],
   ['DELIVERY_CANCELLED', 'delivery.cancelled'],
+  ['CASH_HAND_IN_TO_CONFIRM', 'courier.cash_to_confirm'],
   ['SUPPORT_TICKET_REPLIED', 'support.ticket_replied'],
   ['SUPPORT_TICKET_RESOLVED', 'support.ticket_resolved'],
   ['COURIER_APPLICATION_APPROVED', 'courier.application_approved'],

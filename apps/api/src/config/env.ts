@@ -117,6 +117,13 @@ export const envSchema = z
     AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
     /** Courier GPS: six reports per 15 s, allowing normal 5 s updates and a short burst. */
     COURIER_LOCATION_RATE_LIMIT_PER_15_SECONDS: z.coerce.number().int().min(1).default(6),
+    /** Changing requests (not GET/HEAD/OPTIONS) one signed-in account may make, on any address. */
+    ACCOUNT_WRITES_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+    /** New rows one account may create in an hour (ASVS 2.4.1). */
+    ACCOUNT_ORDERS_PER_HOUR: z.coerce.number().int().min(1).default(20),
+    ACCOUNT_SUPPORT_TICKETS_PER_HOUR: z.coerce.number().int().min(1).default(10),
+    ACCOUNT_SUPPORT_MESSAGES_PER_HOUR: z.coerce.number().int().min(1).default(60),
+    ACCOUNT_UPLOADS_PER_HOUR: z.coerce.number().int().min(1).default(500),
 
     // ── Identity (D-002, ADR-0006) ──
     /** Base64 of a PKCS#8 PEM Ed25519 private key. Required in staging/production. */
@@ -284,6 +291,25 @@ export const envSchema = z
       (v) => (v === '' ? undefined : v),
       z.url({ protocol: /^smtps?$/ }).optional(),
     ),
+    /**
+     * The only SMTP hosts and ports that settings saved in the admin console may use (ASVS 1.3.6).
+     * Comma-separated host names. Empty: nothing in production and staging, anything elsewhere.
+     * SMTP_URL is the operator's own setting and is not checked against them.
+     */
+    SMTP_ALLOWED_HOSTS: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((h) => h.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    SMTP_ALLOWED_PORTS: z
+      .string()
+      .default('25,465,587,2525')
+      .transform((v) => v.split(',').map((p) => Number(p.trim())))
+      .pipe(z.array(z.number().int().min(1).max(65535)).min(1)),
     /** Sender address for SMTP_URL. */
     EMAIL_FROM: z.preprocess((v) => (v === '' ? undefined : v), z.email().optional()),
     /** Public addresses of the consoles, for links in emails. Unset: emails carry no link. */

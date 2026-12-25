@@ -121,6 +121,8 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 /// Signs out the way a customer does: the account screen, its last item, the confirmation.
 Future<void> signOut(WidgetTester tester) async {
   await tapKey(tester, 'open-account');
+  await tester.ensureVisible(find.byKey(const Key('account-sign-out')));
+  await tester.pump();
   await tapKey(tester, 'account-sign-out');
   await tapKey(tester, 'sign-out-confirm');
 }

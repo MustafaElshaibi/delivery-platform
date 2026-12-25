@@ -102,7 +102,7 @@ Each module owns its tables. Other modules are meant to use its public contract 
 
 **Dependency rule.** There are no cycles between the Nest modules (several split a `-core` module for this), but at directory level some modules import each other through public contracts (for example configuration and delivery). Where two modules must change state atomically, one calls the other's command service with the same transaction client; otherwise they communicate through outbox events. No lint rule enforces these boundaries yet.
 
-**Known exceptions** (direct reads of another module's table): delivery reads `courier_cash_handovers`, `courier_cash_reconciliations` (payments) and `ledger_transactions` (ledger); ledger reads `settlement_entry_claims` (settlement); several modules read `markets` and `currencies` (geo); communications and payments read `audit_logs`.
+**Known exceptions** (direct reads of another module's table): delivery reads `courier_cash_reconciliations` (payments) and `ledger_transactions` (ledger); ledger reads `settlement_entry_claims` (settlement); several modules read `markets` and `currencies` (geo); communications and payments read `audit_logs`.
 
 ## 5. Key runtime flows
 

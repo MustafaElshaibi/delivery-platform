@@ -183,7 +183,8 @@ function RequestRow({
           <RefundStateBadge status={refund.status} method="CASH" />
         )}
         <span>
-          {t.refunds.common.order}: <OrderRef orderId={r.orderId} viewer={viewer} />
+          {t.refunds.common.order}:{' '}
+          <OrderRef orderId={r.orderId} orderNumber={r.orderNumber} viewer={viewer} />
         </span>
       </div>
       <p className="ws-body-sm">
@@ -240,7 +241,8 @@ function CashRow({
         )}
         <RefundStateBadge status={r.status} method="CASH" />
         <span>
-          {t.refunds.common.order}: <OrderRef orderId={r.orderId} viewer={viewer} />
+          {t.refunds.common.order}:{' '}
+          <OrderRef orderId={r.orderId} orderNumber={r.orderNumber} viewer={viewer} />
         </span>
         <When at={r.createdAt} />
       </div>

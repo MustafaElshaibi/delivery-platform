@@ -88,6 +88,7 @@ export class PayoutProviderService {
       );
     }
     this.payouts.assertVersion(payout, input);
+    await this.payouts.assertWaited(tx, payout);
     if (await this.payouts.cancelIfChanged(tx, payout, actor)) return { materialChange: true };
     await this.payouts.move(tx, payout.id, {
       status: 'PROCESSING',
@@ -303,6 +304,14 @@ export class PayoutProviderService {
     // payout (X7, §5.1). Never before the lookup: it may have been paid before a restore.
     if (!recall && (await this.payouts.cancelIfChanged(tx, payout, null))) {
       return { kind: 'CANCELLED' as const };
+    }
+    // A waiting time raised after the request (D-074l): a payout never sent is held until then.
+    if (!recall) {
+      const until = await this.payouts.waitingUntil(tx, payout);
+      if (until) {
+        await this.holdSend(tx, payout.id, Math.ceil((until.getTime() - Date.now()) / 1000));
+        return { kind: 'HELD' as const };
+      }
     }
     const ring = keyRing(this.env, 'payout-details');
     if (!ring) throw new Error('PAYOUT_DETAILS_KEY_MISSING');

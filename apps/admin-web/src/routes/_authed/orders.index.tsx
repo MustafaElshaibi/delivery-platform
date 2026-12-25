@@ -4,9 +4,10 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Button, Card, Loading, StatusTag, TextField } from '../../components/ui';
+import { WaitingOrders } from '../../components/waiting-orders';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
-import { shortRef } from '../../lib/delivery-labels';
+import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { listOrders, ORDER_STATUSES } from '../../server/orders.functions';
@@ -61,6 +62,7 @@ function OrdersPage() {
   return (
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.orders.title}</h1>
+      <WaitingOrders />
       <Card>
         <p className="mb-4 ws-body-sm text-text-muted">{t.orders.intro}</p>
         <form
@@ -140,7 +142,7 @@ function OrdersPage() {
                         className="link ws-num"
                         dir="ltr"
                       >
-                        {shortRef(o.id)}
+                        {orderRef(o.orderNumber)}
                       </Link>
                     </td>
                     <td>

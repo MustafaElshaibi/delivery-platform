@@ -3,6 +3,15 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { hasCapability, merchantAllows } from '../domain/merchant-rules.js';
+
+/** Who sells at a branch, as the platform holds the names now. */
+export interface SellerNames {
+  storeName: string;
+  storeNameAr: string | null;
+  merchantName: string;
+  merchantNameAr: string | null;
+}
 
 /** Facts other modules need about a branch without reading merchant tables (AGENTS.md §2). */
 export interface StoreContext {
@@ -20,6 +29,13 @@ export interface StoreContext {
   /** Minimum items subtotal (minor units), null = none. */
   minimumOrderMinor: bigint | null;
   location: { lat: number; lng: number };
+}
+
+export interface StoreSummary {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  status: StoreContext['storeStatus'];
 }
 
 @Injectable()
@@ -51,6 +67,90 @@ export class MerchantQueries {
     };
   }
 
+  /**
+   * The accounts that may answer a branch's orders now: active members with `orders.handle`
+   * whose scope includes it, at a merchant that may still act (T-ORDER-016). For telling them
+   * about an order; it grants nothing, and every read and action is checked again.
+   */
+  async orderHandlers(storeId: string, db: TransactionClient = this.prisma): Promise<string[]> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      select: { merchantId: true, merchant: { select: { status: true } } },
+    });
+    if (!s || !merchantAllows(s.merchant.status, true, 'orders.handle')) return [];
+    const members = await db.merchantMember.findMany({
+      where: {
+        merchantId: s.merchantId,
+        status: 'ACTIVE',
+        OR: [{ allBranches: true }, { stores: { some: { storeId } } }],
+      },
+      select: { userId: true, role: true },
+    });
+    return members.filter((m) => hasCapability(m.role, 'orders.handle')).map((m) => m.userId);
+  }
+
+  /** Name and phone of each branch, for staff who may see merchant contacts. */
+  async storeContacts(
+    storeIds: string[],
+  ): Promise<Map<string, { name: string; phone: string | null }>> {
+    const rows = await this.prisma.store.findMany({
+      where: { id: { in: storeIds } },
+      select: { id: true, name: true, phone: true },
+    });
+    return new Map(rows.map((s) => [s.id, { name: s.name, phone: s.phone }]));
+  }
+
+  async sellerNames(
+    storeId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<SellerNames | null> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      select: { name: true, nameAr: true, merchant: { select: { name: true, nameAr: true } } },
+    });
+    if (!s) return null;
+    return {
+      storeName: s.name,
+      storeNameAr: s.nameAr,
+      merchantName: s.merchant.name,
+      merchantNameAr: s.merchant.nameAr,
+    };
+  }
+
+  /** Names and status of these branches, with their market, for another module's admin screens. */
+  async storeSummaries(
+    storeIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, StoreSummary>> {
+    if (storeIds.length === 0) return new Map();
+    const rows = await db.store.findMany({
+      where: { id: { in: [...storeIds] } },
+      select: { id: true, name: true, nameAr: true, status: true },
+    });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  /** A market's branches that are not closed for good, by name; `q` narrows by either name. */
+  async storesOfMarket(marketId: string, q: string | undefined, take: number) {
+    return this.prisma.store.findMany({
+      where: {
+        merchant: { marketId },
+        status: { not: 'CLOSED' },
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: 'insensitive' as const } },
+                { nameAr: { contains: q, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      select: { id: true, name: true, nameAr: true, status: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  }
+
   /** Whether customers must not see this branch's exact address or point (its type says so). */
   async hidesAddress(storeId: string, db: TransactionClient = this.prisma): Promise<boolean> {
     const s = await db.store.findUnique({
@@ -70,6 +170,35 @@ export class MerchantQueries {
       orderBy: { id: 'asc' },
       select: { id: true, name: true, cityId: true },
     });
+  }
+
+  /** Whether any branch of the merchant delivers with its own couriers (D-014). */
+  async usesOwnCouriers(merchantId: string, db: TransactionClient = this.prisma): Promise<boolean> {
+    const branch = await db.store.findFirst({
+      where: { merchantId, deliveryMode: { not: 'PLATFORM_ONLY' } },
+      select: { id: true },
+    });
+    return branch !== null;
+  }
+
+  /** Name and whether a branch uses the merchant's own couriers, for these merchants. */
+  async courierUse(
+    merchantIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, { name: string; usesOwnCouriers: boolean }>> {
+    const rows = await db.merchant.findMany({
+      where: { id: { in: [...merchantIds] } },
+      select: {
+        id: true,
+        name: true,
+        stores: {
+          where: { deliveryMode: { not: 'PLATFORM_ONLY' } },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    return new Map(rows.map((m) => [m.id, { name: m.name, usesOwnCouriers: m.stores.length > 0 }]));
   }
 
   /** Name, market and status of a merchant, or null when it does not exist. */

@@ -18,6 +18,8 @@ export const financeErrorsEn = {
   PAYOUT_BELOW_MINIMUM: 'The amount is below the minimum payout.',
   PAYOUT_ABOVE_MAXIMUM: 'The amount is above the maximum for one payout.',
   PAYOUT_OVER_ALLOCATED: 'The amount is more than what is still payable on these statements.',
+  PAYOUT_WAITING_PERIOD:
+    'It is too early to pay this: the waiting time after the period closed has not passed.',
   PAYOUT_ALLOCATION_INVALID: 'The amounts per statement are not valid.',
   PAYOUT_ALLOCATION_MISMATCH: 'The amounts per statement do not add up to the payout.',
   PAYOUT_STATEMENT_NOT_PAYABLE: 'This statement cannot be paid now.',
@@ -92,6 +94,7 @@ export const financeEn = {
     payouts: 'Payouts',
     destinations: 'Destinations',
     collections: 'Collections',
+    storeDebts: 'Stores that owe Wassel',
     adjustments: 'Adjustments',
     cases: 'Payout cases',
     postingRules: 'Posting rules',
@@ -259,12 +262,32 @@ export const financeEn = {
     approval: 'Waiting for a different person to approve.',
     confirmation: 'Waiting for a different person to confirm.',
   },
+  storeDebts: {
+    title: 'Stores that owe Wassel',
+    store: 'Store',
+    debt: 'Owes',
+    limit: 'Limit',
+    state: 'State',
+    empty: 'No store owes anything in this market.',
+    noLimit:
+      'No limit is set for this market, so no store is stopped for its debt unless it has a limit of its own.',
+    ownLimit: 'This store’s own limit',
+    noOwnCouriers: 'Delivers with platform couriers only: nothing is limited.',
+    states: {
+      NO_LIMIT: 'No limit',
+      OK: 'Below the limit',
+      WARNING: 'Close to the limit',
+      OVER: 'At the limit',
+    } as Record<string, string>,
+    shown: (shown: number, total: number) => `Showing the ${shown} largest of ${total} stores.`,
+  },
   statements: {
     title: 'Settlement statements',
     empty:
       'No statements yet for this market. Statements are built by the schedule or by a manual run.',
     period: 'Period',
     firstStatement: 'first statement',
+    payableFrom: (date: string) => `Can be paid from ${date}`,
     net: 'Position',
     payable: 'Payable',
     receivable: 'Receivable',
@@ -341,6 +364,8 @@ export const financeEn = {
     close: 'Closed because',
     retryOf: 'Retry of',
     maskedDestination: 'Destination',
+    waiting: (date: string) =>
+      `This cannot be paid yet. Stores are paid after a waiting time: from ${date}.`,
     prepareTitle: 'Prepare payout',
     methodLabel: 'Method',
     destinationLabel: 'Verified destination',

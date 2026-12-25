@@ -18,6 +18,14 @@ export const JSON_BODY_LIMIT = '100kb';
  */
 export const GEO_JSON_BODY_LIMIT = '512kb';
 const GEO_ADMIN_PATH = `/${API_PREFIX}/admin/geo/`;
+/**
+ * Catalogue import only (T-CATALOG-007): a file of up to 512 kB sent as base64.
+ */
+export const CATALOG_IMPORT_BODY_LIMIT = '1mb';
+const CATALOG_IMPORT_PATH = new RegExp(
+  `^/${API_PREFIX}/merchant/stores/[^/]+/catalog/import(/preview)?/?(\\?|$)`,
+  'i',
+);
 /** Provider webhooks: signed over the exact raw bytes, with their own size limit (§5.1). */
 export const PAYMENT_WEBHOOK_PATH = `/${API_PREFIX}/payments/webhooks/`;
 /** Payout provider webhooks (settlement R7) are verified over the same raw bytes. */
@@ -90,6 +98,10 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   express.useBodyParser('json', {
     limit: GEO_JSON_BODY_LIMIT,
     type: (req: IncomingMessage) => isJson(req) && (req.url ?? '').startsWith(GEO_ADMIN_PATH),
+  });
+  express.useBodyParser('json', {
+    limit: CATALOG_IMPORT_BODY_LIMIT,
+    type: (req: IncomingMessage) => isJson(req) && CATALOG_IMPORT_PATH.test(req.url ?? ''),
   });
   express.useBodyParser('json', { limit: JSON_BODY_LIMIT });
   express.enableCors({

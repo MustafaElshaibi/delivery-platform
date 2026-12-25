@@ -88,6 +88,18 @@ void main() {
     expect(storage.requests, isEmpty);
   });
 
+  testWidgets('signing out forgets the last incident report', (tester) async {
+    late MemoryValueStore memo;
+    await enRoute(tester, photos: (_, store) => memo = store);
+    await openSheet(tester);
+    await send(tester);
+    expect(memo.value, contains(CourierApi.deliveryId));
+
+    await signOut(tester);
+
+    expect(memo.value, isNull);
+  });
+
   testWidgets('the report goes first, then the photo, without the token', (
     tester,
   ) async {

@@ -1,11 +1,13 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { BrandMark } from '../components/brand-mark';
 import { Icon } from '../components/icon';
 import { StepUpDialog } from '../components/step-up-dialog';
+import { WaitingOrdersAlert } from '../components/waiting-orders-alert';
 import { Button } from '../components/ui';
 import { LanguageSwitch, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
+import { LiveProvider } from '../lib/live';
 import { getAuthState, logout } from '../server/auth.functions';
 
 /**
@@ -20,13 +22,21 @@ export const Route = createFileRoute('/_authed')({
     if (state.mfa !== 'SATISFIED') throw redirect({ to: nextStepFor(state.mfa) });
     return { profile: state.profile };
   },
-  component: AuthedLayout,
+  component: AuthedPage,
 });
+
+/** One live connection for every page, and the alert for unanswered orders on each. */
+function AuthedPage() {
+  return (
+    <LiveProvider>
+      <AuthedLayout />
+    </LiveProvider>
+  );
+}
 
 function AuthedLayout() {
   const t = useT();
   const { profile } = Route.useRouteContext();
-  const navigate = useNavigate();
   const logoutFn = useServerFn(logout);
   return (
     // A rail beside the page; on a phone the same links are a bar at the bottom.
@@ -45,8 +55,9 @@ function AuthedLayout() {
             variant="quiet"
             size="sm"
             onClick={async () => {
-              await logoutFn();
-              await navigate({ to: '/login' });
+              // A full page load, so nothing read in this session stays in memory (ASVS 14.3.1),
+              // also when the server could not be reached.
+              await logoutFn().finally(() => window.location.assign('/login'));
             }}
           >
             {t.common.signOut}
@@ -71,6 +82,7 @@ function AuthedLayout() {
         </Link>
       </nav>
       <StepUpDialog />
+      <WaitingOrdersAlert />
       {/* The order board uses the whole width; everything else keeps a readable one. */}
       <main className="mx-auto max-w-6xl px-4 py-6 has-data-wide:max-w-none sm:px-6 sm:py-8">
         <Outlet />

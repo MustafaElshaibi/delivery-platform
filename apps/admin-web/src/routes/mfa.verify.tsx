@@ -2,6 +2,7 @@ import { useForm } from '@tanstack/react-form';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { recoveryCodeOf } from '../lib/recovery-code';
 import { useHydrated } from '../lib/use-hydrated';
 import { AuthPage } from '../components/auth-page';
 import { Alert, Button, Card, TextField } from '../components/ui';
@@ -32,7 +33,7 @@ function MfaVerifyPage() {
       setError(null);
       const input = value.value.trim();
       const result = await verifyFn({
-        data: useRecovery ? { recoveryCode: input } : { code: input },
+        data: useRecovery ? { recoveryCode: recoveryCodeOf(input) ?? input } : { code: input },
       });
       if (!result.ok) return setError(describe(result.error));
       await navigate({ to: '/' });

@@ -18,4 +18,18 @@ void main() {
       'لا يستطيع هذا المتجر توصيل الطلبات الآن.',
     );
   });
+
+  test('a store at its limit gets a neutral text, never the reason', () {
+    final ar = AppStrings.forLocale(const Locale('ar'));
+    final en = AppStrings.forLocale(const Locale('en'));
+
+    expect(
+      en.forCode('STORE_NOT_TAKING_ORDERS'),
+      'This store cannot take orders right now.',
+    );
+    expect(
+      ar.forCode('STORE_NOT_TAKING_ORDERS'),
+      'لا يستطيع هذا المتجر استقبال الطلبات الآن.',
+    );
+  });
 }

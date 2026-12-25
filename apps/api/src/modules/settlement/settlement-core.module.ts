@@ -5,12 +5,14 @@ import { ConfigurationCoreModule } from '../configuration/configuration.public.j
 import { FilesModule } from '../files/files.public.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { OutgoingMoneyModule } from '../outgoing-money/outgoing-money.public.js';
+import { OrderingQueriesModule } from '../ordering/ordering.public.js';
 import { PayoutOutgoingWaiting } from './infrastructure/payout-outgoing-waiting.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { CollectionService } from './application/collection.service.js';
 import { PayoutDestinationService } from './application/payout-destination.service.js';
 import { PayoutReadService } from './application/payout-read.service.js';
 import { PayoutService } from './application/payout.service.js';
+import { PayoutWaiting } from './application/payout-waiting.service.js';
 import { RunSchedulingService } from './application/run-scheduling.service.js';
 import { SettlementInvariantService } from './application/settlement-invariant.service.js';
 import { SettlementReadService } from './application/settlement-read.service.js';
@@ -34,6 +36,7 @@ const SERVICES = [
   SettlementInvariantService,
   PayoutDestinationService,
   PayoutService,
+  PayoutWaiting,
   CollectionService,
   PayoutReadService,
   PayoutProviderService,
@@ -45,7 +48,14 @@ const SERVICES = [
 
 /** The settlement use cases, shared by the API (SettlementModule) and the worker. */
 @Module({
-  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule, OutgoingMoneyModule],
+  imports: [
+    LedgerModule,
+    GeoModule,
+    ConfigurationCoreModule,
+    FilesModule,
+    OutgoingMoneyModule,
+    OrderingQueriesModule,
+  ],
   providers: [
     ...SERVICES,
     PayoutOutgoingWaiting,

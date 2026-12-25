@@ -12,7 +12,8 @@ export type FilePurposeValue =
   | 'LEDGER_ADJUSTMENT_EVIDENCE'
   | 'INCIDENT_EVIDENCE'
   | 'STORE_LOGO'
-  | 'STORE_COVER';
+  | 'STORE_COVER'
+  | 'HOME_BANNER';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -64,6 +65,15 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 5 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
     folder: 'store-covers',
+    maxImageSide: 4096,
+  },
+  // A banner on the customer home (T-CONTENT-001): shown to every customer, uploaded by staff.
+  // Shown wide; pixels are not resized, so keep it small.
+  HOME_BANNER: {
+    isPublic: true,
+    maxBytes: 2 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
+    folder: 'home-banners',
     maxImageSide: 4096,
   },
   // A courier's verification documents (D-022): private to the courier and Operations.

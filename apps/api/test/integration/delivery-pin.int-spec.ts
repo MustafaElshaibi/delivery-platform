@@ -1,3 +1,4 @@
+import { MerchantQueries } from '../../src/modules/merchants/application/merchant-queries.js';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
@@ -468,6 +469,7 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
       new OrderParties(prisma),
       new OutboxWriter(),
       new TicketParties(prisma),
+      new MerchantQueries(prisma),
     ).onModuleInit();
     const delivered = await dispatchIntegrationEvent(
       {

@@ -4,7 +4,15 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { Alert, BackLink, Badge, Button, Card, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
-import { payoutWording, position, signedMoney, stillPayableFor } from '../../lib/settlements';
+import { intlLocale } from '../../i18n/locale';
+import {
+  payableDate,
+  payoutWording,
+  position,
+  signedMoney,
+  stillPayableFor,
+} from '../../lib/settlements';
+import { orderRef } from '../../lib/order-ref';
 import { getSettlement } from '../../server/settlements.functions';
 
 type LineRow = NonNullable<
@@ -97,6 +105,11 @@ function StatementPage() {
             </dd>
           </div>
         </dl>
+        {s.payableFrom && still !== null && still !== '0' && (
+          <p className="mt-4 ws-body-sm text-text-muted" data-testid="payable-from">
+            {t.settlements.payableFrom(payableDate(s.payableFrom, intlLocale(locale)))}
+          </p>
+        )}
       </Card>
       {feeOwnershipChanges.length > 0 && (
         <Card title={t.settlements.feeMoved}>
@@ -105,7 +118,7 @@ function StatementPage() {
             {feeOwnershipChanges.map((c) => (
               <li key={c.orderId} className="flex flex-wrap items-center gap-3">
                 <span>
-                  {t.settlements.order}: <bdi dir="ltr">{c.orderId.slice(0, 8)}</bdi>
+                  {t.settlements.order}: <bdi dir="ltr">{orderRef(c.orderNumber)}</bdi>
                 </span>
                 <span className="font-medium">
                   <bdi dir="ltr">{signedMoney(c.deliveryFeeMinor, s.exponent, c.currency)}</bdi>
@@ -164,9 +177,9 @@ function StatementPage() {
                   </td>
                   <td>
                     {l.lineType === 'BROUGHT_FORWARD' ? t.settlements.broughtForward : l.kind}
-                    {l.orderId && (
+                    {l.orderNumber && (
                       <span className="ms-2 ws-caption text-text-muted">
-                        {t.settlements.order}: <bdi dir="ltr">{l.orderId.slice(0, 8)}</bdi>
+                        {t.settlements.order}: <bdi dir="ltr">{orderRef(l.orderNumber)}</bdi>
                       </span>
                     )}
                   </td>

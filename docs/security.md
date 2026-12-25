@@ -29,6 +29,60 @@
   - invariants (authorization, database guards, ledger balance, OTP security) are not policies and cannot be switched off.
 - **Gap:** step-up (recent) authentication for sensitive changes is not implemented (T-AUTH-020).
 
+## File uploads and downloads (ASVS 5.1.1)
+
+Every upload except the catalogue import goes: declare purpose, type and size → short-lived presigned upload to `pending/` (10 minutes) → the API reads it, checks it and stores it under a name it generates. Rules: `apps/api/src/modules/files/domain/file-rules.ts`.
+
+| Purpose | Types (extension) | Largest size | Read by |
+|---|---|---|---|
+| Platform branding | PNG (`.png`), JPEG (`.jpg`), WebP (`.webp`) | 2 MiB | Anyone |
+| Product picture | PNG, JPEG, WebP | 5 MiB | Anyone |
+| Store logo (side ≤ 2048 px), store cover (≤ 4096 px) | PNG, JPEG, WebP | 2 MiB, 5 MiB | Anyone |
+| Courier and merchant documents | PNG, JPEG, PDF (`.pdf`) | 10 MiB | The owner and permitted staff |
+| Refund, payout, ledger-adjustment and incident evidence | PNG, JPEG, PDF | 10 MiB | Through the owning module only |
+| Catalogue import (read, never stored) | CSV text | 512 KiB, 2,000 rows | — |
+
+No archive or compressed format is accepted, so there is no unpacked size. An image may be at most 8192 pixels on a side and 50 million pixels in all. SVG and HTML are never accepted.
+
+**Keeping files safe for whoever downloads them.** The first bytes must match the declared type and the size must match the declared size. Images are rewritten without metadata. A download carries the stored type and, for private files, a cleaned file name; files are served from their own origin with a policy that runs no script (`deploy/Caddyfile`), and private links live 5 minutes.
+
+**When a file is bad.** A file that fails a check is refused (`FILE_CONTENT_REJECTED`), its bytes are deleted at once and the record stays as `REJECTED` with the reason. Unfinished uploads are removed by the worker after an hour. **There is no malware scan** (D-061e): a PDF that passes the type check is stored as it is, so staff should open one from an unknown source only in a viewer that runs no scripts. If a stored file is found to be malicious: tell the technical contact, find the uploader in the audit trail (`file.uploaded`) and suspend the account if it was deliberate. A public picture can be removed by its owner or, for branding, by staff. **Documents and evidence are kept and no screen deletes them**: the technical contact removes the object from storage by hand and records why.
+
+## Outbound connections: the allow-list (ASVS 13.2.4)
+
+The API and worker connect only to these. Adding a destination means changing this table with the code. No request body, query or record supplies an address, apart from the SMTP server below.
+
+| Destination | Address comes from |
+|---|---|
+| PostgreSQL, Redis, object storage | `DATABASE_URL`, `REDIS_URL`, `STORAGE_ENDPOINT` (operator) |
+| Stripe | Fixed in the Stripe library |
+| Firebase Cloud Messaging and Google's token service | Fixed in `firebase-admin` |
+| httpSMS, Twilio, Vonage, WhatsApp | `api.httpsms.com`, `api.twilio.com`, `rest.nexmo.com`, `graph.facebook.com`, fixed in the adapters |
+| Email set by the operator | `SMTP_URL` (operator) |
+| Email set on the admin pages | Only a host in `SMTP_ALLOWED_HOSTS` and a port in `SMTP_ALLOWED_PORTS` (operator); checked when saved and again when sending. In a deployed environment an empty host list allows none |
+| Telemetry, when enabled | `OTEL_EXPORTER_OTLP_ENDPOINT` (operator) |
+
+The consoles' servers call only the API (`API_URL`). The proxy calls the applications, storage and Let's Encrypt. The backup jobs call the backup stores the operator configured. **No firewall enforces this list** on a server yet (ASVS 13.2.5).
+
+## Resource-demanding functions (ASVS 15.1.3)
+
+The consumer timeouts to stay under: the mobile apps wait 20 seconds for an answer (2 minutes to send a file).
+
+| Function | Cost | What prevents overuse | What keeps the answer in time |
+|---|---|---|---|
+| Sign-in, password change, MFA recovery codes | Argon2id: CPU and 19 MiB each; up to 10 checks for a recovery code | Per-address and per-identifier limits, account lockout, 5 code attempts per session | Fixed cost |
+| Verification codes (SMS, email) | Money and a provider call | Per-identifier and per-address limits, resend wait | Sent by the worker, not in the request |
+| Searches | Text scans | 2 s statement timeout, paging with a maximum size | `SEARCH_TIMEOUT` instead of a slow answer |
+| Ledger and settlement reports, CSV exports | Long reads | Staff permissions; range at most 366 days; page size at most 500; write limits for posts | CSV is streamed row by row; long transactions are cut off at 60 s |
+| Settlement and payout runs, rating rebuild, retention, reconciliation | Many rows | Staff only or scheduled; row locks; batches | Worker jobs, or transactions cut off at 60–120 s |
+| Catalogue import | Up to 2,000 rows | 512 KiB, 1 MB body, store members only | Transaction cut off at 60 s |
+| File completion | Reads and rewrites up to 10 MiB | `ACCOUNT_UPLOADS_PER_HOUR`, size and pixel limits | No decoding of pixels |
+| Orders, support tickets and messages | Writes, notifications, staff time | `ACCOUNT_ORDERS_PER_HOUR`, `ACCOUNT_SUPPORT_TICKETS_PER_HOUR`, `ACCOUNT_SUPPORT_MESSAGES_PER_HOUR` | — |
+| Every signed-in change | — | `ACCOUNT_WRITES_PER_MINUTE` | — |
+| Live positions | High rate | Its own per-account limit | Small fixed work |
+
+Reads have only the per-address limit (`RATE_LIMIT_PER_MINUTE`), not a per-account one, and the database pool (10 connections per process) is shared by all of them. No load test has been run on a server ([`load-testing.md`](load-testing.md)).
+
 ## Threat model (STRIDE summary for the MVP)
 
 | Threat | Example | Mitigation | Phase |
@@ -52,9 +106,16 @@
 - A first enrolment rests on the password alone. The holder is therefore told (in-app, and email or SMS) when a factor is added or turned off; replaced recovery codes are told in the app.
 - A lost factor is reset by a super administrator ([procedure](runbooks/support-procedures.md)).
 
+## Catalogue import (T-CATALOG-007)
+
+- The uploaded file is read as text by the API's own CSV reader; it is never stored. 512 KB and 2,000 rows at most; the 1 MB body limit applies to the two import routes only.
+- A preview is never trusted: confirming re-reads the file and re-plans it under locks ([`api-contracts.md`](api-contracts.md)).
+- Files the system produces put `'` before a cell a spreadsheet would run as a formula.
+- Ids in a file are looked up in the caller's branch only; another store's id reads as unknown.
+
 ## Planned controls
 
-- **Rate limiting.** `@nestjs/throttler` with Redis storage: a global default plus strict limits on auth, OTP, payment and location (T-FOUND-019).
+- **Rate limiting.** Built without `@nestjs/throttler`: limits per address on sign-in and codes, per account on changes, orders, tickets, uploads and positions (`apps/api/src/platform/rate-limit/`). Reads have none.
 - **CSRF** protection for cookie-based BFF sessions (T-AUTH-010).
 - **Uploads.** MIME type is sniffed from content, size limits apply, buckets are private, presigned URLs are short-lived, and images are re-encoded (T-CATALOG-003).
 - **SSRF.** The server never fetches URLs supplied by users. If that is ever needed, it uses an allow-list (plan §20.3).

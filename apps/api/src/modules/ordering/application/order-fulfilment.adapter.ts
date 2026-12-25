@@ -99,6 +99,19 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
         name: i.variantName ? `${i.productName} · ${i.variantName}` : i.productName,
         quantity: i.quantity,
       })),
+      customerPaysWithMinor: o.customerPaysWithMinor,
+      originalPayableMinor: o.payableMinor,
+    };
+  }
+
+  async paysWith(db: TransactionClient, orderId: string) {
+    const o = await db.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { customerPaysWithMinor: true, payableMinor: true },
+    });
+    return {
+      customerPaysWithMinor: o.customerPaysWithMinor,
+      originalPayableMinor: o.payableMinor,
     };
   }
 

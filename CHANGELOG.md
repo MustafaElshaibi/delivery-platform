@@ -4,6 +4,71 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-25): reminder for unanswered orders (T-ORDER-016)
+
+- A store that has not answered an order by its reminder time is reminded once. The merchant portal shows an alert with sound on every page, and the order board puts waiting orders first. Staff see unanswered orders on the admin Orders page; Operations and Support also see the store phone (D-121).
+- API: `GET /merchant/orders/waiting`, `GET /admin/orders/awaiting-answer`, notification type `ORDER_AWAITING_ANSWER`. `GET /merchant/orders` returns every waiting order first. Migration `20270216100000_order_reminders`.
+
+### Changed (2026-12-25): approved security decisions (D-095, D-099, D-117)
+
+- New recovery codes are longer (28 characters in groups of four). Codes issued earlier still work.
+- The courier app forgets the last incident reference at sign-out. `ACCOUNT_UPLOADS_PER_HOUR` defaults to 500.
+
+### Security (2026-12-25): low findings of the security review (T-SEC-004)
+
+- Limits per account on changes, orders, support tickets and messages, and uploads (429 `RATE_LIMITED`, `ORDER_HOURLY_LIMIT`, `SUPPORT_HOURLY_LIMIT`, `UPLOAD_HOURLY_LIMIT`; `ACCOUNT_*` settings). Migration `20270214100000_account_quota_indexes`.
+- SMTP settings saved in the admin console only reach hosts and ports the operator lists (`SMTP_ALLOWED_HOSTS`, `SMTP_ALLOWED_PORTS`; `SMTP_HOST_NOT_ALLOWED`, `SMTP_PORT_NOT_ALLOWED`). **A deployed environment with no list refuses them all.**
+- `DELETE /me/sessions/:sessionId` needs a recent proof of identity. New operator command `sessions:revoke-all`.
+- Refused requests and authentications are logged as security events; new metric `security.request_refused`.
+- Recovery codes are stored with Argon2id. Plain HTTP is refused on the API domain and for uploads. Private downloads are `no-store`.
+
+### Added (2026-12-25): unique order numbers (T-ORDER-015)
+
+- Every order has a unique 8-digit number, shown on receipts, in all apps and consoles and in notifications. Staff can search by it, also with Arabic digits. The migration `20270212100000_order_numbers` numbers existing orders; it rewrites the orders table under a lock.
+- API: `orderNumber` in every response that shows an order. References are no longer made from the order id. The statement lines CSV has a new `order_number` column after `order_id`.
+
+### Added (2026-12-25): home banners per market (T-CONTENT-001)
+
+- Staff with `banners.manage` (Super Admin, Operations) set banners in the admin console: picture, text in Arabic and English, optional link to a store or store type, period and order. Every change is audited. The customer home shows the running ones.
+- API: `GET /banners`, `/admin/markets/:marketId/banners`, `/admin/markets/:marketId/banner-targets`, `/admin/banners/:bannerId` and `/removal`; public upload purpose `HOME_BANNER`. Migration `20270210100000_home_banners`.
+
+### Added (2026-12-25): favourite stores and order again (T-MOBILE-011)
+
+- Customers save stores and refill the cart from a finished order at today's prices. The app says what was left out or reduced and which prices changed. Arabic and English.
+- API: `GET /me/favourite-stores`, `GET /me/favourite-stores/ids`, `PUT` and `DELETE /me/favourite-stores/:storeId`, `POST /orders/:orderId/reorder`. Migration `20270208100000_favourite_stores`.
+
+### Added (2026-12-25): catalogue import from a file (T-CATALOG-007)
+
+- A merchant imports a branch's menu from a CSV file in the merchant portal, with a checked preview and one all-or-nothing save. Products are matched by id and never deleted.
+- API: `GET /merchant/stores/:storeId/catalog/import/file`, `POST …/catalog/import/preview`, `POST …/catalog/import`. The two POST routes accept bodies up to 1 MB. No migration.
+
+### Changed (2026-12-24): couriers hand in cash order by order (T-SETTLEMENT-009, part 1)
+
+- **Breaking:** `POST /admin/couriers/:courierId/cash/handovers` takes `paymentIds` with `amountMinor`; the amount-only form is gone. Each hand-in has a numbered receipt (`CR-000123`, printable) and lists its orders; a shortage lists its orders too.
+- Couriers see "My cash" in the courier app, get a notice and confirm or dispute each hand-in once. Finance sees disputed and unanswered hand-ins, and a second person marks a dispute reviewed. No ledger change.
+- API: `GET /courier/cash`, `GET /courier/cash/hand-ins`, `POST /courier/cash/hand-ins/:id/answer`, receipt, attention and review routes.
+- Migration `20270205100000_cash_hand_in_by_order` (backfills existing hand-ins and shortages, oldest first; fails if they cannot be covered).
+
+### Added (2026-12-24): the customer answers about the recorded cash (T-PAY-CASH-005)
+
+- After a cash delivery the customer sees what the courier recorded and says whether it is right; only the customer can call an extra amount a tip, and no answer means an overpayment. Finance lists the answers that disagree and marks them reviewed. **No ledger change:** releasing a tip from overpayment suspense waits for the accountant.
+- Checkout asks, optionally, which note a cash customer will pay with; the courier sees the change to bring. Platform couriers can declare their own change money where Finance sets a maximum (`courier.own_change`, off by default).
+- Policy `payments.cash_answer` (72 hours, a development value). API: `POST /orders/:orderId/cash-answer`, `customerPaysWithMinor` and `cashCheck` on orders, `changeNeededMinor` on courier offer and delivery, `/admin/cash-answers`, `/courier/me/own-change`. Migration `20270204100000_customer_cash_answer`.
+
+### Changed (2026-12-25): three money rules (T-PROMO-002, T-SETTLEMENT-007, T-SETTLEMENT-009 part 2)
+
+- Platform promo codes are refused at stores that use their own couriers (`PROMO_CODE_STORE_COURIER`, D-074b). Orders already placed keep their discount.
+- Settlement schedules take `payoutWaitDays`; payouts before the date are refused (`PAYOUT_WAITING_PERIOD`). `settlement:aden-schedule` sets 3 days for stores only, and reports when an existing setting lacks it (D-074l).
+- New policy `merchant.debt_limit`, no default (D-074): at the limit, store-couriers-only branches take no orders (`STORE_NOT_TAKING_ORDERS`) and store-first branches are delivered by platform couriers. New `…/account` routes for admin and merchant.
+- Migration `20270206100000_store_debt_limit` (adds the leg change reason `STORE_DEBT_LIMIT`).
+
+### Added (2026-12-24): order receipt, seller and delivery provider (T-ORDER-014)
+
+- A delivered order has a receipt in Arabic and English for the customer and, on the merchant portal, a printable page for the store: seller, who delivered, items, totals, payment and refunds. It says it is not a tax invoice.
+- API: `GET /orders/:orderId/receipt`, `GET /merchant/orders/:orderId/receipt` (409 `RECEIPT_NOT_AVAILABLE`); quotes add `storeName`, `storeNameAr`, `deliveryProvider`; orders add `seller`, `deliveryProvider`.
+- Checkout and the order screen show "Sold by" and "Delivered by".
+- Migration `20270207100000_order_seller_names`: orders keep the store and merchant names. Orders placed before it get the names current when it runs.
+
 ### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
 
 - `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.

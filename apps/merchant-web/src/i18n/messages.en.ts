@@ -3,7 +3,9 @@
  * provide every key (the compiler checks it). Functions take the values a text includes.
  */
 import { courierErrorsEn, couriersEn } from './couriers.en';
+import { importErrorsEn, importEn } from './import.en';
 import { offerErrorsEn, offersEn } from './offers.en';
+import { receiptEn } from './receipt.en';
 import { settlementsEn } from './settlements.en';
 import { supportEn, supportErrorsEn } from './support.en';
 
@@ -27,6 +29,7 @@ export const en = {
   },
   couriers: couriersEn,
   offers: offersEn,
+  receipt: receiptEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -129,14 +132,17 @@ export const en = {
   },
 
   errors: {
+    RECEIPT_NOT_AVAILABLE: 'A receipt exists only for a delivered order.',
     ...courierErrorsEn,
     ...offerErrorsEn,
+    ...importErrorsEn,
     ...supportErrorsEn,
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     STEP_UP_FAILED: 'That did not match.',
     FILE_CONTENT_REJECTED:
       'The picture was refused: it is not a readable image or it has too many pixels.',
     FILE_TYPE_NOT_ALLOWED: 'Use a PNG, JPEG or WebP picture.',
+    UPLOAD_HOURLY_LIMIT: 'You uploaded many files in a short time. Please try again in an hour.',
     FILE_TOO_LARGE: 'The picture is larger than 5 MB.',
     IMAGE_NOT_USABLE: 'This picture cannot be used. Upload it again.',
     STORAGE_NOT_CONFIGURED: 'Pictures cannot be stored on this server yet.',
@@ -223,7 +229,7 @@ export const en = {
     codeFromApp: '6-digit code from the app',
     activate: 'Activate',
     verifyTitle: 'Two-factor authentication',
-    recoveryCode: 'Recovery code (xxxxx-xxxxx)',
+    recoveryCode: 'Recovery code',
     verify: 'Verify',
     useAuthenticator: 'Use authenticator code',
     useRecovery: 'Use a recovery code',
@@ -440,6 +446,8 @@ export const en = {
     },
   },
 
+  catalogImport: importEn,
+
   catalog: {
     noPicture: 'No picture',
     uploadPicture: 'Upload picture',
@@ -497,6 +505,17 @@ export const en = {
       `Mark ${name} as needing a prescription? It can no longer be ordered, and only support can undo this.`,
     productAdded: 'Product added.',
     addProduct: 'Add product',
+  },
+
+  waiting: {
+    title: (n: number) =>
+      n === 1 ? 'An order is waiting for your answer' : `${n} orders are waiting for your answer`,
+    order: 'Order',
+    open: 'Open orders',
+    more: (n: number) => `${n} more waiting`,
+    soundBlocked: 'The browser is blocking the alert sound until you click on this page.',
+    enableSound: 'Turn on sound',
+    soundOff: 'The alert sound is off in this browser.',
   },
 
   orders: {

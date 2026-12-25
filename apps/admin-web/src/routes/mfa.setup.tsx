@@ -65,7 +65,7 @@ function MfaSetupPage() {
           <ul
             data-testid="recovery-codes"
             dir="ltr"
-            className="mb-6 grid grid-cols-2 gap-2 font-mono ws-body-sm"
+            className="mb-6 grid gap-2 font-mono ws-body-sm"
           >
             {recoveryCodes.map((code) => (
               <li key={code} className="rounded-sm bg-surface-sunken px-2 py-1">

@@ -68,3 +68,7 @@ Finance could record cash a courier handed in, and since T-PAY-CASH-003 every de
   - resolution of overpayments and disputes, with the refund flow;
   - notifications to Finance about overdue cash;
   - a screen for the daily records, which are available through `GET /admin/cash-reconciliation/days`.
+
+## Addition (T-SETTLEMENT-009): hand-ins by order
+
+A hand-in now names the collected orders it covers (`courier_cash_coverage`), and a declared shortage is linked to the orders it leaves. What is not covered equals the cash in hand, so the exposure limit is unchanged; "oldest held" and overdue use the oldest uncovered order instead of first in, first out. Every hand-in has a numbered receipt, the courier confirms or disputes it once, and a second person notes a dispute as reviewed. No posting rule changed. A partly covered order is possible at a close, when Finance explicitly allows it for the newest chosen order (the courier brought less and cash recovery after a shortage is not built), and in rows backfilled from before. Existing hand-ins were backfilled oldest first and are not sent to couriers for an answer.

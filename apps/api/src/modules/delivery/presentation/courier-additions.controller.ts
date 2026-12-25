@@ -199,6 +199,7 @@ export class CourierAdditionDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) courierId!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty() currency!: string;

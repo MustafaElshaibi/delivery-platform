@@ -11,6 +11,7 @@ import {
   refundTone,
   type Viewer,
 } from '../lib/refunds';
+import { calledATip } from '../lib/cash-answers';
 import {
   type OrderRefundsView,
   rfCases,
@@ -81,6 +82,11 @@ export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }
               </p>
               <p className="ws-caption text-text-muted">{t.refunds.card.refundableHelp}</p>
             </div>
+          )}
+          {calledATip(order) && (
+            <p className="font-semibold" data-testid="refund-tip-said">
+              {t.cashAnswers.tipSaid}
+            </p>
           )}
           {proposes &&
             offer &&

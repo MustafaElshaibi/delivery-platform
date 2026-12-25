@@ -3,6 +3,8 @@ import { DomainError } from '../../../common/errors/domain-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { PartyNames } from '../../ledger/ledger.public.js';
+import type { Stream } from '../domain/statement.js';
+import { PayoutWaiting, type PayableFrom } from './payout-waiting.service.js';
 import { DEFAULT_PAGE, MAX_PAGE, type Page } from './settlement-read.service.js';
 
 export interface PayoutFilter extends Page {
@@ -24,7 +26,7 @@ export interface CollectionFilter extends Page {
 const PAYOUT = {
   destination: { select: { maskedDetails: true } },
   allocations: {
-    select: { statementId: true, amountMinor: true },
+    select: { statementId: true, amountMinor: true, statement: { select: { periodEnd: true } } },
     orderBy: { statementId: 'asc' },
   },
   cases: { orderBy: { id: 'asc' } },
@@ -32,10 +34,18 @@ const PAYOUT = {
 
 type PayoutRow = Prisma.SettlementPayoutGetPayload<{ include: typeof PAYOUT }>;
 
+/** A payout not sent yet waits for its latest statement (D-074l); a sent one waits for nothing. */
+function payoutPayableFrom(p: PayoutRow, from: PayableFrom): Date | null {
+  if (p.status !== 'PREPARED' && p.status !== 'APPROVED') return null;
+  const dates = p.allocations.flatMap((a) => from(a.statement.periodEnd) ?? []);
+  return dates.sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+}
+
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
-function payoutView(p: PayoutRow, names: ReadonlyMap<string, string>) {
+function payoutView(p: PayoutRow, names: ReadonlyMap<string, string>, from: PayableFrom) {
   return {
+    payableFrom: payoutPayableFrom(p, from)?.toISOString() ?? null,
     id: p.id,
     partyType: p.partyType,
     partyId: p.partyId,
@@ -156,7 +166,20 @@ export class PayoutReadService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly partyNames: PartyNames,
+    private readonly waiting: PayoutWaiting,
   ) {}
+
+  private async views(rows: PayoutRow[]) {
+    const names = await this.partyNames.lookup(rows);
+    const rules = new Map<string, PayableFrom>();
+    for (const p of rows) {
+      const key = `${p.stream} ${p.marketId}`;
+      if (!rules.has(key)) {
+        rules.set(key, await this.waiting.rule(p.stream as Stream, p.marketId));
+      }
+    }
+    return (p: PayoutRow) => payoutView(p, names, rules.get(`${p.stream} ${p.marketId}`)!);
+  }
 
   async payouts(filter: PayoutFilter) {
     const limit = sizeOf(filter.limit);
@@ -174,8 +197,7 @@ export class PayoutReadService {
       orderBy: { id: 'desc' },
       take: limit + 1,
     });
-    const names = await this.partyNames.lookup(rows.slice(0, limit));
-    return pageOf(rows, limit, (p) => payoutView(p, names));
+    return pageOf(rows, limit, await this.views(rows.slice(0, limit)));
   }
 
   async payout(id: string) {
@@ -184,7 +206,7 @@ export class PayoutReadService {
       include: PAYOUT,
     });
     if (!row) throw new DomainError('NOT_FOUND', 'PAYOUT_NOT_FOUND', 'Payout not found.');
-    return payoutView(row, await this.partyNames.lookup([row]));
+    return (await this.views([row]))(row);
   }
 
   async destinations(filter: DestinationFilter) {

@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { adminToken, api } from './admin-session';
-import { type OrderingBranch, seedOrderingBranch, signIn, verifiedPerson } from './helpers';
+import {
+  type OrderingBranch,
+  seedOrderingBranch,
+  seedStoreDebt,
+  signIn,
+  verifiedPerson,
+} from './helpers';
 
 /**
  * The merchant's own couriers (T-DELIVERY-011) through the real stack: the owner nominates a
@@ -84,4 +90,30 @@ test('an owner nominates a courier, sees them once approved and ends the employm
     await confirm.click();
     await expect(row.getByTestId('courier-state')).toHaveAttribute('data-status', 'ENDED');
   });
+});
+
+test('a store at its debt limit is told so (D-074)', async ({ page }) => {
+  const token = await adminToken();
+  await api(
+    'PATCH',
+    `/admin/stores/${branch.storeId}/admin-settings`,
+    { deliveryMode: 'STORE_ONLY' },
+    token,
+  );
+  await seedStoreDebt(branch, 50_000);
+  await api(
+    'PUT',
+    `/admin/policies/merchant.debt_limit/scopes/MARKET?subjectId=${branch.marketId}`,
+    {
+      value: { limit: { amountMinor: '40000', currency: 'YER' } },
+      reason: 'End-to-end journey',
+      expectedRevision: 0,
+    },
+    token,
+  );
+  await signIn(page, branch.ownerEmail, OWNER_PASSWORD);
+  await expect(page.getByTestId('debt-notice')).toContainText('Pay Wassel to receive orders');
+  await page.getByRole('link', { name: 'Statements' }).click();
+  await expect(page.getByTestId('debt-amounts')).toContainText('You owe the platform');
+  await expect(page.getByTestId('debt-amounts')).toContainText('500.00');
 });

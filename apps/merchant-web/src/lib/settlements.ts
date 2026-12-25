@@ -57,3 +57,36 @@ export function payoutWording(
       return 'sent';
   }
 }
+
+/**
+ * "14 Jan" for a `payableFrom` instant (D-074l). It is a local midnight of the market; half a day
+ * later is the same calendar date in UTC for any zone within 12 hours, whatever the viewer's zone.
+ */
+export function payableDate(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(Date.parse(iso) + 12 * 3_600_000));
+}
+
+/** True while the waiting time is still running. */
+export const isWaiting = (payableFrom: string | null | undefined, now: number): boolean =>
+  !!payableFrom && Date.parse(payableFrom) > now;
+
+export interface StoreAccountView {
+  orderingLimited: boolean;
+  usesOwnCouriers: boolean;
+  account: { state: string } | null;
+}
+
+/**
+ * What to say about the store's debt (D-074). Without amounts (no `settlements.view`): only that
+ * ordering is limited. A store with no couriers of its own is not affected, so no warning.
+ */
+export function debtNotice(view: StoreAccountView): 'over' | 'warning' | 'limited' | null {
+  if (!view.account) return view.orderingLimited ? 'limited' : null;
+  if (!view.usesOwnCouriers) return null;
+  if (view.account.state === 'OVER') return 'over';
+  return view.account.state === 'WARNING' ? 'warning' : null;
+}

@@ -3,18 +3,24 @@
  * every key (the compiler and `tests/unit/i18n.test.ts` check it). Functions take the values a
  * text includes.
  */
+import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
 import { refundErrorsEn, refundsEn } from './refunds.en';
+import { bannerErrorsEn, bannersEn } from './banners.en';
 import { promotionErrorsEn, promotionsEn } from './promotions.en';
+import { cashAnswerErrorsEn, cashAnswersEn } from './cash-answers.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
   promotions: promotionsEn,
+  banners: bannersEn,
   finance: financeEn,
+  handIns: cashHandInsEn,
   outgoing: outgoingEn,
   refunds: refundsEn,
   merchantCouriers: merchantCouriersEn,
+  cashAnswers: cashAnswersEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -139,7 +145,9 @@ export const en = {
   },
 
   errors: {
+    ...cashHandInErrorsEn,
     ...promotionErrorsEn,
+    ...bannerErrorsEn,
     STORE_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
     STORE_PICTURE_NOT_FOUND: 'This picture was already removed. Reload the page.',
     PRODUCT_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
@@ -161,6 +169,7 @@ export const en = {
     REVIEW_ALREADY_HIDDEN: 'Someone else already hid this review.',
     REVIEW_NOT_HIDDEN: 'This review is not hidden.',
     ...merchantCourierErrorsEn,
+    ...cashAnswerErrorsEn,
     SUPPORT_TICKET_NOT_FOUND: 'This ticket does not exist.',
     SUPPORT_TICKET_CHANGED:
       'Someone else changed this ticket. It was reloaded: check it and try again.',
@@ -201,6 +210,10 @@ export const en = {
     ADDITION_ALREADY_DECIDED: 'This proposal is already decided.',
     DELIVERY_MARKET_MISMATCH: 'This delivery belongs to another market.',
     NO_COURIER: 'This delivery has no courier.',
+    UPLOAD_HOURLY_LIMIT: 'You uploaded many files in a short time. Please try again in an hour.',
+    SMTP_HOST_NOT_ALLOWED:
+      'This mail server is not in the allowed list of this installation. Ask the operator to add it.',
+    SMTP_PORT_NOT_ALLOWED: 'This mail server port is not allowed by this installation.',
     TEST_SEND_LIMIT: 'Too many test messages in the last hour.',
     INVALID_PHONE: 'Enter the number in international form, starting with +.',
     PREFIX_TAKEN: 'Another operator already has this prefix.',
@@ -302,7 +315,7 @@ export const en = {
     ORDER_STATE_CONFLICT: 'The order changed meanwhile. It was reloaded; check it again.',
     ORDER_NOT_FOUND: 'This order does not exist.',
     INVALID_SEARCH:
-      'Enter an order reference (for example #44CD3D), a name, an email, or at least the last 4 digits of a phone number.',
+      'Enter an order number (for example #48213907), a name, an email, or at least the last 4 digits of a phone number.',
     PIN_NOT_AVAILABLE: 'This delivery has no code to confirm any more. It was reloaded.',
     NO_CASH_HELD: 'This courier holds no cash in this market.',
     CASH_CHANGED: "The courier's cash changed since you looked. It was reloaded: count again.",
@@ -350,7 +363,7 @@ export const en = {
     codeFromApp: '6-digit code from the app',
     activate: 'Activate',
     verifyTitle: 'Two-factor authentication',
-    recoveryCode: 'Recovery code (xxxxx-xxxxx)',
+    recoveryCode: 'Recovery code',
     verify: 'Verify',
     useAuthenticator: 'Use authenticator code',
     useRecovery: 'Use a recovery code',
@@ -665,6 +678,23 @@ export const en = {
       'This branch serves no area yet: customers cannot see it and it cannot be opened.',
   },
   merchant: {
+    debtTitle: 'What the store owes the platform',
+    debt: 'Debt',
+    debtLimit: 'Limit',
+    debtNoLimit: 'No limit is set: nothing is refused. Set it under Policies (Store debt limit).',
+    debtSource: { MARKET: 'From the market', MERCHANT: 'Set for this store' } as Record<
+      string,
+      string
+    >,
+    debtState: {
+      NO_LIMIT: 'No limit',
+      OK: 'Below the limit',
+      WARNING: 'Close to the limit',
+      OVER: 'At the limit: orders with its own couriers are limited',
+    } as Record<string, string>,
+    debtAtLimit: 'At the limit',
+    debtNoOwnCouriers: 'No branch uses the store’s own couriers, so nothing is limited.',
+    debtInProgress: 'Commission of deliveries still in progress is not included.',
     loadFailed: 'Could not load the merchant. Try again.',
     back: 'All merchants',
     onboarding: 'Onboarding status',
@@ -812,12 +842,6 @@ export const en = {
     marketDefault: 'market default',
     change: 'Change',
     collectedHandedIn: 'Collected / handed in, ever',
-    positiveAmount: 'Enter a positive amount.',
-    handedIn: (currency: string) => `Cash handed in (${currency})`,
-    receipt: 'Receipt number or note',
-    record: 'Record handover',
-    handovers: 'Handovers',
-    noneRecorded: 'None recorded.',
     books: 'In the books',
     openShortage: 'Declared short, not settled',
     booksDiffer:
@@ -832,7 +856,6 @@ export const en = {
     willBeShort: (amount: string) => `${amount} will be recorded as short.`,
     differences: 'Differences of this courier',
   },
-
   recon: {
     title: 'Cash reconciliation',
     intro:
@@ -1238,6 +1261,19 @@ export const en = {
   },
 
   orders: {
+    waiting: {
+      title: 'Waiting for the store',
+      intro:
+        'Orders the store has not answered, the overdue ones first. Call the store before the order expires.',
+      none: 'No order is waiting for a store.',
+      timeLeft: 'Time left',
+      reminder: 'Reminder',
+      overdue: 'Overdue',
+      notYet: 'Not yet due',
+      phone: 'Store phone',
+      noPhone: 'No phone saved',
+      truncated: 'Only the most urgent orders are listed.',
+    },
     custody: {
       title: 'Change courier after pickup',
       help: 'Record this only after the first courier has handed the goods to the new one. The new courier collects the cash at the door; cash the first courier holds from other orders stays with them.',
@@ -1251,8 +1287,8 @@ export const en = {
     },
     title: 'Orders',
     intro:
-      'Find an order by its reference (for example #44CD3D) or the customer phone. Opening an order shows the customer contact and is recorded in the audit log.',
-    search: 'Reference or customer phone',
+      'Find an order by its number (for example #48213907) or the customer phone. Opening an order shows the customer contact and is recorded in the audit log.',
+    search: 'Order number or customer phone',
     find: 'Find',
     clear: 'Clear',
     allStatuses: 'All statuses',

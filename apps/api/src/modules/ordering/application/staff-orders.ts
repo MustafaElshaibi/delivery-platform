@@ -32,8 +32,10 @@ import {
   ORDER_STATUSES,
   type OrderStatus,
 } from '../domain/order-state.js';
+import { asciiSearchText, orderNumberText, parseOrderNumber } from '../domain/order-number.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound, OrderService } from './order.service.js';
+import { waitingOrders } from './waiting-orders.js';
 
 /** Why staff cancel an order (D-007). Never `CUSTOMER_REQUEST`: that is the customer's own act. */
 export const STAFF_CANCEL_REASONS = [
@@ -80,6 +82,7 @@ export interface StaffCancelBody {
 
 export interface StaffOrderRow {
   id: string;
+  orderNumber: string;
   status: OrderStatus;
   customerStatus: string;
   deliveryStatus: string | null;
@@ -101,17 +104,36 @@ export interface StaffOrderPage {
   nextCursor: string | null;
 }
 
+export interface StaffWaitingOrder {
+  id: string;
+  orderNumber: string;
+  storeId: string;
+  storeName: string;
+  storePhone: string | null;
+  placedAt: Date;
+  secondsToAccept: number;
+  reminderDue: boolean;
+}
+
+export interface StaffWaitingOrders {
+  items: StaffWaitingOrder[];
+  storePhoneVisible: boolean;
+  /** More orders wait than the list shows. */
+  truncated: boolean;
+}
+
 export interface StaffOrderFilter {
   status?: OrderStatus;
   storeId?: string;
   marketId?: string;
-  /** An order reference (the end of its id, 4–36 characters) or the customer's phone. */
+  /** An order number, the end of an order id (4–36 characters) or the customer's phone. */
   q?: string;
   cursor?: string;
   limit?: number;
 }
 
 const PAGE = 50;
+const WAITING_MAX = 100;
 const REF = /^[0-9a-f-]{4,36}$/;
 
 const CONSEQUENCE: Record<ClosingConsequence, CancellationPaymentConsequence> = {
@@ -159,7 +181,7 @@ export class StaffOrders {
       ...(filter.storeId ? { storeId: filter.storeId } : {}),
       ...(filter.marketId ? { marketId: filter.marketId } : {}),
     };
-    const q = filter.q?.trim();
+    const q = filter.q ? asciiSearchText(filter.q) : '';
     if (q) {
       const ref = q.replace(/^#/, '').toLowerCase();
       if (REF.test(ref)) {
@@ -168,13 +190,16 @@ export class StaffOrders {
         const ids = await this.prisma.$queryRaw<{ id: string }[]>`
           SELECT id FROM orders WHERE id::text LIKE ${'%' + ref}
            ORDER BY created_at DESC LIMIT 200`;
-        where.id = { in: ids.map((r) => r.id) };
+        const byId = { id: { in: ids.map((r) => r.id) } };
+        const number = parseOrderNumber(q);
+        // Eight digits are an order number; the id search of before still applies to them too.
+        where.AND = [number === null ? byId : { OR: [{ orderNumber: number }, byId] }];
       } else {
         let phone: string;
         try {
           phone = normalizePhone(q, this.env.DEFAULT_PHONE_REGION);
         } catch {
-          throw invalid('q', 'an order reference or a phone number', 'INVALID_SEARCH');
+          throw invalid('q', 'an order number or a phone number', 'INVALID_SEARCH');
         }
         where.contactPhone = phone;
       }
@@ -196,6 +221,7 @@ export class StaffOrders {
       take: limit + 1,
       select: {
         id: true,
+        orderNumber: true,
         status: true,
         storeId: true,
         marketId: true,
@@ -216,6 +242,7 @@ export class StaffOrders {
         const d = delivery.get(r.id) as DeliveryStatus | undefined;
         return {
           id: r.id,
+          orderNumber: orderNumberText(r.orderNumber),
           status: r.status,
           customerStatus: customerStatusOf({
             order: r.status,
@@ -235,6 +262,31 @@ export class StaffOrders {
         };
       }),
       nextCursor: rows.length > limit ? (page[page.length - 1]?.id ?? null) : null,
+    };
+  }
+
+  /**
+   * Orders whose store has not answered, the overdue reminders first, so staff can call
+   * (T-ORDER-016). The store's phone is given only to [seesStorePhone]: Operations and Support
+   * (D-121). No customer data.
+   */
+  async waiting(seesStorePhone: boolean): Promise<StaffWaitingOrders> {
+    const rows = await waitingOrders(this.prisma, null, WAITING_MAX + 1);
+    const page = rows.slice(0, WAITING_MAX);
+    const stores = await this.merchants.storeContacts([...new Set(page.map((r) => r.storeId))]);
+    return {
+      items: page.map((r) => ({
+        id: r.id,
+        orderNumber: orderNumberText(r.orderNumber),
+        storeId: r.storeId,
+        storeName: stores.get(r.storeId)?.name ?? '',
+        storePhone: seesStorePhone ? (stores.get(r.storeId)?.phone ?? null) : null,
+        placedAt: r.placedAt,
+        secondsToAccept: r.secondsToAccept,
+        reminderDue: r.secondsToReminder === 0,
+      })),
+      storePhoneVisible: seesStorePhone,
+      truncated: rows.length > WAITING_MAX,
     };
   }
 

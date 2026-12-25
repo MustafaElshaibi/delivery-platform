@@ -6,6 +6,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { PinoLogger } from 'nestjs-pino';
 import type { Request } from 'express';
 import { ApiError } from '../../../platform/http/api-error.js';
 import { ErrorCode } from '../../../platform/http/error-codes.js';
@@ -65,6 +66,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly tokens: AccessTokenService,
     private readonly sessions: SessionService,
+    private readonly logger: PinoLogger,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -83,6 +85,8 @@ export class AuthGuard implements CanActivate {
       throw new ApiError(401, ErrorCode.UNAUTHENTICATED, 'Authentication is required.');
     }
     req.principal = principal;
+    // Who is acting, on every line this request writes (ASVS 16.2.1). Ids only.
+    this.logger.assign({ userId: principal.userId, sessionId: principal.sessionId });
 
     if (
       principal.mfa !== 'SATISFIED' &&

@@ -88,6 +88,8 @@ export class StaffCancelDto {
 
 export class StaffOrderRowDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '48213907', description: 'The reference people read out' })
+  orderNumber!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty() customerStatus!: string;
   @ApiProperty({ type: String, nullable: true, enum: DELIVERY_STATUSES })
@@ -107,6 +109,31 @@ export class StaffOrderRowDto {
 export class StaffOrderPageDto {
   @ApiProperty({ type: [StaffOrderRowDto] }) items!: StaffOrderRowDto[];
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) nextCursor!: string | null;
+}
+
+class StaffWaitingOrderDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null when the store has none, or when the caller may not see it',
+  })
+  storePhone!: string | null;
+  @ApiProperty({ type: Date }) placedAt!: Date;
+  @ApiProperty({ type: 'integer', description: 'Seconds left to answer, by the database clock' })
+  secondsToAccept!: number;
+  @ApiProperty({ description: "The store's reminder time has passed" })
+  reminderDue!: boolean;
+}
+
+export class StaffWaitingOrdersDto {
+  @ApiProperty({ type: [StaffWaitingOrderDto] }) items!: StaffWaitingOrderDto[];
+  @ApiProperty({ description: 'Whether the caller may see store phones' })
+  storePhoneVisible!: boolean;
+  @ApiProperty({ description: 'More orders wait than are listed' }) truncated!: boolean;
 }
 
 class StaffHistoryDto {
@@ -224,6 +251,23 @@ export class AdminOrdersController {
       q: q?.slice(0, 64),
       cursor,
     });
+  }
+
+  // Before ':orderId', which would otherwise take the path.
+  @Get('awaiting-answer')
+  @RequirePermissions(Permission.ORDERS_READ)
+  @ApiOperation({
+    summary:
+      'Orders whose store has not answered, overdue reminders first (at most 100). The store ' +
+      'phone is filled only for staff who also hold merchants.manage or support.manage',
+  })
+  @ApiEnvelopedResponse(StaffWaitingOrdersDto)
+  waiting(@CurrentPrincipal() p: Principal) {
+    // D-121: Operations and Support call the store; Finance does not.
+    return this.staff.waiting(
+      p.permissions.has(Permission.MERCHANTS_MANAGE) ||
+        p.permissions.has(Permission.SUPPORT_MANAGE),
+    );
   }
 
   @Get(':orderId')

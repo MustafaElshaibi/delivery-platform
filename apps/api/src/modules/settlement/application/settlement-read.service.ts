@@ -7,8 +7,11 @@ import {
   PARTY_VISIBLE_STATUSES,
   type PartyType,
   type StatementStatus,
+  type Stream,
 } from '../domain/statement.js';
+import { PayoutWaiting } from './payout-waiting.service.js';
 import { statementNotFound } from './statement-lock.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 export const DEFAULT_PAGE = 50;
 export const MAX_PAGE = 200;
@@ -77,8 +80,11 @@ const SELECT_STATEMENT = Prisma.sql`
     s.void_reason, s.returned_reason, s.version, s.created_at
   FROM settlement_statements s JOIN currencies c ON c.code = s.currency`;
 
+/** When a statement row may be paid (D-074l). */
+type Waits = (r: StatementRow) => Date | null;
+
 /** What both the party and finance see. */
-function partyStatementView(r: StatementRow) {
+function partyStatementView(r: StatementRow, waits: Waits) {
   return {
     id: r.id,
     stream: r.stream,
@@ -87,6 +93,7 @@ function partyStatementView(r: StatementRow) {
     exponent: r.exponent,
     periodStart: r.period_start?.toISOString() ?? null,
     periodEnd: r.period_end.toISOString(),
+    payableFrom: waits(r)?.toISOString() ?? null,
     status: r.status,
     broughtForwardMinor: r.brought_forward_minor.toString(),
     periodNetMinor: r.period_net_minor.toString(),
@@ -102,9 +109,9 @@ function partyStatementView(r: StatementRow) {
 }
 
 /** The finance view adds who did what, and the hash and version later actions are bound to. */
-function statementView(r: StatementRow, names: ReadonlyMap<string, string>) {
+function statementView(r: StatementRow, names: ReadonlyMap<string, string>, waits: Waits) {
   return {
-    ...partyStatementView(r),
+    ...partyStatementView(r, waits),
     runId: r.run_id,
     partyType: r.party_type,
     partyId: r.party_id,
@@ -144,7 +151,21 @@ export class SettlementReadService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly partyNames: PartyNames,
+    private readonly waiting: PayoutWaiting,
+    private readonly orderRefs: OrderParties,
   ) {}
+
+  /** One policy read per market and stream on the page. */
+  private async waits(rows: StatementRow[]): Promise<Waits> {
+    const rules = new Map<string, (periodEnd: Date) => Date | null>();
+    for (const r of rows) {
+      const key = `${r.stream} ${r.market_id}`;
+      if (!rules.has(key)) {
+        rules.set(key, await this.waiting.rule(r.stream as Stream, r.market_id));
+      }
+    }
+    return (r) => rules.get(`${r.stream} ${r.market_id}`)!(r.period_end);
+  }
 
   private named(rows: StatementRow[]) {
     return this.partyNames.lookup(
@@ -182,21 +203,26 @@ export class SettlementReadService {
       filter.runId ? Prisma.sql`s.run_id = ${filter.runId}::uuid` : null,
     ]);
     const names = await this.named(page.rows);
+    const waits = await this.waits(page.rows);
     return {
-      items: page.rows.map((row) => statementView(row, names)),
+      items: page.rows.map((row) => statementView(row, names, waits)),
       nextCursor: page.nextCursor,
     };
   }
 
   async statement(id: string): Promise<StatementView> {
     const row = await this.one([Prisma.sql`s.id = ${id}::uuid`]);
-    return statementView(row, await this.named([row]));
+    return statementView(row, await this.named([row]), await this.waits([row]));
   }
 
   /** A party's own statements, only those that can no longer change. */
   async partyStatements(partyType: PartyType, partyId: string, page: Page) {
     const found = await this.query(page, this.ownedBy(partyType, partyId));
-    return { items: found.rows.map(partyStatementView), nextCursor: found.nextCursor };
+    const waits = await this.waits(found.rows);
+    return {
+      items: found.rows.map((row) => partyStatementView(row, waits)),
+      nextCursor: found.nextCursor,
+    };
   }
 
   /** 404 for another party's statement and for one still in draft: no existence leak. */
@@ -205,7 +231,10 @@ export class SettlementReadService {
       Prisma.sql`s.id = ${id}::uuid`,
       ...this.ownedBy(partyType, partyId),
     ]);
-    return { statement: partyStatementView(row), ...(await this.linePage(row, lines)) };
+    return {
+      statement: partyStatementView(row, await this.waits([row])),
+      ...(await this.linePage(row, lines)),
+    };
   }
 
   /** The orders whose cash collection a statement's lines cover (its completed cash orders). */
@@ -270,6 +299,7 @@ export class SettlementReadService {
       orderBy: { lineNo: 'asc' },
       take,
     });
+    const numbers = await this.orderRefs.numbers(rows.map((l) => l.orderId));
     return rows.map((l) => ({
       lineNo: l.lineNo,
       lineType: l.lineType,
@@ -285,6 +315,7 @@ export class SettlementReadService {
       sourceType: l.sourceType,
       sourceId: l.sourceId,
       orderId: l.orderId,
+      orderNumber: l.orderId ? (numbers.get(l.orderId) ?? null) : null,
       accountCode: l.accountCode,
       side: l.side,
       amountMinor: l.amountMinor.toString(),
@@ -304,6 +335,7 @@ export class SettlementReadService {
       'source_type',
       'source_id',
       'order_id',
+      'order_number',
       'ledger_entry_id',
       'side',
       'amount_minor',
@@ -325,6 +357,7 @@ export class SettlementReadService {
           l.sourceType ?? '',
           l.sourceId ?? '',
           l.orderId ?? '',
+          l.orderNumber ?? '',
           l.ledgerEntryId ?? '',
           l.side,
           ...money(l.amountMinor),

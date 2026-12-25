@@ -13,6 +13,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`requirements-traceability.md`](requirements-traceability.md) | Plan §25 acceptance criteria and requirements mapped to tasks and evidence |
 | [`risks.md`](risks.md) | Risk register |
 | [`growth-plan.md`](growth-plan.md) | Phase 11: every kind of store, search, store applications, offers; order of work and open questions |
+| [`scheduled-orders-proposal.md`](scheduled-orders-proposal.md) | Proposal, not approved: rules for orders for a later time (T-ORDER-011) and the decisions D-100 to D-116 |
 
 ## Design
 
@@ -31,6 +32,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`payment-lifecycle.md`](payment-lifecycle.md) | Online payment design (ADR-0036): obligation and attempts, Stripe Checkout, webhook inbox, refunds, reconciliation, online posting matrix, implementation slices |
 | [`settlement-lifecycle.md`](settlement-lifecycle.md) | Posting-rule registry, non-online posting matrix, settlement statements, payouts and collections, tables and constraints, what each slice built (ADR-0038) |
 | [`accounting-review-package.md`](accounting-review-package.md) | Development chart, existing and proposed postings, worked scenarios and open accounting decisions |
+| [`accounting-review-step-6-tax.md`](accounting-review-step-6-tax.md) | Draft, not approved: tax and documents, and the questions for the accountant, owner and lawyer (step 6 of the accounting review) |
 | [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans (versioned message templates: [ADR-0037](adr/0037-notification-templates.md); push and device tokens: [ADR-0039](adr/0039-push-notifications-and-device-tokens.md)) |
 | [`maps-and-geography.md`](maps-and-geography.md) | Map policy and capability ports, attribution, straight-line and road distance provenance |
 | [`maps.md`](maps.md) | Self-hosted map tiles: build, host, switch on, update, licences (ADR-0045) |
@@ -40,6 +42,9 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`authorization.md`](authorization.md) | Ownership rules, the route coverage matrix and known gaps (T-SEC-001) |
 | [`security.md`](security.md) | `security.md`: implemented controls, threat model, privacy and retention |
 | [`security-review.md`](security-review.md) | OWASP ASVS 5.0 level 2 self-review, open findings and the secret scan (not a certification) |
+| [`logging.md`](logging.md) | Log inventory and security events |
+| [`cryptography.md`](cryptography.md) | Key management policy and cryptographic inventory |
+| [`data-protection.md`](data-protection.md) | Data classification and what each level requires |
 | [retention.md](retention.md) | Data retention, legal holds and purge runs |
 | [`testing.md`](testing.md) | `testing.md`: strategy, layers, plan §21.2 critical-test status |
 | [`ci-woodpecker.md`](ci-woodpecker.md) | CI pipelines on the owner's Woodpecker server: what runs, when, and what the server needs |

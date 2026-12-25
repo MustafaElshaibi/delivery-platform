@@ -5,13 +5,17 @@ import type { AppEnv } from '../../config/env.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
+import { IdentityModule } from '../identity/identity.module.js';
 import { FilesModule } from '../files/files.public.js';
 import { OutgoingMoneyModule } from '../outgoing-money/outgoing-money.public.js';
 import { keyRing } from '../../common/security/key-rings.js';
 import { RefundOutgoingWaiting } from './infrastructure/refund-outgoing-waiting.js';
 import { CashRefundsService } from './application/cash-refunds.service.js';
 import { AdminCashRefundsController } from './presentation/admin-cash-refunds.controller.js';
+import { CashAnswerService } from './application/cash-answers.service.js';
+import { AdminCashAnswersController } from './presentation/admin-cash-answers.controller.js';
 import { CashPostingsService } from './application/cash-postings.service.js';
+import { CashHandInService } from './application/cash-hand-in.service.js';
 import { CashReviewService } from './application/cash-review.service.js';
 import { OnlinePaymentsService } from './application/online-payments.service.js';
 import { OnlinePostingsService } from './application/online-postings.service.js';
@@ -44,15 +48,26 @@ import { WebhookVerifierRegistry } from './application/webhook-verifier.registry
 import { WebhookAdaptersBootstrap } from './infrastructure/webhook-adapters.bootstrap.js';
 import { WebhookPayloadRetention } from './infrastructure/webhook-payload-retention.js';
 import { AdminPaymentProvidersController } from './presentation/admin-payment-providers.controller.js';
+import { OrderingQueriesModule } from '../ordering/ordering.public.js';
 
 /**
- * Payments (T-PAY-CASH-001, D-005, D-018). Owns: payments. Cash obligations now; online payments
+ * Payments (T-PAY-CASH-001, D-005, D-018). Owns: payments,
+ * customer_cash_answers and their reviews. Cash obligations now; online payments
  * behind provider interfaces once a provider is approved (D-018a). Cash custody postings to the
  * ledger (T-PAY-CASH-003) through CashPostingsService.
  */
 @Module({
-  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule, OutgoingMoneyModule],
+  imports: [
+    LedgerModule,
+    GeoModule,
+    ConfigurationCoreModule,
+    FilesModule,
+    OutgoingMoneyModule,
+    IdentityModule,
+    OrderingQueriesModule,
+  ],
   controllers: [
+    AdminCashAnswersController,
     AdminCashRefundsController,
     AdminPaymentCasesController,
     AdminPaymentProvidersController,
@@ -65,6 +80,8 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     PaymentsService,
     CashPostingsService,
     CashReviewService,
+    CashHandInService,
+    CashAnswerService,
     OrderPaymentRegistry,
     OnlinePostingsService,
     ProviderFeeService,
@@ -110,8 +127,10 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
   ],
   exports: [
     PaymentsService,
+    CashAnswerService,
     CashPostingsService,
     CashReviewService,
+    CashHandInService,
     PAYMENT_PROVIDER,
     PaymentRegistryService,
     OrderPaymentRegistry,

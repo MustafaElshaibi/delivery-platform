@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { IncidentEvidencePanel } from '../../components/incident-evidence';
 import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
-import { shortRef } from '../../lib/delivery-labels';
+import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -134,7 +134,7 @@ function ProposeCard({ canAttach }: { canAttach: boolean }) {
               <option value="">{t.compensation.chooseIncident}</option>
               {rows.map((c) => (
                 <option key={c.incidentId} value={c.incidentId}>
-                  {shortRef(c.orderId)} · {c.storeName} ·{' '}
+                  {orderRef(c.orderNumber)} · {c.storeName} ·{' '}
                   {t.compensation.responsible(
                     t.compensation.party[c.responsibleParty] ?? c.responsibleParty,
                   )}
@@ -214,7 +214,7 @@ function ProposalRow({
     <li className="space-y-2 py-3 ws-body-sm" data-testid={`compensation-${p.orderId}`}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <bdi dir="ltr" className="ws-num font-medium">
-          {shortRef(p.orderId)}
+          {orderRef(p.orderNumber)}
         </bdi>
         <span>{p.storeName}</span>
         <span>{t.compensation.party[p.beneficiary] ?? p.beneficiary}</span>

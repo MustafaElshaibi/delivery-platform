@@ -195,6 +195,7 @@ model User {
   challenges     VerificationChallenge[]
   addresses      Address[]
   cart           Cart?
+  favouriteStores FavouriteStore[]
   orders         Order[]
   courierProfile CourierProfile?
   recoveryCodes  MfaRecoveryCode[]
@@ -581,6 +582,7 @@ model Market {
   reviews    Review[]
   storeTypes StoreTypeMarket[]
   promotions Promotion[]
+  banners    Banner[]
 
   @@map("markets")
 }
@@ -657,6 +659,7 @@ model StoreType {
   markets              StoreTypeMarket[]
   stores               Store[]
   commissionRules      CommissionRule[]
+  banners              Banner[]
 
   @@map("store_types")
 }
@@ -845,6 +848,7 @@ model Store {
   products          Product[]
   inventoryItems    InventoryItem[]
   carts             Cart[]
+  favouritedBy      FavouriteStore[]
   orders            Order[]
   policyRevisions   PolicyRevision[]
   courierScopes     CourierProfileStore[]
@@ -855,6 +859,7 @@ model Store {
   searchText      String?               @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
 
   application MerchantApplication?
+  banners     Banner[]
 
   @@index([merchantId])
   @@index([cityId])
@@ -1214,6 +1219,19 @@ enum PaymentMethod {
   ONLINE
 }
 
+/// T-MOBILE-011: the stores a customer marked. Owner: customers.
+model FavouriteStore {
+  customerId String   @map("customer_id") @db.Uuid
+  customer   User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  storeId    String   @map("store_id") @db.Uuid
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([customerId, storeId])
+  @@index([storeId])
+  @@map("favourite_stores")
+}
+
 /// Owner: ordering. One cart per customer, for one branch (switching branches clears it).
 model Cart {
   id         String     @id @default(uuid(7)) @db.Uuid
@@ -1287,7 +1305,7 @@ model PriceQuote {
   promotion              Promotion?         @relation(fields: [promotionId], references: [id], onDelete: Restrict)
   /// The code the customer entered, even when the store offer was better.
   promoCode              String?            @map("promo_code")
-  promoNotice           String?           @map("promo_notice")
+  promoNotice            String?            @map("promo_notice")
 
   @@index([customerId, createdAt])
   @@map("price_quotes")
@@ -1343,6 +1361,9 @@ enum PaymentStatus {
 /// Never cascade-deleted. State changes are conditional updates on (status, version).
 model Order {
   id                     String                       @id @default(uuid(7)) @db.Uuid
+  /// The reference people read out (T-ORDER-015, ADR-0050). Assigned by the database default,
+  /// unique, never changed; not a secret and not a tax invoice number.
+  orderNumber            Int                          @unique @default(dbgenerated("next_order_number()")) @map("order_number")
   customerId             String                       @map("customer_id") @db.Uuid
   customer               User                         @relation(fields: [customerId], references: [id], onDelete: Restrict)
   storeId                String                       @map("store_id") @db.Uuid
@@ -1357,6 +1378,11 @@ model Order {
   version                Int                          @default(0)
   paymentMethod          PaymentMethod                @map("payment_method")
   currency               String                       @db.Char(3)
+  /// Seller snapshot (T-ORDER-014): names as they were at order time, shown on the receipt.
+  sellerStoreName        String                       @map("seller_store_name")
+  sellerStoreNameAr      String?                      @map("seller_store_name_ar")
+  sellerMerchantName     String                       @map("seller_merchant_name")
+  sellerMerchantNameAr   String?                      @map("seller_merchant_name_ar")
   /// Address snapshot (TR-A11): later edits of the saved address never change the order.
   addressId              String                       @map("address_id") @db.Uuid
   addressLabel           String                       @map("address_label")
@@ -1385,6 +1411,8 @@ model Order {
   exactPayableMinor      BigInt                       @map("exact_payable_minor")
   cashRoundingMinor      BigInt                       @map("cash_rounding_minor")
   payableMinor           BigInt                       @map("payable_minor")
+  /// Which note a cash customer said they will pay with (null: not said). T-PAY-CASH-005.
+  customerPaysWithMinor  BigInt?                      @map("customer_pays_with_minor")
   deliveryFeeRuleId      String                       @map("delivery_fee_rule_id") @db.Uuid
   deliveryFeeRuleVersion Int                          @map("delivery_fee_rule_version")
   commissionRuleId       String                       @map("commission_rule_id") @db.Uuid
@@ -1419,12 +1447,23 @@ model Order {
   promotionId String?              @map("promotion_id") @db.Uuid
   promotion   Promotion?           @relation(fields: [promotionId], references: [id], onDelete: Restrict)
 
+  reminder               OrderReminder?
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
   @@index([storeId, status])
   @@index([status, acceptanceDeadline])
   @@index([marketId, customerId])
   @@map("orders")
+}
+
+/// Owner: ordering. The one reminder to the store about an order it had not answered
+/// (T-ORDER-016, D-006). Written once, with the outbox event that sends it.
+model OrderReminder {
+  orderId    String   @id @map("order_id") @db.Uuid
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  remindedAt DateTime @default(now()) @map("reminded_at") @db.Timestamptz(3)
+
+  @@map("order_reminders")
 }
 
 /// Owner: ordering. Approved effective snapshot; the checkout order and earlier revisions remain immutable.
@@ -1621,6 +1660,7 @@ model Payment {
   /// Courier who collected the cash (custody, D-012).
   collectedBy         String?                     @map("collected_by") @db.Uuid
   discrepancies       CashDiscrepancy[]
+  cashCoverage        CourierCashCoverage[]
   /// Set when cash is collected: whose cash it is (D-012; CHECK and trigger).
   cashCustody         CashCustody?                @map("cash_custody")
   version             Int                         @default(0)
@@ -1639,6 +1679,7 @@ model Payment {
   refundReservedMinor BigInt                      @default(0) @map("refund_reserved_minor")
   refundedMinor       BigInt                      @default(0) @map("refunded_minor")
   attempts            PaymentAttempt[]            @relation("PaymentAttempts")
+  customerCashAnswer  CustomerCashAnswer?
   refunds             Refund[]
   refundRequests      RefundRequest[]
   transitions         PaymentTransition[]
@@ -1909,6 +1950,7 @@ enum LegChangeReason {
   STORE_LEG_DECLINED
   NO_STORE_COURIER
   STAFF
+  STORE_DEBT_LIMIT
 }
 
 /// Owner: delivery. A courier's profile: a platform courier, or a merchant's own courier (D-014,
@@ -1938,6 +1980,7 @@ model CourierProfile {
   payAdditions       CourierPayAddition[]
   offers             DeliveryOffer[]
   policyRevisions    PolicyRevision[]
+  ownChange          CourierOwnChangeDeclaration[]
   kind               CourierKind           @default(PLATFORM)
   /// Set exactly for MERCHANT couriers (CHECK).
   employerMerchantId String?               @map("employer_merchant_id") @db.Uuid
@@ -2543,6 +2586,7 @@ model CashDiscrepancy {
   resolvedAt         DateTime?              @map("resolved_at") @db.Timestamptz(3)
   /// Copied from the payment; MERCHANT differences only take NO_LEDGER_EFFECT.
   custody            CashCustody            @default(PLATFORM)
+  coverage           CourierCashCoverage[]
 
   @@index([status, createdAt])
   @@index([marketId, status])
@@ -2580,18 +2624,78 @@ model CourierCashReconciliation {
 }
 
 model CourierCashHandover {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  courierId   String   @map("courier_id") @db.Uuid
-  marketId    String   @map("market_id") @db.Uuid
-  market      Market   @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  currency    String   @db.Char(3)
-  amountMinor BigInt   @map("amount_minor")
-  receivedBy  String   @map("received_by") @db.Uuid
-  note        String?
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String                     @id @default(uuid(7)) @db.Uuid
+  courierId       String                     @map("courier_id") @db.Uuid
+  marketId        String                     @map("market_id") @db.Uuid
+  market          Market                     @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency        String                     @db.Char(3)
+  amountMinor     BigInt                     @map("amount_minor")
+  receivedBy      String                     @map("received_by") @db.Uuid
+  note            String?
+  createdAt       DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// From an identity column (shown as CR-000123); gaps are allowed.
+  receiptNumber   BigInt                     @unique @default(autoincrement()) @map("receipt_number")
+  /// False only for hand-ins older than T-SETTLEMENT-009: the courier is not asked about them.
+  answerRequested Boolean                    @default(true) @map("answer_requested")
+  coverage        CourierCashCoverage[]
+  answer          CourierCashHandoverAnswer?
+  review          CourierCashDisputeReview?
 
   @@index([courierId, marketId])
   @@map("courier_cash_handovers")
+}
+
+/// Owner: payments (T-SETTLEMENT-009). Which collected payment a hand-in or a declared remittance
+/// shortage covers (exactly one source). Append-only; the sums are enforced in the migration.
+model CourierCashCoverage {
+  id            String               @id @default(uuid(7)) @db.Uuid
+  paymentId     String               @map("payment_id") @db.Uuid
+  payment       Payment              @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  handoverId    String?              @map("handover_id") @db.Uuid
+  handover      CourierCashHandover? @relation(fields: [handoverId], references: [id], onDelete: Restrict)
+  discrepancyId String?              @map("discrepancy_id") @db.Uuid
+  discrepancy   CashDiscrepancy?     @relation(fields: [discrepancyId], references: [id], onDelete: Restrict)
+  courierId     String               @map("courier_id") @db.Uuid
+  marketId      String               @map("market_id") @db.Uuid
+  currency      String               @db.Char(3)
+  amountMinor   BigInt               @map("amount_minor")
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([handoverId, paymentId])
+  @@unique([discrepancyId, paymentId])
+  @@index([paymentId])
+  @@index([courierId, marketId])
+  @@map("courier_cash_coverage")
+}
+
+enum CashHandInAnswerKind {
+  CONFIRMED
+  DISPUTED
+}
+
+/// Owner: payments. The courier's one answer to a hand-in. Append-only.
+model CourierCashHandoverAnswer {
+  handoverId   String               @id @map("handover_id") @db.Uuid
+  handover     CourierCashHandover  @relation(fields: [handoverId], references: [id], onDelete: Restrict)
+  courierId    String               @map("courier_id") @db.Uuid
+  answer       CashHandInAnswerKind
+  claimedMinor BigInt?              @map("claimed_minor")
+  note         String?
+  answeredAt   DateTime             @default(now()) @map("answered_at") @db.Timestamptz(3)
+
+  @@index([courierId])
+  @@map("courier_cash_handover_answers")
+}
+
+/// Owner: payments. A second person's note on a disputed hand-in. Append-only; moves no money.
+model CourierCashDisputeReview {
+  handoverId String              @id @map("handover_id") @db.Uuid
+  handover   CourierCashHandover @relation(fields: [handoverId], references: [id], onDelete: Restrict)
+  reviewedBy String              @map("reviewed_by") @db.Uuid
+  note       String
+  reviewedAt DateTime            @default(now()) @map("reviewed_at") @db.Timestamptz(3)
+
+  @@map("courier_cash_dispute_reviews")
 }
 
 // ── Delivery incidents (T-DELIVERY-007; D-009) ──────────────────────────────────
@@ -2870,6 +2974,7 @@ enum FilePurpose {
   INCIDENT_EVIDENCE
   STORE_LOGO
   STORE_COVER
+  HOME_BANNER
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
@@ -3778,6 +3883,7 @@ model SupportTicket {
   @@index([priority(sort: Desc), lastMessageAt, id])
   @@index([assigneeId, id(sort: Desc)])
   @@index([orderId, id(sort: Desc)])
+  @@index([openedBy, createdAt])
   @@map("support_tickets")
 }
 
@@ -3794,6 +3900,7 @@ model SupportTicketMessage {
   createdAt  DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([ticketId, createdAt, id])
+  @@index([authorId, createdAt])
   @@map("support_ticket_messages")
 }
 
@@ -4050,4 +4157,94 @@ model PromotionRedemption {
 
   @@index([promotionId, customerId, status])
   @@map("promotion_redemptions")
+}
+
+enum CustomerCashAnswerKind {
+  CORRECT
+  TIP
+  NOT_TIP
+  WRONG
+}
+
+/// Owner: payments. What the customer says about the cash the courier recorded (D-074g). One per
+/// payment, append-only. No ledger effect: the books use what the courier recorded.
+model CustomerCashAnswer {
+  id                  String                    @id @default(uuid(7)) @db.Uuid
+  paymentId           String                    @unique @map("payment_id") @db.Uuid
+  payment             Payment                   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  orderId             String                    @map("order_id") @db.Uuid
+  customerId          String                    @map("customer_id") @db.Uuid
+  marketId            String                    @map("market_id") @db.Uuid
+  currency            String                    @db.Char(3)
+  answer              CustomerCashAnswerKind
+  dueMinor            BigInt                    @map("due_minor")
+  recordedMinor       BigInt                    @map("recorded_minor")
+  /// WRONG only: what the customer says they paid.
+  customerAmountMinor BigInt?                   @map("customer_amount_minor")
+  /// TIP only: the whole difference.
+  tipAmountMinor      BigInt?                   @map("tip_amount_minor")
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  review              CustomerCashAnswerReview?
+
+  @@index([marketId, createdAt, id], map: "customer_cash_answers_market_idx")
+  @@map("customer_cash_answers")
+}
+
+/// Owner: payments. Finance looked at a WRONG or NOT_TIP answer. Once, append-only.
+model CustomerCashAnswerReview {
+  answerId   String             @id @map("answer_id") @db.Uuid
+  answer     CustomerCashAnswer @relation(fields: [answerId], references: [id], onDelete: Restrict)
+  reviewedBy String             @map("reviewed_by") @db.Uuid
+  note       String
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("customer_cash_answer_reviews")
+}
+
+/// Owner: delivery. A platform courier's own change money, as they declared it (D-074f). Not
+/// platform cash: never in limits or books. The latest of a local day counts. Append-only.
+model CourierOwnChangeDeclaration {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  courierId    String         @map("courier_id") @db.Uuid
+  courier      CourierProfile @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  marketId     String         @map("market_id") @db.Uuid
+  currency     String         @db.Char(3)
+  amountMinor  BigInt         @map("amount_minor")
+  businessDate DateTime       @map("business_date") @db.Date
+  timezone     String
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([courierId, businessDate, createdAt], map: "courier_own_change_declarations_day_idx")
+  @@map("courier_own_change_declarations")
+}
+
+/// Owner: banners. A picture on the customer home of one market (T-CONTENT-001, D-070). Removed
+/// rows are kept; nothing is deleted.
+model Banner {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  marketId      String     @map("market_id") @db.Uuid
+  market        Market     @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  /// files-module id (HOME_BANNER), no foreign key across modules. One banner per file.
+  imageFileId   String     @unique @map("image_file_id") @db.Uuid
+  altAr         String     @map("alt_ar")
+  altEn         String     @map("alt_en")
+  /// The link: at most one of a store or a store type (CHECK).
+  storeId       String?    @map("store_id") @db.Uuid
+  store         Store?     @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  storeTypeCode String?    @map("store_type_code")
+  storeType     StoreType? @relation(fields: [storeTypeCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  startsAt      DateTime   @map("starts_at") @db.Timestamptz(3)
+  /// Shown until this moment, not including it.
+  endsAt        DateTime   @map("ends_at") @db.Timestamptz(3)
+  position      Int
+  enabled       Boolean
+  version       Int        @default(0)
+  removedAt     DateTime?  @map("removed_at") @db.Timestamptz(3)
+  createdById   String     @map("created_by_id") @db.Uuid
+  updatedById   String     @map("updated_by_id") @db.Uuid
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([marketId, position])
+  @@map("banners")
 }

@@ -19,12 +19,13 @@ import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import type { Messages } from '../../i18n/messages.en';
 import { useAppName } from '../../lib/branding';
-import { orderKey, ordersKey, type StoreView, useBranch } from '../../lib/branch';
+import { orderKey, ordersKey, type StoreView, useBranch, waitingKey } from '../../lib/branch';
 import { formatMoney } from '../../lib/money';
-import { playChime, setSoundEnabled, soundEnabled } from '../../lib/chime';
+import { playChime, setSoundEnabled, soundEnabled, useSoundEnabled } from '../../lib/chime';
 import { type LiveStatus, useLive } from '../../lib/live';
 import { useHydrated } from '../../lib/use-hydrated';
 import { formatInZone } from '../../lib/zoned-time';
+import { orderRef } from '../../lib/order-ref';
 import {
   confirmReturn,
   getOrder,
@@ -103,9 +104,6 @@ const NEXT: Record<string, Action | undefined> = {
 
 const statusText = (t: Messages, status: string) => t.orders.status[status] ?? status;
 
-/** Short, readable reference staff can say aloud (last 6 characters of the id). */
-export const shortRef = (id: string) => `#${id.replace(/-/g, '').slice(-6).toUpperCase()}`;
-
 /** A clock that ticks every second (only after hydration, so SSR and client agree). */
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -129,8 +127,7 @@ function OrdersPage() {
   const { store, can } = useBranch(storeId);
   const listFn = useServerFn(listOrders);
   const queryClient = useQueryClient();
-  const [sound, setSound] = useState(true);
-  useEffect(() => setSound(soundEnabled()), []);
+  const sound = useSoundEnabled();
   const live = useLive((event, payload) => {
     if (event === 'notification.created') return;
     const p = (payload ?? {}) as { storeId?: unknown; orderId?: unknown };
@@ -185,7 +182,6 @@ function OrdersPage() {
             label={t.orders.sound}
             checked={sound}
             onChange={(e) => {
-              setSound(e.target.checked);
               setSoundEnabled(e.target.checked);
               if (e.target.checked) playChime();
             }}
@@ -263,7 +259,7 @@ function OrdersPage() {
                   className="link font-semibold tabular-nums"
                   onClick={() => setSelected(o.id)}
                 >
-                  {shortRef(o.id)}
+                  {orderRef(o.orderNumber)}
                 </button>
                 <span>{statusText(t, o.status)}</span>
                 <span className="ms-auto">
@@ -322,6 +318,7 @@ function useOrderAction(storeId: string) {
     onSettled: async (_result, _error, input) => {
       await queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
       await queryClient.invalidateQueries({ queryKey: orderKey(input.orderId) });
+      await queryClient.invalidateQueries({ queryKey: waitingKey });
     },
   });
 }
@@ -355,7 +352,7 @@ function OrderCard({
     >
       <div>
         <button type="button" dir="ltr" className="ws-title tabular-nums" onClick={onOpen}>
-          {shortRef(order.id)}
+          {orderRef(order.orderNumber)}
         </button>
         <p className="ws-body-sm flex flex-wrap justify-between gap-x-2">
           <span className="ws-muted">{t.orders.items(order.itemCount)}</span>
@@ -442,20 +439,22 @@ function OrderPanel({
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
       await queryClient.invalidateQueries({ queryKey: orderKey(orderId) });
+      await queryClient.invalidateQueries({ queryKey: waitingKey });
     },
   });
 
+  const reference = detail.data?.ok ? orderRef(detail.data.value.orderNumber) : '';
   const drawer = (children: ReactNode) => (
     <Dialog
       kind="drawer"
-      label={t.orders.orderLabel(shortRef(orderId))}
+      label={t.orders.orderLabel(reference)}
       onClose={onClose}
       data-testid="order-panel"
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
           <h2 dir="ltr" className="ws-title-lg tabular-nums">
-            {shortRef(orderId)}
+            {reference}
           </h2>
           <Button variant="ghost" size="sm" onClick={onClose}>
             {t.common.close}
@@ -484,6 +483,11 @@ function OrderPanel({
           </Badge>
           {left !== null && <Countdown seconds={left} />}
           <DeliveryBadge order={o} />
+          {o.status === 'COMPLETED' && (
+            <Link to="/receipts/$orderId" params={{ orderId: o.id }} className="link ws-body-sm">
+              {t.receipt.link}
+            </Link>
+          )}
           <Link to="/support" search={{ orderId: o.id }} className="link ws-body-sm ms-auto">
             {t.support.askAboutOrder}
           </Link>
@@ -681,7 +685,7 @@ function OrderPanel({
                 variant="danger"
                 disabled={!hydrated || act.isPending}
                 onClick={() => {
-                  if (window.confirm(t.orders.confirmReject(shortRef(o.id)))) {
+                  if (window.confirm(t.orders.confirmReject(orderRef(o.orderNumber)))) {
                     act.mutate({
                       action: 'reject',
                       orderId: o.id,
@@ -735,7 +739,7 @@ function ReturnBox({ storeId, order }: { storeId: string; order: OrderDetail }) 
           <Button
             disabled={!hydrated || confirm.isPending}
             onClick={() => {
-              if (window.confirm(t.orders.confirmGoodsBack(shortRef(order.id)))) {
+              if (window.confirm(t.orders.confirmGoodsBack(orderRef(order.orderNumber)))) {
                 confirm.mutate();
               }
             }}
