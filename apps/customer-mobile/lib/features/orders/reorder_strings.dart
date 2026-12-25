@@ -9,6 +9,7 @@ class ReorderStrings {
     required this.title,
     required this.nothing,
     required this.priceTitle,
+    required this.priceInCart,
     required this.viewCart,
     required this.close,
     required this.removed,
@@ -29,6 +30,7 @@ class ReorderStrings {
   final String title;
   final String nothing;
   final String priceTitle;
+  final String priceInCart;
   final String viewCart;
   final String close;
   final String removed;
@@ -60,6 +62,7 @@ class ReorderStrings {
     title: 'ما الذي تغيّر',
     nothing: 'لا يمكن طلب أي من هذه المنتجات الآن. لم تتغير سلتك.',
     priceTitle: 'أسعار تغيّرت',
+    priceInCart: 'تغيّر سعره، والسعر الجديد ظاهر في السلة',
     viewCart: 'عرض السلة',
     close: 'إغلاق',
     removed: 'لم يعد في القائمة',
@@ -80,6 +83,7 @@ class ReorderStrings {
     title: 'What changed',
     nothing: 'None of these items can be ordered now. Your cart is unchanged.',
     priceTitle: 'Prices that changed',
+    priceInCart: 'Its price changed. The new price is shown in the cart',
     viewCart: 'View cart',
     close: 'Close',
     removed: 'No longer on the menu',

@@ -294,6 +294,56 @@ void main() {
     expect(find.widgetWithText(AppBar, en.cartTitle), findsOneWidget);
   });
 
+  for (final (name, locale) in [
+    ('Arabic', const Locale('ar')),
+    ('English', const Locale('en')),
+  ]) {
+    testWidgets('a price change is told without the currency: $name', (
+      tester,
+    ) async {
+      orderLocale = locale;
+      addTearDown(() => orderLocale = const Locale('ar'));
+      final fake = backendOf = backend();
+      const storePath = '/api/v1/stores/${ShopApi.storeId}';
+      fake.overrides[storePath] = (_) => reply(500, failure('INTERNAL_ERROR'));
+      fake.overrides[reorderPath] = (_) => reply(
+        200,
+        ok(
+          report(
+            priceChanges: [
+              {
+                'productName': 'Zurbian',
+                'productNameAr': 'زربيان',
+                'variantName': null,
+                'oldUnitPriceMinor': '200000',
+                'newUnitPriceMinor': '250000',
+              },
+            ],
+          ),
+        ),
+      );
+      await openOrder(tester);
+      await scrollTo(tester, find.byKey(const Key('order-again')));
+      await tapKey(tester, 'order-again');
+
+      expect(sent(fake, storePath), hasLength(1));
+      final r = locale.languageCode == 'en'
+          ? ReorderStrings.en
+          : ReorderStrings.ar;
+      final sheet = find.byKey(const Key('reorder-report'));
+      Finder inSheet(Finder f) => find.descendant(of: sheet, matching: f);
+      expect(inSheet(find.text(r.priceTitle)), findsOneWidget);
+      expect(
+        inSheet(find.text(locale.languageCode == 'en' ? 'Zurbian' : 'زربيان')),
+        findsOneWidget,
+      );
+      expect(inSheet(find.text(r.priceInCart)), findsOneWidget);
+      // No amount is shown or guessed.
+      expect(inSheet(find.textContaining(RegExp('[0-9]'))), findsNothing);
+      expect(find.byKey(const Key('reorder-view-cart')), findsOneWidget);
+    });
+  }
+
   testWidgets('when nothing can be bought, says so and stays', (tester) async {
     final fake = backendOf = backend();
     fake.overrides[reorderPath] = (_) => reply(

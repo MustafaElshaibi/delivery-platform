@@ -95,7 +95,7 @@ class _ReorderButtonState extends ConsumerState<ReorderButton> {
   }
 
   Future<void> _report(ReorderDto result) async {
-    // Only for the currency's decimals; without it prices are not shown, never guessed.
+    // Only for the currency's decimals; without it amounts are not shown, never guessed.
     PublicStoreDto? store;
     if (result.priceChanges.isNotEmpty) {
       try {
@@ -193,23 +193,25 @@ class ReorderReport extends StatelessWidget {
             for (final c in result.changes)
               line(item(c.productName, c.productNameAr, c.variantName), why(c)),
           ],
-          if (currency != null && result.priceChanges.isNotEmpty) ...[
+          if (result.priceChanges.isNotEmpty) ...[
             heading(r.priceTitle),
             for (final p in result.priceChanges)
               line(
                 item(p.productName, p.productNameAr, p.variantName),
-                r.priceChange(
-                  formatMoney(
-                    p.oldUnitPriceMinor,
-                    exponent: currency.exponent.toInt(),
-                    currency: result.currency,
-                  ),
-                  formatMoney(
-                    p.newUnitPriceMinor,
-                    exponent: currency.exponent.toInt(),
-                    currency: result.currency,
-                  ),
-                ),
+                currency == null
+                    ? r.priceInCart
+                    : r.priceChange(
+                        formatMoney(
+                          p.oldUnitPriceMinor,
+                          exponent: currency.exponent.toInt(),
+                          currency: result.currency,
+                        ),
+                        formatMoney(
+                          p.newUnitPriceMinor,
+                          exponent: currency.exponent.toInt(),
+                          currency: result.currency,
+                        ),
+                      ),
               ),
           ],
           const SizedBox(height: WasselSpace.s2),

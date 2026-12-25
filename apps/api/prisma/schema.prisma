@@ -1216,7 +1216,6 @@ enum PaymentMethod {
   ONLINE
 }
 
-/// Owner: ordering. One cart per customer, for one branch (switching branches clears it).
 /// T-MOBILE-011: the stores a customer marked. Owner: customers.
 model FavouriteStore {
   customerId String   @map("customer_id") @db.Uuid
@@ -1230,6 +1229,7 @@ model FavouriteStore {
   @@map("favourite_stores")
 }
 
+/// Owner: ordering. One cart per customer, for one branch (switching branches clears it).
 model Cart {
   id         String     @id @default(uuid(7)) @db.Uuid
   customerId String     @unique @map("customer_id") @db.Uuid

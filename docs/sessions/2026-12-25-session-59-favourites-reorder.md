@@ -8,7 +8,7 @@ No order, payment or pricing rule changed.
 - **Order again (API):** `POST /orders/:orderId/reorder`. It prices each line of the customer's finished order through the catalog at today's prices, reduces quantities to tracked stock, reports what was left out or reduced and why, reports price changes, and fills the cart through `CartService`. A filled cart is replaced only with `replaceCart`.
 - **Catalog:** `priceLines` now raises `CatalogLineRefusal` with a typed reason (same codes and messages). An option that no longer exists is checked before the group limits, so it is reported as gone.
 - **Customer app:** heart on the store screen, favourites screen (from home and account), "Order again" on a finished order with a report of changes. Arabic and English.
-- **Migration:** `20270206200000_favourite_stores` (new table only). It sorts before `20270207100000_order_seller_names`; the two are independent, so the order does not matter.
+- **Migration:** `20270208100000_favourite_stores` (new table only).
 - **Tests adjusted:** two existing sign-out widget tests scroll to the button first, because the account list grew. The authorization matrix lists the five new routes.
 
 ## Choices to confirm
