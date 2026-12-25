@@ -26,6 +26,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -169,6 +170,12 @@ export class CurrentDeliveryDto {
     description: 'Handover confirmation (deliveries that need a code); the code is never sent',
   })
   handover!: CourierHandoverDto | null;
+  @ApiProperty({
+    type: DeliveryWindowDto,
+    nullable: true,
+    description: 'Set for an order for a later time: deliver inside it (T-ORDER-011)',
+  })
+  deliveryWindow!: DeliveryWindowDto | null;
 }
 
 export class DeliveryActionResultDto {

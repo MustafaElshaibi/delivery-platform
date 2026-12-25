@@ -302,7 +302,10 @@ describe('Authorization: every route (real API + PostgreSQL)', () => {
           const scope = (scopes as readonly string[]).includes('PLATFORM')
             ? 'PLATFORM'
             : scopes[0]!;
-          const res = await call(route, stale.SUPER_ADMIN, {
+          // A setting with no platform-wide scope (order.scheduled) is addressed by its market.
+          const subject = scope === 'MARKET' ? `?subjectId=${geo.marketId}` : '';
+          const target = `${route}${subject}`;
+          const res = await call(target, stale.SUPER_ADMIN, {
             params: { key, scope },
             // Never applies: the revision is not the current one.
             body: {

@@ -21,6 +21,8 @@ import {
   RequirePermissions,
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
+import { LaterOrders } from '../application/later-orders.service.js';
+import { SetStoreLaterOrdersDto, StoreLaterOrdersDto } from './later-orders.dto.js';
 import { MembershipAccess } from '../application/membership-access.js';
 import { MerchantApplicationService } from '../application/merchant-application.service.js';
 import { OwnMerchantApplicationDto } from './merchant-application.dto.js';
@@ -67,6 +69,7 @@ export class MerchantPortalController {
     private readonly memberships: MembershipService,
     private readonly coverage: StoreCoverageService,
     private readonly applications: MerchantApplicationService,
+    private readonly laterOrders: LaterOrders,
   ) {}
 
   @Get('applications')
@@ -132,6 +135,33 @@ export class MerchantPortalController {
   ) {
     await this.access.forStore(principal, storeId, 'store.settings', { write: true });
     return this.stores.setMerchantStatus(storeId, body.status, { principal, ctx });
+  }
+
+  @Get('stores/:storeId/later-orders')
+  @ApiOperation({ summary: 'Orders for a later time: whether allowed, and the store’s settings' })
+  @ApiEnvelopedResponse(StoreLaterOrdersDto)
+  async laterOrdersView(
+    @CurrentPrincipal() p: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+  ) {
+    await this.access.forStore(p, storeId, 'merchant.view', { write: false });
+    return this.laterOrders.settings(storeId);
+  }
+
+  @Put('stores/:storeId/later-orders')
+  @ApiOperation({
+    summary:
+      'Switch orders for a later time, set the notice (up to 24 h) and places per window (owner or manager)',
+  })
+  @ApiEnvelopedResponse(StoreLaterOrdersDto)
+  async setLaterOrders(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: SetStoreLaterOrdersDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forStore(principal, storeId, 'store.settings', { write: true });
+    return this.laterOrders.update(storeId, body, { principal, ctx });
   }
 
   @Put('stores/:storeId/hours')

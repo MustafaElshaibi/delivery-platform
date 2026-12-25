@@ -62,6 +62,7 @@ export interface StoreTypeView {
     code: string;
     name: string;
     enabled: boolean;
+    laterOrdersAllowed: boolean;
     branchCount: number;
   }[];
 }
@@ -234,6 +235,52 @@ export class StoreTypesAdminService {
     });
   }
 
+  /**
+   * D-102: whether stores of this kind may offer orders for a later time in this market. Allowing
+   * it for a regulated type needs what enabling the type needs; withdrawing is always possible
+   * and leaves placed orders as they are.
+   */
+  async setLaterOrders(
+    storeTypeId: string,
+    marketId: string,
+    input: { allowed: boolean; reason?: string },
+    actor: StoreTypeActor,
+  ): Promise<StoreTypeView> {
+    return this.prisma.$transaction(async (tx) => {
+      const type = await this.locked(tx, storeTypeId);
+      if (!(await this.markets.get(marketId, tx))) {
+        throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market not found.');
+      }
+      const why =
+        type.regulated && input.allowed
+          ? this.strong(actor, input.reason)
+          : input.reason?.trim() || null;
+      const key = { storeTypeId_marketId: { storeTypeId, marketId } };
+      const current = await tx.storeTypeMarket.findUnique({ where: key });
+      if ((current?.laterOrdersAllowed ?? false) !== input.allowed) {
+        await tx.storeTypeMarket.upsert({
+          where: key,
+          create: {
+            storeTypeId,
+            marketId,
+            enabled: false,
+            laterOrdersAllowed: input.allowed,
+            updatedBy: actor.principal.userId,
+          },
+          update: { laterOrdersAllowed: input.allowed, updatedBy: actor.principal.userId },
+        });
+        await this.record(
+          tx,
+          actor,
+          input.allowed ? 'store_type.later_orders_allowed' : 'store_type.later_orders_withdrawn',
+          storeTypeId,
+          { code: type.code, marketId, ...(why ? { reason: why } : {}) },
+        );
+      }
+      return this.view(tx, storeTypeId);
+    });
+  }
+
   private strong(actor: StoreTypeActor, reason: string | undefined): string {
     if (!actor.principal.permissions.has(Permission.MARKETS_ACTIVATE)) {
       throw new DomainError(
@@ -282,6 +329,9 @@ export class StoreTypesAdminService {
           code: market.code,
           name: market.name,
           enabled: switches.some((s) => s.marketId === market.id && s.enabled),
+          laterOrdersAllowed: switches.some(
+            (s) => s.marketId === market.id && s.laterOrdersAllowed,
+          ),
           branchCount: own.find((c) => c.marketId === market.id)?.count ?? 0,
         })),
       };

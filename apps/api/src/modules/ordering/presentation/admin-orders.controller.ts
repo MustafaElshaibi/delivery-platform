@@ -17,6 +17,8 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
+import { LATER_ISSUES } from '../domain/later-order.js';
 import { IsIn, IsOptional, IsString, Length } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
@@ -104,12 +106,18 @@ export class StaffOrderRowDto {
   @ApiProperty() payableMinor!: string;
   @ApiProperty({ type: Date, nullable: true }) placedAt!: Date | null;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: DeliveryWindowDto, nullable: true })
+  deliveryWindow!: DeliveryWindowDto | null;
 }
 
 export class StaffOrderPageDto {
   @ApiProperty({ type: [StaffOrderRowDto] }) items!: StaffOrderRowDto[];
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) nextCursor!: string | null;
 }
+
+/** D-121: Operations and Support call the store; Finance does not. */
+const seesStorePhone = (p: Principal): boolean =>
+  p.permissions.has(Permission.MERCHANTS_MANAGE) || p.permissions.has(Permission.SUPPORT_MANAGE);
 
 class StaffWaitingOrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -127,6 +135,8 @@ class StaffWaitingOrderDto {
   secondsToAccept!: number;
   @ApiProperty({ description: "The store's reminder time has passed" })
   reminderDue!: boolean;
+  @ApiProperty({ type: DeliveryWindowDto, nullable: true })
+  deliveryWindow!: DeliveryWindowDto | null;
 }
 
 export class StaffWaitingOrdersDto {
@@ -134,6 +144,26 @@ export class StaffWaitingOrdersDto {
   @ApiProperty({ description: 'Whether the caller may see store phones' })
   storePhoneVisible!: boolean;
   @ApiProperty({ description: 'More orders wait than are listed' }) truncated!: boolean;
+}
+
+class StaffLaterOrderDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() orderNumber!: string;
+  @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ type: String, nullable: true }) storePhone!: string | null;
+  @ApiProperty({ type: String, nullable: true }) deliveryStatus!: string | null;
+  @ApiProperty({ type: DeliveryWindowDto }) deliveryWindow!: DeliveryWindowDto;
+  @ApiProperty({ description: 'The latest start that keeps the window' }) startBy!: Date;
+  @ApiProperty({ enum: LATER_ISSUES, isArray: true }) issues!: string[];
+}
+
+export class StaffLaterOrdersDto {
+  @ApiProperty({ type: [StaffLaterOrderDto], description: 'Earliest window first' })
+  items!: StaffLaterOrderDto[];
+  @ApiProperty() storePhoneVisible!: boolean;
+  @ApiProperty() truncated!: boolean;
 }
 
 class StaffHistoryDto {
@@ -236,6 +266,12 @@ export class AdminOrdersController {
     description: 'The end of an order id (e.g. 44CD3D) or the customer phone',
   })
   @ApiQuery({ name: 'cursor', required: false, format: 'uuid' })
+  @ApiQuery({
+    name: 'later',
+    required: false,
+    enum: ['true'],
+    description: 'Only orders for a later time',
+  })
   @ApiEnvelopedResponse(StaffOrderPageDto)
   list(
     @Query('status') status?: string,
@@ -243,6 +279,7 @@ export class AdminOrdersController {
     @Query('marketId', new ParseUUIDPipe({ optional: true })) marketId?: string,
     @Query('q') q?: string,
     @Query('cursor', new ParseUUIDPipe({ optional: true })) cursor?: string,
+    @Query('later') later?: string,
   ) {
     return this.staff.list({
       status: status ? (status as OrderStatus) : undefined,
@@ -250,6 +287,7 @@ export class AdminOrdersController {
       marketId,
       q: q?.slice(0, 64),
       cursor,
+      later: later === 'true',
     });
   }
 
@@ -263,11 +301,19 @@ export class AdminOrdersController {
   })
   @ApiEnvelopedResponse(StaffWaitingOrdersDto)
   waiting(@CurrentPrincipal() p: Principal) {
-    // D-121: Operations and Support call the store; Finance does not.
-    return this.staff.waiting(
-      p.permissions.has(Permission.MERCHANTS_MANAGE) ||
-        p.permissions.has(Permission.SUPPORT_MANAGE),
-    );
+    return this.staff.waiting(seesStorePhone(p));
+  }
+
+  @Get('later-attention')
+  @RequirePermissions(Permission.ORDERS_READ)
+  @ApiOperation({
+    summary:
+      'Open later orders to look at: unanswered, not started in time, without a courier, or of a ' +
+      'closed or stopped store (T-ORDER-011). Store phone only with merchants.manage or support.manage',
+  })
+  @ApiEnvelopedResponse(StaffLaterOrdersDto)
+  laterAttention(@CurrentPrincipal() p: Principal) {
+    return this.staff.laterAttention(seesStorePhone(p));
   }
 
   @Get(':orderId')

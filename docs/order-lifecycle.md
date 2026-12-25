@@ -95,6 +95,17 @@ Every transition appends `order_status_history` (previous/new state, actor, reas
   - staff cancel vs courier pickup: both lock the order, then the delivery; cancellation is refused with `409 DELIVERY_ALREADY_PICKED_UP` once the delivery is `PICKED_UP` or later, and pickup is refused (`409`) once the order is not `READY`;
   - courier accepts an offer vs offer TTL: see [delivery lifecycle](delivery-lifecycle.md#offers-and-atomic-acceptance) (`expires_at > now()` inside the conditional update).
 
+### Orders for a later time (T-ORDER-011, D-100 to D-116)
+
+An order with a delivery window uses the same states. The window, its time zone, the travel time allowed for and the cancellation deadline are snapshotted at placement and immutable. Differences:
+
+- **Answer (D-103):** `acceptance_deadline` is 30 minutes after placement, or after the store next opens, never later than the start of the window less preparation and travel. `reminder_at` is the usual delay after that answer time starts, or halfway to the deadline when the usual delay would miss it. Expiry is unchanged.
+- **Cancel (D-109):** the customer cancels free while `PLACED`, and in `ACCEPTED` until `cancellation_deadline`. The second is the only new edge use: `ACCEPTED → CANCELLED` by `CUSTOMER`, in one transaction that releases stock, voids cash, releases the discount and cancels the delivery. It writes no `order_cancellations` row (history records the actor).
+- **Preparing:** `ACCEPTED → PREPARING` is refused before `cancellation_deadline` (API and `orders_guard`).
+- **Courier (D-110):** `dispatch_at` = the later of acceptance and `window start − travel − lead time`; `READY` does not pull it earlier.
+- **Limits:** capacity per window is checked under a per-store advisory lock (D-107); open later orders have their own allowance, apart from orders for now (D-112).
+- A closure, pause or switch-off after placement changes and cancels nothing (D-108).
+
 ### Reminder to the store (D-006, D-116, T-ORDER-016)
 
 Every order gets `reminder_at` when it becomes `PLACED` (cash at placement, online at capture; 3 minutes by default, policy `order.acceptance`). When that time passes and the order still **waits for the store** (`PLACED`, the acceptance deadline not reached, no `PENDING` amendment, D-120), the worker reminds the store **once**:
@@ -292,7 +303,8 @@ Evaluated **top to bottom; the first matching rule wins**, so overlapping combin
 | 9 | Order `PLACED` | `WAITING_FOR_STORE` |
 | 10 | Order `READY`, delivery `PENDING`/`SEARCHING` | `READY_FINDING_COURIER` |
 | 11 | Order `READY`, delivery `ASSIGNED`/`AT_STORE` | `READY_COURIER_ASSIGNED` |
-| 12 | Order `ACCEPTED`/`PREPARING` | `BEING_PREPARED` (with `courierAssigned: true` when delivery is `ASSIGNED`/`AT_STORE`) |
+| 12 | Order `ACCEPTED` with a delivery window | `SCHEDULED` (with `courierAssigned` as below) |
+| 13 | Order `ACCEPTED`/`PREPARING` | `BEING_PREPARED` (with `courierAssigned: true` when delivery is `ASSIGNED`/`AT_STORE`) |
 
 ## 7. Cross-domain transition matrix
 
@@ -328,6 +340,7 @@ No customer cancellation fees in the MVP.
 |---|---|---|---|---|---|
 | `AWAITING_PAYMENT` | ✅ free | – | ✅ | ✅ | ✅ payment window |
 | `PLACED` | ✅ free | ✅ as **reject** with reason; ✅ cancel only for D-015 `UNAVAILABLE_*` reasons | ✅ | ✅ | ✅ acceptance timeout; ✅ `AMENDMENT_RESPONSE_TIMEOUT` / `UNAVAILABLE_*` (D-015); customer decline of an amendment cancels with `AMENDMENT_DECLINED` |
+| `ACCEPTED`, a later order before its cancellation deadline | ✅ free (D-109) | request via support | ✅ within permission, reason | ✅ | – |
 | `ACCEPTED` / `PREPARING` | request via support | request via support | ✅ within permission, reason | ✅ | – |
 | `READY`, not picked up | request via support | request via support | ✅ authorised intervention | ✅ | – |
 | After pickup | delivery incident workflow | delivery incident workflow | incident workflow (support/admin may also resolve `READY → FULFILLMENT_FAILED`) | incident workflow | – |

@@ -4,13 +4,18 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
 import { CityQueries, MarketQueries } from '../../geo/geo.public.js';
-import { MembershipAccess, MerchantQueries } from '../../merchants/merchants.public.js';
+import {
+  MembershipAccess,
+  MerchantQueries,
+  type WindowView,
+} from '../../merchants/merchants.public.js';
 import { PaymentsService, RefundsService } from '../../payments/payments.public.js';
 import { PromotionPricing } from '../../promotions/promotions.public.js';
 import type { Principal } from '../../identity/identity.public.js';
 import { revisionLines } from '../domain/order-revision.js';
 import { orderNumberText } from '../domain/order-number.js';
 import { localDateTime } from '../domain/receipt.js';
+import { deliveryWindowOf } from './delivery-window.js';
 import { orderNotFound } from './order.service.js';
 
 export interface ReceiptView {
@@ -22,6 +27,8 @@ export interface ReceiptView {
   orderedAtLocal: string;
   deliveredAt: Date;
   deliveredAtLocal: string;
+  /** The window the customer chose, for an order for a later time (T-ORDER-011). */
+  deliveryWindow: WindowView | null;
   seller: {
     storeName: string;
     storeNameAr: string | null;
@@ -138,6 +145,7 @@ export class OrderReceiptService {
       orderedAtLocal: local(o.createdAt),
       deliveredAt: o.closedAt,
       deliveredAtLocal: local(o.closedAt),
+      deliveryWindow: deliveryWindowOf(o),
       seller: {
         storeName: o.sellerStoreName,
         storeNameAr: o.sellerStoreNameAr,

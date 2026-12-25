@@ -11,6 +11,7 @@ import {
   type DeliveryStatus,
   deliveryStateConflict,
   dispatchAt,
+  laterDispatchAt,
 } from '../domain/delivery-state.js';
 import { DeliveryPinService } from './delivery-pin.service.js';
 
@@ -34,6 +35,8 @@ export interface NewDeliveryInput {
   /** Decides whether the handover needs the customer's PIN (D-025). */
   paymentMethod: 'CASH' | 'ONLINE';
   currency: string;
+  /** An order for a later time (D-110): the search waits for its window. */
+  later?: { windowStartsAt: Date; travelAllowanceMinutes: number } | null;
 }
 
 /** The order's delivery as staff see it in the order monitor. */
@@ -174,7 +177,14 @@ export class DeliveryService {
       },
       tx,
     );
-    const at = dispatchAt(input.acceptedAt, input.prepTimeMinutes, timing.leadTimeMinutes);
+    const at = input.later
+      ? laterDispatchAt(
+          input.acceptedAt,
+          input.later.windowStartsAt,
+          input.later.travelAllowanceMinutes,
+          timing.leadTimeMinutes,
+        )
+      : dispatchAt(input.acceptedAt, input.prepTimeMinutes, timing.leadTimeMinutes);
     const pinRequired = await this.pins.requiredFor(tx, {
       orderId: input.orderId,
       marketId: input.marketId,
@@ -321,7 +331,8 @@ export class DeliveryService {
   }
 
   /**
-   * The order was cancelled by staff before pickup (D-007, cross-domain matrix row 10). In the
+   * The order was cancelled before pickup by staff (D-007, cross-domain matrix row 10) or, for a
+   * later order, by its customer (D-109). In the
    * order's transaction, after the order row is locked (lock order: order, then delivery): pending
    * offers are withdrawn, an active assignment ends as CANCELLED, a delivery PIN stops working, and
    * the delivery becomes CANCELLED. Later courier actions get 409 (the assignment is no longer
@@ -332,7 +343,7 @@ export class DeliveryService {
   async cancelForOrder(
     tx: TransactionClient,
     orderId: string,
-    actor: { type: 'SUPPORT' | 'ADMIN'; id: string; reasonCode: string },
+    actor: { type: 'SUPPORT' | 'ADMIN' | 'CUSTOMER'; id: string; reasonCode: string },
   ): Promise<CancelledDelivery | null> {
     const rows = await tx.$queryRaw<
       {
@@ -402,6 +413,20 @@ export class DeliveryService {
       status: d.status,
       courierId: d.assignmentId ? d.courierId : null,
     };
+  }
+
+  /** When Operations was told that no courier takes it, per order (the latest delivery). */
+  async escalatedByOrder(
+    orderIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, { status: DeliveryStatus; escalatedAt: Date | null }>> {
+    if (orderIds.length === 0) return new Map();
+    const rows = await db.delivery.findMany({
+      where: { orderId: { in: [...new Set(orderIds)] } },
+      orderBy: { createdAt: 'asc' },
+      select: { orderId: true, status: true, escalatedAt: true },
+    });
+    return new Map(rows.map((r) => [r.orderId, r]));
   }
 
   /**

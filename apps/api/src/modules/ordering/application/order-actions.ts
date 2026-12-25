@@ -7,7 +7,11 @@ import { IdempotencyService } from '../../../platform/idempotency/idempotency.se
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { type DeliveryIncidentSummary, DeliveryService } from '../../delivery/delivery.public.js';
-import { MembershipAccess, MerchantQueries } from '../../merchants/merchants.public.js';
+import {
+  MembershipAccess,
+  MerchantQueries,
+  type WindowView,
+} from '../../merchants/merchants.public.js';
 import { RefundsService } from '../../payments/payments.public.js';
 import {
   customerStatusOf,
@@ -16,6 +20,7 @@ import {
   type RefundStatus,
 } from '../domain/order-state.js';
 import { orderNumberText } from '../domain/order-number.js';
+import { deliveryWindowOf, startByOf } from './delivery-window.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound } from './order.service.js';
 import { OrderRevisions } from './order-revisions.js';
@@ -43,6 +48,9 @@ export interface WaitingOrderSummary {
   storeName: string;
   secondsToAccept: number;
   secondsToReminder: number;
+  /** Set for an order for a later time: its window and when to have started by. */
+  deliveryWindow: WindowView | null;
+  startBy: Date | null;
 }
 
 export interface MerchantOrderSummary {
@@ -66,6 +74,12 @@ export interface MerchantOrderSummary {
   /** Seconds left to accept, by the database clock (PLACED only; never negative). */
   secondsToAccept: number | null;
   notes: string | null;
+  /** The delivery window of an order for a later time; null for an order for now. */
+  deliveryWindow: WindowView | null;
+  /** Preparation may not start before this (the customer can still cancel, D-109). */
+  cancellationDeadline: Date | null;
+  /** The latest start that keeps the window (preparation and travel before it). */
+  startBy: Date | null;
 }
 
 /**
@@ -101,6 +115,14 @@ export interface MerchantOrderDetail extends MerchantOrderSummary {
 }
 
 type ActionBody = { expectedStatus?: OrderStatus; reasonCode?: string; note?: string | null };
+
+/** Statuses (besides PLACED) in which a later order is still ahead of the store. */
+const OPEN_LATER_BOARD: OrderStatus[] = ['ACCEPTED', 'PREPARING', 'READY'];
+
+type SummaryRow = Parameters<typeof summary>[0] & {
+  items: { quantity: number }[];
+  revisions: { lines: unknown; payableMinor: bigint }[];
+};
 
 /**
  * Customer and merchant order actions (T-ORDER-005, D-007; merchant accept/reject/progress).
@@ -260,6 +282,8 @@ export class OrderActions {
       storeName: names.get(r.storeId) ?? '',
       secondsToAccept: r.secondsToAccept,
       secondsToReminder: r.secondsToReminder,
+      deliveryWindow: deliveryWindowOf(r),
+      startBy: startByOf(r),
     }));
   }
 
@@ -298,7 +322,69 @@ export class OrderActions {
             take: 100,
             include,
           });
-    const rows = [...waiting, ...others];
+    // Open later orders are old by creation when they fall due: they never drop off either.
+    const shown = new Set(others.map((o) => o.id));
+    const upcoming =
+      status && !OPEN_LATER_BOARD.includes(status)
+        ? []
+        : await this.prisma.order.findMany({
+            where: {
+              storeId,
+              windowStart: { not: null },
+              status: status ?? { in: OPEN_LATER_BOARD },
+            },
+            orderBy: [{ windowStart: 'asc' }, { id: 'asc' }],
+            take: WAITING_BOARD_MAX,
+            include,
+          });
+    return this.summaries([...waiting, ...upcoming.filter((o) => !shown.has(o.id)), ...others]);
+  }
+
+  /**
+   * The branch's later orders that are still open, the earliest window first (T-ORDER-011): what
+   * is coming up, whatever day it was placed.
+   */
+  async upcomingForStore(principal: Principal, storeId: string): Promise<MerchantOrderSummary[]> {
+    await this.access.forStore(principal, storeId, 'orders.handle', { write: false });
+    return this.summaries(
+      await this.prisma.order.findMany({
+        where: {
+          storeId,
+          windowStart: { not: null },
+          status: { in: ['PLACED', ...OPEN_LATER_BOARD] },
+        },
+        orderBy: [{ windowStart: 'asc' }, { id: 'asc' }],
+        take: WAITING_BOARD_MAX,
+        include: {
+          items: { select: { quantity: true } },
+          revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 },
+        },
+      }),
+    );
+  }
+
+  /**
+   * The branch's open later orders a closure between [from] and [to] would affect; without a
+   * period, all of them (before pausing the branch). Saving a closure or a pause cancels none of
+   * them (D-108).
+   */
+  async affectedForStore(
+    principal: Principal,
+    storeId: string,
+    period?: { startsAt: Date; endsAt: Date },
+  ): Promise<MerchantOrderSummary[]> {
+    await this.access.forStore(principal, storeId, 'store.hours', { write: false });
+    const open = await this.upcomingForStore(principal, storeId);
+    if (!period) return open;
+    return open.filter((o) =>
+      // Closed at any time between having to start and the end of the window.
+      o.deliveryWindow && o.startBy
+        ? period.startsAt < o.deliveryWindow.endsAt && o.startBy < period.endsAt
+        : false,
+    );
+  }
+
+  private async summaries(rows: SummaryRow[]): Promise<MerchantOrderSummary[]> {
     const now = await this.dbNow();
     const ids = rows.map((o) => o.id);
     const delivery = await this.deliveries.statusByOrder(ids);
@@ -437,6 +523,12 @@ function summary(
     placedAt: Date | null;
     acceptanceDeadline: Date | null;
     notes: string | null;
+    windowStart: Date | null;
+    windowEnd: Date | null;
+    windowTimeZone: string | null;
+    travelAllowanceMinutes: number | null;
+    prepTimeMinutes: number;
+    cancellationDeadline: Date | null;
   },
   itemCount: number,
   now: Date,
@@ -449,7 +541,12 @@ function summary(
     id: o.id,
     orderNumber: orderNumberText(o.orderNumber),
     status: o.status,
-    customerStatus: customerStatusOf({ order: o.status, delivery, refund }).customerStatus,
+    customerStatus: customerStatusOf({
+      order: o.status,
+      delivery,
+      refund,
+      later: o.windowStart !== null,
+    }).customerStatus,
     deliveryStatus: delivery ?? null,
     deliveryIncident: incident
       ? { cause: incident.cause, open: incident.open, returnConfirmed: incident.returnConfirmed }
@@ -467,6 +564,9 @@ function summary(
         ? Math.max(0, Math.floor((o.acceptanceDeadline.getTime() - now.getTime()) / 1000))
         : null,
     notes: o.notes,
+    deliveryWindow: deliveryWindowOf(o),
+    cancellationDeadline: o.cancellationDeadline,
+    startBy: startByOf(o),
   };
 }
 
