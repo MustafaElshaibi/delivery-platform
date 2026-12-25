@@ -24,7 +24,7 @@ import { NotificationsController } from './presentation/notifications.controller
  * API side: the signed-in account's in-app notifications. Records are written by the worker.
  */
 @Module({
-  imports: [TemplatesCoreModule],
+  imports: [TemplatesCoreModule, OrderingQueriesModule],
   controllers: [
     NotificationsController,
     DeviceTokensController,

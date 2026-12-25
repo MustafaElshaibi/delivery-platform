@@ -23,6 +23,7 @@ import { coveredView, type CoveredOrderView } from './cash-hand-in-view.js';
 import { CashExposureService } from './cash-exposure.service.js';
 import type { CourierKindValue } from './courier.service.js';
 import { DeliveryService } from './delivery.service.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 export interface CourierCashView {
   courierId: string;
@@ -74,6 +75,7 @@ export interface CourierCashView {
   openOrders: {
     paymentId: string;
     orderId: string;
+    orderNumber: string;
     deliveredAt: Date;
     collectedMinor: string;
     openMinor: string;
@@ -93,6 +95,7 @@ const notFound = () =>
 @Injectable()
 export class CourierCashService {
   constructor(
+    private readonly orderRefs: OrderParties,
     private readonly prisma: PrismaService,
     private readonly payments: PaymentsService,
     private readonly deliveries: DeliveryService,
@@ -127,6 +130,7 @@ export class CourierCashService {
     const courierOverride = limit.source?.scope === 'COURIER' ? limit.value : null;
     const handovers = await this.handIns.recent(courierId, marketId, 50);
     const open = await this.handIns.openOrders(courierId, marketId);
+    const numbers = await this.orderRefs.numbers(open.map((o) => o.orderId));
     return {
       courierId,
       marketId,
@@ -167,6 +171,7 @@ export class CourierCashService {
       openOrders: open.slice(0, MAX_ORDERS_PER_HAND_IN).map((o) => ({
         paymentId: o.paymentId,
         orderId: o.orderId,
+        orderNumber: numbers.get(o.orderId) ?? '',
         deliveredAt: o.collectedAt,
         collectedMinor: o.collectedMinor.toString(),
         openMinor: o.openMinor.toString(),
@@ -301,10 +306,13 @@ export class CourierCashService {
     const rows = await this.review.list(filter);
     const names = await this.names(rows.map((r) => r.courierId));
     const covered = await this.handIns.ordersOfShortages(rows.map((r) => r.id));
+    const numbers = await this.orderRefs.numbers(
+      [...covered.values()].flat().map((o) => o.orderId),
+    );
     return rows.map((r) => ({
       ...r,
       courierName: names.get(r.courierId) ?? '',
-      orders: (covered.get(r.id) ?? []).map(coveredView),
+      orders: (covered.get(r.id) ?? []).map((o) => coveredView(o, numbers)),
     }));
   }
 
@@ -353,10 +361,13 @@ export class CourierCashService {
     });
     const names = await this.names([result.courierId]);
     const covered = await this.handIns.ordersOfShortages([result.id]);
+    const numbers = await this.orderRefs.numbers(
+      [...covered.values()].flat().map((o) => o.orderId),
+    );
     return {
       ...result,
       courierName: names.get(result.courierId) ?? '',
-      orders: (covered.get(result.id) ?? []).map(coveredView),
+      orders: (covered.get(result.id) ?? []).map((o) => coveredView(o, numbers)),
     };
   }
 

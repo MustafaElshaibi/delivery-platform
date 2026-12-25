@@ -13,6 +13,7 @@ import { PayoutReadService } from '../application/payout-read.service.js';
 import { SettlementReadService } from '../application/settlement-read.service.js';
 import { MerchantStatementDetailDto } from './payout.dto.js';
 import { LinesQuery, PageQuery, PartyStatementPageDto } from './settlement.dto.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 /**
  * A merchant's own statements. Membership and the `settlements.view` capability (OWNER) are
@@ -28,6 +29,7 @@ export class MerchantSettlementsController {
     private readonly access: MembershipAccess,
     private readonly payouts: PayoutReadService,
     private readonly deliveries: DeliveryService,
+    private readonly orderRefs: OrderParties,
   ) {}
 
   @Get()
@@ -60,9 +62,11 @@ export class MerchantSettlementsController {
     return {
       ...found,
       payouts: await this.payouts.partyPayouts(statementId),
-      feeOwnershipChanges: await this.deliveries.feeOwnershipChanges(
-        merchantId,
-        await this.reads.cashOrderIds(statementId),
+      feeOwnershipChanges: await this.orderRefs.numbered(
+        await this.deliveries.feeOwnershipChanges(
+          merchantId,
+          await this.reads.cashOrderIds(statementId),
+        ),
       ),
     };
   }
