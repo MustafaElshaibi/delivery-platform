@@ -174,7 +174,7 @@ export function formatTime(minutes: number): string {
 }
 
 /** Absolute minute-of-week ranges covered by an interval (overnight splits into two). */
-function weekRanges(i: HoursInterval): [number, number][] {
+export function weekRanges(i: HoursInterval): [number, number][] {
   const start = i.dayOfWeek * 1440 + i.opensMinute;
   if (i.closesMinute > i.opensMinute) return [[start, i.dayOfWeek * 1440 + i.closesMinute]];
   const nextDay = ((i.dayOfWeek + 1) % 7) * 1440;
@@ -279,9 +279,9 @@ const NEXT_OPENING_MAX_DAYS = 6;
 /**
  * The first moment after `at` at which {@link openStatus} says open: the start of a weekly
  * interval, or the end of a closure or of busy mode that falls inside one. Null when the branch
- * is open, or does not open within a week.
+ * is open, or does not open within about a week.
  */
-export function nextOpening(input: OpenStatusInput, at: Date): NextOpening | null {
+export function nextOpenInstant(input: OpenStatusInput, at: Date): Date | null {
   if (openStatus(input, at).open) return null;
   const now = at.getTime();
   const ends = [
@@ -302,7 +302,15 @@ export function nextOpening(input: OpenStatusInput, at: Date): NextOpening | nul
     }
   }
   const next = candidates.sort((a, b) => a - b).find((t) => openStatus(input, new Date(t)).open);
-  if (next === undefined) return null;
+  return next === undefined ? null : new Date(next);
+}
+
+/** {@link nextOpenInstant} as the card shows it. */
+export function nextOpening(input: OpenStatusInput, at: Date): NextOpening | null {
+  const instant = nextOpenInstant(input, at);
+  if (!instant) return null;
+  const next = instant.getTime();
+  const now = at.getTime();
   const today = localTime(at, input.timeZone);
   const then = localTime(new Date(next), input.timeZone);
   const elapsed = Math.floor(next / 60_000) - Math.floor(now / 60_000);

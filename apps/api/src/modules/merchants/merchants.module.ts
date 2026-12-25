@@ -10,6 +10,7 @@ import { PublicUploadRule } from './application/public-upload-rule.js';
 import { MerchantApplicationsController } from './presentation/merchant-applications.controller.js';
 import { MerchantAdminService } from './application/merchant-admin.service.js';
 import { MerchantPortalService } from './application/merchant-portal.service.js';
+import { LaterOrders } from './application/later-orders.service.js';
 import { MembershipAccess } from './application/membership-access.js';
 import { MerchantQueries } from './application/merchant-queries.js';
 import { PublicStores } from './application/public-stores.js';
@@ -68,8 +69,10 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     StoreCoverageService,
     MerchantDocumentService,
     StoreCourierRegistry,
+    LaterOrders,
   ],
   exports: [
+    LaterOrders,
     MembershipAccess,
     StoreService,
     StoreTypeQueries,
