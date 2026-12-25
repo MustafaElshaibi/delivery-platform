@@ -189,9 +189,10 @@ export class MfaVerifyDto {
   @Matches(/^\d{6}$/)
   code?: string;
 
-  @ApiPropertyOptional({ example: 'a1b2c-d3e4f' })
+  // The short form is that of codes issued before D-117; they stay usable until replaced.
+  @ApiPropertyOptional({ example: 'a1b2-c3d4-e5f6-a7b8-c9d0-e1f2-a3b4' })
   @IsOptional()
-  @Matches(/^[0-9a-f]{5}-[0-9a-f]{5}$/i)
+  @Matches(/^(?:[0-9a-f]{4}(?:-[0-9a-f]{4}){6}|[0-9a-f]{5}-[0-9a-f]{5})$/i)
   recoveryCode?: string;
 }
 

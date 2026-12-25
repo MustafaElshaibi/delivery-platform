@@ -25,7 +25,7 @@ class FakeSecondFactor {
   }
 
   static const code = '123456';
-  static const recoveryCode = 'a1b2c-d3e4f';
+  static const recoveryCode = 'a1b2-c3d4-e5f6-a7b8-c9d0-e1f2-a3b4';
 
   final FakeBackend backend;
   final int limit;

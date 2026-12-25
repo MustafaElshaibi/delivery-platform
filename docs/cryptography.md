@@ -1,6 +1,6 @@
 # Cryptography: key management and inventory
 
-The policy for cryptographic keys (ASVS 11.1.1) and the list of keys, algorithms and certificates (ASVS 11.1.2). Update this file in the same change that adds or alters any of them. The periods below are proposals until the owner confirms them (D-097 in [`open-decisions.md`](open-decisions.md)).
+The policy for cryptographic keys (ASVS 11.1.1) and the list of keys, algorithms and certificates (ASVS 11.1.2). Update this file in the same change that adds or alters any of them. The owner approved the periods below on 2026-12-25 (D-097 in [`open-decisions.md`](open-decisions.md)).
 
 ## Key management policy
 
@@ -10,7 +10,7 @@ The lifecycle follows NIST SP 800-57 Part 1.
 2. **Distribution and storage.** Each environment has its own keys. They live in the root-only environment files on the server (`deploy/env/`, never in git or images) and, for recovery, in the owner's secret store outside the server. No secrets manager is in use yet (D-061e). Passphrases that protect backups are never kept only on the server they protect.
 3. **Sharing.** A key has one purpose and is held by as few parties as can use it: the service that uses it, and the owner for recovery. A key shared with a provider (a webhook secret) is shared with that provider only. The server refuses to start when one encryption key serves two purposes.
 4. **Use.** Only as listed below. A key is never used to protect another kind of data.
-5. **Rotation.** At once after suspected exposure, or when a person who could read it leaves. Otherwise at these proposed intervals: signing and encryption keys yearly; provider credentials and webhook secrets yearly or as the provider requires; database, Redis and storage passwords yearly. Procedures: [key rotation runbook](runbooks/key-rotation.md) (encryption keys), [identity and access](identity-and-access.md) (signing keys).
+5. **Rotation.** At once after suspected exposure, or when a person who could read it leaves. Otherwise at these intervals: signing and encryption keys yearly; provider credentials and webhook secrets yearly or as the provider requires; database, Redis and storage passwords yearly. Procedures: [key rotation runbook](runbooks/key-rotation.md) (encryption keys), [identity and access](identity-and-access.md) (signing keys).
 6. **Retirement and destruction.** An old encryption key stays readable only until the re-encryption check is clean, then leaves the server. The owner's copy is kept as long as any backup made under it, then destroyed.
 7. **Compromise.** Follow "After a key may have leaked" in the runbook and record the incident.
 

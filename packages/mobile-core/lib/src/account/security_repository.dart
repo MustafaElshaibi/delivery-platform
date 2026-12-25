@@ -2,6 +2,7 @@ import 'package:dp_api_client/dp_api_client.dart';
 
 import '../networking/api_failure.dart';
 import '../networking/mobile_api.dart';
+import 'second_factor.dart';
 
 /// One place the account is signed in.
 class DeviceSession {
@@ -93,7 +94,11 @@ class SecurityRepository {
             ? StepUpDto(password: proof)
             : RegExp(r'^\d{6}$').hasMatch(text)
             ? StepUpDto(code: text)
-            : StepUpDto(recoveryCode: text),
+            : StepUpDto(
+                recoveryCode:
+                    parseSecondFactor(text, recovery: true)?.recoveryCode ??
+                    text,
+              ),
       ),
     );
   }

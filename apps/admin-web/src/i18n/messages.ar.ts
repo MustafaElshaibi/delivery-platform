@@ -353,7 +353,7 @@ export const ar: Messages = {
     codeFromApp: 'الرمز المكوّن من 6 أرقام من التطبيق',
     activate: 'تفعيل',
     verifyTitle: 'التحقق بخطوتين',
-    recoveryCode: 'رمز الاسترداد (xxxxx-xxxxx)',
+    recoveryCode: 'رمز الاسترداد',
     verify: 'تحقق',
     useAuthenticator: 'استخدم رمز تطبيق المصادقة',
     useRecovery: 'استخدم رمز استرداد',

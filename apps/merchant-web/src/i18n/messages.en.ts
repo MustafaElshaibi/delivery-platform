@@ -229,7 +229,7 @@ export const en = {
     codeFromApp: '6-digit code from the app',
     activate: 'Activate',
     verifyTitle: 'Two-factor authentication',
-    recoveryCode: 'Recovery code (xxxxx-xxxxx)',
+    recoveryCode: 'Recovery code',
     verify: 'Verify',
     useAuthenticator: 'Use authenticator code',
     useRecovery: 'Use a recovery code',

@@ -365,6 +365,10 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
     const verify = (body: object) =>
       http().post('/api/v1/auth/mfa/verify').set('Authorization', `Bearer ${token}`).send(body);
 
+    // 112 random bits each (ASVS 11.5.1).
+    for (const code of recoveryCodes) expect(code).toMatch(/^[0-9a-f]{4}(-[0-9a-f]{4}){6}$/);
+    expect(new Set(recoveryCodes).size).toBe(recoveryCodes.length);
+
     // Stored with a password hashing function and a salt each, not as the code or a bare hash.
     const stored = await prisma.mfaRecoveryCode.findMany({
       where: { user: { email: superAdmin.email } },

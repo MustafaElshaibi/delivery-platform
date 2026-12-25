@@ -29,11 +29,10 @@ const RECOVERY_CODE_COUNT = 10;
 /** Wrong MFA codes allowed per session before the session is revoked. */
 export const MFA_MAX_FAILED_ATTEMPTS = 5;
 
+/** 112 random bits each (ASVS 11.5.1, D-117), in seven groups of four for reading and typing. */
 const newRecoveryCodes = () =>
   Array.from({ length: RECOVERY_CODE_COUNT }, () =>
-    randomBytes(5)
-      .toString('hex')
-      .replace(/(.{5})(.{5})/, '$1-$2'),
+    randomBytes(14).toString('hex').match(/.{4}/g)!.join('-'),
   );
 
 const invalidCode = () =>

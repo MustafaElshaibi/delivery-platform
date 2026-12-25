@@ -36,8 +36,8 @@ class SecondFactorStrings {
       _t('تسجيل الخروج أو استخدام حساب آخر', 'Sign out or use another account');
   String get codeFormat => _t('أدخل 6 أرقام.', 'Enter 6 digits.');
   String get recoveryFormat => _t(
-    'رمز الاسترداد 10 خانات، مثل a1b2c-d3e4f.',
-    'A recovery code has 10 characters, like a1b2c-d3e4f.',
+    'اكتب رمز الاسترداد كاملًا كما حفظته.',
+    'Enter the whole recovery code, as you saved it.',
   );
   String get wrong => _t(
     'الرمز غير صحيح. بعد عدة محاولات خاطئة يُسجَّل خروجك وقد يُقفل الحساب مؤقتًا.',
