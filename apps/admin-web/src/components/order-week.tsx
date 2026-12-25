@@ -53,10 +53,10 @@ export function OrderWeek({ markets }: { markets: Market[] }) {
     >
       <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
         {figures.map(({ label, value, hint }) => (
-          <div key={label} className="flex flex-col-reverse justify-end">
-            {hint && <dd className="ws-caption ws-muted">{hint}</dd>}
+          <div key={label} className="flex flex-col">
             <dt className="ws-body-sm">{label}</dt>
-            <dd className="ws-title-lg ws-num">{value}</dd>
+            <dd className="ws-title-lg ws-num order-first">{value}</dd>
+            {hint && <dd className="ws-caption ws-muted">{hint}</dd>}
           </div>
         ))}
       </dl>

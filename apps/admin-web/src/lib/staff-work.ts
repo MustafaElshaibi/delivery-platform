@@ -5,6 +5,9 @@ import type { IconName } from '../components/icon';
 export type StaffWork = components['schemas']['StaffWorkDto'];
 export type WorkKey = StaffWork['key'];
 
+/** The cache entry of the overview and of the menu's numbers. */
+export const OVERVIEW_KEY = ['admin-overview'];
+
 /** The headings of the overview, in reading order. */
 export const WORK_AREAS = ['orders', 'support', 'joining', 'money', 'system'] as const;
 export type WorkArea = (typeof WORK_AREAS)[number];

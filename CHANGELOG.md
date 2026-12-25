@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-26): easier admin console (T-WEB-018)
+
+- The overview shows the work waiting for the signed-in role, each count leading to its page, then today's orders and the last 7 days per market. It showed three delivery counts before, and nothing to Finance.
+- The menu puts daily work first, folds setup and administration, and shows how much waits behind each link. "Go to…" (Ctrl+K) opens a page by name or an order by number.
+- Courier cash and Users find people by name; an internal ID is no longer needed. Merchants can be searched and filtered. Finance pages are grouped.
+- Filters survive Back. Market pages open by themselves when there is one market. A lost connection says so instead of showing an empty list. Browser tabs carry the name of their page.
+- API: `GET /admin/overview` (`orders.read`). No migration.
+
 ### Added (2026-12-25): orders for a later time, server (T-ORDER-011)
 
 - Off by default (policy `order.scheduled`, permission per store type and market, store switch). Customers can choose a one-hour window up to 3 days ahead; cash only. No screens yet: keep it off.

@@ -265,6 +265,7 @@ function CloseCash({
       }
       await queryClient.invalidateQueries({ queryKey: ['admin-courier-cash', courierId] });
       await queryClient.invalidateQueries({ queryKey: ['admin-cash-discrepancies'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin-cash-reconciliation'] });
     },
   });
   const minor = toMinor(counted, exponent);

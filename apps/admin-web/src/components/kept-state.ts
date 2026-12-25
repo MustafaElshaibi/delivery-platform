@@ -1,4 +1,4 @@
-import { useLocation } from '@tanstack/react-router';
+import { useLocation, useMatch } from '@tanstack/react-router';
 import { type Dispatch, type SetStateAction, useEffect, useState } from 'react';
 
 /**
@@ -19,7 +19,9 @@ export function handOver(name: string, value: string) {
 /** `useState` that Back remembers. `name` is unique within the page. */
 export function useKeptState<T>(name: string, initial: T): [T, Dispatch<SetStateAction<T>>] {
   const entry = useLocation({ select: (l) => l.state.__TSR_key ?? l.state.key ?? '' });
-  const key = `${entry}:${name}`;
+  // The page this belongs to: on the way out the address is already the next page's.
+  const page = useMatch({ strict: false, select: (m) => m.pathname });
+  const key = `${entry}:${page}:${name}`;
   const state = useState<T>(() => {
     if (kept.has(key)) return kept.get(key) as T;
     return handedOver?.name === name ? (handedOver.value as T) : initial;

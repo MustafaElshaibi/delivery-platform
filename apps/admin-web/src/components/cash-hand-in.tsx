@@ -59,7 +59,10 @@ export function CashHandInForm({
       }
     },
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ['admin-courier-cash', cash.courierId] }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-courier-cash', cash.courierId] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-cash-reconciliation'] }),
+      ]),
   });
   const orders = cash.openOrders;
   const total = selectionTotal(orders, selected);

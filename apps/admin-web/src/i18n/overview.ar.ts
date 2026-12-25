@@ -49,7 +49,7 @@ export const overviewAr: typeof overviewEn = {
   day: 'طلبات اليوم',
   market: 'السوق',
   figures: {
-    placed: 'طلبات اليوم',
+    placed: 'أُنشئت اليوم',
     open: 'قيد التنفيذ الآن',
     completed: 'اكتملت اليوم',
     unsuccessful: 'لم تكتمل',

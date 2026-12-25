@@ -59,7 +59,12 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 ## In the admin console
 
 - Built like the merchant portal; `dialog.tsx`, `icon.tsx`, `auth-page.tsx` and `brand-colours.ts` are copies, so change both.
-- **Links:** `src/components/side-nav.tsx` holds every link, its group and the permissions that show it. Add new pages there.
+- **Links:** `src/lib/menu.ts` holds every link of the menu and of finance, its group and the permissions that show it. Add new pages there: the menu, the quick finder and the title of the browser tab all read it. Daily work comes first; the groups that are set up once (`folded`) stay closed until opened or until they hold the current page.
+- **Waiting work:** `src/lib/staff-work.ts` says where each kind of work is done and with which filters. The API decides what counts and for whom. The number stands beside a link, never inside it, so the link keeps the name of its page.
+- **Filters:** what is not personal goes in the address (support). Everything else, and any typed name or phone, uses `useKeptState`: Back finds it, a fresh visit does not, and it never reaches the address or the browser's storage.
+- **One market:** pages about a market use `useMarketChoice`, which takes the only market when there is one.
+- **Failures:** a lost connection shows above every page (`ConnectionBanner`) with another try. An empty list is shown only when the API answered; test `query.data`, not `!query.isPending`.
+- **Timers:** a request sent by a timer renews the session, so a timer outside the live pages runs only while someone uses the page (`useAttended`); otherwise the 30 minute idle sign-out (D-002c) would never come.
 - **Status colours:** `src/lib/status-tone.ts` decides the colour of a status code: green is settled, yellow waits for a person, red failed, blue is under way, and anything else stays plain. Use `StatusTag` instead of choosing a colour on a page.
 - **Red buttons** only on the step that does it, in the form that asks for the reason. In lists the same action is an outlined button.
 
