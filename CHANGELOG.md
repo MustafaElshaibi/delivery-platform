@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-25): home banners per market (T-CONTENT-001)
+
+- Staff with `banners.manage` (Super Admin, Operations) set banners in the admin console: picture, text in Arabic and English, optional link to a store or store type, period and order. Every change is audited. The customer home shows the running ones.
+- API: `GET /banners`, `/admin/markets/:marketId/banners`, `/admin/markets/:marketId/banner-targets`, `/admin/banners/:bannerId` and `/removal`; public upload purpose `HOME_BANNER`. Migration `20270210100000_home_banners`.
+
 ### Added (2026-12-25): favourite stores and order again (T-MOBILE-011)
 
 - Customers save stores and refill the cart from a finished order at today's prices. The app says what was left out or reduced and which prices changed. Arabic and English.

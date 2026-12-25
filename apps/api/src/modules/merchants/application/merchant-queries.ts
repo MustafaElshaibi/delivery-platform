@@ -30,6 +30,13 @@ export interface StoreContext {
   location: { lat: number; lng: number };
 }
 
+export interface StoreSummary {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  status: StoreContext['storeStatus'];
+}
+
 @Injectable()
 export class MerchantQueries {
   constructor(private readonly prisma: PrismaService) {}
@@ -74,6 +81,40 @@ export class MerchantQueries {
       merchantName: s.merchant.name,
       merchantNameAr: s.merchant.nameAr,
     };
+  }
+
+  /** Names and status of these branches, with their market, for another module's admin screens. */
+  async storeSummaries(
+    storeIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, StoreSummary>> {
+    if (storeIds.length === 0) return new Map();
+    const rows = await db.store.findMany({
+      where: { id: { in: [...storeIds] } },
+      select: { id: true, name: true, nameAr: true, status: true },
+    });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  /** A market's branches that are not closed for good, by name; `q` narrows by either name. */
+  async storesOfMarket(marketId: string, q: string | undefined, take: number) {
+    return this.prisma.store.findMany({
+      where: {
+        merchant: { marketId },
+        status: { not: 'CLOSED' },
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: 'insensitive' as const } },
+                { nameAr: { contains: q, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      select: { id: true, name: true, nameAr: true, status: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take,
+    });
   }
 
   /** Whether customers must not see this branch's exact address or point (its type says so). */

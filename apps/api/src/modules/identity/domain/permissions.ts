@@ -82,6 +82,8 @@ export const Permission = {
   ORDERS_OWN: 'orders.own',
   /** Platform administration of merchant organisations, branches and owner invitations (D-022). */
   MERCHANTS_MANAGE: 'merchants.manage',
+  /** Home banners per market (T-CONTENT-001). Operations and SUPER_ADMIN. */
+  BANNERS_MANAGE: 'banners.manage',
   /** Store types and where they are offered (D-068). Operations and SUPER_ADMIN. */
   STORE_TYPES_MANAGE: 'store_types.manage',
   /**
@@ -179,6 +181,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.GEO_MANAGE,
     Permission.MERCHANTS_MANAGE,
     Permission.STORE_TYPES_MANAGE,
+    Permission.BANNERS_MANAGE,
     Permission.COURIERS_MANAGE,
     Permission.DELIVERIES_MANAGE,
     Permission.POLICIES_READ,

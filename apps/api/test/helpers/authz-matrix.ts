@@ -63,6 +63,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'geo.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'merchants.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'store_types.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'banners.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.cancel': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read+users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -557,6 +558,13 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/merchants/:merchantId/documents/:documentId/review
     POST /admin/merchants/:merchantId/documents/:documentId/withdrawal
   `),
+  'banners.manage': lines(`
+    GET /admin/markets/:marketId/banners
+    GET /admin/markets/:marketId/banner-targets
+    POST /admin/markets/:marketId/banners
+    PATCH /admin/banners/:bannerId
+    POST /admin/banners/:bannerId/removal
+  `),
   'store_types.manage': lines(`
     GET /admin/store-types
     POST /admin/store-types
@@ -646,6 +654,7 @@ export const ROUTES: Record<string, string[]> = {
  */
 export const PUBLIC_ROUTES: string[] = [
   'GET /address-rules/:country',
+  'GET /banners',
   'GET /branding',
   'GET /categories',
   // Meta's check of the receipt URL; gated by the account's verify token.
@@ -864,6 +873,10 @@ export const STEP_UP: Record<string, StepUp> = {
     'Open: verification decision, not a member or payout action',
   ),
 
+  // Home banners (T-CONTENT-001): content, no money or access; every change is audited.
+  'POST /admin/markets/:marketId/banners': no('content only, audited'),
+  'PATCH /admin/banners/:bannerId': no('content only, audited'),
+  'POST /admin/banners/:bannerId/removal': no('content only, audited'),
   // Store types (D-068). The service asks for step-up where a change calls for it.
   'POST /admin/store-types': no('Open: a new type is offered nowhere until enabled'),
   'PATCH /admin/store-types/:storeTypeId': no(

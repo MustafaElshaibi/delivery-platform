@@ -16,6 +16,7 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as AuthedAccountingRouteImport } from './routes/_authed/accounting'
 import { Route as AuthedAuditLogRouteImport } from './routes/_authed/audit-log'
+import { Route as AuthedBannersRouteImport } from './routes/_authed/banners'
 import { Route as AuthedBrandingRouteImport } from './routes/_authed/branding'
 import { Route as AuthedCashReceiptRouteImport } from './routes/_authed/cash-receipt'
 import { Route as AuthedCashReconciliationRouteImport } from './routes/_authed/cash-reconciliation'
@@ -113,6 +114,11 @@ const AuthedAccountingRoute = AuthedAccountingRouteImport.update({
 const AuthedAuditLogRoute = AuthedAuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedBannersRoute = AuthedBannersRouteImport.update({
+  id: '/banners',
+  path: '/banners',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedBrandingRoute = AuthedBrandingRouteImport.update({
@@ -461,6 +467,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthedAccountRoute
   '/accounting': typeof AuthedAccountingRoute
   '/audit-log': typeof AuthedAuditLogRoute
+  '/banners': typeof AuthedBannersRoute
   '/branding': typeof AuthedBrandingRoute
   '/cash-receipt': typeof AuthedCashReceiptRoute
   '/cash-reconciliation': typeof AuthedCashReconciliationRoute
@@ -532,6 +539,7 @@ export interface FileRoutesByTo {
   '/account': typeof AuthedAccountRoute
   '/accounting': typeof AuthedAccountingRoute
   '/audit-log': typeof AuthedAuditLogRoute
+  '/banners': typeof AuthedBannersRoute
   '/branding': typeof AuthedBrandingRoute
   '/cash-receipt': typeof AuthedCashReceiptRoute
   '/cash-reconciliation': typeof AuthedCashReconciliationRoute
@@ -605,6 +613,7 @@ export interface FileRoutesById {
   '/_authed/account': typeof AuthedAccountRoute
   '/_authed/accounting': typeof AuthedAccountingRoute
   '/_authed/audit-log': typeof AuthedAuditLogRoute
+  '/_authed/banners': typeof AuthedBannersRoute
   '/_authed/branding': typeof AuthedBrandingRoute
   '/_authed/cash-receipt': typeof AuthedCashReceiptRoute
   '/_authed/cash-reconciliation': typeof AuthedCashReconciliationRoute
@@ -680,6 +689,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/accounting'
     | '/audit-log'
+    | '/banners'
     | '/branding'
     | '/cash-receipt'
     | '/cash-reconciliation'
@@ -751,6 +761,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/accounting'
     | '/audit-log'
+    | '/banners'
     | '/branding'
     | '/cash-receipt'
     | '/cash-reconciliation'
@@ -823,6 +834,7 @@ export interface FileRouteTypes {
     | '/_authed/account'
     | '/_authed/accounting'
     | '/_authed/audit-log'
+    | '/_authed/banners'
     | '/_authed/branding'
     | '/_authed/cash-receipt'
     | '/_authed/cash-reconciliation'
@@ -951,6 +963,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/audit-log'
       preLoaderRoute: typeof AuthedAuditLogRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/banners': {
+      id: '/_authed/banners'
+      path: '/banners'
+      fullPath: '/banners'
+      preLoaderRoute: typeof AuthedBannersRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/branding': {
@@ -1453,6 +1472,7 @@ interface AuthedRouteChildren {
   AuthedAccountRoute: typeof AuthedAccountRoute
   AuthedAccountingRoute: typeof AuthedAccountingRoute
   AuthedAuditLogRoute: typeof AuthedAuditLogRoute
+  AuthedBannersRoute: typeof AuthedBannersRoute
   AuthedBrandingRoute: typeof AuthedBrandingRoute
   AuthedCashReceiptRoute: typeof AuthedCashReceiptRoute
   AuthedCashReconciliationRoute: typeof AuthedCashReconciliationRoute
@@ -1501,6 +1521,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAccountRoute: AuthedAccountRoute,
   AuthedAccountingRoute: AuthedAccountingRoute,
   AuthedAuditLogRoute: AuthedAuditLogRoute,
+  AuthedBannersRoute: AuthedBannersRoute,
   AuthedBrandingRoute: AuthedBrandingRoute,
   AuthedCashReceiptRoute: AuthedCashReceiptRoute,
   AuthedCashReconciliationRoute: AuthedCashReconciliationRoute,

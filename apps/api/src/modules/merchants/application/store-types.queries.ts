@@ -47,6 +47,18 @@ export class StoreTypeQueries {
     });
   }
 
+  /** The types offered in a market (active and enabled there), in their order. */
+  async offeredList(
+    marketId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ code: string; name: string; nameAr: string }[]> {
+    return db.storeType.findMany({
+      where: offeredIn(marketId),
+      orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
+      select: { code: true, name: true, nameAr: true },
+    });
+  }
+
   /**
    * The types a person may name when adding a store, per market: active, enabled there and not
    * regulated (a regulated kind is set up by the platform team, D-069).

@@ -64,6 +64,7 @@ const GROUPS: { title: keyof Messages['nav']['groups'] | null; pages: Page[] }[]
     pages: [
       { to: '/promo-codes', label: (t) => t.promotions.nav.codes, all: ['promotions.read'] },
       { to: '/store-offers', label: (t) => t.promotions.nav.offers, all: ['promotions.read'] },
+      { to: '/banners', label: (t) => t.banners.nav, all: ['banners.manage'] },
     ],
   },
   {

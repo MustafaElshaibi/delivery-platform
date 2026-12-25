@@ -12,6 +12,7 @@ export {
   MerchantQueries,
   type SellerNames,
   type StoreContext,
+  type StoreSummary,
 } from './application/merchant-queries.js';
 export {
   DELIVERY_PROVIDERS,
