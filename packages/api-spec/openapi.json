@@ -34444,7 +34444,7 @@
             }
           }
         },
-        "summary": "Orders whose store has not answered, overdue reminders first (at most 100). The store phone is filled only for staff who also hold merchants.manage",
+        "summary": "Orders whose store has not answered, overdue reminders first (at most 100). The store phone is filled only for staff who also hold merchants.manage or support.manage",
         "tags": [
           "admin"
         ]
