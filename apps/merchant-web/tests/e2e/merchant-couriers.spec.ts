@@ -85,3 +85,28 @@ test('an owner nominates a courier, sees them once approved and ends the employm
     await expect(row.getByTestId('courier-state')).toHaveAttribute('data-status', 'ENDED');
   });
 });
+
+test('a store at its debt limit is told so (D-074)', async ({ page }) => {
+  const token = await adminToken();
+  await api(
+    'PATCH',
+    `/admin/stores/${branch.storeId}/admin-settings`,
+    { deliveryMode: 'STORE_ONLY' },
+    token,
+  );
+  // A limit of zero is reached without any debt, so no delivery has to be seeded.
+  await api(
+    'PUT',
+    `/admin/policies/merchant.debt_limit/scopes/MARKET?subjectId=${branch.marketId}`,
+    {
+      value: { limit: { amountMinor: '0', currency: 'YER' } },
+      reason: 'End-to-end journey',
+      expectedRevision: 0,
+    },
+    token,
+  );
+  await signIn(page, branch.ownerEmail, OWNER_PASSWORD);
+  await expect(page.getByTestId('debt-notice')).toContainText('Pay Wassel to receive orders');
+  await page.getByRole('link', { name: 'Statements' }).click();
+  await expect(page.getByTestId('debt-amounts')).toContainText('You owe the platform');
+});
