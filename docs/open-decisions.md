@@ -583,6 +583,18 @@ Called D-068a to D-068d in commits before 2026-12-24; renumbered because D-068 i
 | Session 12 | New permission `pricing.manage` for delivery-fee and commission rules, granted to FINANCE and SUPER_ADMIN (least privilege; Operations does not get it). Reversible: change the role mapping in `permissions.ts`. |
 | Session 40 | Compensation (T-DELIVERY-014), engineering choices, reversible: `compensation.read` for Operations, Finance, Support; `compensation.manage` for Finance and SUPER_ADMIN; manual amounts only; the party held responsible is not compensated and UNDETERMINED blocks a proposal; approval does not post to the ledger (waits for the D-013 accounting review, T-SETTLEMENT-006). **Open:** compensation rates and per-reason rules; the brief's incident category list is not in the repository (the 8 D-009 causes are used). |
 
+### Raised while building favourites and order again (T-MOBILE-011): **OPEN**
+
+Each has the cautious choice in place; all are reversible.
+
+| Question | In place now |
+|---|---|
+| May a customer order an unfinished order again? | No: only finished orders (422 `ORDER_STILL_OPEN`) |
+| Items removed before acceptance: does "order again" add them back? | No: it repeats what the order ended with |
+| Does "order again" add to a cart from the same store, or replace it? | It replaces, after the customer confirms. Adding one item at a time still adds |
+| A product whose size or choice is gone: add it without it? | No: the line is left out and named |
+| How many favourite stores may a customer keep? | 100, a technical bound |
+
 ## Growth phase (2026-12-23)
 
 The owner's words: "take best decision you see. And improve the idea. I wanna the platform to be big like Talabat and can I add the restaurants, shops, markets, and anything I want, pharmacy, and home food". Plan and order of work: [`growth-plan.md`](growth-plan.md).
@@ -617,3 +629,23 @@ The owner made these choices during steps 1 to 5 of a draft accounting review. T
 | **D-074n** Goodwill on store-courier orders | May the platform pay the customer a goodwill amount there? | No | **Approved by the owner** (T-PAYMENT-009) |
 
 Unchanged: a courier's cash shortage waits in suspense until two people review it (D-012).
+
+## Tax and documents (2026-12-25): **OPEN**, except D-078
+
+Raised by step 6 of the draft accounting review ([tax and documents](accounting-review-step-6-tax.md)), written by an AI assistant. Only D-078 is approved: no tax is calculated, and no account or posting rule changed.
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-075** Sales tax | Does tax apply to the platform's commission and delivery fee, or to stores' sales it takes orders for; at what rate; and must the platform register? | **Calculate no tax until the accountant answers questions 1 to 6 in writing.** Then build tax on the platform's own supplies only, switched off until turned on | Real-money launch; tax accounts and new rule versions |
+| **D-076** Prices and tax | Do customer prices include tax, and is tax on commission added to the agreed rate? | **Customer prices include tax; commission plus tax in the store contract** | Store contract wording, price display |
+| **D-077** Tax documents | Which invoices and credit notes are issued, by whom, in whose name, with what numbering? | **Platform invoices its commission and delivery fee; numbered credit notes; a series per issuer, market and type** | Invoices and credit notes |
+| **D-078** Unique order number | The receipt number is six characters of the order identifier and is not guaranteed unique. Give orders a unique number? | **Yes, before launch. Approved by the owner on 2026-12-25** (T-ORDER-015). It is an order reference, not a tax invoice number (D-077) | Nothing; reliable reference on receipts and support |
+
+## Catalogue import (session 59, T-CATALOG-007)
+
+Product rules that D-070 does not settle. The software takes the careful choice until the owner decides.
+
+| ID | Question | Current behaviour | Status |
+|---|---|---|---|
+| **D-080** Sizes and choices by file | May a file add or remove the sizes or choice groups of a product that already exists? | No. It can change a size's name, Arabic name and price (which the portal's product form cannot yet do), and can create a new product with its sizes. Adding a size changes what is sold and stocked, so it is refused | **Open** |
+| **D-081** Price of a new product with sizes | The portal asks the seller for a product price besides the sizes. A file has no row for it | The lowest size price | **Open** |

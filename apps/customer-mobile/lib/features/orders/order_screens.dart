@@ -21,6 +21,7 @@ import 'cash_answer_card.dart';
 import 'delivery_pin.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
+import 'reorder_button.dart';
 import 'seller_line.dart';
 
 final orderProvider = FutureProvider.family<OrderDto, String>(
@@ -32,6 +33,15 @@ final ordersProvider = FutureProvider<List<OrderSummaryDto>>(
   (ref) => ref.watch(orderRepositoryProvider).orders(),
   retry: noRetry,
 );
+
+/// The statuses of an order that has ended, which can be ordered again (T-MOBILE-011).
+final _finished = <OrderDtoStatus>{
+  OrderDtoStatus.completed,
+  OrderDtoStatus.cancelled,
+  OrderDtoStatus.rejected,
+  OrderDtoStatus.expired,
+  OrderDtoStatus.fulfillmentFailed,
+};
 
 /// Live events that change what an order screen shows.
 const _orderEvents = {'order.status_changed', 'delivery.status_changed'};
@@ -215,6 +225,10 @@ class OrderScreen extends ConsumerWidget {
                   ),
                   OrderCancelSection(order: order, offer: !answerable),
                   gap,
+                  if (_finished.contains(order.status)) ...[
+                    ReorderButton(orderId: orderId),
+                    const SizedBox(height: WasselSpace.s2),
+                  ],
                   OrderSupportButton(orderId: orderId),
                   const SizedBox(height: WasselSpace.s2),
                   OutlinedButton(

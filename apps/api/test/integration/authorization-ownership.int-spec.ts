@@ -264,6 +264,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       ['read a review', 'get', () => `${order()}/review`],
       ['write a review', 'put', () => `${order()}/review`, () => ({ storeRating: 1 })],
       ['cancel an order', 'post', () => `${order()}/cancel`, () => ({})],
+      ['order again', 'post', () => `${order()}/reorder`, () => ({ replaceCart: true })],
       ['accept a changed order', 'post', () => `${order()}/amendment/approve`, () => ({})],
       ['decline a changed order', 'post', () => `${order()}/amendment/decline`, () => ({})],
       ['read the delivery-code state', 'get', () => `${order()}/delivery-pin`],
@@ -524,6 +525,11 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     add(managing, 'delete', () => store(`/closures/${ids.closureA}`)(), 'remove a closure');
     add(all, 'put', store('/busy'), 'set busy mode', () => ({ minutes: 10 }));
     add(all, 'get', store('/catalog'), 'read the catalog');
+    const sheet = () => ({
+      fileBase64: Buffer.from('category,name,price\nSides,Fries,5\n').toString('base64'),
+    });
+    add(managing, 'get', store('/catalog/import/file'), 'download the catalog file');
+    add(managing, 'post', store('/catalog/import/preview'), 'preview a catalog file', sheet);
     add(managing, 'post', store('/categories'), 'add a category', () => ({ name: 'Intruder' }));
     add(
       managing,

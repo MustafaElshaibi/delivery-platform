@@ -1,5 +1,6 @@
 import type { Messages } from './messages.en';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
+import { importErrorsAr, importAr } from './import.ar';
 import { offerErrorsAr, offersAr } from './offers.ar';
 import { receiptAr } from './receipt.ar';
 import { settlementsAr } from './settlements.ar';
@@ -139,6 +140,7 @@ export const ar: Messages = {
     RECEIPT_NOT_AVAILABLE: 'لا يوجد إيصال إلا للطلب الذي تم تسليمه.',
     ...courierErrorsAr,
     ...offerErrorsAr,
+    ...importErrorsAr,
     ...supportErrorsAr,
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
@@ -440,6 +442,8 @@ export const ar: Messages = {
       tooLarge: 'حجم صورة الغلاف أكبر من 5 ميغابايت.',
     },
   },
+
+  catalogImport: importAr,
 
   catalog: {
     noPicture: 'لا صورة',

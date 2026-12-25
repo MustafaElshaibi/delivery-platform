@@ -1,6 +1,7 @@
 import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import { CartDto } from './cart.dto.js';
 
 export class PlaceOrderDto {
   @ApiProperty({ format: 'uuid', description: 'The quote the customer confirmed' })
@@ -381,4 +382,45 @@ export class ReceiptDto {
   @ApiProperty({ type: ReceiptPaymentDto }) payment!: ReceiptPaymentDto;
   @ApiProperty({ type: [ReceiptRefundDto] }) refunds!: ReceiptRefundDto[];
   @ApiProperty({ type: ReceiptSupportDto, nullable: true }) support!: ReceiptSupportDto | null;
+}
+
+export class ReorderRequestDto {
+  @ApiPropertyOptional({
+    description: 'Empty what the cart already holds first (explicit consent)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  replaceCart?: boolean;
+}
+
+export class ReorderChangeDto {
+  @ApiProperty({ description: 'As recorded on the old order' }) productName!: string;
+  @ApiProperty({ type: String, nullable: true }) productNameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true }) variantName!: string | null;
+  @ApiProperty({
+    enum: ['REMOVED', 'UNAVAILABLE', 'OPTION_GONE', 'OPTIONS_CHANGED', 'PRESCRIPTION', 'STOCK'],
+  })
+  reason!: string;
+  @ApiProperty() orderedQuantity!: number;
+  @ApiProperty({ description: '0 = left out; otherwise reduced to the stock there is' })
+  addedQuantity!: number;
+}
+
+export class ReorderPriceChangeDto {
+  @ApiProperty() productName!: string;
+  @ApiProperty({ type: String, nullable: true }) productNameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true }) variantName!: string | null;
+  @ApiProperty({ description: 'One unit with its options, on the old order' })
+  oldUnitPriceMinor!: string;
+  @ApiProperty({ description: 'The same today; the quote decides' }) newUnitPriceMinor!: string;
+}
+
+export class ReorderDto {
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ example: 'YER' }) currency!: string;
+  @ApiProperty({ description: 'False when nothing can be bought; the cart is then untouched' })
+  filled!: boolean;
+  @ApiProperty({ type: [ReorderChangeDto] }) changes!: ReorderChangeDto[];
+  @ApiProperty({ type: [ReorderPriceChangeDto] }) priceChanges!: ReorderPriceChangeDto[];
+  @ApiProperty({ type: CartDto }) cart!: CartDto;
 }

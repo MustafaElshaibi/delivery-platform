@@ -4,6 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-25): favourite stores and order again (T-MOBILE-011)
+
+- Customers save stores and refill the cart from a finished order at today's prices. The app says what was left out or reduced and which prices changed. Arabic and English.
+- API: `GET /me/favourite-stores`, `GET /me/favourite-stores/ids`, `PUT` and `DELETE /me/favourite-stores/:storeId`, `POST /orders/:orderId/reorder`. Migration `20270208100000_favourite_stores`.
+
+### Added (2026-12-25): catalogue import from a file (T-CATALOG-007)
+
+- A merchant imports a branch's menu from a CSV file in the merchant portal, with a checked preview and one all-or-nothing save. Products are matched by id and never deleted.
+- API: `GET /merchant/stores/:storeId/catalog/import/file`, `POST …/catalog/import/preview`, `POST …/catalog/import`. The two POST routes accept bodies up to 1 MB. No migration.
+
 ### Changed (2026-12-24): couriers hand in cash order by order (T-SETTLEMENT-009, part 1)
 
 - **Breaking:** `POST /admin/couriers/:courierId/cash/handovers` takes `paymentIds` with `amountMinor`; the amount-only form is gone. Each hand-in has a numbered receipt (`CR-000123`, printable) and lists its orders; a shortage lists its orders too.

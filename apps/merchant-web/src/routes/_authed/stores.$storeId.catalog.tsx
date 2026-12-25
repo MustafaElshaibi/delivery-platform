@@ -1,6 +1,6 @@
 import type { components } from '@dp/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Icon } from '../../components/icon';
@@ -84,6 +84,18 @@ function CatalogPage() {
   return (
     <div className={manage ? 'grid items-start gap-6 xl:grid-cols-[1fr_24rem]' : ''}>
       <div className="min-w-0 space-y-4">
+        {manage && (
+          <div className="flex justify-end">
+            <Link
+              to="/stores/$storeId/import"
+              params={{ storeId }}
+              className={buttonClass({ variant: 'ghost' })}
+            >
+              <Icon name="receipt" small />
+              {t.catalogImport.link}
+            </Link>
+          </div>
+        )}
         {manage && (
           <a href="#menu-forms" className={`${buttonClass({ variant: 'soft' })} w-full xl:hidden`}>
             <Icon name="plus" small />

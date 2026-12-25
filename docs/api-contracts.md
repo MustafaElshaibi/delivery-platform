@@ -4,7 +4,7 @@
 
 ## Conventions (summary) [Implemented]
 
-- **Base path:** `/api/v1`. JSON only, with a 100 kB request limit.
+- **Base path:** `/api/v1`. JSON only, with a 100 kB request limit (service-area boundaries 512 kB, the catalogue import 1 MB).
 - **Envelopes:**
   - Success: `{ success: true, data, meta: { requestId } }`
   - Error: `{ success: false, error: { code, message, details[] }, meta: { requestId } }`
@@ -244,6 +244,7 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | POST | `/checkout/quote` | C | **[Implemented]** `{addressId, paymentMethod, promoCode?}` → server-computed quote with `quoteId` and `expiresAt`, `discount {label, labelAr, amountMinor} \| null`, `promoNotice` and each line's `discountShareMinor` (see [offers and promo codes](#offers-and-promo-codes-t-promo-001-adr-0048)) |
 | POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. `customerPaysWithMinor?` (cash only): which note the customer will pay with; 422 `PAYS_WITH_TOO_LOW` below the total, `PAYS_WITH_TOO_HIGH`, `PAYS_WITH_NOT_CASH`. The order view returns `customerPaysWithMinor`, `customerPaysExact` (the stored amount was the original total: clients show the choice, and couriers get the current cash with change 0) and, once cash is collected, `cashCheck {dueMinor, recordedMinor, differenceMinor, answer, customerAmountMinor, tipAmountMinor, answeredAt, canAnswer, canTip, answerBy}`. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT`, `CASH_ORDER_VALUE_LIMIT`, `CASH_ORDER_FREQUENCY_LIMIT` (D-021, see [cash order limits](#t-order-010-cash-order-limits)), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
 | GET | `/checkout/quotes/:quoteId` | C (own) | **[Implemented]** A stored quote |
+| POST | `/orders/:orderId/reorder` | C (own) | **[Implemented]** Fill the cart again from a finished order (see [order again](#favourite-stores-and-order-again-t-mobile-011)) |
 | GET | `/orders`, `/orders/:orderId` | C (own) | **[Implemented]** Other customers' orders return 404; `customerStatus` computed on the server |
 | POST | `/orders/:orderId/cancel` **(I)** | C (own) | **[Implemented]** `{expectedStatus?, note?}`; free in AWAITING_PAYMENT/PLACED (D-007); 403 `ORDER_ACTION_NOT_ALLOWED` after acceptance (ask support); 409 `ORDER_STATE_CONFLICT` for a stale view |
 | GET | `/orders/:orderId/status-history` | C (own) | **[Implemented]** |
@@ -273,6 +274,37 @@ All merchant routes are scoped by membership. Branch routes carry the branch in 
 | – | `/merchant/merchants/:merchantId/members`, `…/invitations` | **[Implemented]** See above (`members.manage`) |
 | GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4, R6]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5) |
 | POST | `/files/uploads` | **[Implemented]** Presigned upload; see [Files](#files-implemented-session-28-t-storage-001-adr-0022) |
+
+### Catalogue import from a file **[Implemented]** (T-CATALOG-007, D-070)
+
+All three need `merchant.portal` and the member's `catalog.manage` in the branch (outside the member's scope: 404; branch staff: 403).
+
+| Method | Path | Body / result |
+|---|---|---|
+| GET | `/merchant/stores/{storeId}/catalog/import/file?language=en\|ar` | `{fileName, content, rows}`: the branch's products as CSV text (byte-order mark, comma, every cell quoted). Only the titles when the branch has no products. A cell a spreadsheet would run as a formula starts with `'`, removed again on upload |
+| POST | `/merchant/stores/{storeId}/catalog/import/preview` | `{fileBase64}` → `{fingerprint, currency, rowCount, unchanged, newCategories, creates, updates (old and new values), errors [{row, column, code, message}] (first 500), errorCount, canImport}`. Saves nothing |
+| POST | `/merchant/stores/{storeId}/catalog/import` | `{fileBase64, fingerprint}` + `Idempotency-Key` → `{createdProducts, updatedProducts, createdCategories}`. One transaction: all or nothing, with the audit rows (`catalog.imported` and one per change) |
+
+**The file.** UTF-8 CSV, with or without a byte-order mark; separator comma, semicolon or tab (also Excel's `sep=` line). `.xlsx` is not accepted: the repository has no library that reads it safely. At most 512 KB and 2,000 rows. Columns, by English or Arabic title, in any order: `product_id`, `variant_id`, `category`, `category_ar`, `name`, `name_ar`, `description`, `variant`, `variant_ar`, `price`, `requires_prescription` (yes/no, نعم/لا). A missing column is like empty cells. An unknown title refuses the file.
+
+**How rows meet products.**
+- A row **with `product_id`** edits that product of this branch. Names never match anything.
+- A row **without** it is a new product; `category`, `name` and `price` are required. If its category already has a product of that name, it is an error (download the file to get the ids), so a hand-written file cannot be imported twice.
+- A **product with sizes** has one row per size (`variant_id`); product columns repeated on its rows must agree. A new product takes its sizes from several rows with the same category and name.
+- An **empty cell changes nothing**. A product the file does not mention is left as it is. Nothing is ever deleted, hidden, marked sold out, or restocked; choice groups and pictures are not in the file. New products in a `TRACKED` branch start with 0 stock.
+- A new category name is created. A file does not rename categories.
+- `requires_prescription`: `yes` marks; `no` on a marked product is refused (only platform staff clear it, D-069).
+- A file does not add sizes to, or remove them from, an existing product (D-080). A new product with sizes shows the lowest size price as its own (D-081).
+
+**Amounts** are read as text into minor units with the currency's decimals, never through floating point. Western, Arabic-Indic and Persian digits; `.` or `٫` before the decimals. `٬` groups thousands; `,` does so only when it cannot be read as a decimal (`1,500.00`, `1,234,567`). Refused, never rounded: more decimals than the currency has, `1,500`, `12,50`, signs, spaces, currency codes, more than 10^15 minor units.
+
+**Confirming.** The server reads the file again and plans it against the catalogue as it then is. The fingerprint covers the file and every category, product and size the plan can read (not the sold-out switches). Anything else: 409 `CATALOG_CHANGED`. The same key replays the first result (`Idempotent-Replayed`). The save holds the branch lock and the rows of the categories and of the products named in the file.
+
+File errors are 400: `IMPORT_EMPTY`, `IMPORT_TOO_LARGE`, `IMPORT_TOO_MANY_ROWS`, `IMPORT_NOT_CSV`, `IMPORT_NOT_UTF8`, `IMPORT_BROKEN_QUOTES`, `IMPORT_UNKNOWN_COLUMN`, `IMPORT_DUPLICATE_COLUMN`, `IMPORT_EXTRA_CELLS`. On confirm, 422 `IMPORT_HAS_ERRORS` or `IMPORT_NOTHING_TO_CHANGE`.
+
+Row codes: `REQUIRED`, `TOO_LONG`, `INVALID_CHARACTERS`, `INVALID_AMOUNT`, `AMBIGUOUS_AMOUNT`, `TOO_PRECISE`, `AMOUNT_TOO_LARGE`, `INVALID_YES_NO`, `PRODUCT_NOT_FOUND`, `VARIANT_NOT_FOUND`, `ALREADY_EXISTS`, `DUPLICATE_ROW`, `CONFLICTING_ROWS`, `CANNOT_CHANGE_SIZES`, `SIZE_ID_REQUIRED`, `DUPLICATE_SIZE_NAME`, `TOO_MANY_SIZES`, `AMBIGUOUS_CATEGORY`, `CATEGORY_CANNOT_BE_RENAMED`, `PRESCRIPTION_CLEAR_STAFF_ONLY`.
+
+Measured once in the development container (grocery branch, PostgreSQL in Docker): preview of 2,000 rows 0.1 s; saving 2,000 new products 26 s; saving 2,000 price changes 4 s. The save's limit is 60 s; while it runs, buyers of the products the file names wait.
 
 ### Courier **[Implemented, session 13]** (T-DELIVERY-001…007; permission `courier.work`)
 
@@ -560,6 +592,26 @@ Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION
 - Never: commission, store share, courier pay or identity, who funded the discount, ids, address or contact data.
 
 Related: `POST /checkout/quote` and `GET /checkout/quotes/:quoteId` carry `storeName`, `storeNameAr` and `deliveryProvider`; the customer's order carries `seller` and `deliveryProvider` (`WASSEL`, `STORE`, `STORE_OR_WASSEL`).
+
+## Favourite stores and order again (T-MOBILE-011)
+
+All routes need `orders.own` and act only on the signed-in customer.
+
+| Method and path | Behaviour |
+|---|---|
+| `GET /me/favourite-stores?lat&lng&marketId` | The favourites that `GET /stores` would show at the point, as the same cards (with `opensNext`), open first, then nearest, then id. Closed stores stay; a hidden store, or one that does not deliver to the point, is left out until it does. 409 `MARKET_AMBIGUOUS` as there |
+| `GET /me/favourite-stores/ids` | `{storeIds}`: every marked store, newest first, wherever the customer is |
+| `PUT /me/favourite-stores/:storeId` | `{status: "ok"}`. Repeating does nothing. 404 `STORE_NOT_FOUND` for a store that is not shown to customers and not marked yet; 422 `FAVOURITES_FULL` at 100 |
+| `DELETE /me/favourite-stores/:storeId` | `{status: "ok"}`, also when it was not marked |
+
+`POST /orders/:orderId/reorder` with `{replaceCart?}` answers 200 `{storeId, currency, filled, changes, priceChanges, cart}`:
+
+- The order must be the customer's (else 404 `ORDER_NOT_FOUND`) and finished: `COMPLETED`, `CANCELLED`, `REJECTED`, `EXPIRED` or `FULFILLMENT_FAILED` (else 422 `ORDER_STILL_OPEN`). Its store must be shown to customers (404 `STORE_NOT_FOUND`). A closed or busy store, or one that does not deliver to the address, is refused at the quote, as for any cart.
+- Lines and quantities are those of the latest revision. Each is checked by the catalog's cart and quote validation. Prices and options are today's; nothing is reserved.
+- `changes`: `{productName, productNameAr, variantName, reason, orderedQuantity, addedQuantity}` for each line left out (`addedQuantity: 0`) or reduced. `reason`: `REMOVED` (no longer on the menu), `UNAVAILABLE` (hidden or sold out, also a sold-out size or choice), `OPTION_GONE` (the size or choice no longer exists), `OPTIONS_CHANGED` (the product's choice rules changed), `PRESCRIPTION`, `STOCK` (tracked branches: reduced to, or left out for, the stock there is). A line that cannot be bought as it was is left out whole; no choice is dropped or swapped.
+- `priceChanges`: `{productName, productNameAr, variantName, oldUnitPriceMinor, newUnitPriceMinor}` for added lines whose price of one unit with its options differs. Offers, fees and minimum order are the quote's.
+- The cart is replaced, never merged. When it holds anything else: 409 `CART_NOT_EMPTY` (same store) or `CART_STORE_MISMATCH` (another store, `details[0].issue` its id) unless `replaceCart: true`. A cart that already holds exactly the result is left alone, so a repeated request is harmless.
+- `filled: false` (nothing can be bought): the cart is not touched.
 
 ## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
 
