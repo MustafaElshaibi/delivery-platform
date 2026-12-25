@@ -617,6 +617,172 @@ export async function seedStoreDebt(branch: OrderingBranch, amountMinor: number)
   });
 }
 
+const LATER_POLICY = {
+  enabled: true,
+  daysAhead: 3,
+  windowMinutes: 60,
+  minNoticeMinutes: 120,
+  answerMinutes: 30,
+  minAnswerMinutes: 10,
+  travelAllowanceMinutes: 30,
+  cancelDeadlineMinutes: 120,
+  completedOrdersForCash: 1,
+  newOpenOrders: 1,
+  establishedOpenOrders: 2,
+  defaultOrdersPerWindow: 5,
+};
+
+/**
+ * Platform staff allow orders for later: the market's policy and, for restaurants, the kind of
+ * store (D-102). The store's own switch is left to the journey.
+ */
+export async function allowLaterOrders(branch: OrderingBranch): Promise<void> {
+  const token = await adminToken();
+  await api(
+    'PUT',
+    `/admin/policies/order.scheduled/scopes/MARKET?subjectId=${branch.marketId}`,
+    { value: LATER_POLICY, reason: 'E2E orders for later', expectedRevision: 0 },
+    token,
+  );
+  const types = await api<{ id: string; code: string }[]>(
+    'GET',
+    '/admin/store-types',
+    undefined,
+    token,
+  );
+  const restaurant = types.find((type) => type.code === 'RESTAURANT')!;
+  await api(
+    'PUT',
+    `/admin/store-types/${restaurant.id}/markets/${branch.marketId}/later-orders`,
+    { allowed: true },
+    token,
+  );
+}
+
+/**
+ * A customer with a completed order behind them (D-111; completed directly in the test database)
+ * places one cash order for a later window, through the real API.
+ */
+export async function placeLaterOrder(branch: OrderingBranch): Promise<string> {
+  const earlier = await placeOrder(branch);
+  await asDatabaseOwner("UPDATE orders SET status = 'COMPLETED', closed_at = now() WHERE id = $1", [
+    earlier,
+  ]);
+  const t = customerTokens.get(earlier)!;
+  const [address] = await api<{ id: string }[]>('GET', '/me/addresses', undefined, t);
+  const { windows } = await api<{ windows: { startsAt: string }[] }>(
+    'GET',
+    `/checkout/windows?storeId=${branch.storeId}`,
+    undefined,
+    t,
+  );
+  await api(
+    'POST',
+    '/cart/items',
+    { storeId: branch.storeId, productId: branch.productId, quantity: 1, replaceCart: true },
+    t,
+  );
+  // Far enough ahead that the customer can still cancel after the store accepts.
+  const windowStartsAt = windows.at(-1)!.startsAt;
+  const quote = await api<{ quoteId: string }>(
+    'POST',
+    '/checkout/quote',
+    { addressId: address!.id, paymentMethod: 'CASH', windowStartsAt },
+    t,
+  );
+  const order = await api<{ id: string }>(
+    'POST',
+    '/orders',
+    { quoteId: quote.quoteId, addressId: address!.id, paymentMethod: 'CASH' },
+    t,
+    { 'Idempotency-Key': `e2e-${randomUUID()}` },
+  );
+  customerTokens.set(order.id, t);
+  return order.id;
+}
+
+/**
+ * The clock moves on a later order (test database only): the cancellation deadline has passed and
+ * the store should start cooking in `startInMinutes`.
+ */
+export async function passCancellationDeadline(
+  orderId: string,
+  startInMinutes: number,
+): Promise<void> {
+  await asDatabaseOwner(
+    `UPDATE orders
+        SET window_start = now() + make_interval(mins => $2 + travel_allowance_minutes + prep_time_minutes),
+            window_end = now() + make_interval(mins => $2 + travel_allowance_minutes + prep_time_minutes + 60),
+            cancellation_deadline = now() - interval '1 minute'
+      WHERE id = $1`,
+    [orderId, startInMinutes],
+  );
+}
+
+/**
+ * The customer cancels. These tests run no worker, so the portal's notification is written here as
+ * the worker writes it (the real delivery is covered by the API suite, later-orders.int-spec.ts).
+ */
+export async function customerCancels(
+  orderId: string,
+  storeId: string,
+  email: string,
+): Promise<void> {
+  const t = customerTokens.get(orderId)!;
+  await api('POST', `/orders/${orderId}/cancel`, {}, t, {
+    'Idempotency-Key': `e2e-${randomUUID()}`,
+  });
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO notifications (id, user_id, app, type, data, source_message_id)
+       SELECT gen_random_uuid(), id, 'MERCHANT_WEB', 'ORDER_CANCELLED_BY_CUSTOMER', $1,
+              gen_random_uuid()
+         FROM users WHERE email = $2`,
+      [JSON.stringify({ orderId, storeId }), email],
+    ),
+  );
+}
+
+/** A second member of the branch's merchant, signed up with the given role. */
+export async function addMember(
+  branch: OrderingBranch,
+  role: 'MANAGER' | 'STAFF',
+  password: string,
+): Promise<string> {
+  const { rows } = await withDb((db) =>
+    db.query<{ merchant_id: string }>('SELECT merchant_id FROM stores WHERE id = $1', [
+      branch.storeId,
+    ]),
+  );
+  const email = `member-${randomInt(0, 1e9)}@example.test`;
+  const invitation = await api<{ token: string }>(
+    'POST',
+    `/admin/merchants/${rows[0]!.merchant_id}/invitations`,
+    { email, role, allBranches: true },
+    await adminToken(),
+  );
+  await api('POST', '/merchant-invitations/accept', {
+    token: invitation.token,
+    password,
+    displayName: 'Kitchen',
+  });
+  return email;
+}
+
+/** Work the application's database role may not do (moving an order's immutable times). */
+async function asDatabaseOwner(sql: string, values: unknown[]): Promise<void> {
+  const db = new pg.Client({ connectionString: apiTestEnv().MIGRATION_DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query("SET LOCAL session_replication_role = 'replica'");
+    await db.query(sql, values);
+    await db.query('COMMIT');
+  } finally {
+    await db.end();
+  }
+}
+
 /** Moves an order's reminder time into the past (test database only). */
 export async function passReminderTime(orderId: string): Promise<void> {
   await withDb((db) =>

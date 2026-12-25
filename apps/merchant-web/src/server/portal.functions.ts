@@ -125,6 +125,33 @@ export const setBusy = createServerFn({ method: 'POST' })
     ),
   );
 
+export const getLaterSettings = createServerFn({ method: 'GET' })
+  .validator(storeRef)
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.GET('/api/v1/merchant/stores/{storeId}/later-orders', {
+        params: { path: { storeId: data.storeId } },
+      }),
+    ),
+  );
+
+export const updateLaterSettings = createServerFn({ method: 'POST' })
+  .validator(
+    storeRef.extend({
+      enabled: z.boolean().optional(),
+      minNoticeMinutes: z.number().int().min(1).max(1440).nullable().optional(),
+      ordersPerWindow: z.number().int().min(1).max(500).nullable().optional(),
+    }),
+  )
+  .handler(async ({ data: { storeId, ...body } }) =>
+    callApi((api) =>
+      api.PUT('/api/v1/merchant/stores/{storeId}/later-orders', {
+        params: { path: { storeId } },
+        body,
+      }),
+    ),
+  );
+
 export const listMembers = createServerFn({ method: 'GET' })
   .validator(merchantRef)
   .handler(async ({ data }) =>

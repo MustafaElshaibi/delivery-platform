@@ -4,6 +4,7 @@
  */
 import { courierErrorsEn, couriersEn } from './couriers.en';
 import { importErrorsEn, importEn } from './import.en';
+import { laterEn } from './later.en';
 import { offerErrorsEn, offersEn } from './offers.en';
 import { receiptEn } from './receipt.en';
 import { settlementsEn } from './settlements.en';
@@ -30,6 +31,7 @@ export const en = {
   couriers: couriersEn,
   offers: offersEn,
   receipt: receiptEn,
+  later: laterEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -134,6 +136,9 @@ export const en = {
   errors: {
     RECEIPT_NOT_AVAILABLE: 'A receipt exists only for a delivered order.',
     ...courierErrorsEn,
+    PREPARATION_TOO_EARLY:
+      'Too early: the customer can still cancel this order. The time you can start is on the order.',
+    LATER_ORDERS_NOT_ALLOWED: 'Orders for later are not available to this branch.',
     ...offerErrorsEn,
     ...importErrorsEn,
     ...supportErrorsEn,
