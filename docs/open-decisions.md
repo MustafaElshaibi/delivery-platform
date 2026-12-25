@@ -655,7 +655,7 @@ Raised by step 6 of the draft accounting review ([tax and documents](accounting-
 
 Product rules that D-070 does not settle. The software takes the careful choice until the owner decides.
 
-| ID | Question | Decision | Status |
+| ID | Question | Current behaviour | Status |
 |---|---|---|---|
 | **D-080** Sizes and choices by file | May a file add or remove the sizes or choice groups of a product that already exists? | No. It can change a size's name, Arabic name and price (which the portal's product form cannot yet do), and can create a new product with its sizes. Adding a size changes what is sold and stocked, so it is refused | **Open** |
 | **D-081** Price of a new product with sizes | The portal asks the seller for a product price besides the sizes. A file has no row for it | The lowest size price | **Open** |
