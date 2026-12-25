@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { adminToken, api } from './admin-session';
-import { type OrderingBranch, seedOrderingBranch, signIn, verifiedPerson } from './helpers';
+import {
+  type OrderingBranch,
+  seedOrderingBranch,
+  seedStoreDebt,
+  signIn,
+  verifiedPerson,
+} from './helpers';
 
 /**
  * The merchant's own couriers (T-DELIVERY-011) through the real stack: the owner nominates a
@@ -94,12 +100,12 @@ test('a store at its debt limit is told so (D-074)', async ({ page }) => {
     { deliveryMode: 'STORE_ONLY' },
     token,
   );
-  // A limit of zero is reached without any debt, so no delivery has to be seeded.
+  await seedStoreDebt(branch, 50_000);
   await api(
     'PUT',
     `/admin/policies/merchant.debt_limit/scopes/MARKET?subjectId=${branch.marketId}`,
     {
-      value: { limit: { amountMinor: '0', currency: 'YER' } },
+      value: { limit: { amountMinor: '40000', currency: 'YER' } },
       reason: 'End-to-end journey',
       expectedRevision: 0,
     },
@@ -109,4 +115,5 @@ test('a store at its debt limit is told so (D-074)', async ({ page }) => {
   await expect(page.getByTestId('debt-notice')).toContainText('Pay Wassel to receive orders');
   await page.getByRole('link', { name: 'Statements' }).click();
   await expect(page.getByTestId('debt-amounts')).toContainText('You owe the platform');
+  await expect(page.getByTestId('debt-amounts')).toContainText('500.00');
 });
