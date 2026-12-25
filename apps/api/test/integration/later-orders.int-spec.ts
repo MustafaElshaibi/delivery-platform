@@ -994,6 +994,34 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
       expect(await issues(orderId)).toBeUndefined();
       await asOwner(`UPDATE orders SET reminder_at = now() WHERE id = $1`, [orderId]);
       expect(await issues(orderId)).toEqual(['UNANSWERED']);
+
+      // D-121: the store's phone for Operations and Support, not for Finance.
+      const seen = async (role: 'OPS_ADMIN' | 'SUPPORT' | 'FINANCE') =>
+        (
+          await http()
+            .get('/api/v1/admin/orders/later-attention')
+            .set(await world.staff(role))
+            .expect(200)
+        ).body.data.storePhoneVisible as boolean;
+      expect(await seen('OPS_ADMIN')).toBe(true);
+      expect(await seen('SUPPORT')).toBe(true);
+      expect(await seen('FINANCE')).toBe(false);
+
+      // D-120: nothing is listed while the customer decides an amendment.
+      await asOwner(
+        `INSERT INTO order_amendments (id, order_id, on_expiry, lines, unavailable_items,
+           items_subtotal_minor, merchant_discount_minor, platform_discount_minor,
+           commission_base_minor, commission_minor, delivery_fee_minor, service_fee_minor,
+           tax_minor, exact_payable_minor, cash_rounding_minor, payable_minor, deadline_at)
+         SELECT gen_random_uuid(), id, 'CANCEL', '[]', '[]', items_subtotal_minor,
+           merchant_discount_minor, platform_discount_minor, commission_base_minor,
+           commission_minor, delivery_fee_minor, service_fee_minor, tax_minor,
+           exact_payable_minor, cash_rounding_minor, payable_minor, now() + interval '5 minutes'
+           FROM orders WHERE id = $1`,
+        [orderId],
+      );
+      expect(await issues(orderId)).toBeUndefined();
+      await asOwner(`DELETE FROM order_amendments WHERE order_id = $1`, [orderId]);
       await merchant(s, orderId, 'accept').expect(200);
       // Past the start-by moment, and past the time a courier should have left.
       await moveWindow(orderId, 20, -1);

@@ -35370,7 +35370,7 @@
             }
           }
         },
-        "summary": "Open later orders to look at: unanswered, not started in time, without a courier, or of a closed or stopped store (T-ORDER-011). Store phone only with merchants.manage",
+        "summary": "Open later orders to look at: unanswered, not started in time, without a courier, or of a closed or stopped store (T-ORDER-011). Store phone only with merchants.manage or support.manage",
         "tags": [
           "admin"
         ]

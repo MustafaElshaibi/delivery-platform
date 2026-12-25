@@ -335,7 +335,12 @@ export class StaffOrders {
    */
   async laterAttention(seesStorePhone: boolean): Promise<StaffLaterOrders> {
     const rows = await this.prisma.order.findMany({
-      where: { windowStart: { not: null }, status: { in: LATER_WATCHED } },
+      where: {
+        windowStart: { not: null },
+        status: { in: LATER_WATCHED },
+        // D-120: nothing is raised while the customer decides an amendment.
+        amendments: { none: { status: 'PENDING' } },
+      },
       orderBy: [{ windowStart: 'asc' }, { id: 'asc' }],
       take: LATER_MAX + 1,
     });

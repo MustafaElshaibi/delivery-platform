@@ -305,11 +305,16 @@ export class AdminOrdersController {
   @ApiOperation({
     summary:
       'Open later orders to look at: unanswered, not started in time, without a courier, or of a ' +
-      'closed or stopped store (T-ORDER-011). Store phone only with merchants.manage',
+      'closed or stopped store (T-ORDER-011). Store phone only with merchants.manage or ' +
+      'support.manage',
   })
   @ApiEnvelopedResponse(StaffLaterOrdersDto)
   laterAttention(@CurrentPrincipal() p: Principal) {
-    return this.staff.laterAttention(p.permissions.has(Permission.MERCHANTS_MANAGE));
+    // D-121: Operations and Support may call the store; Finance may not.
+    return this.staff.laterAttention(
+      p.permissions.has(Permission.MERCHANTS_MANAGE) ||
+        p.permissions.has(Permission.SUPPORT_MANAGE),
+    );
   }
 
   @Get(':orderId')
