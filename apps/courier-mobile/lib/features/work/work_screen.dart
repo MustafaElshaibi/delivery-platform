@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/brand_logo.dart';
+import '../cash/my_cash_entry.dart';
 import '../earnings/earnings_screen.dart';
 import '../jobs/job_action_bar.dart';
 import '../jobs/job_controller.dart';
@@ -132,6 +133,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                             const NominationsEntry(),
                             JobSection(online: d.online),
                             if (!hasJob) const TodayCard(),
+                            const SizedBox(height: WasselSpace.s3),
+                            const MyCashEntry(),
                           ],
                         ),
                       ),

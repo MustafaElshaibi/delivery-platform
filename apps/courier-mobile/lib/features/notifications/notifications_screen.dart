@@ -91,6 +91,10 @@ class NotificationsScreen extends ConsumerWidget {
       unawaited(context.push(Routes.ticket(ticketId)));
       return;
     }
+    if (n.type == 'CASH_HAND_IN_TO_CONFIRM') {
+      unawaited(context.push(Routes.cash));
+      return;
+    }
     // Every other courier notification is about the current delivery, shown on the work screen.
     context.go(Routes.work);
   }

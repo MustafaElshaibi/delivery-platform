@@ -39344,7 +39344,7 @@
                       }
                     },
                     "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
                     }
                   }
                 }

@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/ui.dart';
+import '../cash/my_cash_entry.dart';
 import 'store_delivery_note.dart';
 
 typedef Earnings = EarningsDto;
@@ -97,6 +98,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
               ),
               const SizedBox(height: WasselSpace.s4),
               const StoreDeliveryNote(),
+              const MyCashEntry(),
+              const SizedBox(height: WasselSpace.s2),
               Card(
                 margin: EdgeInsets.zero,
                 child: ListTile(

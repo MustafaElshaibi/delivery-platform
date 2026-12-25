@@ -42,7 +42,7 @@ export class CourierMyCashController {
 
   @Get('hand-ins')
   @ApiOperation({ summary: 'My hand-ins, newest first' })
-  @ApiEnvelopedResponse(HandInDto, { isArray: true })
+  @ApiEnvelopedResponse(HandInDto, { isArray: true, paged: true })
   list(@CurrentPrincipal() p: Principal, @Query() q: HandInPageQuery) {
     return this.handIns.myHandIns(p.userId, q.limit ?? CAPPED_PAGE_SIZE, q.cursor);
   }
