@@ -1,5 +1,8 @@
-import type { TransactionClient } from '../../../platform/database/prisma.service.js';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type {
+  PrismaService,
+  TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import { Prisma } from '../../../generated/prisma/client.js';
 
 export interface WaitingOrderRow {
   id: string;
@@ -17,6 +20,24 @@ export interface WaitingOrderRow {
   windowTimeZone: string | null;
   travelAllowanceMinutes: number | null;
   prepTimeMinutes: number;
+}
+
+/** PLACED, deadline not passed, no amendment waiting for the customer (D-120). */
+const WAITING = Prisma.sql`o.status = 'PLACED' AND o.acceptance_deadline > now()
+       AND NOT EXISTS (SELECT 1 FROM order_amendments a
+                        WHERE a.order_id = o.id AND a.status = 'PENDING')`;
+
+/** How many orders [waitingOrders] would list for staff, and how many are past their reminder. */
+export async function waitingOrderCount(
+  db: PrismaService | TransactionClient,
+): Promise<{ count: number; urgent: number }> {
+  const rows = await db.$queryRaw<{ count: number; urgent: number }[]>`
+    SELECT count(*)::int AS count,
+           (count(*) FILTER (WHERE coalesce(o.reminder_at, o.acceptance_deadline) <= now()))::int
+             AS urgent
+      FROM orders o
+     WHERE ${WAITING}`;
+  return rows[0]!;
 }
 
 /**
@@ -41,10 +62,8 @@ export function waitingOrders(
            o.travel_allowance_minutes AS "travelAllowanceMinutes",
            o.prep_time_minutes AS "prepTimeMinutes"
       FROM orders o
-     WHERE o.status = 'PLACED' AND o.acceptance_deadline > now()
+     WHERE ${WAITING}
        AND (${storeIds === null} OR o.store_id = ANY(${storeIds ?? []}::uuid[]))
-       AND NOT EXISTS (SELECT 1 FROM order_amendments a
-                        WHERE a.order_id = o.id AND a.status = 'PENDING')
      ORDER BY (o.reminder_at <= now()) DESC NULLS LAST, o.acceptance_deadline, o.id
      LIMIT ${limit}`;
 }

@@ -63,6 +63,7 @@ import {
   AdminIncidentEvidenceController,
   CourierIncidentEvidenceController,
 } from './presentation/incident-evidence.controller.js';
+import { DeliveryStaffWork } from './application/staff-work.js';
 
 /**
  * Delivery (Phase 6: T-DELIVERY-*, D-008, D-009, D-014, D-022, D-023). Owns: courier_profiles,
@@ -125,6 +126,7 @@ import {
     CourierAdditionsService,
     CourierDirectoryService,
     LedgerCourierDirectory,
+    DeliveryStaffWork,
   ],
   exports: [CourierService],
 })

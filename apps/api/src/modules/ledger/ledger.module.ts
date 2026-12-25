@@ -16,6 +16,7 @@ import { FinanceReportsService } from './application/finance-reports.service.js'
 import { AdminFinanceReportsController } from './presentation/admin-finance-reports.controller.js';
 import { AdminLedgerReportsController } from './presentation/admin-ledger-reports.controller.js';
 import { AdminAccountingController } from './presentation/admin-accounting.controller.js';
+import { LedgerStaffWork } from './application/staff-work.js';
 
 /**
  * Ledger (D-013). Owns: ledger_accounts, ledger_transactions, ledger_entries.
@@ -40,6 +41,7 @@ import { AdminAccountingController } from './presentation/admin-accounting.contr
     AccountingReportsService,
     LedgerReportsService,
     FinanceReportsService,
+    LedgerStaffWork,
   ],
   exports: [
     LedgerService,

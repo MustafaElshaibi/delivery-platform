@@ -28,6 +28,7 @@ import { AdminMerchantsController } from './presentation/admin-merchants.control
 import { MerchantInvitationsController } from './presentation/invitations.controller.js';
 import { MerchantPortalController } from './presentation/merchant-portal.controller.js';
 import { PublicStoresController } from './presentation/public-stores.controller.js';
+import { MerchantsStaffWork } from './application/staff-work.js';
 
 /**
  * Merchants & branches (T-MERCHANT-001…004, T-AUTH-006, D-022, ADR-0011). Owns: merchants,
@@ -70,6 +71,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     MerchantDocumentService,
     StoreCourierRegistry,
     LaterOrders,
+    MerchantsStaffWork,
   ],
   exports: [
     LaterOrders,

@@ -9,6 +9,16 @@ import {
 export class CourierAssignmentQueries {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Approved couriers who are available now, by market. Markets without any are absent. */
+  async onlineByMarket(): Promise<Map<string, number>> {
+    const rows = await this.prisma.courierProfile.groupBy({
+      by: ['marketId'],
+      where: { status: 'APPROVED', availability: 'AVAILABLE' },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((r) => [r.marketId, r._count._all]));
+  }
+
   /**
    * Whether the courier was ever assigned a delivery of the order: the current one and those who
    * lost it by reassignment or custody transfer. An offer that was only shown does not count.

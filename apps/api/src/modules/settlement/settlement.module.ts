@@ -8,6 +8,7 @@ import { AdminSettlementsController } from './presentation/admin-settlements.con
 import { CourierEarningStatementsController } from './presentation/courier-earnings.controller.js';
 import { MerchantSettlementsController } from './presentation/merchant-settlements.controller.js';
 import { PayoutWebhooksController } from './presentation/payout-webhooks.controller.js';
+import { SettlementStaffWork } from './application/staff-work.js';
 import { SettlementCoreModule } from './settlement-core.module.js';
 
 /**
@@ -26,5 +27,6 @@ import { SettlementCoreModule } from './settlement-core.module.js';
     CourierEarningStatementsController,
     PayoutWebhooksController,
   ],
+  providers: [SettlementStaffWork],
 })
 export class SettlementModule {}
