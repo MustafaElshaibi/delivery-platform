@@ -98,12 +98,16 @@ export class SecurityEventLog {
     return line;
   }
 
+  /** Created on first use, after the SDK has started. Names are literals: monitoring reads them. */
   private counter(budget: 'access' | 'other'): Counter {
-    const name = budget === 'access' ? 'security.access_refused' : 'security.request_refused';
-    let counter = this.counters.get(name);
+    let counter = this.counters.get(budget);
     if (!counter) {
-      counter = metrics.getMeter('delivery-platform').createCounter(name);
-      this.counters.set(name, counter);
+      const meter = metrics.getMeter('delivery-platform');
+      counter =
+        budget === 'access'
+          ? meter.createCounter('security.access_refused')
+          : meter.createCounter('security.request_refused');
+      this.counters.set(budget, counter);
     }
     return counter;
   }
