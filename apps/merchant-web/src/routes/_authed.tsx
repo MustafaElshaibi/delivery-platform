@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { BrandMark } from '../components/brand-mark';
 import { Icon } from '../components/icon';
@@ -26,7 +26,6 @@ export const Route = createFileRoute('/_authed')({
 function AuthedLayout() {
   const t = useT();
   const { profile } = Route.useRouteContext();
-  const navigate = useNavigate();
   const logoutFn = useServerFn(logout);
   return (
     // A rail beside the page; on a phone the same links are a bar at the bottom.
@@ -45,8 +44,9 @@ function AuthedLayout() {
             variant="quiet"
             size="sm"
             onClick={async () => {
-              await logoutFn();
-              await navigate({ to: '/login' });
+              // A full page load, so nothing read in this session stays in memory (ASVS 14.3.1),
+              // also when the server could not be reached.
+              await logoutFn().finally(() => window.location.assign('/login'));
             }}
           >
             {t.common.signOut}
