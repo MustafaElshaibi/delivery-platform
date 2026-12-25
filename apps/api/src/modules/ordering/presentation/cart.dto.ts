@@ -1,10 +1,11 @@
-import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
+import { DELIVERY_PROVIDERS, DeliveryWindowDto } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsBoolean,
   IsIn,
   IsInt,
+  IsISO8601,
   IsOptional,
   IsUUID,
   Max,
@@ -52,6 +53,18 @@ export class QuoteRequestDto {
   @IsOptional()
   @Matches(/^[A-Za-z0-9]{4,20}$/)
   promoCode?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    description:
+      'For a later time: the startsAt of one of GET /checkout/windows. Cash only. 422 ' +
+      'LATER_ORDERS_UNAVAILABLE, DELIVERY_WINDOW_UNAVAILABLE, DELIVERY_WINDOW_FULL, ' +
+      'CASH_LATER_ORDER_NOT_ELIGIBLE',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  windowStartsAt?: string;
 }
 
 class CartOptionDto {
@@ -135,4 +148,35 @@ export class QuoteDto {
   @ApiProperty({ description: 'Signed cash rounding line (e.g. "50" or "-40"); "0" when none' })
   cashRoundingMinor!: string;
   @ApiProperty({ description: 'What the customer pays' }) payableMinor!: string;
+  @ApiProperty({
+    type: DeliveryWindowDto,
+    nullable: true,
+    description: 'The chosen window of an order for a later time; null for now',
+  })
+  deliveryWindow!: DeliveryWindowDto | null;
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'Until when cancelling stays free after the store accepts (D-109)',
+  })
+  cancellationDeadline!: Date | null;
+}
+
+export class CheckoutWindowsQueryDto {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() storeId!: string;
+}
+
+export class OfferedWindowDto extends DeliveryWindowDto {
+  @ApiProperty({ description: 'Until when cancelling stays free after the store accepts' })
+  cancellationDeadline!: Date;
+}
+
+export class CheckoutWindowsDto {
+  @ApiProperty({ description: 'False when the store takes no order for a later time' })
+  offered!: boolean;
+  @ApiProperty({
+    type: [OfferedWindowDto],
+    description: 'Earliest first; full windows are left out. Empty when nothing can be chosen',
+  })
+  windows!: OfferedWindowDto[];
 }

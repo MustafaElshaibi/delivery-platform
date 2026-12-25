@@ -34,6 +34,8 @@ Verified by `test/integration/outbox.int-spec.ts` and `platform-data.int-spec.ts
 
 PostgreSQL deadlines are the source of truth: a merchant accept after the deadline is refused by the API (409 `ACCEPTANCE_DEADLINE_PASSED`) and by the `orders_guard` trigger, even if no job has run yet. The reminder (T-ORDER-016) is sent at most once per order: `order_reminders` and the outbox event `order.acceptance_reminder_due` are written in one transaction under the order's row lock ([order lifecycle](order-lifecycle.md#reminder-to-the-store-d-006-d-116-t-order-016)). Its only external handler is the notification consumer.
 
+An order for a later time (T-ORDER-011) uses the same jobs with its own snapshotted `acceptance_deadline` and `reminder_at`; its delivery's `dispatch_at` may be days ahead, so the delayed `dispatch-<deliveryId>` job and the dispatch sweeper start the search then. No new queue or job.
+
 ## Implemented: dispatch (session 13, T-DELIVERY-004, D-008)
 
 | Component | File | Behaviour |

@@ -30,6 +30,8 @@ import {
   MerchantApplicationDetailDto,
   MerchantApplicationSummaryDto,
 } from './merchant-application.dto.js';
+import { LaterOrders } from '../application/later-orders.service.js';
+import { StoreLaterOrdersDto } from './later-orders.dto.js';
 import { MerchantAdminService } from '../application/merchant-admin.service.js';
 import { MembershipService } from '../application/membership.service.js';
 import { StoreCoverageService } from '../application/store-coverage.service.js';
@@ -87,6 +89,7 @@ export class AdminMerchantsController {
     private readonly coverage: StoreCoverageService,
     private readonly applications: MerchantApplicationService,
     private readonly pictures: StorePictures,
+    private readonly laterOrders: LaterOrders,
   ) {}
 
   @Get('merchant-applications')
@@ -171,6 +174,13 @@ export class AdminMerchantsController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.stores.updateAdminSettings(storeId, body, { principal, ctx });
+  }
+
+  @Get('stores/:storeId/later-orders')
+  @ApiOperation({ summary: 'A branch’s settings for orders for a later time (T-ORDER-011)' })
+  @ApiEnvelopedResponse(StoreLaterOrdersDto)
+  laterOrdersView(@Param('storeId', new ParseUUIDPipe()) storeId: string) {
+    return this.laterOrders.settings(storeId);
   }
 
   @Get('stores/:storeId/coverage')

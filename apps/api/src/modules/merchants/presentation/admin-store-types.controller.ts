@@ -12,6 +12,7 @@ import {
 import { StoreTypesAdminService } from '../application/store-types-admin.service.js';
 import {
   CreateStoreTypeDto,
+  SetStoreTypeLaterOrdersDto,
   SetStoreTypeMarketDto,
   StoreTypeDto,
   UpdateStoreTypeDto,
@@ -69,5 +70,20 @@ export class AdminStoreTypesController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.types.setMarket(storeTypeId, marketId, body, { principal, ctx });
+  }
+
+  @Put(':storeTypeId/markets/:marketId/later-orders')
+  @ApiOperation({
+    summary: 'Allow or withdraw orders for a later time for a type in a market (D-102)',
+  })
+  @ApiEnvelopedResponse(StoreTypeDto)
+  setLaterOrders(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeTypeId', new ParseUUIDPipe()) storeTypeId: string,
+    @Param('marketId', new ParseUUIDPipe()) marketId: string,
+    @Body() body: SetStoreTypeLaterOrdersDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.types.setLaterOrders(storeTypeId, marketId, body, { principal, ctx });
   }
 }

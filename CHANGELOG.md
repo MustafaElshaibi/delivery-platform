@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-25): orders for a later time, server (T-ORDER-011)
+
+- Off by default (policy `order.scheduled`, permission per store type and market, store switch). Customers can choose a one-hour window up to 3 days ahead; cash only. No screens yet: keep it off.
+- API: `GET /checkout/windows`, `windowStartsAt` on the quote, `deliveryWindow` on order, quote, receipt and courier reads, `cancellationDeadline`, `customerCanCancel`, status `SCHEDULED`, later-order settings routes for stores and staff, `GET /merchant/orders/upcoming` and `/affected`, `GET /admin/orders/later-attention`, notification types `ORDER_SCHEDULED_ACCEPTED` and `ORDER_MAY_BE_LATE`.
+- A customer may cancel an accepted later order until its cancellation deadline; preparing is refused before it.
+- Migrations `20270218100000_scheduled_orders`, `20270218110000_quote_cancellation_deadline`.
+
 ### Added (2026-12-25): reminder for unanswered orders (T-ORDER-016)
 
 - A store that has not answered an order by its reminder time is reminded once. The merchant portal shows an alert with sound on every page, and the order board puts waiting orders first. Staff see unanswered orders on the admin Orders page; Operations and Support also see the store phone (D-121).

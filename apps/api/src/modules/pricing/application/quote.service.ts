@@ -18,11 +18,14 @@ import {
   type DeliveryProvider,
   deliveryProviderOf,
   effectiveMinimumOrder,
+  LaterOrders,
   MerchantQueries,
   StoreCourierRegistry,
   StoreCoverageService,
   StoreService,
   StoreTypeQueries,
+  type WindowView,
+  windowView,
 } from '../../merchants/merchants.public.js';
 import { PaymentRegistryService } from '../../payments/payments.public.js';
 import {
@@ -52,6 +55,24 @@ export interface QuoteRequest {
   promoCode?: string | null;
   /** No earlier order that was not cancelled, rejected or expired; unknown means false. */
   firstOrder?: boolean;
+  /** An order for a later time (T-ORDER-011): the start of the chosen window. */
+  windowStartsAt?: Date | null;
+}
+
+/** The chosen window as it stands now, with what an order for it will carry. */
+export interface PricedWindow {
+  startsAt: Date;
+  endsAt: Date;
+  timeZone: string;
+  answerFrom: Date;
+  acceptanceDeadline: Date;
+  cancellationDeadline: Date;
+  travelAllowanceMinutes: number;
+  /** D-107: how many orders the window takes (ordering counts them). */
+  ordersPerWindow: number;
+  completedOrdersForCash: number;
+  newOpenOrders: number;
+  establishedOpenOrders: number;
 }
 
 /** A priced line as shown to the customer and snapshotted on the quote and the order. */
@@ -100,6 +121,8 @@ export interface PricedQuote {
   /** The type's rule when priced (D-015); what the order stores is the chosen policy. */
   asksMissingItems: boolean;
   deliveryMode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
+  /** Null: an order for now. */
+  window: PricedWindow | null;
 }
 
 export interface QuoteDiscountView {
@@ -131,6 +154,10 @@ export interface QuoteView {
   exactPayableMinor: string;
   cashRoundingMinor: string;
   payableMinor: string;
+  /** The chosen delivery window of an order for a later time; null for an order for now. */
+  deliveryWindow: WindowView | null;
+  /** Until when cancelling stays free once the store accepted (D-109); null for now. */
+  cancellationDeadline: Date | null;
 }
 
 const rule = (code: string, message: string, issue?: string) =>
@@ -159,6 +186,7 @@ export class QuoteService {
     private readonly storeTypes: StoreTypeQueries,
     private readonly promotions: PromotionPricing,
     private readonly storeDebts: StoreDebts,
+    private readonly laterOrders: LaterOrders,
   ) {}
 
   async price(
@@ -204,6 +232,14 @@ export class QuoteService {
       { marketId: store.marketId },
       db,
     );
+    // D-113: the first version takes cash only for a later time.
+    if (request.windowStartsAt && request.paymentMethod === 'ONLINE') {
+      throw rule(
+        'PAYMENT_METHOD_UNAVAILABLE',
+        'Orders for a later time are paid in cash.',
+        'later time',
+      );
+    }
     if (request.paymentMethod === 'ONLINE') {
       // Online payment with merchant couriers needs its own settlement rule (D-056, open).
       if (store.deliveryMode !== 'PLATFORM_ONLY') {
@@ -232,11 +268,18 @@ export class QuoteService {
         );
       }
     }
-    const view = await this.stores.view(request.storeId, db, at);
-    if (!view.openNow.open) {
-      throw view.openNow.reason === 'BUSY'
-        ? rule('STORE_BUSY', 'The store is busy and not taking new orders right now.')
-        : rule('STORE_CLOSED', 'The store is closed right now.', view.openNow.reason);
+    // An order for a later time is checked against its window, not against this moment: the
+    // store may be closed or busy now (D-108). Prices below are still those of now (D-105).
+    let window: PricedWindow | null = null;
+    if (request.windowStartsAt) {
+      window = await this.window(db, request.storeId, request.windowStartsAt);
+    } else {
+      const view = await this.stores.view(request.storeId, db, at);
+      if (!view.openNow.open) {
+        throw view.openNow.reason === 'BUSY'
+          ? rule('STORE_BUSY', 'The store is busy and not taking new orders right now.')
+          : rule('STORE_CLOSED', 'The store is closed right now.', view.openNow.reason);
+      }
     }
     const market = await this.markets.get(store.marketId, db);
     if (!market?.active) throw rule('STORE_UNAVAILABLE', 'This store is not taking orders.');
@@ -361,6 +404,44 @@ export class QuoteService {
       storeKind: store.kind,
       asksMissingItems: storeType.asksMissingItems,
       deliveryMode: store.deliveryMode,
+      window,
+    };
+  }
+
+  /** The window starting then, as offered at this moment of the database clock. */
+  private async window(
+    db: TransactionClient,
+    storeId: string,
+    startsAt: Date,
+  ): Promise<PricedWindow> {
+    const clock = await db.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    const now = clock[0]!.now;
+    const facts = await this.laterOrders.facts(storeId, db, now);
+    if (facts.reason) {
+      throw rule(
+        'LATER_ORDERS_UNAVAILABLE',
+        'This store takes no orders for a later time.',
+        facts.reason,
+      );
+    }
+    const found = this.laterOrders
+      .windowsOf(facts, now)
+      .find((w) => w.startsAt.getTime() === startsAt.getTime());
+    if (!found) {
+      throw rule(
+        'DELIVERY_WINDOW_UNAVAILABLE',
+        'This delivery time is not available. Choose another one.',
+      );
+    }
+    const { policy } = facts;
+    return {
+      ...found,
+      timeZone: facts.store.timeZone,
+      travelAllowanceMinutes: policy.travelAllowanceMinutes,
+      ordersPerWindow: facts.ordersPerWindow,
+      completedOrdersForCash: policy.completedOrdersForCash,
+      newOpenOrders: policy.newOpenOrders,
+      establishedOpenOrders: policy.establishedOpenOrders,
     };
   }
 
@@ -511,17 +592,27 @@ export class QuoteService {
         commissionRateBps: priced.commissionRule.rateBps,
         commissionFixedMinor: priced.commissionRule.fixedMinor,
         expiresAt,
+        windowStart: priced.window?.startsAt ?? null,
+        windowEnd: priced.window?.endsAt ?? null,
+        windowTimeZone: priced.window?.timeZone ?? null,
+        windowCancellationDeadline: priced.window?.cancellationDeadline ?? null,
       },
     });
   }
 
-  /** The code entered with one of the customer's quotes (re-quoting after QUOTE_CHANGED). */
-  async promoCodeOf(customerId: string, quoteId: string): Promise<string | null> {
+  /**
+   * What the customer chose on one of their quotes (re-quoting after QUOTE_CHANGED): the code
+   * entered and the delivery window.
+   */
+  async choicesOf(
+    customerId: string,
+    quoteId: string,
+  ): Promise<{ promoCode: string | null; windowStartsAt: Date | null }> {
     const q = await this.prisma.priceQuote.findFirst({
       where: { id: quoteId, customerId },
-      select: { promoCode: true },
+      select: { promoCode: true, windowStart: true },
     });
-    return q?.promoCode ?? null;
+    return { promoCode: q?.promoCode ?? null, windowStartsAt: q?.windowStart ?? null };
   }
 
   private async sellerFacts(
@@ -567,6 +658,11 @@ export class QuoteService {
       exactPayableMinor: q.exactPayableMinor.toString(),
       cashRoundingMinor: q.cashRoundingMinor.toString(),
       payableMinor: q.payableMinor.toString(),
+      deliveryWindow:
+        q.windowStart && q.windowEnd && q.windowTimeZone
+          ? windowView({ startsAt: q.windowStart, endsAt: q.windowEnd }, q.windowTimeZone)
+          : null,
+      cancellationDeadline: q.windowCancellationDeadline,
     };
   }
 
@@ -589,7 +685,13 @@ export class QuoteService {
     const stored = await tx.priceQuote.findUniqueOrThrow({ where: { id: quoteId } });
     // Order creation: hold the products until the order commits (D-069). The code is part of
     // what was quoted; one that stopped working is a changed quote.
-    const priced = await this.price(tx, { ...request, promoCode: stored.promoCode }, new Date(), {
+    // The window too is part of what was quoted; one no longer offered is refused as such.
+    const quoted = {
+      ...request,
+      promoCode: stored.promoCode,
+      windowStartsAt: stored.windowStart,
+    };
+    const priced = await this.price(tx, quoted, new Date(), {
       lockProducts: true,
     }).catch((error: unknown) => {
       if (!isPromoRefusal(error)) throw error;
@@ -615,6 +717,9 @@ export class QuoteService {
       stored.deliveryFeeRuleVersion === priced.deliveryFeeRule.version &&
       stored.commissionRuleId === priced.commissionRule.id &&
       stored.commissionRuleVersion === priced.commissionRule.version &&
+      stored.windowEnd?.getTime() === priced.window?.endsAt.getTime() &&
+      stored.windowCancellationDeadline?.getTime() ===
+        priced.window?.cancellationDeadline.getTime() &&
       canonicalJson(stored.lines) === canonicalJson(priced.lines);
     if (!same) throw quoteChanged(rows[0].expired);
     return { quoteId, priced };
@@ -642,6 +747,8 @@ export function cartHash(request: QuoteRequest): string {
     paymentMethod: request.paymentMethod,
     // Only when a code was entered, so a quote without one keeps its hash.
     ...(request.promoCode ? { promoCode: request.promoCode.trim().toUpperCase() } : {}),
+    // Likewise only for a later time.
+    ...(request.windowStartsAt ? { windowStartsAt: request.windowStartsAt.toISOString() } : {}),
     lines: request.lines.map((l) => ({
       productId: l.productId,
       variantId: l.variantId ?? null,
@@ -681,5 +788,7 @@ function toView(
     exactPayableMinor: c.exactPayable.minor.toString(),
     cashRoundingMinor: c.cashRoundingMinor.toString(),
     payableMinor: c.payable.minor.toString(),
+    deliveryWindow: priced.window ? windowView(priced.window, priced.window.timeZone) : null,
+    cancellationDeadline: priced.window?.cancellationDeadline ?? null,
   };
 }
