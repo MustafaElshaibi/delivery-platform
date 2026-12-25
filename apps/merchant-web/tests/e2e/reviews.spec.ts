@@ -45,6 +45,19 @@ test('the owner reads a delivered order’s review on the branch page', async ({
     await courierStep(courier.token, deliveryId, 'delivered', { collectedMinor: '200000' });
   });
 
+  await test.step('the receipt of the delivered order opens, in both languages', async () => {
+    await page.getByRole('link', { name: 'Orders' }).click();
+    await page.getByTestId(`finished-${orderId}`).getByRole('button').click();
+    await page.getByRole('link', { name: 'Receipt' }).click();
+    const receipt = page.getByTestId('receipt');
+    await expect(receipt).toContainText(`#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`);
+    await expect(receipt).toContainText('This is a receipt, not a tax invoice.');
+    await page.getByTestId('receipt-language').click();
+    await expect(receipt).toHaveAttribute('dir', 'rtl');
+    await expect(receipt).toContainText('هذا إيصال وليس فاتورة ضريبية.');
+    await page.goBack();
+  });
+
   await test.step('the customer’s review appears, with the order reference only', async () => {
     await reviewOrder(orderId, {
       storeRating: 4,

@@ -3,6 +3,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useDescribeError, useLocale, useT } from '../i18n/i18n';
 import { intlLocale } from '../i18n/locale';
+import { shortRef } from '../lib/delivery-labels';
 import { formatMinor } from '../lib/money';
 import { useHydrated } from '../lib/use-hydrated';
 import {
@@ -135,6 +136,12 @@ function ReviewRow({
       {d.note && (
         <p className="text-text-muted">
           {t.recon.recordedNote}: “{d.note}”
+        </p>
+      )}
+      {d.orders.length > 0 && (
+        <p className="text-text-muted" data-testid="discrepancy-orders">
+          {t.handIns.order}:{' '}
+          <bdi dir="ltr">{d.orders.map((o) => shortRef(o.orderId)).join(' ')}</bdi>
         </p>
       )}
       {d.status === 'PROPOSED' && d.proposedResolution && (

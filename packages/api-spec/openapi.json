@@ -17149,6 +17149,282 @@
         ]
       }
     },
+    "/api/v1/admin/cash-answers": {
+      "get": {
+        "operationId": "AdminCashAnswers_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "reviewed",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "answer",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "CORRECT",
+                "TIP",
+                "NOT_TIP",
+                "WRONG"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CashAnswerDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Customers' cash answers of a market, newest first, paged (`meta.nextCursor`); reviewed=false lists those waiting",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/cash-answers/{id}/review": {
+      "post": {
+        "operationId": "AdminCashAnswers_review",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewCashAnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CashAnswerDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a disagreeing answer reviewed, once (409 CASH_ANSWER_ALREADY_REVIEWED); audited, moves no money",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/cash-refunds": {
       "get": {
         "operationId": "AdminCashRefunds_list",
@@ -28690,6 +28966,277 @@
         ]
       }
     },
+    "/api/v1/admin/merchants/{merchantId}/account": {
+      "get": {
+        "operationId": "AdminStoreAccount_account",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminStoreAccountDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What a merchant owes against its debt limit (D-074)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/store-debts": {
+      "get": {
+        "operationId": "AdminStoreDebts_list",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreDebtsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stores that owe the platform in a market, largest debt first (D-074)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/merchant/merchants/{merchantId}/account": {
+      "get": {
+        "operationId": "MerchantStoreAccount_account",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MerchantStoreAccountDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My merchant’s debt to the platform and its limit (D-074)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
     "/api/v1/admin/outgoing-money": {
       "get": {
         "operationId": "AdminOutgoingMoney_view",
@@ -29825,6 +30372,116 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/receipt": {
+      "get": {
+        "operationId": "Orders_receipt",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReceiptDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The receipt of one of my delivered orders (409 RECEIPT_NOT_AVAILABLE before that)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders/{orderId}/tracking": {
       "get": {
         "operationId": "Orders_tracking",
@@ -30709,6 +31366,135 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/cash-answer": {
+      "post": {
+        "operationId": "OrderCashAnswer_answer",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashAnswerBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Say whether the recorded cash is right and what an extra was; once (409 CASH_ALREADY_ANSWERED, CASH_ANSWER_CLOSED, CASH_ANSWER_AMOUNT_CHANGED, CASH_ANSWER_NOT_AVAILABLE). Moves no money.",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders/{orderId}/amendment/approve": {
       "post": {
         "operationId": "CustomerOrderActions_approveAmendment",
@@ -31093,6 +31879,116 @@
         "summary": "Cancel my order (only before the store accepts it)",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/merchant/orders/{orderId}/receipt": {
+      "get": {
+        "operationId": "MerchantOrders_receipt",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReceiptDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The customer's receipt of a delivered order of my branch (409 RECEIPT_NOT_AVAILABLE before that)",
+        "tags": [
+          "merchant"
         ]
       }
     },
@@ -38010,7 +38906,7 @@
             }
           }
         },
-        "summary": "Record cash the courier handed in (never more than held; audited, append-only)",
+        "summary": "Record cash the courier handed in for chosen orders (audited, append-only; numbered receipt)",
         "tags": [
           "admin"
         ]
@@ -38123,6 +39019,298 @@
         "summary": "Close the courier's cash: the counted amount is handed in, anything missing is a remittance shortage (reason required) pending review",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/couriers/{courierId}/own-change": {
+      "get": {
+        "operationId": "AdminOwnChange_view",
+        "parameters": [
+          {
+            "name": "courierId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OwnChangeDto"
+                        }
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The courier's own change money as declared today (null for merchant couriers)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/courier/me/own-change": {
+      "get": {
+        "operationId": "CourierOwnChange_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OwnChangeDto"
+                        }
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What I declared today, or null when the market does not use it (or I am not asked)",
+        "tags": [
+          "couriers"
+        ]
+      },
+      "post": {
+        "operationId": "CourierOwnChange_declare",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclareOwnChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OwnChangeDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Declare the change money I carry today; the latest counts (422 OWN_CHANGE_NOT_ENABLED, OWN_CHANGE_TOO_HIGH, OWN_CHANGE_PLATFORM_ONLY). Never blocks going on duty.",
+        "tags": [
+          "couriers"
         ]
       }
     },
@@ -38840,6 +40028,710 @@
         "summary": "Daily reconciliation records of a market for one local day",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/couriers/{courierId}/cash/handovers/{handoverId}": {
+      "get": {
+        "operationId": "AdminCashHandIns_receipt",
+        "parameters": [
+          {
+            "name": "courierId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "handoverId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CashReceiptDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The receipt of one hand-in",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/cash-hand-ins/attention": {
+      "get": {
+        "operationId": "AdminCashHandIns_attention",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CashAttentionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A market's disputed and long-unanswered hand-ins",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/cash-hand-ins/{id}/review": {
+      "post": {
+        "operationId": "AdminCashHandIns_review",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDisputeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CashReceiptDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a dispute reviewed (not by who recorded it; once; changes no money)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/courier/cash": {
+      "get": {
+        "operationId": "CourierMyCash_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MyCashDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cash I hold order by order, open shortages and hand-ins waiting for my answer",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
+    "/api/v1/courier/cash/hand-ins": {
+      "get": {
+        "operationId": "CourierMyCash_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HandInDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My hand-ins, newest first",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
+    "/api/v1/courier/cash/hand-ins/{id}/answer": {
+      "post": {
+        "operationId": "CourierMyCash_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerHandInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HandInDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm or dispute a hand-in (one answer, never changed)",
+        "tags": [
+          "couriers"
         ]
       }
     },
@@ -56045,6 +57937,119 @@
           "strategy"
         ]
       },
+      "CashAnswerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "CORRECT",
+              "TIP",
+              "NOT_TIP",
+              "WRONG"
+            ]
+          },
+          "dueMinor": {
+            "type": "string",
+            "description": "The order total in cash"
+          },
+          "recordedMinor": {
+            "type": "string",
+            "description": "What the courier recorded"
+          },
+          "customerAmountMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the customer says (WRONG)"
+          },
+          "tipAmountMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "TIP only"
+          },
+          "answeredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string"
+          },
+          "custody": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ],
+            "description": "Whose cash it is"
+          },
+          "needsReview": {
+            "type": "boolean",
+            "description": "WRONG or NOT_TIP"
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "reviewedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reviewNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "marketId",
+          "currency",
+          "answer",
+          "dueMinor",
+          "recordedMinor",
+          "customerAmountMinor",
+          "tipAmountMinor",
+          "answeredAt",
+          "courierId",
+          "courierName",
+          "custody",
+          "needsReview",
+          "reviewedAt",
+          "reviewedByName"
+        ]
+      },
+      "ReviewCashAnswerDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "3–500 characters: what was checked"
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
       "RefundDisbursementDto": {
         "type": "object",
         "properties": {
@@ -57740,6 +59745,23 @@
           "spentMinor"
         ]
       },
+      "CodeStoreDto": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "storeId",
+          "storeName"
+        ]
+      },
       "PromoCodeDetailDto": {
         "type": "object",
         "properties": {
@@ -57873,6 +59895,13 @@
             "items": {
               "$ref": "#/components/schemas/CodeStoreUseDto"
             }
+          },
+          "ownCourierStores": {
+            "description": "Chosen stores that may deliver with their own couriers now: the code never applies there",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeStoreDto"
+            }
           }
         },
         "required": [
@@ -57903,7 +59932,8 @@
           "pausedByStaff",
           "version",
           "createdAt",
-          "stores"
+          "stores",
+          "ownCourierStores"
         ]
       },
       "CreatePromoCodeDto": {
@@ -58345,6 +60375,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "payableFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Not paid before this instant (D-074l); null when the market has no waiting time"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -58466,6 +60502,7 @@
           "exponent",
           "periodStart",
           "periodEnd",
+          "payableFrom",
           "status",
           "broughtForwardMinor",
           "periodNetMinor",
@@ -58922,6 +60959,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "payableFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "A payout not sent yet waits until this instant (D-074l); otherwise null"
+          },
           "providerKey": {
             "type": "string",
             "nullable": true
@@ -59003,6 +61046,7 @@
           "closeReason",
           "ledgerTransactionId",
           "retryOfPayoutId",
+          "payableFrom",
           "providerKey",
           "providerRef",
           "unknownSince",
@@ -59998,6 +62042,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "payableFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Not paid before this instant (D-074l); null when the market has no waiting time"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -60056,6 +62106,7 @@
           "exponent",
           "periodStart",
           "periodEnd",
+          "payableFrom",
           "status",
           "broughtForwardMinor",
           "periodNetMinor",
@@ -60169,6 +62220,7 @@
               "STORE_LEG_TIMEOUT",
               "STORE_LEG_DECLINED",
               "NO_STORE_COURIER",
+              "STORE_DEBT_LIMIT",
               "STAFF"
             ]
           },
@@ -60250,6 +62302,214 @@
           "nextAfterLine",
           "statement",
           "payouts"
+        ]
+      },
+      "AdminStoreAccountDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "number"
+          },
+          "debtMinor": {
+            "type": "string",
+            "description": "What the store owes the platform, minor units; never negative."
+          },
+          "limitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: no limit is set."
+          },
+          "warnAtPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NO_LIMIT",
+              "OK",
+              "WARNING",
+              "OVER"
+            ]
+          },
+          "limitScope": {
+            "type": "string",
+            "enum": [
+              "MARKET",
+              "MERCHANT",
+              null
+            ],
+            "nullable": true,
+            "description": "Source of the limit."
+          },
+          "usesOwnCouriers": {
+            "type": "boolean",
+            "description": "Whether a branch delivers with the store’s own couriers."
+          }
+        },
+        "required": [
+          "currency",
+          "exponent",
+          "debtMinor",
+          "limitMinor",
+          "warnAtPercent",
+          "state",
+          "limitScope",
+          "usesOwnCouriers"
+        ]
+      },
+      "StoreDebtorDto": {
+        "type": "object",
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "debtMinor": {
+            "type": "string"
+          },
+          "limitMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "limitScope": {
+            "type": "string",
+            "enum": [
+              "MARKET",
+              "MERCHANT",
+              null
+            ],
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NO_LIMIT",
+              "OK",
+              "WARNING",
+              "OVER"
+            ]
+          },
+          "usesOwnCouriers": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "merchantId",
+          "name",
+          "debtMinor",
+          "limitMinor",
+          "limitScope",
+          "state",
+          "usesOwnCouriers"
+        ]
+      },
+      "StoreDebtsDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "number"
+          },
+          "marketLimitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: the market has no limit."
+          },
+          "total": {
+            "type": "number",
+            "description": "Stores that owe something; `items` holds the largest 100 at most."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreDebtorDto"
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "exponent",
+          "marketLimitMinor",
+          "total",
+          "items"
+        ]
+      },
+      "StoreAccountDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "number"
+          },
+          "debtMinor": {
+            "type": "string",
+            "description": "What the store owes the platform, minor units; never negative."
+          },
+          "limitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: no limit is set."
+          },
+          "warnAtPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NO_LIMIT",
+              "OK",
+              "WARNING",
+              "OVER"
+            ]
+          }
+        },
+        "required": [
+          "currency",
+          "exponent",
+          "debtMinor",
+          "limitMinor",
+          "warnAtPercent",
+          "state"
+        ]
+      },
+      "MerchantStoreAccountDto": {
+        "type": "object",
+        "properties": {
+          "orderingLimited": {
+            "type": "boolean",
+            "description": "At the limit with a branch using its own couriers: orders with them are limited."
+          },
+          "usesOwnCouriers": {
+            "type": "boolean",
+            "description": "Whether a branch delivers with the store’s own couriers."
+          },
+          "account": {
+            "nullable": true,
+            "description": "Amounts; only for members who may see statements, otherwise null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreAccountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderingLimited",
+          "usesOwnCouriers",
+          "account"
         ]
       },
       "OutgoingHoldDto": {
@@ -60759,6 +63019,23 @@
             "type": "string",
             "format": "uuid"
           },
+          "storeName": {
+            "type": "string",
+            "description": "Who sells"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveryProvider": {
+            "type": "string",
+            "enum": [
+              "WASSEL",
+              "STORE",
+              "STORE_OR_WASSEL"
+            ],
+            "description": "Who delivers (D-014)"
+          },
           "currency": {
             "type": "string",
             "example": "YER"
@@ -60826,6 +63103,9 @@
           "quoteId",
           "expiresAt",
           "storeId",
+          "storeName",
+          "storeNameAr",
+          "deliveryProvider",
           "currency",
           "paymentMethod",
           "lines",
@@ -60864,6 +63144,306 @@
         "required": [
           "addressId",
           "paymentMethod"
+        ]
+      },
+      "ReceiptSellerDto": {
+        "type": "object",
+        "properties": {
+          "storeName": {
+            "type": "string"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "merchantName": {
+            "type": "string"
+          },
+          "merchantNameAr": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "storeName",
+          "storeNameAr",
+          "merchantName",
+          "merchantNameAr"
+        ]
+      },
+      "ReceiptOptionDto": {
+        "type": "object",
+        "properties": {
+          "groupName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupName",
+          "name",
+          "priceMinor"
+        ]
+      },
+      "ReceiptItemDto": {
+        "type": "object",
+        "properties": {
+          "productName": {
+            "type": "string"
+          },
+          "productNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptOptionDto"
+            }
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unitPriceMinor": {
+            "type": "string",
+            "description": "Without options"
+          },
+          "lineTotalMinor": {
+            "type": "string",
+            "description": "(unit price + options) x quantity"
+          }
+        },
+        "required": [
+          "productName",
+          "productNameAr",
+          "variantName",
+          "options",
+          "quantity",
+          "unitPriceMinor",
+          "lineTotalMinor"
+        ]
+      },
+      "OrderDiscountDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Name of the offer or code"
+          },
+          "labelAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "labelAr",
+          "amountMinor"
+        ]
+      },
+      "ReceiptTotalsDto": {
+        "type": "object",
+        "properties": {
+          "itemsSubtotalMinor": {
+            "type": "string"
+          },
+          "discountMinor": {
+            "type": "string"
+          },
+          "deliveryFeeMinor": {
+            "type": "string"
+          },
+          "serviceFeeMinor": {
+            "type": "string"
+          },
+          "taxMinor": {
+            "type": "string"
+          },
+          "cashRoundingMinor": {
+            "type": "string",
+            "description": "Signed"
+          },
+          "payableMinor": {
+            "type": "string",
+            "description": "items - discount + fees + tax + rounding"
+          }
+        },
+        "required": [
+          "itemsSubtotalMinor",
+          "discountMinor",
+          "deliveryFeeMinor",
+          "serviceFeeMinor",
+          "taxMinor",
+          "cashRoundingMinor",
+          "payableMinor"
+        ]
+      },
+      "ReceiptPaymentDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "ONLINE"
+            ]
+          },
+          "paidMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the courier recorded (cash) or what was captured (online)"
+          }
+        },
+        "required": [
+          "method",
+          "paidMinor"
+        ]
+      },
+      "ReceiptRefundDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string"
+          },
+          "refundedAtLocal": {
+            "type": "string",
+            "example": "2027-02-07 14:05"
+          }
+        },
+        "required": [
+          "amountMinor",
+          "refundedAtLocal"
+        ]
+      },
+      "ReceiptSupportDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "phone",
+          "email"
+        ]
+      },
+      "ReceiptDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "example": "#6789AB",
+            "description": "The order number, used as receipt number"
+          },
+          "currency": {
+            "type": "string",
+            "example": "YER"
+          },
+          "currencyExponent": {
+            "type": "integer"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Asia/Aden"
+          },
+          "orderedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "orderedAtLocal": {
+            "type": "string",
+            "example": "2027-02-07 13:30"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deliveredAtLocal": {
+            "type": "string",
+            "example": "2027-02-07 14:05"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/ReceiptSellerDto"
+          },
+          "deliveredBy": {
+            "type": "string",
+            "enum": [
+              "WASSEL",
+              "STORE"
+            ],
+            "description": "The delivering courier's side"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptItemDto"
+            }
+          },
+          "discount": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderDiscountDto"
+              }
+            ]
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReceiptTotalsDto"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/ReceiptPaymentDto"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptRefundDto"
+            }
+          },
+          "support": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptSupportDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "currency",
+          "currencyExponent",
+          "timeZone",
+          "orderedAt",
+          "orderedAtLocal",
+          "deliveredAt",
+          "deliveredAtLocal",
+          "seller",
+          "deliveredBy",
+          "items",
+          "discount",
+          "totals",
+          "payment",
+          "refunds",
+          "support"
         ]
       },
       "TrackingPositionDto": {
@@ -61026,6 +63606,22 @@
           "issuesLeft"
         ]
       },
+      "SellerDto": {
+        "type": "object",
+        "properties": {
+          "storeName": {
+            "type": "string"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "storeName",
+          "storeNameAr"
+        ]
+      },
       "ProposedAmendmentLineDto": {
         "type": "object",
         "properties": {
@@ -61174,27 +63770,6 @@
           "discountShareMinor"
         ]
       },
-      "OrderDiscountDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "description": "Name of the offer or code"
-          },
-          "labelAr": {
-            "type": "string",
-            "nullable": true
-          },
-          "amountMinor": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "labelAr",
-          "amountMinor"
-        ]
-      },
       "OrderTotalsDto": {
         "type": "object",
         "properties": {
@@ -61307,6 +63882,71 @@
           "expectedMinor"
         ]
       },
+      "OrderCashCheckDto": {
+        "type": "object",
+        "properties": {
+          "dueMinor": {
+            "type": "string",
+            "description": "The cash total of the order"
+          },
+          "recordedMinor": {
+            "type": "string",
+            "description": "What the courier recorded"
+          },
+          "differenceMinor": {
+            "type": "string",
+            "description": "recorded − due (negative: less than the total)"
+          },
+          "answer": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CORRECT",
+              "TIP",
+              "NOT_TIP",
+              "WRONG",
+              null
+            ]
+          },
+          "customerAmountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "tipAmountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "answeredAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "canAnswer": {
+            "type": "boolean",
+            "description": "No answer yet and still in time (policy payments.cash_answer)"
+          },
+          "canTip": {
+            "type": "boolean",
+            "description": "TIP may be answered: more was recorded and no refund of it is reserved or paid"
+          },
+          "answerBy": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dueMinor",
+          "recordedMinor",
+          "differenceMinor",
+          "answer",
+          "customerAmountMinor",
+          "tipAmountMinor",
+          "answeredAt",
+          "canAnswer",
+          "canTip",
+          "answerBy"
+        ]
+      },
       "OrderReviewSummaryDto": {
         "type": "object",
         "properties": {
@@ -61337,6 +63977,23 @@
           },
           "storeName": {
             "type": "string"
+          },
+          "seller": {
+            "description": "Who sells, as recorded on the order",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerDto"
+              }
+            ]
+          },
+          "deliveryProvider": {
+            "type": "string",
+            "enum": [
+              "WASSEL",
+              "STORE",
+              "STORE_OR_WASSEL"
+            ],
+            "description": "Who delivers (D-014)"
           },
           "status": {
             "type": "string",
@@ -61432,6 +64089,25 @@
               }
             ]
           },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The note the customer said they will pay with (cash orders)"
+          },
+          "customerPaysExact": {
+            "type": "boolean",
+            "description": "The customer chose the exact amount: show that, not customerPaysWithMinor"
+          },
+          "cashCheck": {
+            "nullable": true,
+            "description": "Set once the cash was collected at delivery",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderCashCheckDto"
+              }
+            ]
+          },
           "placedAt": {
             "format": "date-time",
             "type": "string",
@@ -61463,6 +64139,8 @@
           "id",
           "storeId",
           "storeName",
+          "seller",
+          "deliveryProvider",
           "status",
           "customerStatus",
           "deliveryStatus",
@@ -61478,6 +64156,9 @@
           "notes",
           "missingItemsPolicy",
           "payment",
+          "customerPaysWithMinor",
+          "customerPaysExact",
+          "cashCheck",
           "placedAt",
           "acceptanceDeadline",
           "closedReason",
@@ -61517,6 +64198,12 @@
               "CANCEL_ORDER"
             ],
             "description": "Required for grocery stores (D-015); ignored otherwise"
+          },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000000",
+            "description": "Cash only: which note you will pay with (minor units). Omit when not known; the total itself means exact. 422 PAYS_WITH_TOO_LOW below the total."
           }
         },
         "required": [
@@ -61643,6 +64330,35 @@
           "actorType",
           "reasonCode",
           "createdAt"
+        ]
+      },
+      "CashAnswerBodyDto": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "CORRECT",
+              "TIP",
+              "NOT_TIP",
+              "WRONG"
+            ],
+            "description": "CORRECT (not offered when more than due was recorded), TIP or NOT_TIP (only then), WRONG"
+          },
+          "recordedMinor": {
+            "type": "string",
+            "example": "175000",
+            "description": "The recorded amount your screen showed (409 CASH_ANSWER_AMOUNT_CHANGED)"
+          },
+          "customerAmountMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "WRONG only: what you paid (may be 0)"
+          }
+        },
+        "required": [
+          "answer",
+          "recordedMinor"
         ]
       },
       "TransitionResultDto": {
@@ -62687,6 +65403,23 @@
           "storeName": {
             "type": "string"
           },
+          "seller": {
+            "description": "Who sells, as recorded on the order",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerDto"
+              }
+            ]
+          },
+          "deliveryProvider": {
+            "type": "string",
+            "enum": [
+              "WASSEL",
+              "STORE",
+              "STORE_OR_WASSEL"
+            ],
+            "description": "Who delivers (D-014)"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -62781,6 +65514,25 @@
               }
             ]
           },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The note the customer said they will pay with (cash orders)"
+          },
+          "customerPaysExact": {
+            "type": "boolean",
+            "description": "The customer chose the exact amount: show that, not customerPaysWithMinor"
+          },
+          "cashCheck": {
+            "nullable": true,
+            "description": "Set once the cash was collected at delivery",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderCashCheckDto"
+              }
+            ]
+          },
           "placedAt": {
             "format": "date-time",
             "type": "string",
@@ -62867,6 +65619,8 @@
           "id",
           "storeId",
           "storeName",
+          "seller",
+          "deliveryProvider",
           "status",
           "customerStatus",
           "deliveryStatus",
@@ -62882,6 +65636,9 @@
           "notes",
           "missingItemsPolicy",
           "payment",
+          "customerPaysWithMinor",
+          "customerPaysExact",
+          "cashCheck",
           "placedAt",
           "acceptanceDeadline",
           "closedReason",
@@ -64260,6 +67017,16 @@
             "type": "string",
             "description": "Cash to collect from the customer (minor units)"
           },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The note the customer said they will pay with; null when not said or too small"
+          },
+          "changeNeededMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Change to bring, from the current cash to collect; null when not said"
+          },
           "currency": {
             "type": "string"
           },
@@ -64312,6 +67079,8 @@
           "distanceToStoreM",
           "tripDistanceM",
           "cashToCollectMinor",
+          "customerPaysWithMinor",
+          "changeNeededMinor",
           "currency",
           "currencyExponent",
           "payoutMinor",
@@ -64589,6 +67358,16 @@
           "cashToCollectMinor": {
             "type": "string"
           },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The note the customer said they will pay with; null when not said or too small"
+          },
+          "changeNeededMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Change to bring, from the current cash to collect; null when not said"
+          },
           "currency": {
             "type": "string"
           },
@@ -64642,6 +67421,8 @@
           "customer",
           "items",
           "cashToCollectMinor",
+          "customerPaysWithMinor",
+          "changeNeededMinor",
           "currency",
           "currencyExponent",
           "payoutMinor",
@@ -65426,6 +68207,33 @@
             "type": "string",
             "format": "uuid"
           },
+          "receiptNumber": {
+            "type": "string",
+            "example": "CR-000123"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "answerRequested": {
+            "type": "boolean"
+          },
+          "answer": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CONFIRMED",
+              "DISPUTED",
+              null
+            ]
+          },
+          "claimedMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "reviewed": {
+            "type": "boolean",
+            "description": "A second person reviewed the dispute"
+          },
           "amountMinor": {
             "type": "string"
           },
@@ -65444,10 +68252,47 @@
         },
         "required": [
           "id",
+          "receiptNumber",
+          "orderCount",
+          "answerRequested",
+          "answer",
+          "claimedMinor",
+          "reviewed",
           "amountMinor",
           "note",
           "receivedBy",
           "createdAt"
+        ]
+      },
+      "OpenCashOrderDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "collectedMinor": {
+            "type": "string"
+          },
+          "openMinor": {
+            "type": "string",
+            "description": "Not handed in yet"
+          }
+        },
+        "required": [
+          "paymentId",
+          "orderId",
+          "deliveredAt",
+          "collectedMinor",
+          "openMinor"
         ]
       },
       "CourierCashDto": {
@@ -65538,6 +68383,22 @@
             "items": {
               "$ref": "#/components/schemas/CashHandoverRowDto"
             }
+          },
+          "openOrderCount": {
+            "type": "number",
+            "description": "All orders with cash not handed in"
+          },
+          "openOrders": {
+            "description": "The oldest 200",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenCashOrderDto"
+            }
+          },
+          "recordedHandInId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The hand-in this request recorded"
           }
         },
         "required": [
@@ -65558,16 +68419,30 @@
           "marketLimitMinor",
           "courierLimitMinor",
           "remainingMinor",
-          "handovers"
+          "handovers",
+          "openOrderCount",
+          "openOrders"
         ]
       },
       "CashHandoverDto": {
         "type": "object",
         "properties": {
+          "paymentIds": {
+            "description": "The open orders (payment ids) handed in now",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "allowPartlyCoveredOrder": {
+            "type": "boolean",
+            "description": "Allow the amount to fall short of the newest chosen order, which then stays partly open"
+          },
           "amountMinor": {
             "type": "string",
             "example": "500000",
-            "description": "Minor units of the market currency"
+            "description": "Minor units; what is still open on the chosen orders"
           },
           "note": {
             "type": "string",
@@ -65575,6 +68450,7 @@
           }
         },
         "required": [
+          "paymentIds",
           "amountMinor"
         ]
       },
@@ -65594,11 +68470,104 @@
           "reason": {
             "type": "string",
             "description": "Required (3–500 characters) when something is short"
+          },
+          "paymentIds": {
+            "description": "Orders the counted amount covers first; then the oldest",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
           "countedMinor",
           "expectedHeldMinor"
+        ]
+      },
+      "OwnChangeDto": {
+        "type": "object",
+        "properties": {
+          "maximumMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: not used in this market"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2
+          },
+          "businessDate": {
+            "type": "string",
+            "example": "2026-12-24",
+            "description": "The market's local day"
+          },
+          "declaredMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Latest declaration of that day"
+          },
+          "declaredAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "maximumMinor",
+          "currency",
+          "currencyExponent",
+          "businessDate",
+          "declaredMinor",
+          "declaredAt"
+        ]
+      },
+      "DeclareOwnChangeDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string",
+            "example": "500000",
+            "description": "Your own change money, in minor units (may be 0)"
+          }
+        },
+        "required": [
+          "amountMinor"
+        ]
+      },
+      "CoveredOrderDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "string",
+            "description": "Covered here (minor units)"
+          },
+          "collectedMinor": {
+            "type": "string",
+            "description": "Collected for the order (minor units)"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentId",
+          "orderId",
+          "amountMinor",
+          "collectedMinor",
+          "deliveredAt"
         ]
       },
       "CashDiscrepancyDto": {
@@ -65720,6 +68689,13 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
+          },
+          "orders": {
+            "description": "The orders a remittance shortage concerns",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoveredOrderDto"
+            }
           }
         },
         "required": [
@@ -65744,7 +68720,8 @@
           "proposedAt",
           "resolution",
           "resolvedBy",
-          "resolvedAt"
+          "resolvedAt",
+          "orders"
         ]
       },
       "ProposeResolutionDto": {
@@ -65922,6 +68899,401 @@
           "dueAfterHours",
           "overdue",
           "createdAt"
+        ]
+      },
+      "HandInAnswerDto": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "DISPUTED"
+            ]
+          },
+          "claimedMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the courier says they gave"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "answeredAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "claimedMinor",
+          "note",
+          "answeredAt"
+        ]
+      },
+      "HandInReviewDto": {
+        "type": "object",
+        "properties": {
+          "reviewedByName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewedByName",
+          "note",
+          "reviewedAt"
+        ]
+      },
+      "CashReceiptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiptNumber": {
+            "type": "string",
+            "example": "CR-000123",
+            "description": "Permanent; numbers may have gaps"
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "receivedByName": {
+            "type": "string",
+            "description": "Display name of who received the cash"
+          },
+          "answerRequested": {
+            "type": "boolean",
+            "description": "False for hand-ins from before couriers were asked"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoveredOrderDto"
+            }
+          },
+          "answer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandInAnswerDto"
+              }
+            ]
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When a dispute was reviewed"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receivedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "review": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandInReviewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "receiptNumber",
+          "amountMinor",
+          "currency",
+          "currencyExponent",
+          "createdAt",
+          "receivedByName",
+          "answerRequested",
+          "orders",
+          "answer",
+          "reviewedAt",
+          "courierId",
+          "courierName",
+          "marketId",
+          "receivedBy",
+          "note",
+          "review"
+        ]
+      },
+      "CashAttentionDto": {
+        "type": "object",
+        "properties": {
+          "unansweredAfterHours": {
+            "type": "number",
+            "description": "Unanswered longer than this (policy courier.cash_remittance)"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashReceiptDto"
+            }
+          }
+        },
+        "required": [
+          "unansweredAfterHours",
+          "rows"
+        ]
+      },
+      "ReviewDisputeDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "3–500 characters"
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "MyOpenCashOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "collectedMinor": {
+            "type": "string",
+            "description": "Recorded at delivery (minor units)"
+          },
+          "openMinor": {
+            "type": "string",
+            "description": "Not handed in yet (minor units)"
+          }
+        },
+        "required": [
+          "orderId",
+          "deliveredAt",
+          "collectedMinor",
+          "openMinor"
+        ]
+      },
+      "MyCashShortageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoveredOrderDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "amountMinor",
+          "createdAt",
+          "orders"
+        ]
+      },
+      "HandInDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiptNumber": {
+            "type": "string",
+            "example": "CR-000123",
+            "description": "Permanent; numbers may have gaps"
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "receivedByName": {
+            "type": "string",
+            "description": "Display name of who received the cash"
+          },
+          "answerRequested": {
+            "type": "boolean",
+            "description": "False for hand-ins from before couriers were asked"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoveredOrderDto"
+            }
+          },
+          "answer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandInAnswerDto"
+              }
+            ]
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When a dispute was reviewed"
+          }
+        },
+        "required": [
+          "id",
+          "receiptNumber",
+          "amountMinor",
+          "currency",
+          "currencyExponent",
+          "createdAt",
+          "receivedByName",
+          "answerRequested",
+          "orders",
+          "answer",
+          "reviewedAt"
+        ]
+      },
+      "MyCashDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2
+          },
+          "heldMinor": {
+            "type": "string",
+            "description": "Platform cash in hand (minor units)"
+          },
+          "openOrderCount": {
+            "type": "number",
+            "description": "All open orders (the list holds the oldest 200)"
+          },
+          "openOrders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyOpenCashOrderDto"
+            }
+          },
+          "openShortages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyCashShortageDto"
+            }
+          },
+          "awaitingAnswer": {
+            "description": "Waiting for my answer, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandInDto"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "employerName",
+          "currency",
+          "currencyExponent",
+          "heldMinor",
+          "openOrderCount",
+          "openOrders",
+          "openShortages",
+          "awaitingAnswer"
+        ]
+      },
+      "AnswerHandInDto": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "DISPUTED"
+            ]
+          },
+          "claimedMinor": {
+            "type": "string",
+            "description": "Required when disputed: minor units the courier gave"
+          },
+          "note": {
+            "type": "string",
+            "description": "Required (3–500 characters) when disputed"
+          }
+        },
+        "required": [
+          "answer"
         ]
       },
       "PayoutRuleDto": {
@@ -67728,7 +71100,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, DELIVERY_CANCELLED, SUPPORT_TICKET_REPLIED, SUPPORT_TICKET_RESOLVED, COURIER_APPLICATION_APPROVED, COURIER_APPLICATION_REJECTED, COURIER_SUSPENDED, COURIER_REINSTATED, MERCHANT_APPLICATION_APPROVED, MERCHANT_APPLICATION_REJECTED, ACCOUNT_CONTACT_CHANGED, ACCOUNT_MFA_RESET, ACCOUNT_MFA_ENABLED, ACCOUNT_MFA_DISABLED, ACCOUNT_RECOVERY_CODES_REPLACED",
+            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, CASH_HAND_IN_TO_CONFIRM, DELIVERY_CANCELLED, SUPPORT_TICKET_REPLIED, SUPPORT_TICKET_RESOLVED, COURIER_APPLICATION_APPROVED, COURIER_APPLICATION_REJECTED, COURIER_SUSPENDED, COURIER_REINSTATED, MERCHANT_APPLICATION_APPROVED, MERCHANT_APPLICATION_REJECTED, ACCOUNT_CONTACT_CHANGED, ACCOUNT_MFA_RESET, ACCOUNT_MFA_ENABLED, ACCOUNT_MFA_DISABLED, ACCOUNT_RECOVERY_CODES_REPLACED",
             "example": "ORDER_ACCEPTED"
           },
           "data": {

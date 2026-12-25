@@ -14,7 +14,9 @@ import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../../shared/widgets/ui.dart';
+import '../orders/seller_line.dart';
 import '../shop_providers.dart';
+import 'pays_with.dart';
 
 /// Review the server's quote for the cart and place a cash order.
 ///
@@ -46,6 +48,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? _error;
   PlaceOrderDtoMissingItemsPolicy? _missingItems;
   final _codeField = TextEditingController();
+  PaysWith _paysWith = PaysWith.unknown;
+  final _paysWithField = TextEditingController();
+  final _scroll = ScrollController();
+  bool _paysWithError = false;
+
+  /// What was last sent with the current key.
+  (String?,)? _sentPaysWith;
 
   /// The code the shown quote was asked with.
   String? _code;
@@ -61,6 +70,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _codeField.dispose();
+    _paysWithField.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -115,6 +126,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   void _adopt(QuoteDto quote, {required bool changed}) {
     _quote = quote;
     _idempotencyKey = newRequestId();
+    _sentPaysWith = null;
     _changed = changed;
   }
 
@@ -158,7 +170,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final s = AppStrings.of(context);
     final quote = _quote;
     final addressId = _addressId;
-    final key = _idempotencyKey;
+    var key = _idempotencyKey;
     if (quote == null || addressId == null || key == null) return;
 
     final me = ref.read(profileProvider).value;
@@ -170,6 +182,29 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       setState(() => _error = s.forCode('MISSING_ITEMS_POLICY_REQUIRED'));
       return;
     }
+
+    final paysWith = paysWithMinor(
+      _paysWith,
+      _paysWithField.text,
+      payableMinor: quote.payableMinor,
+      exponent: store.currency.exponent.toInt(),
+    );
+    if (!paysWith.valid) {
+      // Said on the field, which is the last thing in the list: a line in the bottom bar would
+      // not fit a small phone, and a snack bar would cover the button.
+      setState(() => _paysWithError = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
+      });
+      return;
+    }
+    // Another amount is another request. The quote can still only be used once.
+    if (_sentPaysWith != null && _sentPaysWith != (paysWith.minor,)) {
+      key = _idempotencyKey = newRequestId();
+    }
+    _sentPaysWith = (paysWith.minor,);
 
     setState(() {
       _busy = true;
@@ -187,6 +222,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             missingItemsPolicy: store.type.asksMissingItems
                 ? _missingItems
                 : null,
+            customerPaysWithMinor: paysWith.minor,
           );
       providers.invalidate(cartProvider);
       if (mounted) context.go(Routes.order(order.id));
@@ -235,6 +271,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         if (mounted) setState(() => _error = failureMessage(e, s));
       case 'QUOTE_ALREADY_USED':
         context.go(Routes.orders);
+      // The store took its own couriers after the quote: drop the code and show the new total.
+      case 'PROMO_CODE_STORE_COURIER':
+        try {
+          final fresh = await _quoteWithCode(_addressId!, s);
+          if (mounted) setState(() => _adopt(fresh, changed: true));
+        } catch (error) {
+          if (mounted) setState(() => _error = failureMessage(error, s));
+        }
       default:
         if (!mounted) return;
         _reloadCartIfRefused(e);
@@ -294,6 +338,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       children: [
         Expanded(
           child: ListView(
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               if (address != null) ...[
@@ -347,6 +392,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                   ],
                 ),
+              ),
+              SellerLine(
+                storeName: q.storeName,
+                storeNameAr: q.storeNameAr,
+                provider: q.deliveryProvider.toJson(),
               ),
               gap,
               if (store.type.asksMissingItems) ...[
@@ -412,6 +462,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ),
                   ],
                 ),
+              ),
+              gap,
+              PaysWithSection(
+                choice: _paysWith,
+                amount: _paysWithField,
+                showError: _paysWithError,
+                enabled: !_busy,
+                onChanged: (v) => setState(() {
+                  _paysWith = v;
+                  _paysWithError = false;
+                  _error = null;
+                }),
               ),
             ],
           ),

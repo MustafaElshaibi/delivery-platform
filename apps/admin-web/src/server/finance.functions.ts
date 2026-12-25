@@ -108,6 +108,12 @@ export const finStatements = createServerFn({ method: 'GET' })
     ),
   );
 
+export const finStoreDebts = createServerFn({ method: 'GET' })
+  .validator(z.object({ marketId: uuid }))
+  .handler(async ({ data }): Promise<Result<Schemas['StoreDebtsDto']>> =>
+    call((api) => api.GET('/api/v1/admin/store-debts', { params: { query: data } })),
+  );
+
 export const finStatement = createServerFn({ method: 'GET' })
   .validator(z.object({ statementId: uuid }))
   .handler(async ({ data }): Promise<Result<Statement>> =>

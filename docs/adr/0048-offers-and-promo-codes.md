@@ -50,7 +50,7 @@ A refund after completion of a discounted line proposes the line's share: the cu
 - A store offer has no ledger entry (it only lowers the commission base), so statements, which are built from the ledger, do not show it. The merchant sees it on each order and, with the screens slice, as a total per offer (reserved and spent). The finance report shows the platform's discount expense.
 - Not in this version: free delivery, offers paid by both sides, "buy one get one", automatic platform discounts without a code, points. A customer wallet stays excluded.
 - Several accounts of one person can each use a code. A verified phone is required to order; the budget is the hard limit.
-- With its own courier and cash, a store with invented customers could collect the platform's discount. The limits are the budget, the limit per customer and the uses and amounts per store on the code's detail, which staff watch.
+- With its own courier and cash, a store with invented customers could have collected the platform's discount. Closed by D-074b (T-PROMO-002): a platform code is refused at a store whose delivery mode is not `PLATFORM_ONLY` (`PROMO_CODE_STORE_COURIER`), at quote and at order creation. Orders placed earlier keep their discount. The store's own offers are not affected.
 - One person holding both permissions can make several codes each under the own-approval amount. Every one is audited.
 - A store may end an offer staff paused and make the same one again. Staff suspend a store that keeps doing it.
 - The customer app has no screen to accept or decline a changed order, so none shows the new discount before the customer accepts (the API gives it; T-ORDER-013).

@@ -153,6 +153,13 @@ test('Operations approves a nominated store courier and moves a delivery to the 
     );
   });
 
+  await test.step('the merchant page shows the debt and that no limit is set', async () => {
+    await page.goto(`/merchants/${merchantId}`);
+    const account = page.getByTestId('store-account');
+    await expect(account.getByTestId('store-debt')).toBeVisible();
+    await expect(page.getByText('No limit is set: nothing is refused.')).toBeVisible();
+  });
+
   await test.step('the order page shows the platform leg and no second move', async () => {
     await page.goto(`/orders/${orderId}`);
     await expect(page.getByTestId('delivery-leg')).toHaveAttribute('data-leg', 'PLATFORM');

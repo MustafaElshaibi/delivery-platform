@@ -1,5 +1,6 @@
+import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID, Length } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 
 export class PlaceOrderDto {
   @ApiProperty({ format: 'uuid', description: 'The quote the customer confirmed' })
@@ -24,6 +25,16 @@ export class PlaceOrderDto {
   @IsOptional()
   @IsIn(['REMOVE_AND_CONTINUE', 'ASK_ME', 'CANCEL_ORDER'])
   missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER' | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '1000000',
+    description:
+      'Cash only: which note you will pay with (minor units). Omit when not known; the total itself means exact. 422 PAYS_WITH_TOO_LOW below the total.',
+  })
+  @IsOptional()
+  @Matches(/^(0|[1-9][0-9]{0,15})$/)
+  customerPaysWithMinor?: string | null;
 }
 
 class OrderItemOptionDto {
@@ -84,6 +95,25 @@ class OrderPaymentDto {
   @ApiProperty() expectedMinor!: string;
 }
 
+export class OrderCashCheckDto {
+  @ApiProperty({ description: 'The cash total of the order' }) dueMinor!: string;
+  @ApiProperty({ description: 'What the courier recorded' }) recordedMinor!: string;
+  @ApiProperty({ description: 'recorded − due (negative: less than the total)' })
+  differenceMinor!: string;
+  @ApiProperty({ type: String, nullable: true, enum: ['CORRECT', 'TIP', 'NOT_TIP', 'WRONG'] })
+  answer!: string | null;
+  @ApiProperty({ type: String, nullable: true }) customerAmountMinor!: string | null;
+  @ApiProperty({ type: String, nullable: true }) tipAmountMinor!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) answeredAt!: Date | null;
+  @ApiProperty({ description: 'No answer yet and still in time (policy payments.cash_answer)' })
+  canAnswer!: boolean;
+  @ApiProperty({
+    description: 'TIP may be answered: more was recorded and no refund of it is reserved or paid',
+  })
+  canTip!: boolean;
+  @ApiProperty() answerBy!: Date;
+}
+
 const ORDER_STATUSES = [
   'AWAITING_PAYMENT',
   'PLACED',
@@ -125,10 +155,19 @@ export class OrderReviewSummaryDto {
   reviewed!: boolean;
 }
 
+export class SellerDto {
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ type: String, nullable: true }) storeNameAr!: string | null;
+}
+
 export class OrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
+  @ApiProperty({ type: SellerDto, description: 'Who sells, as recorded on the order' })
+  seller!: SellerDto;
+  @ApiProperty({ enum: DELIVERY_PROVIDERS, description: 'Who delivers (D-014)' })
+  deliveryProvider!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty({ example: 'WAITING_FOR_STORE', description: 'Computed on the server (§6)' })
   customerStatus!: string;
@@ -150,6 +189,22 @@ export class OrderDto {
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: String, nullable: true }) missingItemsPolicy!: string | null;
   @ApiProperty({ type: OrderPaymentDto, nullable: true }) payment!: OrderPaymentDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The note the customer said they will pay with (cash orders)',
+  })
+  customerPaysWithMinor!: string | null;
+  @ApiProperty({
+    description: 'The customer chose the exact amount: show that, not customerPaysWithMinor',
+  })
+  customerPaysExact!: boolean;
+  @ApiProperty({
+    type: OrderCashCheckDto,
+    nullable: true,
+    description: 'Set once the cash was collected at delivery',
+  })
+  cashCheck!: OrderCashCheckDto | null;
   @ApiProperty({ type: Date, nullable: true }) placedAt!: Date | null;
   @ApiProperty({ type: Date, nullable: true }) acceptanceDeadline!: Date | null;
   @ApiProperty({ type: String, nullable: true }) closedReason!: string | null;
@@ -249,4 +304,81 @@ export class TrackingDto {
   @ApiProperty({ description: 'Hide a position older than this' }) staleAfterSeconds!: number;
   @ApiProperty({ description: 'Do not ask again sooner than this' }) minIntervalSeconds!: number;
   @ApiProperty({ type: Date, description: 'Server time, to age the position by' }) asOf!: Date;
+}
+
+class ReceiptSellerDto extends SellerDto {
+  @ApiProperty() merchantName!: string;
+  @ApiProperty({ type: String, nullable: true }) merchantNameAr!: string | null;
+}
+
+class ReceiptOptionDto {
+  @ApiProperty() groupName!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() priceMinor!: string;
+}
+
+class ReceiptItemDto {
+  @ApiProperty() productName!: string;
+  @ApiProperty({ type: String, nullable: true }) productNameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true }) variantName!: string | null;
+  @ApiProperty({ type: [ReceiptOptionDto] }) options!: ReceiptOptionDto[];
+  @ApiProperty({ type: 'integer' }) quantity!: number;
+  @ApiProperty({ description: 'Without options' }) unitPriceMinor!: string;
+  @ApiProperty({ description: '(unit price + options) x quantity' }) lineTotalMinor!: string;
+}
+
+class ReceiptTotalsDto {
+  @ApiProperty() itemsSubtotalMinor!: string;
+  @ApiProperty() discountMinor!: string;
+  @ApiProperty() deliveryFeeMinor!: string;
+  @ApiProperty() serviceFeeMinor!: string;
+  @ApiProperty() taxMinor!: string;
+  @ApiProperty({ description: 'Signed' }) cashRoundingMinor!: string;
+  @ApiProperty({ description: 'items - discount + fees + tax + rounding' })
+  payableMinor!: string;
+}
+
+class ReceiptPaymentDto {
+  @ApiProperty({ enum: ['CASH', 'ONLINE'] }) method!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'What the courier recorded (cash) or what was captured (online)',
+  })
+  paidMinor!: string | null;
+}
+
+class ReceiptRefundDto {
+  @ApiProperty() amountMinor!: string;
+  @ApiProperty({ example: '2027-02-07 14:05' }) refundedAtLocal!: string;
+}
+
+class ReceiptSupportDto {
+  @ApiProperty({ type: String, nullable: true }) phone!: string | null;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+}
+
+/**
+ * The receipt of a delivered order (T-ORDER-014), from the order's own records. It is not a tax
+ * invoice. The `...Local` times are in the zone named by `timeZone`.
+ */
+export class ReceiptDto {
+  @ApiProperty({ example: '#6789AB', description: 'The order number, used as receipt number' })
+  number!: string;
+  @ApiProperty({ example: 'YER' }) currency!: string;
+  @ApiProperty({ type: 'integer' }) currencyExponent!: number;
+  @ApiProperty({ example: 'Asia/Aden' }) timeZone!: string;
+  @ApiProperty() orderedAt!: Date;
+  @ApiProperty({ example: '2027-02-07 13:30' }) orderedAtLocal!: string;
+  @ApiProperty() deliveredAt!: Date;
+  @ApiProperty({ example: '2027-02-07 14:05' }) deliveredAtLocal!: string;
+  @ApiProperty({ type: ReceiptSellerDto }) seller!: ReceiptSellerDto;
+  @ApiProperty({ enum: ['WASSEL', 'STORE'], description: "The delivering courier's side" })
+  deliveredBy!: string;
+  @ApiProperty({ type: [ReceiptItemDto] }) items!: ReceiptItemDto[];
+  @ApiProperty({ type: OrderDiscountDto, nullable: true }) discount!: OrderDiscountDto | null;
+  @ApiProperty({ type: ReceiptTotalsDto }) totals!: ReceiptTotalsDto;
+  @ApiProperty({ type: ReceiptPaymentDto }) payment!: ReceiptPaymentDto;
+  @ApiProperty({ type: [ReceiptRefundDto] }) refunds!: ReceiptRefundDto[];
+  @ApiProperty({ type: ReceiptSupportDto, nullable: true }) support!: ReceiptSupportDto | null;
 }

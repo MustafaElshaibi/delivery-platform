@@ -4,7 +4,22 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { type Allocation, planHandIn } from '../domain/cash-hand-in.js';
+import { type OpenCashOrder, openCashOrders } from './cash-coverage.js';
 import { CashPostingsService } from './cash-postings.service.js';
+
+/** A hand-in was recorded: the courier is asked to confirm it. */
+export const CASH_HANDED_IN_EVENT = 'payment.cash_handed_in';
+
+export interface HandoverInput {
+  courierId: string;
+  marketId: string;
+  currency: string;
+  amountMinor: bigint;
+  note: string | null;
+  receivedBy: string;
+}
 
 export interface PaymentView {
   id: string;
@@ -25,6 +40,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly postings: CashPostingsService,
+    private readonly outbox: OutboxWriter,
   ) {}
 
   async createCashObligation(
@@ -260,32 +276,93 @@ export class PaymentsService {
   }
 
   /**
-   * Finance records cash a courier handed in (D-012). Never more than the courier holds in that
-   * market; serialized per courier so two parallel records cannot exceed it. Append-only; the
-   * cash moves from the courier's to the platform's account in the books in the same transaction.
+   * Finance records cash a courier handed in, order by order (D-012, T-SETTLEMENT-009). The amount
+   * is what is still open on the chosen orders; serialized per courier, so an order is covered once.
+   * Never more than the courier holds in that market.
    */
   async recordHandover(
-    input: {
-      courierId: string;
-      marketId: string;
-      currency: string;
-      amountMinor: bigint;
-      note: string | null;
-      receivedBy: string;
-    },
+    input: HandoverInput & { paymentIds: readonly string[]; allowPartlyCoveredOrder?: boolean },
     tx: TransactionClient,
   ): Promise<{ id: string; heldMinor: bigint }> {
     if (input.amountMinor <= 0n || input.amountMinor > 10n ** 15n) {
       throw new DomainError('INVALID_INPUT', 'INVALID_AMOUNT', 'Enter a positive amount.');
     }
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('courier-cash:' || ${input.courierId}))`;
-    const before = await this.cashSummary(tx, input.courierId, input.marketId);
-    if (input.amountMinor > before.heldMinor) {
+    // One read decides: a delivery does not take the courier's lock, so a separate total could
+    // disagree with the orders. What is open is the cash in hand.
+    const open = await openCashOrders(tx, input.courierId, input.marketId);
+    const heldMinor = open.reduce((sum, o) => sum + o.openMinor, 0n);
+    const chosen = await this.chosenOrders(tx, open, input);
+    if (input.amountMinor > heldMinor) {
       throw new DomainError(
         'RULE_VIOLATION',
         'HANDOVER_EXCEEDS_HELD_CASH',
         'This is more than the courier holds in this market.',
-        [{ field: 'amountMinor', issue: `held ${before.heldMinor}` }],
+        [{ field: 'amountMinor', issue: `held ${heldMinor}` }],
+      );
+    }
+    const allocations = planHandIn(
+      chosen,
+      input.amountMinor,
+      input.allowPartlyCoveredOrder ?? false,
+    );
+    const id = await this.writeHandover(tx, input, allocations);
+    return { id, heldMinor: heldMinor - input.amountMinor };
+  }
+
+  /**
+   * The open orders behind the chosen payment ids, oldest first. An id that is not this courier's
+   * collected platform cash in this market is refused; one already covered is a conflict (someone
+   * else recorded it meanwhile).
+   */
+  async chosenOrders(
+    tx: TransactionClient,
+    open: readonly OpenCashOrder[],
+    input: { courierId: string; marketId: string; paymentIds: readonly string[] },
+  ): Promise<OpenCashOrder[]> {
+    const ids = new Set(input.paymentIds);
+    const chosen = open.filter((o) => ids.has(o.paymentId));
+    if (chosen.length === ids.size) return chosen;
+    const eligible = await tx.payment.count({
+      where: {
+        id: { in: [...ids] },
+        collectedBy: input.courierId,
+        marketId: input.marketId,
+        method: 'CASH',
+        status: 'COLLECTED',
+        cashCustody: 'PLATFORM',
+      },
+    });
+    if (eligible !== ids.size) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'CASH_ORDER_NOT_ELIGIBLE',
+        "An order is not this courier's platform cash in this market.",
+        [{ field: 'paymentIds', issue: 'not eligible' }],
+      );
+    }
+    throw new DomainError(
+      'CONFLICT',
+      'CASH_ORDER_ALREADY_COVERED',
+      'An order was handed in or declared short meanwhile. Look again.',
+      [{ field: 'paymentIds', issue: 'already covered' }],
+    );
+  }
+
+  /**
+   * Writes a hand-in, what it covers, its posting and the courier's notice, all in the caller's
+   * transaction, which already holds the courier's lock. Append-only.
+   */
+  async writeHandover(
+    tx: TransactionClient,
+    input: HandoverInput,
+    allocations: readonly Allocation[],
+  ): Promise<string> {
+    if (input.receivedBy === input.courierId) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'HANDOVER_SELF_RECORD',
+        'Someone other than the courier must record their cash.',
       );
     }
     const row = await tx.courierCashHandover.create({
@@ -298,6 +375,7 @@ export class PaymentsService {
         note: input.note,
       },
     });
+    await this.writeCoverage(tx, input, { handoverId: row.id }, allocations);
     await this.postings.postHandover(tx, {
       handoverId: row.id,
       courierId: input.courierId,
@@ -305,7 +383,47 @@ export class PaymentsService {
       currency: input.currency,
       amountMinor: input.amountMinor,
     });
-    return { id: row.id, heldMinor: before.heldMinor - input.amountMinor };
+    await this.outbox.append(tx, {
+      eventType: CASH_HANDED_IN_EVENT,
+      aggregateType: 'courier_cash_handover',
+      aggregateId: row.id,
+      payload: { handoverId: row.id, courierId: input.courierId },
+    });
+    return row.id;
+  }
+
+  /** What a hand-in or a declared shortage covers. */
+  async writeCoverage(
+    tx: TransactionClient,
+    input: { courierId: string; marketId: string; currency: string },
+    source: { handoverId: string } | { discrepancyId: string },
+    allocations: readonly Allocation[],
+  ): Promise<void> {
+    await tx.courierCashCoverage.createMany({
+      data: allocations.map((a) => ({
+        ...source,
+        paymentId: a.paymentId,
+        amountMinor: a.amountMinor,
+        courierId: input.courierId,
+        marketId: input.marketId,
+        currency: input.currency,
+      })),
+    });
+  }
+
+  /**
+   * What the customer actually paid (T-ORDER-014): the amount the courier recorded for cash, or
+   * the captured amount online. Null when nothing was recorded.
+   */
+  async paidForOrder(orderId: string, db: TransactionClient = this.prisma): Promise<bigint | null> {
+    const p = await db.payment.findFirst({
+      where: { orderId },
+      orderBy: { createdAt: 'desc' },
+      select: { method: true, collectedMinor: true, capturedMinor: true },
+    });
+    if (!p) return null;
+    if (p.method === 'CASH') return p.collectedMinor;
+    return p.capturedMinor > 0n ? p.capturedMinor : null;
   }
 
   async forOrder(

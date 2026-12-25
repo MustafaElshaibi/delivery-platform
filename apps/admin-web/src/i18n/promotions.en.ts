@@ -49,6 +49,10 @@ export const promotionsEn = {
   storeUseWhy:
     'A store with its own courier and cash could collect this discount with invented customers. Look for one store taking much of a code. The 20 largest are shown.',
   noUse: 'No order has used this code.',
+  neverOwnCouriers:
+    'A code never applies at stores that deliver with their own couriers, even if they are chosen or their kind of store is: those stores keep the cash.',
+  ownCourierStores: (names: string) =>
+    `These chosen stores use their own couriers now, so the code does not work there: ${names}. It will work there only if a store changes to platform couriers only.`,
   actions: {
     activate: 'Activate',
     resume: 'Resume',

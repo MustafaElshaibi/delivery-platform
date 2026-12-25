@@ -35,6 +35,7 @@ Live updates (ADR-0014) reach only an open app, and they say only "something cha
   | `order.fulfillment_failed` | customer | `ORDER_NOT_DELIVERED` |
   | `delivery.assigned` by Operations (`manual`) | courier (courier app) | `DELIVERY_ASSIGNED` |
   | `delivery.handover_confirmed` (support confirmed a PIN handover, ADR-0018; session 25) | courier (courier app) | `DELIVERY_HANDOVER_CONFIRMED` |
+  | `payment.cash_handed_in` (Finance recorded a hand-in, T-SETTLEMENT-009) | that courier (courier app) | `CASH_HAND_IN_TO_CONFIRM` (`handoverId`; no amount on the lock screen) |
 
   | `courier.decided` (Operations approves, rejects, suspends or reinstates; T-GAPS-55) | the applicant (customer app, where the application screen is) | `COURIER_APPLICATION_APPROVED`, `COURIER_APPLICATION_REJECTED`, `COURIER_SUSPENDED`, `COURIER_REINSTATED` (no data: the staff's reason is internal) |
 

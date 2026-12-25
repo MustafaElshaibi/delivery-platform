@@ -4,7 +4,14 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { Alert, BackLink, Badge, Button, Card, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
-import { payoutWording, position, signedMoney, stillPayableFor } from '../../lib/settlements';
+import { intlLocale } from '../../i18n/locale';
+import {
+  payableDate,
+  payoutWording,
+  position,
+  signedMoney,
+  stillPayableFor,
+} from '../../lib/settlements';
 import { getSettlement } from '../../server/settlements.functions';
 
 type LineRow = NonNullable<
@@ -97,6 +104,11 @@ function StatementPage() {
             </dd>
           </div>
         </dl>
+        {s.payableFrom && still !== null && still !== '0' && (
+          <p className="mt-4 ws-body-sm text-text-muted" data-testid="payable-from">
+            {t.settlements.payableFrom(payableDate(s.payableFrom, intlLocale(locale)))}
+          </p>
+        )}
       </Card>
       {feeOwnershipChanges.length > 0 && (
         <Card title={t.settlements.feeMoved}>

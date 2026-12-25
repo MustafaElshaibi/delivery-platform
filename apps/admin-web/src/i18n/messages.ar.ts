@@ -1,6 +1,8 @@
+import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
+import { cashAnswerErrorsAr, cashAnswersAr } from './cash-answers.ar';
 import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
 import { promotionErrorsAr, promotionsAr } from './promotions.ar';
 import type { Messages } from './messages.en';
@@ -17,9 +19,11 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 export const ar: Messages = {
   promotions: promotionsAr,
   finance: financeAr,
+  handIns: cashHandInsAr,
   outgoing: outgoingAr,
   refunds: refundsAr,
   merchantCouriers: merchantCouriersAr,
+  cashAnswers: cashAnswersAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -143,6 +147,7 @@ export const ar: Messages = {
   },
 
   errors: {
+    ...cashHandInErrorsAr,
     ...promotionErrorsAr,
     STORE_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
     STORE_PICTURE_NOT_FOUND: 'أُزيلت هذه الصورة من قبل. أعد تحميل الصفحة.',
@@ -164,6 +169,7 @@ export const ar: Messages = {
     REVIEW_ALREADY_HIDDEN: 'أخفى موظف آخر هذا التقييم بالفعل.',
     REVIEW_NOT_HIDDEN: 'هذا التقييم غير مخفي.',
     ...merchantCourierErrorsAr,
+    ...cashAnswerErrorsAr,
     SUPPORT_TICKET_NOT_FOUND: 'هذه التذكرة غير موجودة.',
     SUPPORT_TICKET_CHANGED: 'غيّر شخص آخر هذه التذكرة. أُعيد تحميلها: راجعها وحاول مجددًا.',
     SUPPORT_TICKET_CLOSED: 'هذه التذكرة مغلقة.',
@@ -649,6 +655,20 @@ export const ar: Messages = {
     servesNobody: 'هذا الفرع لا يخدم أي منطقة بعد: لا يراه العملاء ولا يمكن فتحه.',
   },
   merchant: {
+    debtTitle: 'ما على المتجر للمنصة',
+    debt: 'الدين',
+    debtLimit: 'الحد',
+    debtNoLimit: 'لم يُضبط حد: لا يُرفض شيء. يُضبط من السياسات (حد دين المتجر).',
+    debtSource: { MARKET: 'من السوق', MERCHANT: 'مضبوط لهذا المتجر' } as Record<string, string>,
+    debtState: {
+      NO_LIMIT: 'بلا حد',
+      OK: 'دون الحد',
+      WARNING: 'قريب من الحد',
+      OVER: 'بلغ الحد: الطلبات بمندوبيه مقيّدة',
+    } as Record<string, string>,
+    debtAtLimit: 'بلغ الحد',
+    debtNoOwnCouriers: 'لا يستخدم أي فرع مندوبي المتجر، فلا يتقيّد شيء.',
+    debtInProgress: 'لا تُحتسب عمولة التوصيلات الجارية.',
     loadFailed: 'تعذّر تحميل التاجر. حاول مرة أخرى.',
     back: 'كل التجار',
     onboarding: 'حالة الانضمام',
@@ -795,12 +815,6 @@ export const ar: Messages = {
     marketDefault: 'الافتراضي للسوق',
     change: 'تغيير',
     collectedHandedIn: 'المحصَّل / المسلَّم، منذ البداية',
-    positiveAmount: 'أدخل مبلغًا موجبًا.',
-    handedIn: (currency: string) => `النقد المسلَّم (${currency})`,
-    receipt: 'رقم الإيصال أو ملاحظة',
-    record: 'تسجيل التسليم',
-    handovers: 'عمليات التسليم',
-    noneRecorded: 'لم يُسجَّل شيء.',
     books: 'في الدفاتر',
     openShortage: 'عجز مُعلن لم يُسوَّ',
     booksDiffer: 'الدفاتر تختلف عن النقد المسجّل: غالبًا نقد حُصّل قبل وجود الدفاتر. هذا ليس عجزًا.',
@@ -814,7 +828,6 @@ export const ar: Messages = {
     willBeShort: (amount: string) => `سيُسجَّل ${amount} عجزًا.`,
     differences: 'فروقات هذا المندوب',
   },
-
   recon: {
     title: 'مطابقة النقد',
     intro:

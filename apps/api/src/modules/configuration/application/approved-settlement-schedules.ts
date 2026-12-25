@@ -4,6 +4,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { CityQueries, MarketQueries } from '../../geo/geo.public.js';
 import { POLICIES } from '../domain/policy-registry.js';
+import { PolicyResolver } from './policy-resolver.js';
 import { insertPolicyRevision } from './policy-revision.writer.js';
 
 /** D-037, approved for Aden: weekly, Saturday 00:00 local, built an hour later, no minimum. */
@@ -15,6 +16,8 @@ export const ADEN_SCHEDULE = {
   generationDelayMinutes: 60,
 } as const;
 export const ADEN_CURRENCY = 'YER';
+/** D-074l: stores are paid 3 days after the week closes. No waiting time is approved for couriers. */
+export const ADEN_MERCHANT_WAIT_DAYS = 3;
 
 const KEYS = ['settlement.merchant_schedule', 'settlement.courier_schedule'] as const;
 const REASON = 'D-037: approved Aden schedule (weekly, Saturday 00:00, Asia/Aden, 60 min delay)';
@@ -23,6 +26,8 @@ export interface ScheduleOutcome {
   key: (typeof KEYS)[number];
   /** `kept`: somebody already set this schedule, here or for the platform; nothing was changed. */
   outcome: 'written' | 'would-write' | 'kept';
+  /** A kept merchant schedule without the approved waiting time; somebody has to add it. */
+  waitMissing?: true;
 }
 
 const refused = (issue: string) =>
@@ -44,6 +49,7 @@ export class ApprovedSettlementSchedules {
     private readonly markets: MarketQueries,
     private readonly cities: CityQueries,
     private readonly audit: AuditLogService,
+    private readonly policies: PolicyResolver,
   ) {}
 
   async set(marketCode: string, options: { apply: boolean }): Promise<ScheduleOutcome[]> {
@@ -55,14 +61,24 @@ export class ApprovedSettlementSchedules {
           where: { key, OR: [{ scope: 'PLATFORM' }, { scope: 'MARKET', subjectId: marketId }] },
         });
         if (existing > 0) {
-          outcomes.push({ key, outcome: 'kept' });
+          const current =
+            key === 'settlement.merchant_schedule'
+              ? await this.policies.get(key, { marketId }, tx)
+              : null;
+          const waitMissing =
+            key === 'settlement.merchant_schedule' && current?.payoutWaitDays === undefined;
+          outcomes.push({ key, outcome: 'kept', ...(waitMissing ? { waitMissing: true } : {}) });
           continue;
         }
         if (!options.apply) {
           outcomes.push({ key, outcome: 'would-write' });
           continue;
         }
-        const value = POLICIES[key].schema.parse(ADEN_SCHEDULE);
+        const value = POLICIES[key].schema.parse(
+          key === 'settlement.merchant_schedule'
+            ? { ...ADEN_SCHEDULE, payoutWaitDays: ADEN_MERCHANT_WAIT_DAYS }
+            : ADEN_SCHEDULE,
+        );
         // A change made meanwhile takes revision 1 first; the unique key then fails this one.
         await insertPolicyRevision(
           tx,

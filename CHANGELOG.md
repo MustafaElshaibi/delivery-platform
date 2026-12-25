@@ -4,6 +4,33 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-24): couriers hand in cash order by order (T-SETTLEMENT-009, part 1)
+
+- **Breaking:** `POST /admin/couriers/:courierId/cash/handovers` takes `paymentIds` with `amountMinor`; the amount-only form is gone. Each hand-in has a numbered receipt (`CR-000123`, printable) and lists its orders; a shortage lists its orders too.
+- Couriers see "My cash" in the courier app, get a notice and confirm or dispute each hand-in once. Finance sees disputed and unanswered hand-ins, and a second person marks a dispute reviewed. No ledger change.
+- API: `GET /courier/cash`, `GET /courier/cash/hand-ins`, `POST /courier/cash/hand-ins/:id/answer`, receipt, attention and review routes.
+- Migration `20270205100000_cash_hand_in_by_order` (backfills existing hand-ins and shortages, oldest first; fails if they cannot be covered).
+
+### Added (2026-12-24): the customer answers about the recorded cash (T-PAY-CASH-005)
+
+- After a cash delivery the customer sees what the courier recorded and says whether it is right; only the customer can call an extra amount a tip, and no answer means an overpayment. Finance lists the answers that disagree and marks them reviewed. **No ledger change:** releasing a tip from overpayment suspense waits for the accountant.
+- Checkout asks, optionally, which note a cash customer will pay with; the courier sees the change to bring. Platform couriers can declare their own change money where Finance sets a maximum (`courier.own_change`, off by default).
+- Policy `payments.cash_answer` (72 hours, a development value). API: `POST /orders/:orderId/cash-answer`, `customerPaysWithMinor` and `cashCheck` on orders, `changeNeededMinor` on courier offer and delivery, `/admin/cash-answers`, `/courier/me/own-change`. Migration `20270204100000_customer_cash_answer`.
+
+### Changed (2026-12-25): three money rules (T-PROMO-002, T-SETTLEMENT-007, T-SETTLEMENT-009 part 2)
+
+- Platform promo codes are refused at stores that use their own couriers (`PROMO_CODE_STORE_COURIER`, D-074b). Orders already placed keep their discount.
+- Settlement schedules take `payoutWaitDays`; payouts before the date are refused (`PAYOUT_WAITING_PERIOD`). `settlement:aden-schedule` sets 3 days for stores only, and reports when an existing setting lacks it (D-074l).
+- New policy `merchant.debt_limit`, no default (D-074): at the limit, store-couriers-only branches take no orders (`STORE_NOT_TAKING_ORDERS`) and store-first branches are delivered by platform couriers. New `…/account` routes for admin and merchant.
+- Migration `20270206100000_store_debt_limit` (adds the leg change reason `STORE_DEBT_LIMIT`).
+
+### Added (2026-12-24): order receipt, seller and delivery provider (T-ORDER-014)
+
+- A delivered order has a receipt in Arabic and English for the customer and, on the merchant portal, a printable page for the store: seller, who delivered, items, totals, payment and refunds. It says it is not a tax invoice.
+- API: `GET /orders/:orderId/receipt`, `GET /merchant/orders/:orderId/receipt` (409 `RECEIPT_NOT_AVAILABLE`); quotes add `storeName`, `storeNameAr`, `deliveryProvider`; orders add `seller`, `deliveryProvider`.
+- Checkout and the order screen show "Sold by" and "Delivered by".
+- Migration `20270207100000_order_seller_names`: orders keep the store and merchant names. Orders placed before it get the names current when it runs.
+
 ### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
 
 - `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.

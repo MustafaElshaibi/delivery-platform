@@ -34,8 +34,8 @@ function AuthedLayout() {
   const hydrated = useHydrated();
   const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <div className="min-h-dvh lg:ps-64">
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 lg:-ms-64">
+    <div className="min-h-dvh lg:ps-64 print:ps-0">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 lg:-ms-64 print:hidden">
         <Button
           variant="quiet"
           size="sm"
@@ -67,7 +67,7 @@ function AuthedLayout() {
           </Button>
         </span>
       </header>
-      <aside className="fixed start-0 top-16 bottom-0 z-10 hidden w-64 overflow-y-auto border-e border-border bg-surface lg:block">
+      <aside className="fixed start-0 top-16 bottom-0 z-10 hidden w-64 overflow-y-auto border-e border-border bg-surface lg:block print:hidden">
         <SideNav profile={profile} />
       </aside>
       {menuOpen && (

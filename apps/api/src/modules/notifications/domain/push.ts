@@ -107,6 +107,11 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'Handover confirmed',
     'Handover confirmed.',
   ),
+  CASH_HAND_IN_TO_CONFIRM: pair(
+    'أكّد المبلغ النقدي الذي سلّمته',
+    'Confirm the cash you handed in',
+    'Open the app to confirm it.',
+  ),
   DELIVERY_CANCELLED: pair('أُلغي التوصيل', 'Delivery cancelled', 'Delivery cancelled.'),
   SUPPORT_TICKET_REPLIED: pair('رد من الدعم', 'Support replied', 'Open the app to read it.'),
   SUPPORT_TICKET_RESOLVED: pair(
@@ -169,7 +174,7 @@ export function pushData(
   data: Readonly<Record<string, unknown>>,
 ): Record<string, string> {
   const out: Record<string, string> = { notificationId, type };
-  for (const key of ['orderId', 'deliveryId', 'ticketId'] as const) {
+  for (const key of ['orderId', 'deliveryId', 'ticketId', 'handoverId'] as const) {
     const value = data[key];
     if (typeof value === 'string' && value.length > 0) out[key] = value;
   }

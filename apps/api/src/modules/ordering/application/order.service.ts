@@ -12,8 +12,14 @@ import { AddressQueries } from '../../customers/customers.public.js';
 import { AccountQueries, type RequestContext } from '../../identity/identity.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
-import { MerchantQueries } from '../../merchants/merchants.public.js';
 import {
+  type DeliveryProvider,
+  deliveryProviderOf,
+  MerchantQueries,
+} from '../../merchants/merchants.public.js';
+import {
+  CashAnswerService,
+  type CashCheckView,
   OnlinePaymentsService,
   PaymentsService,
   RefundsService,
@@ -30,6 +36,7 @@ import {
 } from '../../promotions/promotions.public.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
 import { CartService } from './cart.service.js';
+import { checkPaysWith } from '../domain/pays-with.js';
 import { revisionLines } from '../domain/order-revision.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
 
@@ -39,12 +46,17 @@ export interface PlaceOrderInput {
   paymentMethod: PaymentMethodValue;
   notes?: string | null;
   missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER' | null;
+  /** Cash only: which note the customer will pay with (null or absent: not said). */
+  customerPaysWithMinor?: string | null;
 }
 
 export interface OrderView {
   id: string;
   storeId: string;
   storeName: string;
+  /** Who sells, as recorded on the order (T-ORDER-014). */
+  seller: { storeName: string; storeNameAr: string | null };
+  deliveryProvider: DeliveryProvider;
   status: OrderStatus;
   customerStatus: string;
   /** True while a courier holds the delivery before pickup (customer-status rule 12). */
@@ -105,6 +117,11 @@ export interface OrderView {
   notes: string | null;
   missingItemsPolicy: string | null;
   payment: { method: string; status: string; expectedMinor: string } | null;
+  customerPaysWithMinor: string | null;
+  /** The customer chose "the exact amount": show the choice, not the old number. */
+  customerPaysExact: boolean;
+  /** The recorded cash and the customer's answer, once collected (T-PAY-CASH-005). */
+  cashCheck: CashCheckView | null;
   placedAt: Date | null;
   acceptanceDeadline: Date | null;
   closedReason: string | null;
@@ -164,6 +181,7 @@ export class OrderService {
     private readonly cashLimits: CashOrderLimits,
     private readonly redemptions: PromotionRedemptions,
     private readonly promotions: PromotionPricing,
+    private readonly cashAnswers: CashAnswerService,
   ) {}
 
   /**
@@ -288,8 +306,14 @@ export class OrderService {
         [{ field: 'missingItemsPolicy', issue: 'required for this type of store (D-015)' }],
       );
     }
+    const paysWith = checkPaysWith(input.customerPaysWithMinor, {
+      paymentMethod: priced.paymentMethod,
+      payableMinor: priced.components.payable.minor,
+    });
     const address = await this.addresses.snapshotFor(tx, customerId, input.addressId);
     if (!address) throw addressNotFound();
+    const seller = await this.merchants.sellerNames(priced.storeId, tx);
+    if (!seller) throw new Error(`Store ${priced.storeId} of a priced quote does not exist`);
 
     const clock = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
     const now = clock[0]!.now;
@@ -328,6 +352,10 @@ export class OrderService {
         status: online ? 'AWAITING_PAYMENT' : 'PLACED',
         paymentMethod: priced.paymentMethod,
         currency: priced.currency,
+        sellerStoreName: seller.storeName,
+        sellerStoreNameAr: seller.storeNameAr,
+        sellerMerchantName: seller.merchantName,
+        sellerMerchantNameAr: seller.merchantNameAr,
         addressId: address.addressId,
         addressLabel: address.label,
         addressDetails: address.details,
@@ -353,6 +381,7 @@ export class OrderService {
         exactPayableMinor: c.exactPayable.minor,
         cashRoundingMinor: c.cashRoundingMinor,
         payableMinor: c.payable.minor,
+        customerPaysWithMinor: paysWith,
         promotionId: priced.discount?.promotionId ?? null,
         deliveryFeeRuleId: priced.deliveryFeeRule.id,
         deliveryFeeRuleVersion: priced.deliveryFeeRule.version,
@@ -558,6 +587,17 @@ export class OrderService {
     };
   }
 
+  /** From the courier leg once a delivery exists, else from the mode recorded on the order. */
+  private async providerOf(
+    o: { id: string; deliveryMode: Parameters<typeof deliveryProviderOf>[0] },
+    db: TransactionClient,
+  ): Promise<DeliveryProvider> {
+    const delivery = await this.deliveries.legForOrder(o.id, db);
+    if (delivery?.leg === 'PLATFORM') return 'WASSEL';
+    if (delivery?.status === 'DELIVERED') return 'STORE';
+    return deliveryProviderOf(o.deliveryMode);
+  }
+
   private async toView(
     o: NonNullable<Awaited<ReturnType<typeof this.loadOrder>>>,
     db: TransactionClient,
@@ -580,6 +620,8 @@ export class OrderService {
       id: o.id,
       storeId: o.storeId,
       storeName: names.get(o.storeId) ?? '',
+      seller: { storeName: o.sellerStoreName, storeNameAr: o.sellerStoreNameAr },
+      deliveryProvider: await this.providerOf(o, db),
       status: o.status,
       ...customerStatusOf({
         order: o.status,
@@ -657,6 +699,9 @@ export class OrderService {
             expectedMinor: payment.expectedMinor.toString(),
           }
         : null,
+      customerPaysWithMinor: o.customerPaysWithMinor?.toString() ?? null,
+      customerPaysExact: o.customerPaysWithMinor === o.payableMinor,
+      cashCheck: await this.cashAnswers.view(db, o.id),
       placedAt: o.placedAt,
       acceptanceDeadline: o.acceptanceDeadline,
       closedReason: o.closedReason,

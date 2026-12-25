@@ -14,6 +14,9 @@ abstract final class Routes {
   static const notifications = '/notifications';
   static const nominations = '/nominations';
 
+  /// The courier's cash (T-SETTLEMENT-009).
+  static const cash = '/cash';
+
   /// Support tickets (T-SUPPORT-002).
   static const support = '/support';
 

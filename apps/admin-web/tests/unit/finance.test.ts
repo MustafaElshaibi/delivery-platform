@@ -2,16 +2,21 @@ import { describe, expect, it } from 'vitest';
 import {
   amountToMinor,
   buildBody,
+  debtStateIcon,
   exponentMap,
+  isWaiting,
   marketExponents,
   moneyText,
   needsInput,
+  payableDate,
   payableLeft,
   payoutActions,
   receivableLeft,
   sameActor,
   statementActions,
 } from '../../src/lib/finance';
+import { financeAr } from '../../src/i18n/finance.ar';
+import { financeEn } from '../../src/i18n/finance.en';
 import { toMinor } from '../../src/lib/money';
 import { ar } from '../../src/i18n/messages.ar';
 import { en } from '../../src/i18n/messages.en';
@@ -230,5 +235,34 @@ describe('typed amounts never guess the currency digits', () => {
   });
   it('labels amounts without a known currency as minor units', () => {
     expect(moneyText('40000', '', null)).toBe('40000 (minor units)');
+  });
+});
+
+describe('the waiting time before a statement is paid (D-074l)', () => {
+  it('names the local date and knows while it is still running', () => {
+    expect(payableDate('2035-01-13T21:00:00.000Z', 'en-GB')).toBe('14 Jan');
+    const from = '2035-01-13T21:00:00.000Z';
+    expect(isWaiting(from, Date.parse(from) - 1)).toBe(true);
+    expect(isWaiting(from, Date.parse(from))).toBe(false);
+    expect(isWaiting(null, 0)).toBe(false);
+    expect(financeEn.statements.payableFrom('14 Jan')).toBe('Can be paid from 14 Jan');
+    expect(financeAr.statements.payableFrom('14')).toContain('14');
+    expect(financeAr.payouts.waiting('14')).toContain('14');
+  });
+});
+
+describe('stores that owe the platform (D-074)', () => {
+  it('says every state in both languages, with an icon beside the text', () => {
+    for (const state of ['NO_LIMIT', 'OK', 'WARNING', 'OVER']) {
+      expect(financeEn.storeDebts.states[state]).toBeTruthy();
+      expect(financeAr.storeDebts.states[state]).toBeTruthy();
+    }
+    expect(['OVER', 'WARNING', 'OK', 'NO_LIMIT'].map(debtStateIcon)).toEqual([
+      'alert',
+      'alert',
+      'check',
+      'info',
+    ]);
+    expect(financeEn.storeDebts.shown(100, 130)).toBe('Showing the 100 largest of 130 stores.');
   });
 });

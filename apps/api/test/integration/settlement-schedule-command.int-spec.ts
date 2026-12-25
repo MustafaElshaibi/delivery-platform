@@ -52,6 +52,7 @@ describe('Approved Aden settlement schedule (real PostgreSQL)', () => {
       app.get(MarketQueries),
       app.get(CityQueries),
       app.get(AuditLogService),
+      app.get(PolicyResolver),
     );
   });
 
@@ -72,15 +73,15 @@ describe('Approved Aden settlement schedule (real PostgreSQL)', () => {
     expect(written.map((r) => [r.key, r.scope, r.revision, r.createdBy])).toEqual(
       KEYS.map((key) => [key, 'MARKET', 1, null]),
     );
-    for (const row of written) {
-      expect(row.value).toEqual({
-        frequency: 'WEEKLY',
-        weekday: 6,
-        cutoffLocalTime: '00:00',
-        timeZone: 'Asia/Aden',
-        generationDelayMinutes: 60,
-      });
-    }
+    const d037 = {
+      frequency: 'WEEKLY',
+      weekday: 6,
+      cutoffLocalTime: '00:00',
+      timeZone: 'Asia/Aden',
+      generationDelayMinutes: 60,
+    };
+    // Courier first. D-074l: only stores wait, 3 days.
+    expect(written.map((r) => r.value)).toEqual([d037, { ...d037, payoutWaitDays: 3 }]);
     expect(await audits(market.marketId)).toBe(2);
 
     const again = await command.set(market.code, { apply: true });
@@ -108,7 +109,8 @@ describe('Approved Aden settlement schedule (real PostgreSQL)', () => {
 
     const outcomes = await command.set(market.code, { apply: true });
     expect(outcomes).toEqual([
-      { key: 'settlement.merchant_schedule', outcome: 'kept' },
+      // Kept as Finance set it; the command only says the waiting time is missing.
+      { key: 'settlement.merchant_schedule', outcome: 'kept', waitMissing: true },
       { key: 'settlement.courier_schedule', outcome: 'written' },
     ]);
     const rows = await revisions(market.marketId);

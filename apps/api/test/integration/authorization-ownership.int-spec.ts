@@ -259,6 +259,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       ['make an address default', 'post', () => `${address()}/default`],
       ['read an order', 'get', order],
       ['read order history', 'get', () => `${order()}/status-history`],
+      ['read a receipt', 'get', () => `${order()}/receipt`],
       ['see where the order is', 'get', () => `${order()}/tracking`],
       ['read a review', 'get', () => `${order()}/review`],
       ['write a review', 'put', () => `${order()}/review`, () => ({ storeRating: 1 })],
@@ -267,6 +268,12 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       ['decline a changed order', 'post', () => `${order()}/amendment/decline`, () => ({})],
       ['read the delivery-code state', 'get', () => `${order()}/delivery-pin`],
       ['issue a delivery code', 'post', () => `${order()}/delivery-pin`],
+      [
+        'answer about the cash',
+        'post',
+        () => `${order()}/cash-answer`,
+        () => ({ answer: 'CORRECT', recordedMinor: '0' }),
+      ],
       ['read a quote', 'get', () => `/checkout/quotes/${ids.quoteA}`],
       [
         'quote to an address',
@@ -574,6 +581,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     // drafts are covered in settlement-statements.int-spec.ts).
     add(owner, 'get', team('/settlements'), 'list settlement statements');
     add(owner, 'get', team(`/settlements/${randomUUID()}`), 'read a settlement statement');
+    add(all, 'get', team('/account'), 'read what the merchant owes');
     add(owner, 'post', team('/invitations'), 'invite a member', () => ({
       email: `x-${rand()}@example.test`,
       role: 'STAFF',
@@ -609,6 +617,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     );
     add(all, 'get', () => `/merchant/orders?storeId=${ids.storeA}`, 'list orders');
     add(all, 'get', order(), 'read an order');
+    add(all, 'get', order('/receipt'), 'read a receipt');
     for (const step of ['accept', 'start-preparing', 'ready']) {
       add(all, 'post', order(`/${step}`), `${step} an order`, () => ({}));
     }
@@ -714,8 +723,10 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       const auth = role === 'MANAGER' ? auths.managerA! : auths.staffA!;
       const wrong: string[] = [];
       for (const [name, method, path, body, allowed] of rows) {
-        // Destructive or order-changing requests are left to the lifecycle suites.
-        if (!allowed.includes(role) || method === 'delete' || /an order$/.test(name)) continue;
+        // Destructive or order-changing requests are left to the lifecycle suites, and a receipt
+        // needs a delivered order (order-receipt.int-spec.ts).
+        if (!allowed.includes(role) || method === 'delete' || /(an order|a receipt)$/.test(name))
+          continue;
         const res = await outcome(auth, method, path(), body?.());
         if (res.status >= 300) wrong.push(`${name} → ${res.status} ${res.code ?? ''}`);
       }
@@ -817,6 +828,36 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       );
       expect(listed).toEqual([own.deliveryId]);
       expect(JSON.stringify(res.body.data)).not.toContain(other.deliveryId);
+    });
+
+    it("a courier never reaches another courier's cash hand-in (T-SETTLEMENT-009)", async () => {
+      const [a, b] = [done[0]!, done[1]!];
+      const finance = await world.staff('FINANCE');
+      const payment = await world.prisma.payment.findFirstOrThrow({
+        where: { collectedBy: a.userId },
+      });
+      const recorded = await send(finance, 'post', `/admin/couriers/${a.userId}/cash/handovers`, {
+        paymentIds: [payment.id],
+        amountMinor: payment.collectedMinor!.toString(),
+      }).expect(200);
+      const id = recorded.body.data.recordedHandInId as string;
+      expect(
+        await outcome(b.auth, 'post', `/courier/cash/hand-ins/${id}/answer`, {
+          answer: 'CONFIRMED',
+        }),
+      ).toEqual({ status: 404, code: 'HAND_IN_NOT_FOUND' });
+      for (const path of ['/courier/cash', '/courier/cash/hand-ins']) {
+        const res = await send(b.auth, 'get', path).expect(200);
+        const text = JSON.stringify(res.body.data);
+        expect(text).not.toContain(id);
+        expect(text).not.toContain(payment.orderId);
+      }
+      expect(
+        (await outcome(finance, 'get', `/admin/couriers/${b.userId}/cash/handovers/${id}`)).status,
+      ).toBe(404);
+      expect(
+        (await send(a.auth, 'get', '/courier/cash').expect(200)).body.data.awaitingAnswer,
+      ).toHaveLength(1);
     });
   });
 

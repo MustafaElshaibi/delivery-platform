@@ -722,11 +722,14 @@ describe('Business policies (real API + PostgreSQL)', () => {
     expect(await prisma.deliveryOffer.count({ where: { deliveryId: d2.id } })).toBe(0);
 
     // Finance records the handover (never more than held; Operations cannot record it).
+    const { id: paymentId } = await prisma.payment.findFirstOrThrow({
+      where: { orderId: first.orderId },
+    });
     const handover = (auth: Auth, amountMinor: string) =>
       http()
         .post(`/api/v1/admin/couriers/${courier.userId}/cash/handovers`)
         .set(auth)
-        .send({ amountMinor, note: 'Receipt 42' });
+        .send({ paymentIds: [paymentId], amountMinor, note: 'Receipt 42' });
     expect((await handover(ops, '170000')).status).toBe(403);
     const tooMuch = await handover(finance, '170001');
     expect([tooMuch.status, tooMuch.body.error.code]).toEqual([422, 'HANDOVER_EXCEEDS_HELD_CASH']);
@@ -958,6 +961,8 @@ describe('Business policies (real API + PostgreSQL)', () => {
       ).toEqual([
         'courier.cash_limit',
         'courier.cash_remittance',
+        'courier.own_change',
+        'merchant.debt_limit',
         'order.minimum',
         'payment.methods',
         'payments.online_collection',

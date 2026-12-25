@@ -583,6 +583,40 @@ export async function placeOrder(
   return order.id;
 }
 
+/**
+ * The branch's merchant owes the platform this much in the books (test database only): the
+ * commission of store-courier cash orders, which the API suite posts for real.
+ */
+export async function seedStoreDebt(branch: OrderingBranch, amountMinor: number): Promise<void> {
+  await withDb(async (db) => {
+    await db.query('BEGIN');
+    const { rows } = await db.query<{ code: string; id: string }>(
+      `INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side, market_id)
+       SELECT gen_random_uuid(), v.code, v.owner_type::"LedgerOwnerType", v.owner_id, 'YER', 'DEBIT', $2
+         FROM stores s, LATERAL (VALUES
+           ('merchant_receivable', 'MERCHANT', s.merchant_id),
+           ('platform_cash', 'PLATFORM', NULL::uuid)) AS v(code, owner_type, owner_id)
+        WHERE s.id = $1
+       RETURNING code, id`,
+      [branch.storeId, branch.marketId],
+    );
+    const account = (code: string) => rows.find((r) => r.code === code)!.id;
+    const tx = await db.query<{ id: string }>(
+      `INSERT INTO ledger_transactions (id, kind, source_type, source_id, market_id, occurred_at)
+       VALUES (gen_random_uuid(), 'e2e.seed', 'e2e', gen_random_uuid()::text, $1, now())
+       RETURNING id`,
+      [branch.marketId],
+    );
+    await db.query(
+      `INSERT INTO ledger_entries (id, transaction_id, account_id, direction, amount_minor, currency)
+       VALUES (gen_random_uuid(), $1, $2, 'DEBIT', $4, 'YER'),
+              (gen_random_uuid(), $1, $3, 'CREDIT', $4, 'YER')`,
+      [tx.rows[0]!.id, account('merchant_receivable'), account('platform_cash'), amountMinor],
+    );
+    await db.query('COMMIT');
+  });
+}
+
 /** Moves an order's acceptance deadline into the past (test database only). */
 export async function passAcceptanceDeadline(orderId: string): Promise<void> {
   await withDb((db) =>

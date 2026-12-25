@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'cash_strings.dart';
+import 'change_strings.dart';
 import 'evidence_strings.dart';
 import 'job_strings.dart';
 import 'nomination_strings.dart';
 import 'statement_strings.dart';
 
+export 'cash_strings.dart' show CashStrings;
+export 'change_strings.dart' show ChangeStrings;
 export 'evidence_strings.dart' show EvidenceStrings;
 export 'job_strings.dart' show JobStrings;
 export 'nomination_strings.dart' show NominationStrings;
@@ -33,8 +37,14 @@ class AppStrings {
 
   String _t(_K key) => _values[key]!;
 
+  /// The courier's cash and hand-ins (T-SETTLEMENT-009).
+  CashStrings get cash => CashStrings.forLocale(locale);
+
   /// Offer and delivery text (T-MOBILE-006).
   JobStrings get job => JobStrings.forLocale(locale);
+
+  /// Change to bring and the courier's own change money (T-PAY-CASH-005).
+  ChangeStrings get change => ChangeStrings.forLocale(locale);
 
   /// Photos of a failed delivery (T-DELIVERY-014).
   EvidenceStrings get evidence => EvidenceStrings.forLocale(locale);
@@ -72,6 +82,7 @@ class AppStrings {
     'DELIVERY_ASSIGNED' => _t(_K.ntDeliveryAssigned),
     'DELIVERY_HANDOVER_CONFIRMED' => _t(_K.ntHandoverConfirmed),
     'DELIVERY_CANCELLED' => _t(_K.ntDeliveryCancelled),
+    'CASH_HAND_IN_TO_CONFIRM' => cash.waitingTitle,
     'SUPPORT_TICKET_REPLIED' => _t(_K.ntSupportReplied),
     'SUPPORT_TICKET_RESOLVED' => _t(_K.ntSupportResolved),
     'ACCOUNT_CONTACT_CHANGED' => _t(_K.ntContactChanged),
@@ -145,7 +156,10 @@ class AppStrings {
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
     'SETTLEMENT_STATEMENT_NOT_FOUND' => statements.notFound,
     _ =>
-      nominations.forCode(code) ?? job.forCode(code) ?? evidence.forCode(code),
+      nominations.forCode(code) ??
+          job.forCode(code) ??
+          evidence.forCode(code) ??
+          change.forCode(code),
   };
 }
 

@@ -1,6 +1,7 @@
 import type { Messages } from './messages.en';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
 import { offerErrorsAr, offersAr } from './offers.ar';
+import { receiptAr } from './receipt.ar';
 import { settlementsAr } from './settlements.ar';
 import { supportAr, supportErrorsAr } from './support.ar';
 
@@ -32,6 +33,7 @@ export const ar: Messages = {
   },
   couriers: couriersAr,
   offers: offersAr,
+  receipt: receiptAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -134,6 +136,7 @@ export const ar: Messages = {
   },
 
   errors: {
+    RECEIPT_NOT_AVAILABLE: 'لا يوجد إيصال إلا للطلب الذي تم تسليمه.',
     ...courierErrorsAr,
     ...offerErrorsAr,
     ...supportErrorsAr,

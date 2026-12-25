@@ -306,7 +306,13 @@ describe('Courier cash reconciliation (real API + PostgreSQL)', () => {
     await http()
       .post(`/api/v1/admin/couriers/${t1.courier.userId}/cash/handovers`)
       .set(financeB)
-      .send({ amountMinor: '10000' })
+      .send({
+        paymentIds: [
+          (await prisma.payment.findFirstOrThrow({ where: { orderId: t1.orderId } })).id,
+        ],
+        amountMinor: '10000',
+        allowPartlyCoveredOrder: true,
+      })
       .expect(200);
     const stale = await close(financeA, t1.courier.userId, {
       countedMinor: '0',

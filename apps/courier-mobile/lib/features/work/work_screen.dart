@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/brand_logo.dart';
+import '../cash/my_cash_entry.dart';
 import '../earnings/earnings_screen.dart';
 import '../jobs/job_action_bar.dart';
 import '../jobs/job_controller.dart';
@@ -16,6 +17,7 @@ import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
 import 'duty_controller.dart';
 import 'duty_header.dart';
+import 'own_change_card.dart';
 import 'today_card.dart';
 
 /// The courier's home: the online/offline switch, then the active delivery or the pending offer
@@ -38,6 +40,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         ref.read(dutyProvider.notifier).setForeground(true);
         ref.read(jobProvider.notifier).setForeground(true);
         ref.invalidate(nominationsProvider);
+        ref.invalidate(ownChangeProvider);
       },
       onHide: () {
         ref.read(dutyProvider.notifier).setForeground(false);
@@ -100,6 +103,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               data: (d) => RefreshIndicator(
                 onRefresh: () async {
                   ref.invalidate(nominationsProvider);
+                  ref.invalidate(ownChangeProvider);
                   final duty = ref.read(dutyProvider.notifier);
                   final job = ref.read(jobProvider.notifier);
                   await duty.reload();
@@ -131,7 +135,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                             if (kDebugMode) const _DevelopmentLocationSwitch(),
                             const NominationsEntry(),
                             JobSection(online: d.online),
+                            if (!hasJob) const OwnChangeCard(),
                             if (!hasJob) const TodayCard(),
+                            const SizedBox(height: WasselSpace.s3),
+                            const MyCashEntry(),
                           ],
                         ),
                       ),

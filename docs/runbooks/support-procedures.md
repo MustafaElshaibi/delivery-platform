@@ -153,7 +153,9 @@ For a courier or a merchant, after a **resolved** failed delivery with a determi
 **Who:** Finance records and reviews (`courier_cash.record`, two people for a review). Operations and Support can read.
 
 1. Open **Courier cash** and enter the courier ID (**Cash reconciliation** lists a market's couriers).
-2. Count **all** the cash the courier hands in. Enter it under **Close cash**. If it is less than the cash in hand, give a reason: the rest is recorded as a shortage for review, not as courier debt. For a part payment without closing, use **Record handover** with a receipt number.
+2. Tick the orders the courier hands in now (**Select all** for everything), count the cash and press **Record hand-in**. The total is the sum of the ticked orders. If they brought less than the newest ticked order, enter what they brought: that order stays partly open. Print the receipt and have both sign it.
+   To settle everything, enter the amount counted under **Close cash**. If it is less than the cash in hand, give a reason: the rest is recorded as a shortage for review, not as courier debt.
+   The courier confirms the amount in the app. **Disputed** and long-unanswered hand-ins are on **Cash reconciliation**; a person who did not record the hand-in talks to both and marks it reviewed with a note. That changes no money: a real error is corrected by a ledger adjustment.
 3. Under **Differences to review** (here or on **Cash reconciliation**), choose **Courier responsible (owes it)** or **Write off**, give the reason and **Propose**.
 4. A different person presses **Approve** or **Reject**.
 

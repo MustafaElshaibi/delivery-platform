@@ -4,6 +4,14 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 
+/** Who sells at a branch, as the platform holds the names now. */
+export interface SellerNames {
+  storeName: string;
+  storeNameAr: string | null;
+  merchantName: string;
+  merchantNameAr: string | null;
+}
+
 /** Facts other modules need about a branch without reading merchant tables (AGENTS.md §2). */
 export interface StoreContext {
   storeId: string;
@@ -51,6 +59,23 @@ export class MerchantQueries {
     };
   }
 
+  async sellerNames(
+    storeId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<SellerNames | null> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      select: { name: true, nameAr: true, merchant: { select: { name: true, nameAr: true } } },
+    });
+    if (!s) return null;
+    return {
+      storeName: s.name,
+      storeNameAr: s.nameAr,
+      merchantName: s.merchant.name,
+      merchantNameAr: s.merchant.nameAr,
+    };
+  }
+
   /** Whether customers must not see this branch's exact address or point (its type says so). */
   async hidesAddress(storeId: string, db: TransactionClient = this.prisma): Promise<boolean> {
     const s = await db.store.findUnique({
@@ -70,6 +95,35 @@ export class MerchantQueries {
       orderBy: { id: 'asc' },
       select: { id: true, name: true, cityId: true },
     });
+  }
+
+  /** Whether any branch of the merchant delivers with its own couriers (D-014). */
+  async usesOwnCouriers(merchantId: string, db: TransactionClient = this.prisma): Promise<boolean> {
+    const branch = await db.store.findFirst({
+      where: { merchantId, deliveryMode: { not: 'PLATFORM_ONLY' } },
+      select: { id: true },
+    });
+    return branch !== null;
+  }
+
+  /** Name and whether a branch uses the merchant's own couriers, for these merchants. */
+  async courierUse(
+    merchantIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, { name: string; usesOwnCouriers: boolean }>> {
+    const rows = await db.merchant.findMany({
+      where: { id: { in: [...merchantIds] } },
+      select: {
+        id: true,
+        name: true,
+        stores: {
+          where: { deliveryMode: { not: 'PLATFORM_ONLY' } },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    return new Map(rows.map((m) => [m.id, { name: m.name, usesOwnCouriers: m.stores.length > 0 }]));
   }
 
   /** Name, market and status of a merchant, or null when it does not exist. */

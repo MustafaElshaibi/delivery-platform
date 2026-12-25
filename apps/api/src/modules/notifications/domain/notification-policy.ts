@@ -22,6 +22,7 @@ export const NotificationType = {
   orderNotDelivered: 'ORDER_NOT_DELIVERED',
   deliveryAssigned: 'DELIVERY_ASSIGNED',
   handoverConfirmed: 'DELIVERY_HANDOVER_CONFIRMED',
+  cashToConfirm: 'CASH_HAND_IN_TO_CONFIRM',
   deliveryCancelled: 'DELIVERY_CANCELLED',
   supportReplied: 'SUPPORT_TICKET_REPLIED',
   supportResolved: 'SUPPORT_TICKET_RESOLVED',
@@ -54,6 +55,8 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'delivery.custody_transferred',
   'delivery.handover_confirmed',
   'delivery.cancelled',
+  // Finance recorded cash a courier handed in (T-SETTLEMENT-009).
+  'payment.cash_handed_in',
   'support.ticket_replied',
   // Emitted for resolutions only (T-SUPPORT-001).
   'support.ticket_status_changed',
@@ -221,6 +224,21 @@ export function plan(
         app: 'CUSTOMER_APP',
         type: NotificationType.orderOnTheWay,
         data: { orderId },
+      },
+    ];
+  }
+
+  // The courier confirms the amount in the app (T-SETTLEMENT-009). No amount: it is money.
+  if (eventType === 'payment.cash_handed_in') {
+    const courierId = text(payload, 'courierId');
+    const handoverId = text(payload, 'handoverId');
+    if (!courierId || !handoverId) return [];
+    return [
+      {
+        userId: courierId,
+        app: 'COURIER_APP',
+        type: NotificationType.cashToConfirm,
+        data: { handoverId },
       },
     ];
   }

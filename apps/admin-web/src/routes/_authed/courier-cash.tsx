@@ -3,20 +3,21 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
+import { CashHandInForm, HandInList } from '../../components/cash-hand-in';
+import { CourierOwnChange } from '../../components/cash-answers';
 import { CashReview } from '../../components/cash-review';
 import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
-import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
-import { intlLocale } from '../../i18n/locale';
+import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { closeCourierCash } from '../../server/cash.functions';
-import { courierCash, recordCashHandover, policyView } from '../../server/policies.functions';
+import { courierCash, policyView } from '../../server/policies.functions';
 
 /**
  * A courier's cash custody (D-012): cash in hand, cash of deliveries in progress, the effective
- * limit and where it comes from, and the handovers Finance recorded. Recording a handover lowers
- * the cash in hand (never below zero) and is audited.
+ * limit and where it comes from, and the hand-ins Finance recorded order by order. A hand-in lowers
+ * the cash in hand (never below zero), has a numbered receipt and is audited.
  */
 export const Route = createFileRoute('/_authed/courier-cash')({
   validateSearch: z.object({ id: z.uuid().optional() }),
@@ -78,13 +79,9 @@ function CourierCashCard({
   viewerId: string;
 }) {
   const t = useT();
-  const locale = useLocale();
   const describe = useDescribeError();
-  const hydrated = useHydrated();
-  const queryClient = useQueryClient();
   const cashFn = useServerFn(courierCash);
   const viewFn = useServerFn(policyView);
-  const recordFn = useServerFn(recordCashHandover);
   const cash = useQuery({
     queryKey: ['admin-courier-cash', courierId],
     queryFn: () => cashFn({ data: { courierId } }),
@@ -98,21 +95,7 @@ function CourierCashCard({
     staleTime: 0,
   });
   const exponent = limit.data?.ok ? (limit.data.value.currencyExponent ?? 0) : 0;
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const record = useMutation({
-    mutationFn: (amountMinor: string) =>
-      recordFn({ data: { courierId, amountMinor, ...(note.trim() ? { note } : {}) } }),
-    onSuccess: async (result) => {
-      if (result.ok) {
-        setAmount('');
-        setNote('');
-      }
-      await queryClient.invalidateQueries({ queryKey: ['admin-courier-cash', courierId] });
-    },
-  });
-
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   if (cash.isPending) return <Loading>{t.common.loading}</Loading>;
   if (cash.data && !cash.data.ok) return <Alert>{describe(cash.data.error)}</Alert>;
   if (!cash.data?.ok) return null;
@@ -126,11 +109,6 @@ function CourierCashCard({
       {formatMinor(minor, exponent)} {c.currency}
     </bdi>
   );
-  const dateTime = new Intl.DateTimeFormat(intlLocale(locale), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-
   return (
     <Card title={t.cash.custody}>
       {merchant && (
@@ -207,53 +185,20 @@ function CourierCashCard({
       </dl>
 
       {handovers && (
-        <form
-          className="mt-6 grid gap-3 rounded-control bg-surface-sunken p-4 md:grid-cols-[12rem_1fr_auto] md:items-end"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            const minor = toMinor(amount, exponent);
-            if (!minor || minor === '0') return setProblem(t.cash.positiveAmount);
-            setProblem(null);
-            record.mutate(minor);
-          }}
-        >
-          <TextField
-            label={t.cash.handedIn(c.currency)}
-            inputMode="decimal"
-            dir="ltr"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <TextField
-            label={t.cash.receipt}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <Button type="submit" disabled={!hydrated || record.isPending || !amount.trim()}>
-            {t.cash.record}
-          </Button>
-          {problem && (
-            <div className="md:col-span-3">
-              <Alert>{problem}</Alert>
-            </div>
-          )}
-          {record.data && !record.data.ok && (
-            <div className="md:col-span-3">
-              <Alert>{describe(record.data.error)}</Alert>
-            </div>
-          )}
-        </form>
+        <CashHandInForm cash={c} exponent={exponent} selected={selected} onSelect={setSelected} />
       )}
 
       {canRecord && c.heldMinor !== '0' && (
         <CloseCash
           courierId={courierId}
           heldMinor={c.heldMinor}
+          paymentIds={[...selected]}
           currency={c.currency}
           exponent={exponent}
         />
       )}
+
+      <CourierOwnChange courierId={courierId} />
 
       <h3 className="mt-6 mb-2 font-semibold">{t.cash.differences}</h3>
       <CashReview
@@ -265,20 +210,8 @@ function CourierCashCard({
         onlyOpen={false}
       />
 
-      <h3 className="mt-6 mb-2 font-semibold">{t.cash.handovers}</h3>
-      {c.handovers.length === 0 ? (
-        <p className="ws-body-sm text-text-muted">{t.cash.noneRecorded}</p>
-      ) : (
-        <ul className="divide-y divide-border ws-body-sm" data-testid="handovers">
-          {c.handovers.map((h) => (
-            <li key={h.id} className="flex gap-4 py-2">
-              <span className="font-medium">{money(h.amountMinor)}</span>
-              <span className="text-text-muted">{dateTime.format(new Date(h.createdAt))}</span>
-              {h.note && <span>“{h.note}”</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <h3 className="mt-6 mb-2 font-semibold">{t.handIns.history}</h3>
+      <HandInList cash={c} exponent={exponent} />
     </Card>
   );
 }
@@ -290,11 +223,14 @@ function CourierCashCard({
 function CloseCash({
   courierId,
   heldMinor,
+  paymentIds,
   currency,
   exponent,
 }: {
   courierId: string;
   heldMinor: string;
+  /** Ticked orders: the counted amount covers these first. */
+  paymentIds: string[];
   currency: string;
   exponent: number;
 }) {
@@ -313,6 +249,7 @@ function CloseCash({
           courierId,
           countedMinor,
           expectedHeldMinor: heldMinor,
+          ...(paymentIds.length ? { paymentIds } : {}),
           ...(reason.trim() ? { reason } : {}),
         },
       }),

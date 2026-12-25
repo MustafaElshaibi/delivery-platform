@@ -4,6 +4,7 @@ import * as OTPAuth from 'otpauth';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL } from './env';
 import {
   adminApiToken,
+  answerCashWrong,
   courierApplicant,
   courierOnline,
   courierStep,
@@ -1330,13 +1331,16 @@ test("Finance closes a courier's cash short; a second person approves the write-
     courierToken,
     { 'Idempotency-Key': `e2e-${randomInt(0, 1e9)}` },
   );
+  // The customer says they paid more than the courier recorded; it moves no money.
+  await answerCashWrong(orderId, due, due + 10000n);
   // The Operations person is also given Finance, to be the second pair of eyes.
   const opsId = await withDb(async (db) => {
     const r = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [ops.email]);
     return r.rows[0]!.id;
   });
   await seedApi('POST', `/admin/users/${opsId}/roles`, { role: 'FINANCE' }, admin);
-  const counted = due - 10000n; // 100.00 YER short
+  const handedFirst = 5000n; // 50.00 YER handed in by order, before the close
+  const counted = due - handedFirst - 10000n; // 100.00 YER short
   const fmt = (minor: bigint) =>
     `${(minor / 100n).toLocaleString('en-US')}.${(minor % 100n).toString().padStart(2, '0')} YER`;
 
@@ -1350,6 +1354,36 @@ test("Finance closes a courier's cash short; a second person approves the write-
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.getByTestId('cash-held')).toContainText(fmt(due));
     await expect(page.getByTestId('cash-books')).toContainText(fmt(due));
+
+    // Hand in part of the one order: tick it, enter what was brought, and open the receipt.
+    const handIn = page.getByTestId('hand-in');
+    await handIn.getByLabel('Select all').check();
+    await expect(handIn.getByTestId('hand-in-total')).toContainText(fmt(due));
+    await handIn.getByLabel('Brought less than the total (YER, optional)').fill('50.00');
+    await handIn.getByRole('button', { name: 'Record hand-in' }).click();
+    await handIn.getByRole('link', { name: 'Open the receipt' }).click();
+    const receipt = page.getByTestId('cash-receipt');
+    await expect(receipt).toContainText(/CR-\d{6}/);
+    await expect(receipt.getByTestId('receipt-total')).toContainText('50.00 YER');
+    await expect(receipt.getByTestId('receipt-answer')).toContainText('Waiting for');
+    await page.getByRole('link', { name: "Back to the courier's cash" }).click();
+    await expect(page.getByTestId('cash-held')).toContainText(fmt(due - handedFirst));
+
+    // The courier disputes the amount (through the real API, as their app does).
+    const handInId = await withDb(async (db) => {
+      const r = await db.query<{ id: string }>(
+        'SELECT id FROM courier_cash_handovers WHERE courier_id = $1',
+        [applicant.userId],
+      );
+      return r.rows[0]!.id;
+    });
+    await seedApi(
+      'POST',
+      `/courier/cash/hand-ins/${handInId}/answer`,
+      { answer: 'DISPUTED', claimedMinor: '6000', note: 'I gave sixty' },
+      courierToken,
+      { 'Idempotency-Key': `e2e-${randomInt(0, 1e9)}` },
+    );
     const form = page.getByTestId('close-cash');
     await form.getByLabel('Counted (YER)').fill((Number(counted) / 100).toFixed(2));
     await expect(form.getByTestId('close-short')).toHaveText(
@@ -1399,12 +1433,25 @@ test("Finance closes a courier's cash short; a second person approves the write-
       page.getByRole('heading', { name: 'Cash reconciliation', level: 1 }),
     ).toBeVisible();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
+    const attention = page.getByTestId('cash-attention');
+    await expect(attention).toContainText('Disputed: the courier says 60.00 YER');
+    await attention.getByLabel('What did you find?').fill('Counted the desk drawer again');
+    await attention.getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(attention).toContainText('Counted the desk drawer again');
     const review = page.getByTestId('cash-review');
     await expect(review.getByTestId('discrepancy-proposal')).toContainText('Write off');
     await review.getByRole('button', { name: 'Approve' }).click();
     await expect(page.getByText('Nothing to review.')).toBeVisible();
     const row = page.getByTestId(`recon-${applicant.userId}`);
     await expect(row.getByTestId('recon-open-shortage')).toContainText('0.00 YER');
+  });
+
+  await test.step("the customer's cash answer is marked reviewed with a note", async () => {
+    const answers = page.getByTestId('cash-answers');
+    await expect(answers.getByTestId('cash-answer-amount')).toContainText(fmt(due + 10000n));
+    await answers.getByLabel('What was checked').fill('Called the customer and the courier');
+    await answers.getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(answers).toContainText('No cash answers to show.');
   });
 });
 

@@ -152,7 +152,8 @@ describe('policy registry (ADR-0012)', () => {
       const def = POLICIES[key];
       if (!def.fields.some((f) => f.kind === 'money')) continue;
       // A city's market is fixed once created, so its cities and zones have one currency too.
-      const oneCurrency = ['MARKET', 'CITY', 'SERVICE_AREA', 'COURIER'];
+      // A merchant has exactly one settlement market (D-004), so one currency as well.
+      const oneCurrency = ['MARKET', 'CITY', 'SERVICE_AREA', 'COURIER', 'MERCHANT'];
       expect(def.scopes.every((s) => oneCurrency.includes(s))).toBe(true);
     }
   });

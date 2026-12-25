@@ -5,6 +5,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { LivePublisherModule } from '../realtime/realtime.public.js';
+import { StoreDebtCoreModule } from '../store-debt/store-debt.public.js';
 import { AdditionRates } from './application/addition-rates.js';
 import { CashExposureService } from './application/cash-exposure.service.js';
 import { CashReconciliationService } from './application/cash-reconciliation.service.js';
@@ -31,6 +32,7 @@ import { LocationPingRetention } from './infrastructure/location-ping-retention.
     ConfigurationCoreModule,
     GeoModule,
     LivePublisherModule,
+    StoreDebtCoreModule,
   ],
   providers: [
     DeliveryService,

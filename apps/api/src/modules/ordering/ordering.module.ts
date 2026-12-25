@@ -20,12 +20,15 @@ import { CustomerDirectoryService } from './application/customer-directory.servi
 import { AdminCustomerDirectoryController } from './presentation/customer-directory.controller.js';
 import { CartService } from './application/cart.service.js';
 import { CheckoutService } from './application/checkout.service.js';
+import { OrderCashAnswer } from './application/order-cash-answer.js';
+import { OrderCashAnswerController } from './presentation/order-cash-answer.controller.js';
 import { OrderActions } from './application/order-actions.js';
 import { OrderRevisions } from './application/order-revisions.js';
 import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.js';
 import { OrderPaymentAdapter } from './application/order-payment.adapter.js';
 import { OrderLifecycle } from './application/order-lifecycle.js';
 import { OrderService } from './application/order.service.js';
+import { OrderReceiptService } from './application/order-receipt.service.js';
 import { CartController } from './presentation/cart.controller.js';
 import {
   CustomerOrderActionsController,
@@ -57,6 +60,7 @@ import { OrdersController } from './presentation/orders.controller.js';
   controllers: [
     CartController,
     OrdersController,
+    OrderCashAnswerController,
     CustomerOrderActionsController,
     MerchantOrdersController,
     AdminOrdersController,
@@ -67,10 +71,12 @@ import { OrdersController } from './presentation/orders.controller.js';
     CartService,
     CheckoutService,
     OrderService,
+    OrderReceiptService,
     OrderLifecycle,
     OrderFulfilmentAdapter,
     OrderPaymentAdapter,
     OrderActions,
+    OrderCashAnswer,
     OrderRevisions,
     StaffOrders,
     CashBlockService,

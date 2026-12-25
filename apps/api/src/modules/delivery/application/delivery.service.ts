@@ -258,6 +258,21 @@ export class DeliveryService {
       : null;
   }
 
+  /**
+   * The leg and status of the order's delivery that counts: the latest one that was not
+   * cancelled. For a delivered order this is the courier side that really delivered (D-014).
+   */
+  async legForOrder(
+    orderId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ leg: DeliveryLegValue; status: DeliveryStatus } | null> {
+    return db.delivery.findFirst({
+      where: { orderId, status: { not: 'CANCELLED' } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { leg: true, status: true },
+    });
+  }
+
   async statusByOrder(
     orderIds: readonly string[],
     db: TransactionClient = this.prisma,

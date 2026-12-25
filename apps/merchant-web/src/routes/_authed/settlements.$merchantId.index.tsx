@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
+import { StoreAccount } from '../../components/store-account';
 import { Alert, Badge, Button, Card, Empty, Loading, PageHead } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { useMemberships } from '../../lib/branch';
@@ -48,6 +49,7 @@ function StatementsPage() {
         }
         intro={t.settlements.intro}
       />
+      <StoreAccount merchantId={merchantId} details />
       {query.isPending && <Loading>{t.common.loading}</Loading>}
       {query.isError && <Alert>{query.error.message || t.settlements.loadFailed}</Alert>}
       {query.isSuccess && items.length === 0 && (

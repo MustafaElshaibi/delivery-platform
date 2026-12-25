@@ -3,18 +3,22 @@
  * every key (the compiler and `tests/unit/i18n.test.ts` check it). Functions take the values a
  * text includes.
  */
+import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
 import { refundErrorsEn, refundsEn } from './refunds.en';
 import { promotionErrorsEn, promotionsEn } from './promotions.en';
+import { cashAnswerErrorsEn, cashAnswersEn } from './cash-answers.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
   promotions: promotionsEn,
   finance: financeEn,
+  handIns: cashHandInsEn,
   outgoing: outgoingEn,
   refunds: refundsEn,
   merchantCouriers: merchantCouriersEn,
+  cashAnswers: cashAnswersEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -139,6 +143,7 @@ export const en = {
   },
 
   errors: {
+    ...cashHandInErrorsEn,
     ...promotionErrorsEn,
     STORE_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
     STORE_PICTURE_NOT_FOUND: 'This picture was already removed. Reload the page.',
@@ -161,6 +166,7 @@ export const en = {
     REVIEW_ALREADY_HIDDEN: 'Someone else already hid this review.',
     REVIEW_NOT_HIDDEN: 'This review is not hidden.',
     ...merchantCourierErrorsEn,
+    ...cashAnswerErrorsEn,
     SUPPORT_TICKET_NOT_FOUND: 'This ticket does not exist.',
     SUPPORT_TICKET_CHANGED:
       'Someone else changed this ticket. It was reloaded: check it and try again.',
@@ -665,6 +671,23 @@ export const en = {
       'This branch serves no area yet: customers cannot see it and it cannot be opened.',
   },
   merchant: {
+    debtTitle: 'What the store owes the platform',
+    debt: 'Debt',
+    debtLimit: 'Limit',
+    debtNoLimit: 'No limit is set: nothing is refused. Set it under Policies (Store debt limit).',
+    debtSource: { MARKET: 'From the market', MERCHANT: 'Set for this store' } as Record<
+      string,
+      string
+    >,
+    debtState: {
+      NO_LIMIT: 'No limit',
+      OK: 'Below the limit',
+      WARNING: 'Close to the limit',
+      OVER: 'At the limit: orders with its own couriers are limited',
+    } as Record<string, string>,
+    debtAtLimit: 'At the limit',
+    debtNoOwnCouriers: 'No branch uses the store’s own couriers, so nothing is limited.',
+    debtInProgress: 'Commission of deliveries still in progress is not included.',
     loadFailed: 'Could not load the merchant. Try again.',
     back: 'All merchants',
     onboarding: 'Onboarding status',
@@ -812,12 +835,6 @@ export const en = {
     marketDefault: 'market default',
     change: 'Change',
     collectedHandedIn: 'Collected / handed in, ever',
-    positiveAmount: 'Enter a positive amount.',
-    handedIn: (currency: string) => `Cash handed in (${currency})`,
-    receipt: 'Receipt number or note',
-    record: 'Record handover',
-    handovers: 'Handovers',
-    noneRecorded: 'None recorded.',
     books: 'In the books',
     openShortage: 'Declared short, not settled',
     booksDiffer:
@@ -832,7 +849,6 @@ export const en = {
     willBeShort: (amount: string) => `${amount} will be recorded as short.`,
     differences: 'Differences of this courier',
   },
-
   recon: {
     title: 'Cash reconciliation',
     intro:

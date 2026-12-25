@@ -19,6 +19,7 @@ import '../../features/merchant_application/merchant_application_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
+import '../../features/orders/receipt_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/stores/kind_stores_screen.dart';
 import '../../features/stores/store_screen.dart';
@@ -148,6 +149,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '${Routes.support}/:ticketId',
         builder: (_, state) =>
             TicketPage(ticketId: state.pathParameters['ticketId']!),
+      ),
+      GoRoute(
+        path: '/orders/:orderId/receipt',
+        builder: (_, state) =>
+            ReceiptScreen(orderId: state.pathParameters['orderId']!),
       ),
       GoRoute(
         path: '/orders/:orderId',

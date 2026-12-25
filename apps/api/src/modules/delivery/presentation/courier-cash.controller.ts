@@ -1,6 +1,18 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+} from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -11,10 +23,27 @@ import {
   RequirePermissions,
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
+import { MAX_ORDERS_PER_HAND_IN } from '../../payments/payments.public.js';
 import { CourierCashService } from '../application/courier-cash.service.js';
+import { CoveredOrderDto } from './cash-hand-in.dto.js';
+
+class OpenCashOrderDto {
+  @ApiProperty({ format: 'uuid' }) paymentId!: string;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty() deliveredAt!: Date;
+  @ApiProperty() collectedMinor!: string;
+  @ApiProperty({ description: 'Not handed in yet' }) openMinor!: string;
+}
 
 class CashHandoverRowDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: 'CR-000123' }) receiptNumber!: string;
+  @ApiProperty() orderCount!: number;
+  @ApiProperty() answerRequested!: boolean;
+  @ApiProperty({ type: String, nullable: true, enum: ['CONFIRMED', 'DISPUTED'] })
+  answer!: string | null;
+  @ApiProperty({ type: String, nullable: true }) claimedMinor!: string | null;
+  @ApiProperty({ description: 'A second person reviewed the dispute' }) reviewed!: boolean;
   @ApiProperty() amountMinor!: string;
   @ApiProperty({ type: String, nullable: true }) note!: string | null;
   @ApiProperty({ format: 'uuid' }) receivedBy!: string;
@@ -65,10 +94,36 @@ export class CourierCashDto {
   })
   remainingMinor!: string | null;
   @ApiProperty({ type: CashHandoverRowDto, isArray: true }) handovers!: CashHandoverRowDto[];
+  @ApiProperty({ description: 'All orders with cash not handed in' }) openOrderCount!: number;
+  @ApiProperty({ type: [OpenCashOrderDto], description: 'The oldest 200' })
+  openOrders!: OpenCashOrderDto[];
+  @ApiPropertyOptional({ format: 'uuid', description: 'The hand-in this request recorded' })
+  recordedHandInId?: string;
 }
 
 export class CashHandoverDto {
-  @ApiProperty({ example: '500000', description: 'Minor units of the market currency' })
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description: 'The open orders (payment ids) handed in now',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_ORDERS_PER_HAND_IN)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  paymentIds!: string[];
+  @ApiPropertyOptional({
+    description:
+      'Allow the amount to fall short of the newest chosen order, which then stays partly open',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allowPartlyCoveredOrder?: boolean;
+  @ApiProperty({
+    example: '500000',
+    description: 'Minor units; what is still open on the chosen orders',
+  })
   @IsString()
   @Matches(/^[1-9][0-9]{0,15}$/)
   amountMinor!: string;
@@ -101,6 +156,17 @@ export class CloseCashDto {
   @IsString()
   @Length(0, 500)
   reason?: string;
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description: 'Orders the counted amount covers first; then the oldest',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_ORDERS_PER_HAND_IN)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  paymentIds?: string[];
 }
 
 const RESOLUTIONS = ['COURIER_RESPONSIBLE', 'WRITE_OFF', 'NO_LEDGER_EFFECT'] as const;
@@ -164,6 +230,11 @@ export class CashDiscrepancyDto {
   @ApiProperty({ type: String, nullable: true, enum: RESOLUTIONS }) resolution!: string | null;
   @ApiProperty({ type: String, nullable: true, format: 'uuid' }) resolvedBy!: string | null;
   @ApiProperty({ type: Date, nullable: true }) resolvedAt!: Date | null;
+  @ApiProperty({
+    type: [CoveredOrderDto],
+    description: 'The orders a remittance shortage concerns',
+  })
+  orders!: CoveredOrderDto[];
 }
 
 class ReconciliationRowDto {
@@ -244,7 +315,8 @@ export class AdminCourierCashController {
   @RequirePermissions(Permission.COURIER_CASH_RECORD)
   @RequireRecentAuth()
   @ApiOperation({
-    summary: 'Record cash the courier handed in (never more than held; audited, append-only)',
+    summary:
+      'Record cash the courier handed in for chosen orders (audited, append-only; numbered receipt)',
   })
   @ApiEnvelopedResponse(CourierCashDto)
   handover(
