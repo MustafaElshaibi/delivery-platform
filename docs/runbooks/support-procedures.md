@@ -272,3 +272,12 @@ The system removes the factor and recovery codes, signs the account out everywhe
 
 **Escalate:** the person did not ask for it, or says their password may be known to someone else: suspend the account and tell the Operations lead. A password reset does not remove the second factor.
 
+## 15. Signing everyone out
+
+For an incident only: a signing key, a database copy or many accounts may be in other hands. One account is ended from the console instead (Users → end sessions).
+
+1. Agree who decided it and why. The reason is written to the audit log.
+2. On the API host, with the API's environment: `pnpm --filter @dp/api sessions:revoke-all -- --reason "<why>" --yes` (in the container: `node dist/cli/revoke-all-sessions.js --reason "<why>" --yes`).
+3. Every staff member, merchant, courier and customer must sign in again. Couriers on a delivery sign in and continue; warn them first where you can.
+4. If the signing key leaked, rotate it as well ([key rotation](key-rotation.md)). Ending sessions does not change the key.
+
