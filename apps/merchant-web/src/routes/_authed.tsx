@@ -3,9 +3,11 @@ import { useServerFn } from '@tanstack/react-start';
 import { BrandMark } from '../components/brand-mark';
 import { Icon } from '../components/icon';
 import { StepUpDialog } from '../components/step-up-dialog';
+import { WaitingOrdersAlert } from '../components/waiting-orders-alert';
 import { Button } from '../components/ui';
 import { LanguageSwitch, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
+import { LiveProvider } from '../lib/live';
 import { getAuthState, logout } from '../server/auth.functions';
 
 /**
@@ -20,8 +22,17 @@ export const Route = createFileRoute('/_authed')({
     if (state.mfa !== 'SATISFIED') throw redirect({ to: nextStepFor(state.mfa) });
     return { profile: state.profile };
   },
-  component: AuthedLayout,
+  component: AuthedPage,
 });
+
+/** One live connection for every page, and the alert for unanswered orders on each. */
+function AuthedPage() {
+  return (
+    <LiveProvider>
+      <AuthedLayout />
+    </LiveProvider>
+  );
+}
 
 function AuthedLayout() {
   const t = useT();
@@ -71,6 +82,7 @@ function AuthedLayout() {
         </Link>
       </nav>
       <StepUpDialog />
+      <WaitingOrdersAlert />
       {/* The order board uses the whole width; everything else keeps a readable one. */}
       <main className="mx-auto max-w-6xl px-4 py-6 has-data-wide:max-w-none sm:px-6 sm:py-8">
         <Outlet />

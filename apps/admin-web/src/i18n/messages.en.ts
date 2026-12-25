@@ -1261,6 +1261,19 @@ export const en = {
   },
 
   orders: {
+    waiting: {
+      title: 'Waiting for the store',
+      intro:
+        'Orders the store has not answered, the overdue ones first. Call the store before the order expires.',
+      none: 'No order is waiting for a store.',
+      timeLeft: 'Time left',
+      reminder: 'Reminder',
+      overdue: 'Overdue',
+      notYet: 'Not yet due',
+      phone: 'Store phone',
+      noPhone: 'No phone saved',
+      truncated: 'Only the most urgent orders are listed.',
+    },
     custody: {
       title: 'Change courier after pickup',
       help: 'Record this only after the first courier has handed the goods to the new one. The new courier collects the cash at the door; cash the first courier holds from other orders stays with them.',

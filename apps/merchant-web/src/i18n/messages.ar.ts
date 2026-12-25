@@ -505,6 +505,16 @@ export const ar: Messages = {
     addProduct: 'إضافة المنتج',
   },
 
+  waiting: {
+    title: (n: number) => (n === 1 ? 'طلب بانتظار ردّك' : `طلبات بانتظار ردّك: ${n}`),
+    order: 'الطلب',
+    open: 'فتح الطلبات',
+    more: (n: number) => `طلبات أخرى بالانتظار: ${n}`,
+    soundBlocked: 'المتصفح يمنع صوت التنبيه حتى تنقر على هذه الصفحة.',
+    enableSound: 'تشغيل الصوت',
+    soundOff: 'صوت التنبيه متوقف في هذا المتصفح.',
+  },
+
   orders: {
     columns: {
       PLACED: 'جديد',

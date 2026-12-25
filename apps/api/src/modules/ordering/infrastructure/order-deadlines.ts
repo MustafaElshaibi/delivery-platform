@@ -19,19 +19,24 @@ import { captureError } from '../../../platform/observability/error-reporting.js
 import { withJobSpan } from '../../../platform/observability/tracing.js';
 import { redisOptionsFromUrl } from '../../../platform/redis/redis-options.js';
 import { OrderLifecycle } from '../application/order-lifecycle.js';
+import { OrderReminders } from '../application/order-reminders.js';
 import { OrderRevisions } from '../application/order-revisions.js';
 
 export const ORDER_DEADLINES_QUEUE = 'order-deadlines';
 
-interface ExpireJob {
+interface DeadlineJob {
   orderId: string;
 }
 
+/** Job names on the queue: what is due for the order. */
+const REMIND = 'remind';
+
 /**
- * D-006 timeliness. PostgreSQL deadlines are the source of truth; this only makes expiry happen
- * on time: `order.placed` schedules a delayed BullMQ job at the acceptance deadline (jobId per
- * order, so a redelivered event adds nothing), and its consumer runs the same conditional expiry
- * as the sweeper. A lost job is harmless: the sweeper expires the order within ~30 s.
+ * D-006 timeliness. PostgreSQL deadlines are the source of truth; this only makes the reminder
+ * and the expiry happen on time: `order.placed` (cash or paid online) schedules one delayed
+ * BullMQ job for each (jobId per order, so a redelivered event adds nothing), and their consumer
+ * runs the same conditional update as the sweeper. A lost job is harmless: the sweeper catches up
+ * within ~30 s.
  */
 @Injectable()
 export class OrderDeadlineScheduler
@@ -40,13 +45,13 @@ export class OrderDeadlineScheduler
   readonly kind = 'external';
   readonly consumer = 'ordering.schedule-acceptance-expiry';
   readonly eventType = 'order.placed';
-  readonly queue: Queue<ExpireJob>;
+  readonly queue: Queue<DeadlineJob>;
 
   constructor(
     private readonly registry: EventHandlerRegistry,
     @Inject(APP_ENV) env: AppEnv,
   ) {
-    this.queue = new Queue<ExpireJob>(ORDER_DEADLINES_QUEUE, {
+    this.queue = new Queue<DeadlineJob>(ORDER_DEADLINES_QUEUE, {
       connection: redisOptionsFromUrl(env.REDIS_URL),
       defaultJobOptions: {
         attempts: 5,
@@ -63,6 +68,11 @@ export class OrderDeadlineScheduler
 
   async handle(event: IntegrationEventJob): Promise<void> {
     const orderId = String(event.payload.orderId);
+    const reminder = Date.parse(String(event.payload.reminderAt ?? ''));
+    if (!Number.isNaN(reminder)) {
+      const delay = Math.max(0, reminder - Date.now()) + 1000;
+      await this.queue.add(REMIND, { orderId }, { jobId: `${REMIND}-${orderId}`, delay });
+    }
     const deadline = Date.parse(String(event.payload.acceptanceDeadline ?? ''));
     if (Number.isNaN(deadline)) return;
     // A small margin so the database clock has certainly passed the deadline.
@@ -76,13 +86,14 @@ export class OrderDeadlineScheduler
   }
 }
 
-/** Runs the delayed expiry jobs. */
+/** Runs the delayed reminder and expiry jobs. */
 @Injectable()
 export class OrderDeadlineConsumer implements OnApplicationBootstrap, BeforeApplicationShutdown {
-  private worker: Worker<ExpireJob> | undefined;
+  private worker: Worker<DeadlineJob> | undefined;
 
   constructor(
     private readonly lifecycle: OrderLifecycle,
+    private readonly reminders: OrderReminders,
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly logger: PinoLogger,
   ) {
@@ -90,11 +101,12 @@ export class OrderDeadlineConsumer implements OnApplicationBootstrap, BeforeAppl
   }
 
   onApplicationBootstrap(): void {
-    this.worker = new Worker<ExpireJob>(
+    this.worker = new Worker<DeadlineJob>(
       ORDER_DEADLINES_QUEUE,
-      (job: Job<ExpireJob>) =>
+      (job: Job<DeadlineJob>) =>
         withJobSpan(ORDER_DEADLINES_QUEUE, job, async () => {
-          await this.lifecycle.expireOne(job.data.orderId);
+          if (job.name === REMIND) await this.reminders.remindOne(job.data.orderId);
+          else await this.lifecycle.expireOne(job.data.orderId);
         }),
       {
         connection: { ...redisOptionsFromUrl(this.env.REDIS_URL), maxRetriesPerRequest: null },
@@ -102,7 +114,7 @@ export class OrderDeadlineConsumer implements OnApplicationBootstrap, BeforeAppl
       },
     );
     this.worker.on('failed', (job, err) =>
-      this.logger.warn({ jobId: job?.id, err }, 'Order expiry job failed'),
+      this.logger.warn({ jobId: job?.id, err }, 'Order deadline job failed'),
     );
   }
 
@@ -112,8 +124,8 @@ export class OrderDeadlineConsumer implements OnApplicationBootstrap, BeforeAppl
 }
 
 /**
- * Database recovery sweep (D-006, ~every 30 s): expires every PLACED order past its deadline,
- * whatever happened to its delayed job.
+ * Database recovery sweep (D-006, ~every 30 s): expires every PLACED order past its deadline and
+ * sends every reminder that is due, whatever happened to their delayed jobs.
  */
 @Injectable()
 export class OrderDeadlineSweeper implements OnApplicationBootstrap, BeforeApplicationShutdown {
@@ -123,6 +135,7 @@ export class OrderDeadlineSweeper implements OnApplicationBootstrap, BeforeAppli
   constructor(
     private readonly lifecycle: OrderLifecycle,
     private readonly revisions: OrderRevisions,
+    private readonly reminders: OrderReminders,
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly logger: PinoLogger,
   ) {
@@ -142,9 +155,12 @@ export class OrderDeadlineSweeper implements OnApplicationBootstrap, BeforeAppli
     try {
       const expired = await this.lifecycle.expireDue();
       const amendments = await this.revisions.expireDue();
+      // After the two above, so nothing that has just ended is reminded about.
+      const reminded = await this.reminders.remindDue();
       if (expired > 0)
         this.logger.info({ expired }, 'Expired orders past their acceptance deadline');
       if (amendments > 0) this.logger.info({ amendments }, 'Expired pending order amendments');
+      if (reminded > 0) this.logger.info({ reminded }, 'Reminded stores of unanswered orders');
     } catch (err) {
       this.logger.error({ err }, 'Order deadline sweep failed');
       captureError(err, 'worker-loop', { loop: 'order-deadline-sweep' });
