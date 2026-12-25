@@ -5,7 +5,7 @@ import type { AppEnv } from '../../config/env.js';
 import { ApiError } from '../http/api-error.js';
 import type { RedisService } from '../redis/redis.service.js';
 import { LocalRateLimiter } from './local-rate-limiter.js';
-import { CourierLocationRateLimitGuard, RateLimitGuard } from './rate-limit.js';
+import { AccountRateLimitGuard, RateLimitGuard } from './rate-limit.js';
 import { canonicalIdentifier } from './rate-limit.js';
 
 describe('LocalRateLimiter', () => {
@@ -120,7 +120,7 @@ describe('rate-limit identifier key (T-GEO-009)', () => {
   });
 });
 
-describe('CourierLocationRateLimitGuard', () => {
+describe('AccountRateLimitGuard', () => {
   const checked: string[] = [];
   const checkCourierLocation = async (userId: string) => {
     checked.push(userId);
@@ -129,7 +129,7 @@ describe('CourierLocationRateLimitGuard', () => {
   const reflector = {
     getAllAndOverride: (key: string) => key === 'dp:courier-location-rate-limit',
   } as unknown as Reflector;
-  const guard = new CourierLocationRateLimitGuard(reflector, rateLimit);
+  const guard = new AccountRateLimitGuard(reflector, rateLimit);
 
   function context(userId?: string): ExecutionContext {
     const response = { setHeader: () => undefined };

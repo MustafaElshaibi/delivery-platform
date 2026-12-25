@@ -1,4 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import {
+  assertUnderHourlyQuota,
+  quotaWindowStart,
+} from '../../../platform/rate-limit/account-quota.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import {
@@ -163,6 +169,7 @@ import { isTerminal } from '../domain/order-state.js';
 export class OrderService {
   constructor(
     private readonly prisma: PrismaService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly idempotency: IdempotencyService,
     private readonly outbox: OutboxWriter,
     private readonly checkout: CheckoutService,
@@ -283,6 +290,14 @@ export class OrderService {
 
     // D-021: active cash orders per customer, enforced atomically under a per-customer lock.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cash-orders:${customerId}`}))`;
+
+    // Under the same lock, so parallel placements cannot pass the quota.
+    assertUnderHourlyQuota(
+      await tx.order.count({ where: { customerId, createdAt: { gt: quotaWindowStart() } } }),
+      this.env.ACCOUNT_ORDERS_PER_HOUR,
+      'ORDER_HOURLY_LIMIT',
+      'You placed many orders in a short time. Please try again later.',
+    );
 
     const request = await this.checkout.request(tx, customerId, input);
     const { quoteId, priced } = await this.quotes.confirm(tx, input.quoteId, request);

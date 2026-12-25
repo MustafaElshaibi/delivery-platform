@@ -6,6 +6,7 @@ import { PolicyResolver } from '../../configuration/configuration.public.js';
 import type { OutboundMessage, ProviderAdapter, ProviderResult } from '../domain/delivery.js';
 import { EmailTemplateText } from '../application/email-template-text.js';
 import { renderEmail, type EmailTemplate } from '../domain/email-templates.js';
+import { smtpDestinationProblem } from '../domain/smtp-destination.js';
 import { classifySmtpError, type SmtpFailure } from '../domain/smtp-outcome.js';
 
 interface SmtpSettings {
@@ -35,12 +36,38 @@ export class SmtpAdapter implements ProviderAdapter {
     @Optional() private readonly texts?: EmailTemplateText,
   ) {}
 
+  refuseCredentials(credentials: Record<string, string>) {
+    const problem = this.destinationProblem(credentials['host'] ?? '', Number(credentials['port']));
+    if (!problem) return null;
+    return problem === 'HOST'
+      ? {
+          code: 'SMTP_HOST_NOT_ALLOWED',
+          message: 'This mail server is not in the allowed list of this installation.',
+        }
+      : {
+          code: 'SMTP_PORT_NOT_ALLOWED',
+          message: 'This mail server port is not allowed by this installation.',
+        };
+  }
+
+  private destinationProblem(host: string, port: number) {
+    return smtpDestinationProblem(host, port, {
+      hosts: this.env.SMTP_ALLOWED_HOSTS,
+      ports: this.env.SMTP_ALLOWED_PORTS,
+      deployed: this.env.NODE_ENV === 'production' || this.env.NODE_ENV === 'staging',
+    });
+  }
+
   async send(
     message: OutboundMessage,
     credentials?: Record<string, string>,
   ): Promise<ProviderResult> {
     const settings = this.settings(credentials);
     if (!settings) return { outcome: 'REJECTED', errorClass: 'NOT_CONFIGURED' };
+    // Checked again here: the list may have changed since these settings were saved.
+    if (credentials && this.destinationProblem(settings.host, settings.port)) {
+      return { outcome: 'REJECTED', errorClass: 'DESTINATION_NOT_ALLOWED' };
+    }
     // A database hiccup here means nothing was sent yet, so it may be tried again.
     const brand = await this.policies.require('platform.branding', {}).catch(() => undefined);
     if (!brand) return { outcome: 'RETRYABLE', errorClass: 'BRANDING_UNAVAILABLE' };

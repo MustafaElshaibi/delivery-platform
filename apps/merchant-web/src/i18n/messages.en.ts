@@ -142,6 +142,7 @@ export const en = {
     FILE_CONTENT_REJECTED:
       'The picture was refused: it is not a readable image or it has too many pixels.',
     FILE_TYPE_NOT_ALLOWED: 'Use a PNG, JPEG or WebP picture.',
+    UPLOAD_HOURLY_LIMIT: 'You uploaded many files in a short time. Please try again in an hour.',
     FILE_TOO_LARGE: 'The picture is larger than 5 MB.',
     IMAGE_NOT_USABLE: 'This picture cannot be used. Upload it again.',
     STORAGE_NOT_CONFIGURED: 'Pictures cannot be stored on this server yet.',

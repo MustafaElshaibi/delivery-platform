@@ -3865,6 +3865,7 @@ model SupportTicket {
   @@index([priority(sort: Desc), lastMessageAt, id])
   @@index([assigneeId, id(sort: Desc)])
   @@index([orderId, id(sort: Desc)])
+  @@index([openedBy, createdAt])
   @@map("support_tickets")
 }
 
@@ -3881,6 +3882,7 @@ model SupportTicketMessage {
   createdAt  DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([ticketId, createdAt, id])
+  @@index([authorId, createdAt])
   @@map("support_ticket_messages")
 }
 

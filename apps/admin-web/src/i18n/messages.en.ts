@@ -207,6 +207,10 @@ export const en = {
     ADDITION_ALREADY_DECIDED: 'This proposal is already decided.',
     DELIVERY_MARKET_MISMATCH: 'This delivery belongs to another market.',
     NO_COURIER: 'This delivery has no courier.',
+    UPLOAD_HOURLY_LIMIT: 'You uploaded many files in a short time. Please try again in an hour.',
+    SMTP_HOST_NOT_ALLOWED:
+      'This mail server is not in the allowed list of this installation. Ask the operator to add it.',
+    SMTP_PORT_NOT_ALLOWED: 'This mail server port is not allowed by this installation.',
     TEST_SEND_LIMIT: 'Too many test messages in the last hour.',
     INVALID_PHONE: 'Enter the number in international form, starting with +.',
     PREFIX_TAKEN: 'Another operator already has this prefix.',
