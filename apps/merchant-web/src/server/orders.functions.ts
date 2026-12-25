@@ -47,6 +47,16 @@ export const getOrder = createServerFn({ method: 'GET' })
     ),
   );
 
+export const getReceipt = createServerFn({ method: 'GET' })
+  .validator(z.object({ orderId: z.uuid() }))
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.GET('/api/v1/merchant/orders/{orderId}/receipt', {
+        params: { path: { orderId: data.orderId } },
+      }),
+    ),
+  );
+
 const action = z.object({
   orderId: z.uuid(),
   idempotencyKey: z.uuid(),
