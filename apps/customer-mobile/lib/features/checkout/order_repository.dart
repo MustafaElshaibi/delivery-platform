@@ -91,6 +91,11 @@ class OrderRepository {
       (await callApi(() => _mobile.api.orders.ordersGet(orderId: orderId)))
           .data;
 
+  /// The receipt of a delivered order.
+  Future<ReceiptDto> receipt(String orderId) async =>
+      (await callApi(() => _mobile.api.orders.ordersReceipt(orderId: orderId)))
+          .data;
+
   /// Whether the handover of [orderId] needs the delivery code (D-025), never the code itself.
   Future<DeliveryPinDto> deliveryPin(String orderId) async => (await callApi(
     () => _mobile.api.orders.ordersDeliveryPin(orderId: orderId),
