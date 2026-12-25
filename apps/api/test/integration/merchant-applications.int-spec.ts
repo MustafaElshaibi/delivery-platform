@@ -1,3 +1,4 @@
+import { MerchantQueries } from '../../src/modules/merchants/application/merchant-queries.js';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
@@ -107,6 +108,7 @@ describe('Store applications (real API + PostgreSQL)', () => {
       new OrderParties(prisma),
       new OutboxWriter(),
       new TicketParties(prisma),
+      new MerchantQueries(prisma),
     ).onModuleInit();
     new MerchantApplicationCloser(registry, app.get(AuditLogService)).onModuleInit();
     world = marketplace(app);

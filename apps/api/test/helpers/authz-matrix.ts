@@ -245,6 +245,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /merchant/merchants/:merchantId/couriers/nominations/:nominationId/revoke
     POST /merchant/merchants/:merchantId/couriers/:courierId/end
     GET /merchant/orders
+    GET /merchant/orders/waiting
     GET /merchant/orders/:orderId
     GET /merchant/orders/:orderId/receipt
     POST /merchant/orders/:orderId/accept
@@ -571,7 +572,11 @@ export const ROUTES: Record<string, string[]> = {
     PATCH /admin/store-types/:storeTypeId
     PUT /admin/store-types/:storeTypeId/markets/:marketId
   `),
-  'orders.read': ['GET /admin/orders', 'GET /admin/orders/:orderId'],
+  'orders.read': [
+    'GET /admin/orders',
+    'GET /admin/orders/awaiting-answer',
+    'GET /admin/orders/:orderId',
+  ],
   'orders.cancel': ['POST /admin/orders/:orderId/cancel'],
   'policies.read': lines(`
     GET /admin/policies

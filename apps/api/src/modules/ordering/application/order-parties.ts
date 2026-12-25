@@ -55,6 +55,24 @@ export class OrderParties {
     return o ? { orderId: o.id, customerId: o.customerId, storeId: o.storeId } : null;
   }
 
+  /**
+   * The store of an order that is still waiting for its answer (PLACED, deadline not passed, no
+   * amendment waiting for the customer, D-120), else null. The order row is share-locked until
+   * [tx] ends, so no answer can commit between this check and what the caller records.
+   */
+  async waitingForStore(orderId: string, tx: TransactionClient): Promise<string | null> {
+    const locked = await tx.$queryRaw<{ storeId: string }[]>`
+      SELECT store_id AS "storeId" FROM orders
+       WHERE id = ${orderId}::uuid AND status = 'PLACED' FOR SHARE`;
+    if (!locked[0]) return null;
+    const open = await tx.$queryRaw<{ ok: number }[]>`
+      SELECT 1 AS ok FROM orders o
+       WHERE o.id = ${orderId}::uuid AND o.acceptance_deadline > clock_timestamp()
+         AND NOT EXISTS (SELECT 1 FROM order_amendments a
+                          WHERE a.order_id = o.id AND a.status = 'PENDING')`;
+    return open[0] ? locked[0].storeId : null;
+  }
+
   /** For a module that links its own record to an order (support tickets). */
   async reference(
     orderId: string,

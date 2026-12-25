@@ -35,6 +35,7 @@ import {
 import { asciiSearchText, orderNumberText, parseOrderNumber } from '../domain/order-number.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound, OrderService } from './order.service.js';
+import { waitingOrders } from './waiting-orders.js';
 
 /** Why staff cancel an order (D-007). Never `CUSTOMER_REQUEST`: that is the customer's own act. */
 export const STAFF_CANCEL_REASONS = [
@@ -103,6 +104,24 @@ export interface StaffOrderPage {
   nextCursor: string | null;
 }
 
+export interface StaffWaitingOrder {
+  id: string;
+  orderNumber: string;
+  storeId: string;
+  storeName: string;
+  storePhone: string | null;
+  placedAt: Date;
+  secondsToAccept: number;
+  reminderDue: boolean;
+}
+
+export interface StaffWaitingOrders {
+  items: StaffWaitingOrder[];
+  storePhoneVisible: boolean;
+  /** More orders wait than the list shows. */
+  truncated: boolean;
+}
+
 export interface StaffOrderFilter {
   status?: OrderStatus;
   storeId?: string;
@@ -114,6 +133,7 @@ export interface StaffOrderFilter {
 }
 
 const PAGE = 50;
+const WAITING_MAX = 100;
 const REF = /^[0-9a-f-]{4,36}$/;
 
 const CONSEQUENCE: Record<ClosingConsequence, CancellationPaymentConsequence> = {
@@ -242,6 +262,31 @@ export class StaffOrders {
         };
       }),
       nextCursor: rows.length > limit ? (page[page.length - 1]?.id ?? null) : null,
+    };
+  }
+
+  /**
+   * Orders whose store has not answered, the overdue reminders first, so staff can call
+   * (T-ORDER-016). The store's phone is given only to [seesStorePhone]: whoever may already read
+   * merchants. No customer data.
+   */
+  async waiting(seesStorePhone: boolean): Promise<StaffWaitingOrders> {
+    const rows = await waitingOrders(this.prisma, null, WAITING_MAX + 1);
+    const page = rows.slice(0, WAITING_MAX);
+    const stores = await this.merchants.storeContacts([...new Set(page.map((r) => r.storeId))]);
+    return {
+      items: page.map((r) => ({
+        id: r.id,
+        orderNumber: orderNumberText(r.orderNumber),
+        storeId: r.storeId,
+        storeName: stores.get(r.storeId)?.name ?? '',
+        storePhone: seesStorePhone ? (stores.get(r.storeId)?.phone ?? null) : null,
+        placedAt: r.placedAt,
+        secondsToAccept: r.secondsToAccept,
+        reminderDue: r.secondsToReminder === 0,
+      })),
+      storePhoneVisible: seesStorePhone,
+      truncated: rows.length > WAITING_MAX,
     };
   }
 
