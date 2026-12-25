@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { WorkerMessagingModule } from '../../platform/messaging/worker-messaging.module.js';
+import { MerchantQueriesModule } from '../merchants/merchants.public.js';
 import { OrderingQueriesModule } from '../ordering/ordering.public.js';
 import { SupportQueriesModule } from '../support/support.public.js';
 import { APP_ENV } from '../../config/config.module.js';
@@ -43,6 +44,7 @@ export class NotificationsModule {}
     WorkerMessagingModule,
     OrderingQueriesModule,
     SupportQueriesModule,
+    MerchantQueriesModule,
     TemplatesCoreModule,
   ],
   providers: [

@@ -111,6 +111,20 @@ export class TransitionResultDto {
   @ApiProperty() version!: number;
 }
 
+export class MerchantWaitingOrderDto {
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ type: 'integer', description: 'Seconds left to answer, by the database clock' })
+  secondsToAccept!: number;
+  @ApiProperty({
+    type: 'integer',
+    description: "Seconds until the store's reminder is due; 0 once it is",
+  })
+  secondsToReminder!: number;
+}
+
 export class MerchantDeliveryIncidentDto {
   @ApiProperty({ description: 'D-009 cause reported by the courier' }) cause!: string;
   @ApiProperty({ description: 'false once support resolved it' }) open!: boolean;
@@ -302,8 +316,24 @@ export class MerchantOrdersController {
     return this.actions.unavailableItems(p, orderId, body, key ?? '', ctx);
   }
 
+  // Before ':orderId', which would otherwise take the path.
+  @Get('waiting')
+  @ApiOperation({
+    summary:
+      'Orders waiting for an answer in every branch where I may answer them, the most urgent first ' +
+      '(at most 50)',
+  })
+  @ApiEnvelopedResponse(MerchantWaitingOrderDto, { isArray: true })
+  waiting(@CurrentPrincipal() p: Principal) {
+    return this.actions.waitingForMember(p);
+  }
+
   @Get()
-  @ApiOperation({ summary: "A branch's orders (newest first, 100)" })
+  @ApiOperation({
+    summary:
+      "A branch's orders: all waiting for an answer first (earliest deadline first), then the " +
+      'newest 100 others',
+  })
   @ApiQuery({ name: 'storeId', format: 'uuid' })
   @ApiQuery({ name: 'status', enum: ORDER_STATUSES, required: false })
   @ApiEnvelopedResponse(MerchantOrderDto, { isArray: true })

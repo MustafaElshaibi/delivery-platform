@@ -132,6 +132,31 @@ export class MembershipAccess implements MerchantOwnershipPort, OnModuleInit {
     return [...new Set([...members.flatMap((m) => m.storeIds), ...all.map((s) => s.id)])];
   }
 
+  /**
+   * The branches where the caller holds [capability] and may use it now (for a list across
+   * branches). The same rules as `forStore`; a single branch is still checked there.
+   */
+  async storeIdsWith(
+    who: MemberPrincipal,
+    capability: MerchantCapability,
+    opts: { write: boolean },
+  ): Promise<string[]> {
+    const members = (await this.listFor(who)).filter(
+      (m) =>
+        merchantAllows(m.merchantStatus, opts.write, capability) &&
+        hasCapability(m.role, capability),
+    );
+    const everyBranch = members.filter((m) => m.allBranches).map((m) => m.merchantId);
+    const all = everyBranch.length
+      ? await this.prisma.store.findMany({
+          where: { merchantId: { in: everyBranch } },
+          select: { id: true },
+        })
+      : [];
+    const listed = members.filter((m) => !m.allBranches).flatMap((m) => m.storeIds);
+    return [...new Set([...listed, ...all.map((s) => s.id)])];
+  }
+
   /** Every usable active membership (for the portal's merchant/branch picker). */
   async listFor(who: MemberPrincipal): Promise<MemberContext[]> {
     const rows = await this.prisma.merchantMember.findMany({

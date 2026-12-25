@@ -19,9 +19,9 @@ import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import type { Messages } from '../../i18n/messages.en';
 import { useAppName } from '../../lib/branding';
-import { orderKey, ordersKey, type StoreView, useBranch } from '../../lib/branch';
+import { orderKey, ordersKey, type StoreView, useBranch, waitingKey } from '../../lib/branch';
 import { formatMoney } from '../../lib/money';
-import { playChime, setSoundEnabled, soundEnabled } from '../../lib/chime';
+import { playChime, setSoundEnabled, soundEnabled, useSoundEnabled } from '../../lib/chime';
 import { type LiveStatus, useLive } from '../../lib/live';
 import { useHydrated } from '../../lib/use-hydrated';
 import { formatInZone } from '../../lib/zoned-time';
@@ -127,8 +127,7 @@ function OrdersPage() {
   const { store, can } = useBranch(storeId);
   const listFn = useServerFn(listOrders);
   const queryClient = useQueryClient();
-  const [sound, setSound] = useState(true);
-  useEffect(() => setSound(soundEnabled()), []);
+  const sound = useSoundEnabled();
   const live = useLive((event, payload) => {
     if (event === 'notification.created') return;
     const p = (payload ?? {}) as { storeId?: unknown; orderId?: unknown };
@@ -183,7 +182,6 @@ function OrdersPage() {
             label={t.orders.sound}
             checked={sound}
             onChange={(e) => {
-              setSound(e.target.checked);
               setSoundEnabled(e.target.checked);
               if (e.target.checked) playChime();
             }}
@@ -320,6 +318,7 @@ function useOrderAction(storeId: string) {
     onSettled: async (_result, _error, input) => {
       await queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
       await queryClient.invalidateQueries({ queryKey: orderKey(input.orderId) });
+      await queryClient.invalidateQueries({ queryKey: waitingKey });
     },
   });
 }
@@ -440,6 +439,7 @@ function OrderPanel({
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
       await queryClient.invalidateQueries({ queryKey: orderKey(orderId) });
+      await queryClient.invalidateQueries({ queryKey: waitingKey });
     },
   });
 

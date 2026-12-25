@@ -112,6 +112,12 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'Confirm the cash you handed in',
     'Open the app to confirm it.',
   ),
+  // To the store's members. They have no push yet; the text is here for every type.
+  ORDER_AWAITING_ANSWER: pair(
+    'طلب بانتظار ردّك',
+    'An order is waiting for your answer',
+    'Open the portal to answer it.',
+  ),
   DELIVERY_CANCELLED: pair('أُلغي التوصيل', 'Delivery cancelled', 'Delivery cancelled.'),
   SUPPORT_TICKET_REPLIED: pair('رد من الدعم', 'Support replied', 'Open the app to read it.'),
   SUPPORT_TICKET_RESOLVED: pair(

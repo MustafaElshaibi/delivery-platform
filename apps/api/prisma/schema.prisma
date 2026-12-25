@@ -1447,12 +1447,23 @@ model Order {
   promotionId String?              @map("promotion_id") @db.Uuid
   promotion   Promotion?           @relation(fields: [promotionId], references: [id], onDelete: Restrict)
 
+  reminder               OrderReminder?
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
   @@index([storeId, status])
   @@index([status, acceptanceDeadline])
   @@index([marketId, customerId])
   @@map("orders")
+}
+
+/// Owner: ordering. The one reminder to the store about an order it had not answered
+/// (T-ORDER-016, D-006). Written once, with the outbox event that sends it.
+model OrderReminder {
+  orderId    String   @id @map("order_id") @db.Uuid
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  remindedAt DateTime @default(now()) @map("reminded_at") @db.Timestamptz(3)
+
+  @@map("order_reminders")
 }
 
 /// Owner: ordering. Approved effective snapshot; the checkout order and earlier revisions remain immutable.

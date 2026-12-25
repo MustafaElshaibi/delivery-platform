@@ -229,7 +229,7 @@ export const en = {
     codeFromApp: '6-digit code from the app',
     activate: 'Activate',
     verifyTitle: 'Two-factor authentication',
-    recoveryCode: 'Recovery code (xxxxx-xxxxx)',
+    recoveryCode: 'Recovery code',
     verify: 'Verify',
     useAuthenticator: 'Use authenticator code',
     useRecovery: 'Use a recovery code',
@@ -505,6 +505,17 @@ export const en = {
       `Mark ${name} as needing a prescription? It can no longer be ordered, and only support can undo this.`,
     productAdded: 'Product added.',
     addProduct: 'Add product',
+  },
+
+  waiting: {
+    title: (n: number) =>
+      n === 1 ? 'An order is waiting for your answer' : `${n} orders are waiting for your answer`,
+    order: 'Order',
+    open: 'Open orders',
+    more: (n: number) => `${n} more waiting`,
+    soundBlocked: 'The browser is blocking the alert sound until you click on this page.',
+    enableSound: 'Turn on sound',
+    soundOff: 'The alert sound is off in this browser.',
   },
 
   orders: {

@@ -4,7 +4,7 @@
 >
 > **Conditions still open:** **D-027** (pending-amendment timing) has no approved duration, no expiry-outcome default and no precedence rule against the D-006 deadline. The code implements the conservative reading described in [§1 Order revisions](#order-revisions-and-amendments-d-015) and is not final until the owner confirms. Compensation rates (D-007, D-009), accounting approval of the chart of accounts (D-013 conditions; the chart itself is built, ADR-0034) and online providers (D-018a) are also still open; code reads them from configuration.
 >
-> **Implementation status.** Built: cash ordering, delivery, cash custody and shortage review, reservations (commit, release, expiry, write-off, partial release), D-015 revisions and ASK_ME amendments, staff cancellation of cash orders. **Designed, not built:** the online order path (`AWAITING_PAYMENT`, the payment window, late events; quotes refuse `ONLINE` today), and settlements/payouts (section 5, T-SETTLEMENT-\*). Sections marked "designed" are approved design, not behaviour you can call.
+> **Implementation status.** Built: cash ordering, delivery, cash custody and shortage review, reservations (commit, release, expiry, write-off, partial release), D-015 revisions and ASK_ME amendments, staff cancellation, the store's acceptance reminder (T-ORDER-016), and the online order path: `AWAITING_PAYMENT`, the payment window, capture and late events, refunds when an order ends ([payment-lifecycle](payment-lifecycle.md), [ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md)). Card payment works in **test mode only**; production card payments stay disabled (D-018a). Settlements and payouts (section 5) are described and tracked in [settlement-lifecycle](settlement-lifecycle.md) and the T-SETTLEMENT-\* tasks. Sections marked "designed" are approved design, not behaviour you can call.
 >
 > Implementation follows the phase order in [`IMPLEMENTATION_PLAN.md`](../IMPLEMENTATION_PLAN.md).
 > Five independently owned domains each keep their own state:
@@ -72,8 +72,8 @@ Enforced in three places that must agree: `ORDER_TRANSITIONS` in `order-state.ts
 
 | From → To | Actors (reason) | Guard | Side effects (same transaction) |
 |---|---|---|---|
-| `AWAITING_PAYMENT → PLACED` | system (payment policy met) | payment `CAPTURED` | *Designed.* Snapshot `acceptance_deadline`, clear reservation `expires_at`, `order.placed` |
-| `AWAITING_PAYMENT → CANCELLED` | customer, support, admin, system (`PAYMENT_FAILED`) | payment window or failure | *Designed.* Reservation `EXPIRED`/`RELEASED`, payment void/expire |
+| `AWAITING_PAYMENT → PLACED` | system (payment policy met) | payment `CAPTURED` | Snapshot `acceptance_deadline` and `reminder_at` (both from the payment time, database clock), clear reservation `expires_at`, `order.placed` |
+| `AWAITING_PAYMENT → CANCELLED` | customer, support, admin, system (`PAYMENT_FAILED`) | payment window or failure | Reservation released, payment closed or refunded ([payment-lifecycle](payment-lifecycle.md)) |
 | `PLACED → ACCEPTED` | merchant | `now() < acceptance_deadline`; no `PENDING` amendment; `expectedVersion` | Delivery `PENDING` created with `dispatch_at` (D-008); `order.accepted` |
 | `PLACED → REJECTED` | merchant (reason from `REJECT_REASONS`) | – | Reservations `RELEASED`; cash `VOIDED` |
 | `PLACED → EXPIRED` | system (`ACCEPTANCE_TIMEOUT`) | `now() >= acceptance_deadline` | Reservations `RELEASED`; cash `VOIDED`; pending amendment `EXPIRED` |
@@ -94,6 +94,15 @@ Every transition appends `order_status_history` (previous/new state, actor, reas
   - merchant accept vs customer cancel, unavailable-items report or amendment response: all lock the order; accept also carries `expectedVersion`, so a revision made after the screen loaded makes the accept fail;
   - staff cancel vs courier pickup: both lock the order, then the delivery; cancellation is refused with `409 DELIVERY_ALREADY_PICKED_UP` once the delivery is `PICKED_UP` or later, and pickup is refused (`409`) once the order is not `READY`;
   - courier accepts an offer vs offer TTL: see [delivery lifecycle](delivery-lifecycle.md#offers-and-atomic-acceptance) (`expires_at > now()` inside the conditional update).
+
+### Reminder to the store (D-006, D-116, T-ORDER-016)
+
+Every order gets `reminder_at` when it becomes `PLACED` (cash at placement, online at capture; 3 minutes by default, policy `order.acceptance`). When that time passes and the order still **waits for the store** (`PLACED`, the acceptance deadline not reached, no `PENDING` amendment, D-120), the worker reminds the store **once**:
+
+- One transaction locks the order, re-checks the conditions on the database clock, inserts `order_reminders` (primary key `order_id`) and appends the outbox event `order.acceptance_reminder_due`. A second worker, a retried job or a restart finds the row and does nothing.
+- A delayed job at `reminder_at` makes it timely; the order sweeper sends what a stopped worker missed. No reminder is sent after the deadline.
+- The notification consumer checks again that the order still waits, then writes one in-app notification (`ORDER_AWAITING_ANSWER`, merchant web) for each member who may answer that store's orders. It changes no order state and no deadline.
+- The portal alert and the staff list read the order itself, not the notification, so they are right even when the worker is behind ([api-contracts](api-contracts.md)).
 
 ### Order revisions and amendments (D-015)
 
@@ -292,7 +301,7 @@ Evaluated **top to bottom; the first matching rule wins**, so overlapping combin
 | # | Transition | Actor | Guard (source, concurrency) | Inventory | Payment | Delivery | Ledger | Tx / events | Retry & recovery |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Place cash order | Customer (verified phone, D-021 limits) | Quote valid and unchanged (else `409 QUOTE_CHANGED`); store open; idempotency key + unique `(customer_id, idempotency_key)`; active-cash-order limit checked under a per-customer advisory lock | Reserve (`ACTIVE`, no deadline) | Cash `EXPECTED` = rounded total | – | – | Same tx; `order.placed`, acceptance timer job | Retry returns the stored response; timer recreated by sweeper |
-| 2 | Place online order *(designed, not built: quotes refuse `ONLINE`; rows 2–5 and the `AWAITING_PAYMENT` edges await T-PAYMENT-\*)* | Customer | As 1 | Reserve with `expires_at = payment_deadline` | Online `PENDING` | – | – | Same tx; no provider call | Design change ([ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md)): the hosted session is created synchronously by a separate customer call, after the attempt is committed and with its idempotency key; `UNKNOWN` → reconciliation |
+| 2 | Place online order *(test mode only)* | Customer | As 1 | Reserve with `expires_at = payment_deadline` | Online `PENDING` | – | – | Same tx; no provider call | Design change ([ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md)): the hosted session is created synchronously by a separate customer call, after the attempt is committed and with its idempotency key; `UNKNOWN` → reconciliation |
 | 3 | Payment captured | Provider webhook (verified, de-duplicated) | Payment `PENDING/REQUIRES_ACTION/UNKNOWN`; order `AWAITING_PAYMENT` | Clear `expires_at` | → `CAPTURED` | – | Dr provider clearing, Cr customer prepayments | Same tx; order → `PLACED`, acceptance deadline snapshotted; `order.placed` | Duplicate event = no-op |
 | 4 | Payment captured after order cancelled | Webhook | Order terminal | – | → `CAPTURED`; refund `REQUESTED` (full) | – | Capture posting; refund liability | Same tx; `refund.initiate` | Refund retried by job; never reopens the order |
 | 5 | Payment failed / expired / window passed | Webhook, sweeper | Order `AWAITING_PAYMENT`, `payment_deadline` passed (sweeper) | → `EXPIRED`/`RELEASED` | → `FAILED`/`EXPIRED` | – | – | Same tx; order → `CANCELLED (PAYMENT_FAILED)` | Sweeper idempotent |

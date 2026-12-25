@@ -28,6 +28,11 @@ void main() {
       'a1b2c-d3e4f',
     );
     expect(parseSecondFactor('123456', recovery: true), isNull);
+    const code = 'a1b2-c3d4-e5f6-a7b8-c9d0-e1f2-a3b4';
+    for (final typed in [code, code.toUpperCase(), code.replaceAll('-', ' ')]) {
+      expect(parseSecondFactor(typed, recovery: true)!.recoveryCode, code);
+    }
+    expect(parseSecondFactor('${code}0', recovery: true), isNull);
   });
 
   test('a pending sign-in keeps its tokens and survives a restart', () async {

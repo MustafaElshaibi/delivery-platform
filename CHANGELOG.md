@@ -4,6 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-25): reminder for unanswered orders (T-ORDER-016)
+
+- A store that has not answered an order by its reminder time is reminded once. The merchant portal shows an alert with sound on every page, and the order board puts waiting orders first. Staff see unanswered orders on the admin Orders page.
+- API: `GET /merchant/orders/waiting`, `GET /admin/orders/awaiting-answer`, notification type `ORDER_AWAITING_ANSWER`. `GET /merchant/orders` returns every waiting order first. Migration `20270216100000_order_reminders`.
+
+### Changed (2026-12-25): approved security decisions (D-095, D-099, D-117)
+
+- New recovery codes are longer (28 characters in groups of four). Codes issued earlier still work.
+- The courier app forgets the last incident reference at sign-out. `ACCOUNT_UPLOADS_PER_HOUR` defaults to 500.
+
 ### Security (2026-12-25): low findings of the security review (T-SEC-004)
 
 - Limits per account on changes, orders, support tickets and messages, and uploads (429 `RATE_LIMITED`, `ORDER_HOURLY_LIMIT`, `SUPPORT_HOURLY_LIMIT`, `UPLOAD_HOURLY_LIMIT`; `ACCOUNT_*` settings). Migration `20270214100000_account_quota_indexes`.

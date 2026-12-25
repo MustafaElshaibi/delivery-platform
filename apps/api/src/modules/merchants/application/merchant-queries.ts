@@ -3,6 +3,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { hasCapability, merchantAllows } from '../domain/merchant-rules.js';
 
 /** Who sells at a branch, as the platform holds the names now. */
 export interface SellerNames {
@@ -64,6 +65,39 @@ export class MerchantQueries {
       minimumOrderMinor: s.minimumOrderMinor,
       location: { lat: s.latitude, lng: s.longitude },
     };
+  }
+
+  /**
+   * The accounts that may answer a branch's orders now: active members with `orders.handle`
+   * whose scope includes it, at a merchant that may still act (T-ORDER-016). For telling them
+   * about an order; it grants nothing, and every read and action is checked again.
+   */
+  async orderHandlers(storeId: string, db: TransactionClient = this.prisma): Promise<string[]> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      select: { merchantId: true, merchant: { select: { status: true } } },
+    });
+    if (!s || !merchantAllows(s.merchant.status, true, 'orders.handle')) return [];
+    const members = await db.merchantMember.findMany({
+      where: {
+        merchantId: s.merchantId,
+        status: 'ACTIVE',
+        OR: [{ allBranches: true }, { stores: { some: { storeId } } }],
+      },
+      select: { userId: true, role: true },
+    });
+    return members.filter((m) => hasCapability(m.role, 'orders.handle')).map((m) => m.userId);
+  }
+
+  /** Name and phone of each branch, for staff who may see merchant contacts. */
+  async storeContacts(
+    storeIds: string[],
+  ): Promise<Map<string, { name: string; phone: string | null }>> {
+    const rows = await this.prisma.store.findMany({
+      where: { id: { in: storeIds } },
+      select: { id: true, name: true, phone: true },
+    });
+    return new Map(rows.map((s) => [s.id, { name: s.name, phone: s.phone }]));
   }
 
   async sellerNames(

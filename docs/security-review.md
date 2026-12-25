@@ -20,14 +20,14 @@ Severity is this review's own judgement of the risk for this platform, not part 
 | V8 Authorization | 6 | 0 | 0 | 1 | 0 |
 | V9 Self-contained tokens | 7 | 0 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 0 | 0 | 0 | 0 | 29 |
-| V11 Cryptography | 12 | 0 | 0 | 1 | 1 |
+| V11 Cryptography | 13 | 0 | 0 | 0 | 1 |
 | V12 Secure communication | 5 | 0 | 2 | 0 | 2 |
 | V13 Configuration | 9 | 0 | 1 | 3 | 0 |
-| V14 Data protection | 6 | 0 | 0 | 3 | 0 |
+| V14 Data protection | 7 | 0 | 0 | 2 | 0 |
 | V15 Secure coding and architecture | 10 | 0 | 2 | 1 | 0 |
 | V16 Security logging and error handling | 13 | 0 | 1 | 2 | 0 |
 | V17 WebRTC | 0 | 0 | 0 | 0 | 7 |
-| **Total (253)** | 172 | 1 | 7 | 15 | 58 |
+| **Total (253)** | 174 | 1 | 7 | 13 | 58 |
 
 ## Open findings, most severe first
 
@@ -157,7 +157,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V6.2.8 | Met | Passed unmodified to Argon2id (`apps/api/src/modules/identity/presentation/identity.dto.ts:32`, `apps/api/src/modules/identity/infrastructure/password-hasher.ts:8`). |
 | V6.2.9 | Met | Up to 128 (`apps/api/src/modules/identity/domain/password-policy.ts:6`). |
 | V6.2.10 | Met | No rotation or expiry of passwords exists. |
-| V6.2.12 | Not met (Low) | Only the bundled list of 10,000, taken from leaked data (`apps/api/src/modules/identity/domain/common-passwords.ts`); no full breached-password set or service. |
+| V6.2.12 | Not met (Low) | Only the bundled list of 10,000, taken from leaked data (`apps/api/src/modules/identity/domain/common-passwords.ts`); no full breached-password set or service. Accepted until after the pilot (D-118). |
 | V6.3.1 | Met | Progressive lockout and per-IP and per-identifier limits (`apps/api/src/modules/identity/domain/client-policy.ts`; `identity.int-spec.ts`). Sign-in, invitation acceptance and every check of the current password (password, phone or email change, password step-up) count the attempt before verifying it, so parallel guesses cannot exceed the limit (`apps/api/src/modules/identity/application/password-attempts.service.ts`; `account-security.int-spec.ts`). |
 | V6.3.2 | Met | No built-in account; the first admin is created explicitly (`apps/api/src/cli/bootstrap-admin.ts`); demo seeds refuse production (`apps/api/src/cli/seed-demo-store.ts:44`). |
 | V6.3.3 | Not met (High) | Multi-factor is required for platform staff and for merchant owners (enforced where owner rights are used; `owner-second-factor.int-spec.ts`), and offered to other merchant members. Courier and customer accounts are not required to have one; an account that has a factor is asked for it in the mobile apps too. A first enrolment is proved by the password alone: whoever knows the password of an owner who has not enrolled can enrol their own authenticator. The mitigation is notice: the holder is told in the app and by email, or SMS without one, when a factor is added or turned off (in the app when recovery codes are replaced), and a super administrator can remove a factor that is not theirs. |
@@ -169,8 +169,8 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V6.5.1 | Met | TOTP step used once (`apps/api/src/modules/identity/application/mfa.service.ts:217`); challenges consumed once; `identity.int-spec.ts`, "MFA codes cannot be replayed". |
 | V6.5.2 | Met | **Fixed after the review:** Recovery codes are Argon2id, a random salt each, over their keyed HMAC (`apps/api/src/modules/identity/application/mfa.service.ts`; `identity.int-spec.ts`, "MFA codes cannot be replayed and repeated failures revoke the session"). Codes issued before this change stay as HMAC until replaced; no deployment holds any. One-time SMS and email codes are not lookup secrets. |
 | V6.5.3, V6.5.4 | Met | CSPRNG: `apps/api/src/common/security/codes.ts:5`, `apps/api/src/modules/identity/application/mfa.service.ts:45`, `:73`. |
-| V6.5.5 | Not met (Low) | Codes live 10 minutes (`apps/api/src/modules/identity/application/verification.service.ts:21`), but TOTP accepts one step either side, about 90 s (`apps/api/src/modules/identity/application/mfa.service.ts:289`). |
-| V6.6.1 | Not met (Low) | SMS codes are used for verification and reset; no stronger alternative is offered to phone accounts and the risk is not explained to them. |
+| V6.5.5 | Not met (Low) | Codes live 10 minutes (`apps/api/src/modules/identity/application/verification.service.ts:21`), but TOTP accepts one step either side, about 90 s (`apps/api/src/modules/identity/application/mfa.service.ts:289`). Accepted by the owner: a phone clock slightly off must not lock people out (D-117). |
+| V6.6.1 | Not met (Low) | SMS codes are used for verification and reset; no stronger alternative is offered to phone accounts and the risk is not explained to them. Accepted until after the pilot (D-118). |
 | V6.6.2, V6.6.3 | Met | Codes are bound to one challenge with five attempts (`apps/api/src/modules/identity/application/verification.service.ts:22`, `:126`). |
 | V6.8.1, V6.8.2, V6.8.3, V6.8.4 | N/A | No external identity provider. |
 
@@ -179,7 +179,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V7.1.1 | Met | Lifetimes per application, decision D-002c in `docs/open-decisions.md`; `apps/api/src/config/env.spec.ts`, "uses the approved D-002c session defaults". No NIST 800-63B deviation statement. |
-| V7.1.2 | Met | **Fixed after the review:** Documented: no maximum, and what limits sessions ([`identity-and-access.md`](identity-and-access.md)). Whether to set one is open (D-096). |
+| V7.1.2 | Met | **Fixed after the review:** Documented: no maximum, and what limits sessions ([`identity-and-access.md`](identity-and-access.md)). The owner confirmed it (D-096). |
 | V7.1.3, V7.6.1, V7.6.2 | N/A | No federation or single sign-on. A session is created only by an explicit sign-in. |
 | V7.2.1 | Met | `apps/api/src/modules/identity/presentation/auth.guards.ts:63`. |
 | V7.2.2, V7.2.3 | Met | Signed access JWT plus 256-bit random refresh token (`apps/api/src/modules/identity/infrastructure/security-crypto.ts`, `generateOpaqueToken`). |
@@ -222,7 +222,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 
 | Requirement | Result | Evidence or gap |
 |---|---|---|
-| V11.1.1 | Met | **Fixed after the review:** Key management policy following NIST SP 800-57 ([`cryptography.md`](cryptography.md)). Its rotation periods await the owner (D-097). |
+| V11.1.1 | Met | **Fixed after the review:** Key management policy following NIST SP 800-57 ([`cryptography.md`](cryptography.md)). The owner approved its rotation periods (D-097). |
 | V11.1.2 | Met | **Fixed after the review:** Inventory of keys, algorithms, hashes and certificates, with what each may and may not protect ([`cryptography.md`](cryptography.md)). |
 | V11.2.1 | Met | Node `crypto`, `jose`, `argon2`, `otpauth`. |
 | V11.2.2 | Met (after this review) | Ciphertexts carry a key id, previous keys are read, and a command re-encrypts and checks (`apps/api/src/common/security/secret-box.ts`, `apps/api/src/platform/key-rotation/key-rotation.service.ts`, [ADR-0044](adr/0044-encryption-key-rotation.md), [runbook](runbooks/key-rotation.md)). Not yet run on a deployment. |
@@ -231,7 +231,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V11.4.1, V11.4.3 | Met | SHA-256 and HMAC-SHA256 (`apps/api/src/common/security/codes.ts:16`). |
 | V11.4.2 | Met | Argon2id, m=19 MiB, t=2 (`apps/api/src/modules/identity/infrastructure/password-hasher.ts:8`). |
 | V11.4.4 | N/A | No key is derived from a password. |
-| V11.5.1 | Not met (Low) | Tokens are 256-bit (`apps/api/src/modules/realtime/infrastructure/ticket-store.ts:23`), but MFA recovery codes are 40 bits (`apps/api/src/modules/identity/application/mfa.service.ts`); they are limited by attempts and lockout and now stored with Argon2id. Longer codes change what people type (D-117). |
+| V11.5.1 | Met | **Fixed after the review:** Tokens are 256-bit (`apps/api/src/modules/realtime/infrastructure/ticket-store.ts:23`) and MFA recovery codes are 112 bits (D-117; `apps/api/src/modules/identity/application/mfa.service.ts`, `newRecoveryCodes`; `identity.int-spec.ts`). Codes of 40 bits issued before stay usable until replaced; no deployment holds any. |
 
 ## V12 Secure communication
 
@@ -266,12 +266,12 @@ The Low findings are the remaining "Not met (Low)" rows below.
 
 | Requirement | Result | Evidence or gap |
 |---|---|---|
-| V14.1.1, V14.1.2 | Met | Data is classified into four levels with requirements for each ([`data-protection.md`](data-protection.md)). The levels await the owner's confirmation (D-098). |
+| V14.1.1, V14.1.2 | Met | Data is classified into four levels with requirements for each ([`data-protection.md`](data-protection.md)). The owner confirmed the levels (D-098). |
 | V14.2.1 | Not met (Low) | Staff searches put names and phone numbers in the query string (`?q=`), and so in browser history. **Fixed in this follow-up:** neither the API log nor the proxy log keeps query strings (`apps/api/src/platform/logging/redact-search.ts`, `deploy/Caddyfile:11`). |
 | V14.2.2 | Met | **Fixed in this review** for the API: `Cache-Control: no-store` unless a route sets its own (`apps/api/src/platform/http/configure-app.ts:55`; e2e "forbids caching of every answer"). No caching proxy is configured. |
 | V14.2.3 | Met | No analytics or tracker in the consoles or apps. |
 | V14.2.4 | Not met (Low) | The levels are now documented ([`data-protection.md`](data-protection.md)), and its table lists where they do not hold: retention periods, staff searches in URLs, encryption at rest, unscanned PDFs. |
-| V14.3.1 | Not met (Low) | **Fixed:** consoles load `/login` afresh on sign-out and clear their query cache; the customer app clears recent searches (`apps/admin-web/src/routes/_authed.tsx`, `login.tsx`, merchant-web alike; `apps/customer-mobile/test/search_test.dart`, "a session that ended leaves no searches behind"). **Left:** the courier app keeps the reference of its last incident report (delivery and store name) after sign-out, so photos can be added later (D-095). |
+| V14.3.1 | Met | **Fixed after the review:** consoles load `/login` afresh on sign-out and clear their query cache; the customer app clears recent searches (`apps/admin-web/src/routes/_authed.tsx`, `login.tsx`, merchant-web alike; `apps/customer-mobile/test/search_test.dart`, "a session that ended leaves no searches behind"). The courier app forgets its last incident report (D-095; `apps/courier-mobile/test/evidence_test.dart`, "signing out forgets the last incident report"). |
 | V14.3.2 | Met | **Fixed after the review:** API answers (14.2.2), console pages, server functions and CSV downloads, and private signed downloads send `no-store` (`apps/api/src/platform/storage/s3-object-storage.ts`, `presignGet`; `files.int-spec.ts`). Public files are cacheable on purpose. |
 | V14.3.3 | Met | Tokens are in an HttpOnly cookie (web) or secure storage (`packages/mobile-core/lib/src/auth/token_store.dart:51`); browser storage holds only a sound preference (`apps/merchant-web/src/lib/chime.ts:43`). |
 

@@ -230,7 +230,7 @@ export const ar: Messages = {
     codeFromApp: 'الرمز المكوّن من 6 أرقام من التطبيق',
     activate: 'تفعيل',
     verifyTitle: 'التحقق بخطوتين',
-    recoveryCode: 'رمز الاسترداد (xxxxx-xxxxx)',
+    recoveryCode: 'رمز الاسترداد',
     verify: 'تحقق',
     useAuthenticator: 'استخدم رمز تطبيق المصادقة',
     useRecovery: 'استخدم رمز استرداد',
@@ -503,6 +503,16 @@ export const ar: Messages = {
       `هل تريد وضع علامة «يحتاج إلى وصفة طبية» على ${name}؟ لن يمكن طلبه، والدعم فقط يمكنه التراجع عن ذلك.`,
     productAdded: 'تمت إضافة المنتج.',
     addProduct: 'إضافة المنتج',
+  },
+
+  waiting: {
+    title: (n: number) => (n === 1 ? 'طلب بانتظار ردّك' : `طلبات بانتظار ردّك: ${n}`),
+    order: 'الطلب',
+    open: 'فتح الطلبات',
+    more: (n: number) => `طلبات أخرى بالانتظار: ${n}`,
+    soundBlocked: 'المتصفح يمنع صوت التنبيه حتى تنقر على هذه الصفحة.',
+    enableSound: 'تشغيل الصوت',
+    soundOff: 'صوت التنبيه متوقف في هذا المتصفح.',
   },
 
   orders: {

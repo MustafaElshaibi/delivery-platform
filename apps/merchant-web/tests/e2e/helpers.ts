@@ -617,6 +617,15 @@ export async function seedStoreDebt(branch: OrderingBranch, amountMinor: number)
   });
 }
 
+/** Moves an order's reminder time into the past (test database only). */
+export async function passReminderTime(orderId: string): Promise<void> {
+  await withDb((db) =>
+    db.query("UPDATE orders SET reminder_at = now() - interval '1 second' WHERE id = $1", [
+      orderId,
+    ]),
+  );
+}
+
 /** Moves an order's acceptance deadline into the past (test database only). */
 export async function passAcceptanceDeadline(orderId: string): Promise<void> {
   await withDb((db) =>

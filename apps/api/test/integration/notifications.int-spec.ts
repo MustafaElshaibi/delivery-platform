@@ -1,3 +1,4 @@
+import { MerchantQueries } from '../../src/modules/merchants/application/merchant-queries.js';
 import type { INestApplication } from '@nestjs/common';
 import { EventHandlerRegistry } from '../../src/platform/messaging/event-handler.registry.js';
 import { dispatchIntegrationEvent } from '../../src/platform/messaging/integration-events.consumer.js';
@@ -83,6 +84,7 @@ describe('Notifications (real API + PostgreSQL)', () => {
       new OrderParties(prisma),
       new OutboxWriter(),
       new TicketParties(prisma),
+      new MerchantQueries(prisma),
     );
     recorder.onModuleInit();
     world = marketplace(app);

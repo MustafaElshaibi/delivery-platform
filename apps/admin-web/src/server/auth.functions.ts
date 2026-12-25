@@ -120,7 +120,7 @@ export const verifyMfa = createServerFn({ method: 'POST' })
   .validator(
     z.union([
       z.object({ code: z.string().regex(/^\d{6}$/) }),
-      z.object({ recoveryCode: z.string().regex(/^[0-9a-f]{5}-[0-9a-f]{5}$/i) }),
+      z.object({ recoveryCode: z.string().max(100) }),
     ]),
   )
   .handler(async ({ data }): Promise<Result<object>> =>

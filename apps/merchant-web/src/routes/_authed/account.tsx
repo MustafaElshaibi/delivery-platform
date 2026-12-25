@@ -175,7 +175,7 @@ function SecondFactorCard() {
               <ul
                 data-testid="recovery-codes"
                 dir="ltr"
-                className="grid max-w-sm grid-cols-2 gap-2 font-mono ws-body-sm"
+                className="grid max-w-sm gap-2 font-mono ws-body-sm"
               >
                 {codes.data.recoveryCodes.map((code) => (
                   <li key={code} className="rounded-sm bg-surface-sunken px-2 py-1">

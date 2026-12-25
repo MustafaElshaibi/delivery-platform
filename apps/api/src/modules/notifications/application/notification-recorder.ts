@@ -3,6 +3,7 @@ import type { TransactionClient } from '../../../platform/database/prisma.servic
 import { EventHandlerRegistry } from '../../../platform/messaging/event-handler.registry.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import type { IntegrationEventJob } from '../../../platform/messaging/outbox.types.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { OrderParties } from '../../ordering/ordering.public.js';
 import { TicketParties } from '../../support/support.public.js';
 import { NOTIFICATION_SOURCE_EVENTS, plan } from '../domain/notification-policy.js';
@@ -25,6 +26,7 @@ export class NotificationRecorder implements OnModuleInit {
     private readonly parties: OrderParties,
     private readonly outbox: OutboxWriter,
     private readonly tickets: TicketParties,
+    private readonly merchants: MerchantQueries,
   ) {}
 
   onModuleInit(): void {
@@ -47,7 +49,13 @@ export class NotificationRecorder implements OnModuleInit {
     const ticketId =
       typeof event.payload['ticketId'] === 'string' ? event.payload['ticketId'] : null;
     const requester = ticketId ? await this.tickets.of(ticketId, tx) : null;
-    const planned = plan(event, parties, requester);
+    // The store may have answered since the reminder was recorded: checked again, under a lock.
+    const storeId =
+      event.eventType === 'order.acceptance_reminder_due' && orderId
+        ? await this.parties.waitingForStore(orderId, tx)
+        : null;
+    const handlers = storeId ? await this.merchants.orderHandlers(storeId, tx) : [];
+    const planned = plan(event, parties, requester, handlers);
     if (!planned.length) return [];
 
     const rows = await tx.notification.createManyAndReturn({

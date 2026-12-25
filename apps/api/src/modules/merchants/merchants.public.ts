@@ -2,6 +2,13 @@
  * Public contract of the merchants module (AGENTS.md §2): membership/branch-scope checks for
  * catalog, inventory and orders, and branch read models (open status, settings).
  */
+import { Module } from '@nestjs/common';
+import { MerchantQueries } from './application/merchant-queries.js';
+
+/** The read-only queries alone: importing this never pulls in the merchant use cases. */
+@Module({ providers: [MerchantQueries], exports: [MerchantQueries] })
+export class MerchantQueriesModule {}
+
 export {
   MembershipAccess,
   type MemberContext,
