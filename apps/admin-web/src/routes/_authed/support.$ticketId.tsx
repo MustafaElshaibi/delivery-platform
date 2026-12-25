@@ -6,7 +6,7 @@ import { IdRef, PartyRef } from '../../components/party-ref';
 import { TicketPriorityBadge, TicketStatusBadge, useFormatTime } from '../../components/support';
 import { Alert, BackLink, Button, Card, Loading } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
-import { shortRef } from '../../lib/delivery-labels';
+import { orderRef } from '../../lib/delivery-labels';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import {
@@ -140,7 +140,7 @@ function Summary({
                     dir="ltr"
                     data-testid="ticket-order"
                   >
-                    {shortRef(ticket.orderId)}
+                    {orderRef(ticket.orderNumber!)}
                   </Link>
                 ) : (
                   <IdRef id={ticket.orderId} />

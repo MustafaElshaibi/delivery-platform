@@ -187,6 +187,7 @@ export class StatementLineDto {
   @ApiProperty({ nullable: true, type: String }) sourceType!: string | null;
   @ApiProperty({ nullable: true, type: String }) sourceId!: string | null;
   @ApiProperty({ format: 'uuid', nullable: true, type: String }) orderId!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '48213907' }) orderNumber!: string | null;
   @ApiProperty() accountCode!: string;
   @ApiProperty({ enum: ['DEBIT', 'CREDIT'] }) side!: string;
   @ApiProperty() amountMinor!: string;

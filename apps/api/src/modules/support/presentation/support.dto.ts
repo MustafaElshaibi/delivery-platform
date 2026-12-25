@@ -88,6 +88,7 @@ export class OwnTicketSummaryDto {
   @ApiProperty({ enum: TICKET_STATUSES }) status!: string;
   @ApiProperty() subject!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) orderId!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '48213907' }) orderNumber!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time', description: 'The last message you can see' })
   lastMessageAt!: string;
@@ -286,6 +287,7 @@ export class AdminTicketRowDto {
   requesterApp!: string | null;
   @ApiProperty({ type: String, nullable: true }) requesterName!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) orderId!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '48213907' }) orderNumber!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) marketId!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) assigneeId!: string | null;
   @ApiProperty({ type: String, nullable: true }) assigneeName!: string | null;

@@ -17,6 +17,7 @@ import {
   AdminReviewsQueryDto,
   ModerateReviewDto,
 } from './review.dto.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 /** Review moderation. Staff hide and restore; nobody rewrites or deletes a review. */
 @ApiTags('admin-reviews')
@@ -26,6 +27,7 @@ export class AdminReviewsController {
   constructor(
     private readonly listings: ReviewListings,
     private readonly moderation: ReviewModeration,
+    private readonly orderRefs: OrderParties,
   ) {}
 
   @Get()
@@ -34,8 +36,9 @@ export class AdminReviewsController {
     summary: 'Reviews, newest first, filtered by branch, market, store rating or hidden',
   })
   @ApiEnvelopedResponse(AdminReviewPageDto)
-  list(@Query() query: AdminReviewsQueryDto) {
-    return this.listings.forStaff(query);
+  async list(@Query() query: AdminReviewsQueryDto) {
+    const page = await this.listings.forStaff(query);
+    return { ...page, items: await this.orderRefs.numbered(page.items) };
   }
 
   @Post(':reviewId/hide')
@@ -45,13 +48,15 @@ export class AdminReviewsController {
     summary: 'Hide a review from the rating and the lists. 409 REVIEW_ALREADY_HIDDEN',
   })
   @ApiEnvelopedResponse(AdminReviewDto)
-  hide(
+  async hide(
     @CurrentPrincipal() p: Principal,
     @Param('reviewId', new ParseUUIDPipe()) reviewId: string,
     @Body() body: ModerateReviewDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.moderation.hide(p.userId, reviewId, body.reason, ctx.requestId ?? null);
+    return this.orderRefs.one(
+      await this.moderation.hide(p.userId, reviewId, body.reason, ctx.requestId ?? null),
+    );
   }
 
   @Post(':reviewId/restore')
@@ -59,12 +64,14 @@ export class AdminReviewsController {
   @RequirePermissions(Permission.REVIEWS_MODERATE)
   @ApiOperation({ summary: 'Show a hidden review again. 409 REVIEW_NOT_HIDDEN' })
   @ApiEnvelopedResponse(AdminReviewDto)
-  restore(
+  async restore(
     @CurrentPrincipal() p: Principal,
     @Param('reviewId', new ParseUUIDPipe()) reviewId: string,
     @Body() body: ModerateReviewDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.moderation.restore(p.userId, reviewId, body.reason, ctx.requestId ?? null);
+    return this.orderRefs.one(
+      await this.moderation.restore(p.userId, reviewId, body.reason, ctx.requestId ?? null),
+    );
   }
 }

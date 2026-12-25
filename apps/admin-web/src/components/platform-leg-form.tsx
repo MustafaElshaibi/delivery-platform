@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useDescribeError, useT } from '../i18n/i18n';
-import { shortRef } from '../lib/delivery-labels';
+import { orderRef } from '../lib/delivery-labels';
 import { useHydrated } from '../lib/use-hydrated';
 import { moveToPlatformLeg } from '../server/deliveries.functions';
 import { Button, TextField } from './ui';
@@ -13,13 +13,13 @@ import { Button, TextField } from './ui';
  */
 export function PlatformLegForm({
   deliveryId,
-  orderId,
+  orderNumber,
   version,
   onResult,
   onChanged,
 }: {
   deliveryId: string;
-  orderId: string;
+  orderNumber: string;
   version: number;
   /** Shown by the page: after a refusal the delivery, and this form with it, may be gone. */
   onResult: (result: { ok: boolean; message: string }) => void;
@@ -37,7 +37,7 @@ export function PlatformLegForm({
     onSuccess: async (result) => {
       onResult(
         result.ok
-          ? { ok: true, message: t.merchantCouriers.toPlatformDone(shortRef(orderId)) }
+          ? { ok: true, message: t.merchantCouriers.toPlatformDone(orderRef(orderNumber)) }
           : { ok: false, message: describe(result.error) },
       );
       await onChanged();

@@ -153,6 +153,7 @@ export class HandoverStateDto {
 export class PendingHandoverDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) courierId!: string | null;
   @ApiProperty({ enum: ['ASSIGNED', 'AT_STORE', 'PICKED_UP', 'EN_ROUTE'] })
@@ -170,6 +171,7 @@ export class IncidentDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) courierId!: string | null;
@@ -192,6 +194,7 @@ export class IncidentDto {
 export class EscalatedDeliveryDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty() status!: string;

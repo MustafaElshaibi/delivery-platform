@@ -9,6 +9,7 @@ import { OrderParties } from './application/order-parties.js';
 export class OrderingQueriesModule {}
 
 export {
+  type Numbered,
   OrderParties,
   type OrderCompletionView,
   type OrderPartiesView,

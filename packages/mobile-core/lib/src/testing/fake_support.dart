@@ -67,6 +67,7 @@ class FakeSupport {
     'status',
     'subject',
     'orderId',
+    'orderNumber',
     'createdAt',
     'lastMessageAt',
   ];
@@ -96,6 +97,7 @@ class FakeSupport {
       'status': status,
       'subject': subject,
       'orderId': orderId,
+      'orderNumber': orderId == null ? null : '48213907',
       'createdAt': '2026-12-20T10:00:00.000Z',
       'lastMessageAt': '2026-12-20T10:00:00.000Z',
       'resolvedAt': status == 'RESOLVED' ? '2026-12-20T11:00:00.000Z' : null,

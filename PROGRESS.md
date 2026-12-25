@@ -10,6 +10,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 - **59, catalogue import** (2026-12-25): a merchant downloads the menu as CSV, edits it, sees every change and error, and saves all of it at once (T-CATALOG-007). No migration. D-080 and D-081 are open. [Note](docs/sessions/2026-12-25-session-59-catalogue-import.md)
 - **59, favourites and order again** (2026-12-25): customers save stores and refill the cart from a finished order at today's prices (T-MOBILE-011). [Note](docs/sessions/2026-12-25-session-59-favourites-reorder.md)
 - **59, home banners** (2026-12-25): staff set banners per market; the customer home shows them (T-CONTENT-001). Deploy the API and its migration before the new console and app. D-085 to D-088 are open. [Note](docs/sessions/2026-12-25-session-59-home-banners.md)
+- **59, order numbers** (2026-12-25): every order has a unique 8-digit number (T-ORDER-015, D-078, ADR-0050) in the API, both web apps and both mobile apps. Not checked: a real phone, the Arabic screens by eye, how long the migration takes on a large orders table. [Note](docs/sessions/2026-12-25-session-59-order-number.md)
+- **59, orders for a later time** (2026-12-25): rules for T-ORDER-011; the owner approved all of D-100 to D-116. No code changed. [Note](docs/sessions/2026-12-25-session-59-scheduled-orders.md)
 - **58** (2026-12-25): the customer answers about the recorded cash, courier hand-in order by order, no platform codes at own-courier stores, 3-day wait before stores are paid, store debt limit, order receipt. No posting rule changed. [Note](docs/sessions/2026-12-25-session-58.md)
 - **57** (2026-12-24): draft accounting review, fourteen choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
 - **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
@@ -20,7 +22,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-183 of 218 tasks are done, 27 in progress, 4 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+184 of 219 tasks are done, 28 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -42,6 +44,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
+Local gate of 2026-12-25 with the order numbers added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 890 passed, 3 skipped; API e2e 18; integration 1,824 passed, 2 skipped; web unit 152 admin and 74 merchant; Flutter core 77, customer 339, courier 165; Playwright 43/43 admin and 16/16 merchant. The mobile journeys passed on the order number branch before the merge, not on the merged code.
+
 Local gate of 2026-12-25 with the home banners added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 887 passed, 3 skipped; API e2e 18; integration 1,818 passed, 2 skipped; web unit 152 admin and 74 merchant; Flutter core 77, customer 339, courier 165; Playwright 16/16 merchant and 42 of 43 admin. The promo code journey failed because its "Market" label also matched the "Supermarket" checkbox; the test now asks for the exact label and passed twice when run alone. The mobile journeys were not run.
 
 Local gate of 2026-12-25 on the catalogue import, favourites and order again, and the tax draft together (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 883 passed, 3 skipped (no Stripe key); API e2e 18; integration 1,797 passed, 2 skipped, in three parallel parts on separate databases; web unit 149 admin and 74 merchant; Flutter core 77, customer 326, courier 165; Playwright 42/42 admin and 16/16 merchant on the development server. The mobile journeys ran on the favourites branch only. No CI result was awaited.
@@ -60,6 +64,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
 - **Web sessions:** token-refresh de-duplication is per process, so several instances need sticky sessions or a shared store. The merchant web server code is a copy of the admin one, so security fixes go into both.
 - **Shared Redis in tests:** realtime tests that share one Redis server can disturb each other (T-E2E-001).
+- **Stores are not reminded of a waiting order.** The approved 3-minute reminder (D-006) is saved on the order but nothing sends it. A store hears a new order only while the merchant page is open, and an unanswered order expires after 8 minutes. T-ORDER-016 is building it.
 
 ## Not done or not verified
 

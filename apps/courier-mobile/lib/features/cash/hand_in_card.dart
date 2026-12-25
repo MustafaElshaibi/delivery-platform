@@ -107,7 +107,7 @@ class _HandInCardState extends ConsumerState<HandInCard> {
           const SizedBox(height: WasselSpace.s2),
           for (final o in h.orders)
             AmountTile(
-              title: s.order(orderRef(o.orderId)),
+              title: s.order(orderRef(o.orderNumber)),
               subtitle: dayAndTime(context, o.deliveredAt),
               amount: _money(o.amountMinor),
             ),

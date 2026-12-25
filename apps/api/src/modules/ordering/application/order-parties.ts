@@ -3,6 +3,10 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { Paged } from '../../../platform/http/paging.js';
+import { orderNumberText } from '../domain/order-number.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Who an order concerns: its customer and its store (for routing notifications). */
 export interface OrderPartiesView {
@@ -14,7 +18,14 @@ export interface OrderPartiesView {
 /** What another module may link to an order: who it concerns and its market. */
 export interface OrderReferenceView extends OrderPartiesView {
   marketId: string;
+  /** The reference people read out (ADR-0050). */
+  orderNumber: string;
 }
+
+/** A record of another module, with its order's number beside the order's id. */
+export type Numbered<T extends { orderId: string | null }> = T & {
+  orderNumber: T['orderId'] extends string ? string : string | null;
+};
 
 /** What decides whether an order can be reviewed. */
 export interface OrderCompletionView extends OrderReferenceView {
@@ -51,11 +62,64 @@ export class OrderParties {
   ): Promise<OrderReferenceView | null> {
     const o = await db.order.findUnique({
       where: { id: orderId },
-      select: { id: true, customerId: true, storeId: true, marketId: true },
+      select: { id: true, customerId: true, storeId: true, marketId: true, orderNumber: true },
     });
     return o
-      ? { orderId: o.id, customerId: o.customerId, storeId: o.storeId, marketId: o.marketId }
+      ? {
+          orderId: o.id,
+          customerId: o.customerId,
+          storeId: o.storeId,
+          marketId: o.marketId,
+          orderNumber: orderNumberText(o.orderNumber),
+        }
       : null;
+  }
+
+  /**
+   * The numbers of the given orders, by id, for showing a reference next to a record of another
+   * module. It checks no access: the caller only asks about records it may already show.
+   */
+  async numbers(
+    orderIds: Iterable<string | null | undefined>,
+    db: PrismaService | TransactionClient = this.prisma,
+  ): Promise<Map<string, string>> {
+    // Ids from stored JSON (notification data) are not trusted to be ids at all.
+    const ids = [...new Set([...orderIds].filter((id): id is string => UUID.test(id ?? '')))];
+    if (ids.length === 0) return new Map();
+    const rows = await db.order.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, orderNumber: true },
+    });
+    return new Map(rows.map((o) => [o.id, orderNumberText(o.orderNumber)]));
+  }
+
+  /** One record with its order's number (see [numbered]). */
+  async one<T extends { orderId: string | null }>(row: T): Promise<Numbered<T>> {
+    return (await this.numbered([row]))[0]!;
+  }
+
+  /** [rows] with the number beside each `orderId`; null where a row is about no order. */
+  async numbered<T extends { orderId: string | null }>(
+    rows: readonly T[],
+    db: PrismaService | TransactionClient = this.prisma,
+  ): Promise<Numbered<T>[]> {
+    const numbers = await this.numbers(
+      rows.map((r) => r.orderId),
+      db,
+    );
+    return rows.map((r) => ({
+      ...r,
+      orderNumber: (r.orderId
+        ? (numbers.get(r.orderId) ?? null)
+        : null) as Numbered<T>['orderNumber'],
+    }));
+  }
+
+  /** [numbered] for one page of a list. */
+  async numberedPage<T extends { orderId: string | null }>(
+    page: Paged<T>,
+  ): Promise<Paged<Numbered<T>>> {
+    return new Paged(await this.numbered(page.items), page.nextCursor);
   }
 
   async completion(
@@ -69,12 +133,13 @@ export class OrderParties {
         customerId: true,
         storeId: true,
         marketId: true,
+        orderNumber: true,
         status: true,
         closedAt: true,
       },
     });
     if (!o) return null;
-    const { id, ...facts } = o;
-    return { orderId: id, ...facts };
+    const { id, orderNumber, ...facts } = o;
+    return { orderId: id, orderNumber: orderNumberText(orderNumber), ...facts };
   }
 }

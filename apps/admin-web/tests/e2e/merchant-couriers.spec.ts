@@ -11,6 +11,7 @@ import {
   setSeedToken,
   unusedPhone,
   withDb,
+  orderRefOf,
 } from './delivery-seed';
 import { ADMIN_PASSWORD } from './env';
 import { operationsSignIn, staffAccount } from './staff';
@@ -132,7 +133,7 @@ test('Operations approves a nominated store courier and moves a delivery to the 
   const orderId = await placeOrder(branch);
   await merchantAction(branch, orderId, 'accept', 'PLACED');
   await escalate(orderId);
-  const ref = `#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+  const ref = await orderRefOf(orderId);
 
   await test.step('staff give the waiting delivery to platform couriers', async () => {
     await page.getByRole('link', { name: 'Deliveries' }).click();

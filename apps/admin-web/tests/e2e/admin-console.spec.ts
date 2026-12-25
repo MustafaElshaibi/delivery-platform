@@ -18,6 +18,7 @@ import {
   setSeedToken,
   unusedPhone,
   uploadPicture,
+  orderRefOf,
 } from './delivery-seed';
 import {
   confirmStepUp,
@@ -931,7 +932,7 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
   await merchantAction(branch, orderId, 'accept', 'PLACED');
   const deliveryId = await escalate(orderId);
   const courierToken = await courierOnline(applicant);
-  const ref = `#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+  const ref = await orderRefOf(orderId);
 
   await test.step('the stuck delivery is assigned by hand to an online courier', async () => {
     await page.getByRole('link', { name: 'Deliveries' }).click();
@@ -1653,7 +1654,7 @@ test('an administrator finds an order by its reference and cancels it while it i
   const orderId = await placeOrder(branch);
   await merchantAction(branch, orderId, 'accept', 'PLACED');
   await merchantAction(branch, orderId, 'start-preparing', 'ACCEPTED');
-  const ref = `#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+  const ref = await orderRefOf(orderId);
 
   await test.step('the order is found by its reference; the detail shows the customer contact', async () => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -1662,7 +1663,7 @@ test('an administrator finds an order by its reference and cancels it while it i
     await page.getByRole('button', { name: 'Verify' }).click();
     await page.getByRole('link', { name: 'Orders', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
-    await page.getByLabel('Reference or customer phone').fill(ref);
+    await page.getByLabel('Order number or customer phone').fill(ref);
     await page.getByRole('button', { name: 'Find' }).click();
     const row = page.getByTestId(`order-${orderId}`);
     await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'PREPARING');
@@ -2021,9 +2022,7 @@ test('Operations searches the courier and customer directories', async ({ page, 
     await expect(list).not.toContainText('blue door');
     await row.getByRole('link', { name: customerName }).click();
     await expect(page.getByTestId('addresses')).toContainText('blue door');
-    await expect(page.getByTestId('recent-orders')).toContainText(
-      `#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`,
-    );
+    await expect(page.getByTestId('recent-orders')).toContainText(await orderRefOf(orderId));
     await expect(page.getByTestId('profile-cash-block')).toHaveAttribute('data-blocked', 'false');
   });
 

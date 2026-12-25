@@ -365,7 +365,7 @@ describe('Staff order tools (real API + PostgreSQL)', () => {
 
   it('the monitor: filters, reference and phone search, pages; contact only in the audited detail', async () => {
     const priced = await orders.pricedShop(ops);
-    const placed: { orderId: string; customer: { phone: string } }[] = [];
+    const placed: { orderId: string; orderNumber: string; customer: { phone: string } }[] = [];
     for (let i = 0; i < 3; i++) placed.push(await orders.placeOrder(priced.shop, priced.productId));
     const list = (query: string, auth = support) =>
       http().get(`/api/v1/admin/orders?storeId=${priced.shop.storeId}${query}`).set(auth);
@@ -392,9 +392,27 @@ describe('Staff order tools (real API + PostgreSQL)', () => {
       placed[0]!.orderId,
     ]);
 
-    const ref = placed[1]!.orderId.slice(-6).toUpperCase();
-    const byRef = await list(`&q=%23${ref}`).expect(200);
-    expect(byRef.body.data.items.map((o: { id: string }) => o.id)).toEqual([placed[1]!.orderId]);
+    const found = async (q: string) =>
+      (await list(`&q=${encodeURIComponent(q)}`).expect(200)).body.data.items.map(
+        (o: { id: string }) => o.id,
+      );
+    const number = placed[1]!.orderNumber;
+    expect(number).toMatch(/^[1-9]\d{7}$/);
+    const arabic = number.replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
+    const persian = number.replace(/\d/g, (d) => String.fromCharCode(0x06f0 + Number(d)));
+    for (const q of [number, `#${number}`, arabic, `#${arabic}`, persian]) {
+      expect(await found(q)).toEqual([placed[1]!.orderId]);
+    }
+    expect(all.body.data.items[1].orderNumber).toBe(number);
+    // The search by the end of the id still works.
+    expect(await found(`#${placed[1]!.orderId.slice(-6).toUpperCase()}`)).toEqual([
+      placed[1]!.orderId,
+    ]);
+    // An unused number finds nothing.
+    const unused = ['10000000', '10000001', '10000002', '10000003'].find(
+      (n) => !placed.some((p) => p.orderNumber === n),
+    )!;
+    expect(await found(unused)).toEqual([]);
     const byPhone = await list(`&q=${encodeURIComponent(placed[0]!.customer.phone)}`).expect(200);
     expect(byPhone.body.data.items.map((o: { id: string }) => o.id)).toEqual([placed[0]!.orderId]);
     const nonsense = await list('&q=hello');

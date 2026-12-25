@@ -32,6 +32,8 @@
 
 ## 1. Order (owner: ordering)
 
+Every order gets its 8-digit [order number](adr/0050-order-numbers.md) from the database in the transaction that inserts it, whatever its first state, and keeps it in every state after (D-078, T-ORDER-015).
+
 ```mermaid
 stateDiagram-v2
   [*] --> AWAITING_PAYMENT: online order

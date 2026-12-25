@@ -32,6 +32,7 @@ import {
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { PaymentCaseService } from '../application/payment-cases.service.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 const STATUSES = ['OPEN', 'ESCALATED', 'RESOLUTION_PROPOSED', 'RESOLVED'] as const;
 const KINDS = [
@@ -100,6 +101,7 @@ export class PaymentCaseDto {
   @ApiProperty({ format: 'uuid' }) subjectId!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) paymentId!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) orderId!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '48213907' }) orderNumber!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) marketId!: string | null;
   @ApiProperty({ enum: STATUSES }) status!: string;
   @ApiProperty({ type: String, nullable: true }) resolution!: string | null;
@@ -143,7 +145,10 @@ export class PaymentCaseRecheckDto {
 @ApiErrorResponses(400, 401, 403, 404, 409, 422, 429)
 @Controller('admin/payment-cases')
 export class AdminPaymentCasesController {
-  constructor(private readonly cases: PaymentCaseService) {}
+  constructor(
+    private readonly cases: PaymentCaseService,
+    private readonly orderRefs: OrderParties,
+  ) {}
 
   @Get()
   @RequirePermissions(Permission.PAYMENTS_READ)
@@ -156,16 +161,16 @@ export class AdminPaymentCasesController {
   @ApiQuery({ name: 'marketId', required: false, type: String, format: 'uuid' })
   @ApiQuery({ name: 'sort', required: false, enum: SORTS })
   @ApiEnvelopedResponse(PaymentCaseDto, { isArray: true, paged: true })
-  list(@Query() q: PaymentCasesQuery) {
-    return this.cases.list(q);
+  async list(@Query() q: PaymentCasesQuery) {
+    return this.orderRefs.numberedPage(await this.cases.list(q));
   }
 
   @Get(':id')
   @RequirePermissions(Permission.PAYMENTS_READ)
   @ApiOperation({ summary: 'One case with its sanitized evidence, subject and money counters' })
   @ApiEnvelopedResponse(PaymentCaseDetailDto)
-  detail(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.cases.detail(id);
+  async detail(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.orderRefs.one(await this.cases.detail(id));
   }
 
   @Post(':id/recheck')
@@ -195,14 +200,14 @@ export class AdminPaymentCasesController {
       'Propose "not found at the provider" (escalated, old enough, repeatedly not found, checked again now). 409 CASE_TOO_YOUNG, CASE_NOT_ENOUGH_NOT_FOUND_CHECKS, PROVIDER_OBJECT_FOUND',
   })
   @ApiEnvelopedResponse(PaymentCaseDetailDto)
-  propose(
+  async propose(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: PaymentCaseProposeResolutionDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.cases.propose(id, body, keyOf(key), { principal, ctx });
+    return this.orderRefs.one(await this.cases.propose(id, body, keyOf(key), { principal, ctx }));
   }
 
   @Post(':id/approve-resolution')
@@ -215,14 +220,14 @@ export class AdminPaymentCasesController {
       'Approve (never the proposer): the payment attempt or refund becomes FAILED. 403 FOUR_EYES_REQUIRED, 409 PROVIDER_OBJECT_FOUND',
   })
   @ApiEnvelopedResponse(PaymentCaseDetailDto)
-  approve(
+  async approve(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: ApproveResolutionDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.cases.approve(id, body, keyOf(key), { principal, ctx });
+    return this.orderRefs.one(await this.cases.approve(id, body, keyOf(key), { principal, ctx }));
   }
 
   @Post(':id/reject-resolution')
@@ -232,13 +237,13 @@ export class AdminPaymentCasesController {
   @ApiHeader(IDEMPOTENCY)
   @ApiOperation({ summary: 'Reject a proposal (never the proposer; a note is required)' })
   @ApiEnvelopedResponse(PaymentCaseDetailDto)
-  reject(
+  async reject(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: PaymentCaseRejectResolutionDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.cases.reject(id, body, keyOf(key), { principal, ctx });
+    return this.orderRefs.one(await this.cases.reject(id, body, keyOf(key), { principal, ctx }));
   }
 }

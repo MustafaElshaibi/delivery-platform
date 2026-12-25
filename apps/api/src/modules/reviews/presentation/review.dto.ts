@@ -113,6 +113,7 @@ export class ReviewPageQueryDto {
 export class MerchantReviewDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty(rating) storeRating!: number;
   @ApiProperty({ type: String, nullable: true }) comment!: string | null;
   @ApiProperty() createdAt!: Date;
@@ -151,6 +152,7 @@ export class AdminReviewsQueryDto extends ReviewPageQueryDto {
 export class AdminReviewDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;

@@ -5,8 +5,8 @@ import { Stars } from '../../components/stars';
 import { Alert, Badge, Button, Card, Empty, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { useBranch } from '../../lib/branch';
+import { orderRef } from '../../lib/order-ref';
 import { listReviews } from '../../server/reviews.functions';
-import { shortRef } from './stores.$storeId.orders';
 
 /**
  * What customers said about this branch's delivered orders, newest first. Read only: a merchant
@@ -70,7 +70,7 @@ function ReviewsPage() {
                 <div className="flex flex-wrap items-center gap-3 ws-body-sm">
                   <Stars value={r.storeRating} label={t.reviews.stars(r.storeRating)} />
                   <span className="text-text-muted">
-                    {t.reviews.order} <bdi dir="ltr">{shortRef(r.orderId)}</bdi>
+                    {t.reviews.order} <bdi dir="ltr">{orderRef(r.orderNumber)}</bdi>
                   </span>
                   <span className="text-text-muted">
                     <bdi>{day(r.createdAt)}</bdi>

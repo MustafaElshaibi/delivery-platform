@@ -104,6 +104,12 @@ class OrderScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Text(
+                    s.orderNumber(orderRef(order.orderNumber)),
+                    key: const Key('order-number'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  gap,
                   AmendmentRefusedNotice(orderId: orderId),
                   if (pending != null)
                     AmendmentCard(
@@ -360,6 +366,10 @@ class _OrderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(order.storeName, style: theme.textTheme.titleMedium),
+                    Text(
+                      s.orderNumber(orderRef(order.orderNumber)),
+                      style: theme.textTheme.bodyMedium,
+                    ),
                     Text(
                       '${loc.formatMediumDate(at)} · ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
                       style: theme.textTheme.bodySmall?.copyWith(

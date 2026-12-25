@@ -104,6 +104,7 @@ export class CourierDirectoryPageDto {
 class DirectoryDeliveryDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() status!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty() createdAt!: Date;
@@ -112,6 +113,7 @@ class DirectoryDeliveryDto {
 class DirectoryIncidentDto {
   @ApiProperty({ format: 'uuid' }) incidentId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() cause!: string;
   @ApiProperty() status!: string;
   @ApiProperty({ type: String, nullable: true }) resolution!: string | null;

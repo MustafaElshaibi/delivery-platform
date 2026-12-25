@@ -5,6 +5,7 @@ import { ConfigurationCoreModule } from '../configuration/configuration.public.j
 import { FilesModule } from '../files/files.public.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { OutgoingMoneyModule } from '../outgoing-money/outgoing-money.public.js';
+import { OrderingQueriesModule } from '../ordering/ordering.public.js';
 import { PayoutOutgoingWaiting } from './infrastructure/payout-outgoing-waiting.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { CollectionService } from './application/collection.service.js';
@@ -47,7 +48,14 @@ const SERVICES = [
 
 /** The settlement use cases, shared by the API (SettlementModule) and the worker. */
 @Module({
-  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule, OutgoingMoneyModule],
+  imports: [
+    LedgerModule,
+    GeoModule,
+    ConfigurationCoreModule,
+    FilesModule,
+    OutgoingMoneyModule,
+    OrderingQueriesModule,
+  ],
   providers: [
     ...SERVICES,
     PayoutOutgoingWaiting,

@@ -11,6 +11,7 @@ import {
 } from '../domain/statement.js';
 import { PayoutWaiting } from './payout-waiting.service.js';
 import { statementNotFound } from './statement-lock.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 export const DEFAULT_PAGE = 50;
 export const MAX_PAGE = 200;
@@ -151,6 +152,7 @@ export class SettlementReadService {
     private readonly prisma: PrismaService,
     private readonly partyNames: PartyNames,
     private readonly waiting: PayoutWaiting,
+    private readonly orderRefs: OrderParties,
   ) {}
 
   /** One policy read per market and stream on the page. */
@@ -297,6 +299,7 @@ export class SettlementReadService {
       orderBy: { lineNo: 'asc' },
       take,
     });
+    const numbers = await this.orderRefs.numbers(rows.map((l) => l.orderId));
     return rows.map((l) => ({
       lineNo: l.lineNo,
       lineType: l.lineType,
@@ -312,6 +315,7 @@ export class SettlementReadService {
       sourceType: l.sourceType,
       sourceId: l.sourceId,
       orderId: l.orderId,
+      orderNumber: l.orderId ? (numbers.get(l.orderId) ?? null) : null,
       accountCode: l.accountCode,
       side: l.side,
       amountMinor: l.amountMinor.toString(),
@@ -331,6 +335,7 @@ export class SettlementReadService {
       'source_type',
       'source_id',
       'order_id',
+      'order_number',
       'ledger_entry_id',
       'side',
       'amount_minor',
@@ -352,6 +357,7 @@ export class SettlementReadService {
           l.sourceType ?? '',
           l.sourceId ?? '',
           l.orderId ?? '',
+          l.orderNumber ?? '',
           l.ledgerEntryId ?? '',
           l.side,
           ...money(l.amountMinor),

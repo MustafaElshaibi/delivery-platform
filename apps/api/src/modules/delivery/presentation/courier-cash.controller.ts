@@ -30,6 +30,7 @@ import { CoveredOrderDto } from './cash-hand-in.dto.js';
 class OpenCashOrderDto {
   @ApiProperty({ format: 'uuid' }) paymentId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() deliveredAt!: Date;
   @ApiProperty() collectedMinor!: string;
   @ApiProperty({ description: 'Not handed in yet' }) openMinor!: string;

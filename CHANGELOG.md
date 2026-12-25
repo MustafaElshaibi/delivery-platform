@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-25): unique order numbers (T-ORDER-015)
+
+- Every order has a unique 8-digit number, shown on receipts, in all apps and consoles and in notifications. Staff can search by it, also with Arabic digits. The migration `20270212100000_order_numbers` numbers existing orders; it rewrites the orders table under a lock.
+- API: `orderNumber` in every response that shows an order. References are no longer made from the order id. The statement lines CSV has a new `order_number` column after `order_id`.
+
 ### Added (2026-12-25): home banners per market (T-CONTENT-001)
 
 - Staff with `banners.manage` (Super Admin, Operations) set banners in the admin console: picture, text in Arabic and English, optional link to a store or store type, period and order. Every change is audited. The customer home shows the running ones.

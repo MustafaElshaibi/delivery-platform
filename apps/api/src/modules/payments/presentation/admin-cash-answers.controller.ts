@@ -15,6 +15,7 @@ import {
 } from '../../identity/identity.public.js';
 import { CashAnswerService } from '../application/cash-answers.service.js';
 import { CASH_ANSWERS, type CashAnswerKind } from '../domain/cash-answer.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 class CashAnswersQuery extends CappedPageQuery {
   @IsUUID() marketId!: string;
@@ -37,6 +38,7 @@ export class ReviewCashAnswerDto {
 export class CashAnswerDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty() currency!: string;
   @ApiProperty({ enum: CASH_ANSWERS }) answer!: string;
@@ -65,7 +67,10 @@ export class CashAnswerDto {
 @ApiErrorResponses(400, 401, 403, 404, 409, 422)
 @Controller('admin/cash-answers')
 export class AdminCashAnswersController {
-  constructor(private readonly answers: CashAnswerService) {}
+  constructor(
+    private readonly answers: CashAnswerService,
+    private readonly orderRefs: OrderParties,
+  ) {}
 
   @Get()
   @RequirePermissions(Permission.COURIER_CASH_READ)
@@ -77,8 +82,8 @@ export class AdminCashAnswersController {
   @ApiQuery({ name: 'answer', required: false, enum: CASH_ANSWERS })
   @ApiQuery({ name: 'reviewed', required: false, type: Boolean })
   @ApiEnvelopedResponse(CashAnswerDto, { isArray: true, paged: true })
-  list(@Query() q: CashAnswersQuery) {
-    return this.answers.list(q);
+  async list(@Query() q: CashAnswersQuery) {
+    return this.orderRefs.numberedPage(await this.answers.list(q));
   }
 
   @Post(':id/review')
@@ -90,12 +95,12 @@ export class AdminCashAnswersController {
       'Mark a disagreeing answer reviewed, once (409 CASH_ANSWER_ALREADY_REVIEWED); audited, moves no money',
   })
   @ApiEnvelopedResponse(CashAnswerDto)
-  review(
+  async review(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: ReviewCashAnswerDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.answers.review(id, body.note, { principal, ctx });
+    return this.orderRefs.one(await this.answers.review(id, body.note, { principal, ctx }));
   }
 }

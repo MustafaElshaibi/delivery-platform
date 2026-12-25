@@ -1,8 +1,8 @@
 /** Display helpers for the delivery screens (codes come from the API; texts from `t`). */
 import type { Messages } from '../i18n/messages.en';
 
-/** Short, readable order reference (same as the merchant board: last 6 characters of the id). */
-export const shortRef = (id: string) => `#${id.replace(/-/g, '').slice(-6).toUpperCase()}`;
+/** The order number as people read it out (ADR-0050). Never computed from the id. */
+export const orderRef = (orderNumber: string) => `#${orderNumber}`;
 
 /** "3 min", "2 h 5 min", "less than a minute" since an ISO time, in the reader's language. */
 export function formatAge(t: Messages, iso: string, now: number = Date.now()): string {

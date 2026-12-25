@@ -119,7 +119,7 @@ class _MyCashBody extends StatelessWidget {
                   if (i > 0) const Divider(),
                   AmountTile(
                     key: Key('open-order-${o.orderId}'),
-                    title: s.order(orderRef(o.orderId)),
+                    title: s.order(orderRef(o.orderNumber)),
                     subtitle: [
                       dayAndTime(context, o.deliveredAt),
                       if (o.openMinor != o.collectedMinor)
@@ -152,7 +152,8 @@ class _MyCashBody extends StatelessWidget {
                     title: s.shortage,
                     subtitle: [
                       dayAndTime(context, d.createdAt),
-                      for (final o in d.orders) s.order(orderRef(o.orderId)),
+                      for (final o in d.orders)
+                        s.order(orderRef(o.orderNumber)),
                     ].join('\n'),
                     amount: money(d.amountMinor),
                   ),
