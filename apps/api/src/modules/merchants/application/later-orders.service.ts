@@ -121,6 +121,36 @@ export class LaterOrders {
     return facts.reason ? [] : laterWindows(facts.policy, facts.store, now);
   }
 
+  /**
+   * Whether these branches can serve what they promised: paused, suspended or closed ones, and
+   * the closures ahead (D-108: a later closure cancels nothing; people see the orders).
+   */
+  async availability(
+    storeIds: readonly string[],
+    now: Date,
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, { active: boolean; closures: { startsAt: Date; endsAt: Date }[] }>> {
+    if (storeIds.length === 0) return new Map();
+    const rows = await db.store.findMany({
+      where: { id: { in: [...new Set(storeIds)] } },
+      select: {
+        id: true,
+        status: true,
+        merchant: { select: { status: true } },
+        closures: { where: { endsAt: { gt: now } }, select: { startsAt: true, endsAt: true } },
+      },
+    });
+    return new Map(
+      rows.map((s) => [
+        s.id,
+        {
+          active: s.status === 'ACTIVE' && s.merchant.status === 'ACTIVE',
+          closures: s.closures,
+        },
+      ]),
+    );
+  }
+
   async settings(storeId: string, db: TransactionClient = this.prisma): Promise<LaterSettingsView> {
     const facts = await this.facts(storeId, db);
     const s = await db.store.findUniqueOrThrow({

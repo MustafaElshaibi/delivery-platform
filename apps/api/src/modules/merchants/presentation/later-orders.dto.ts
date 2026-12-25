@@ -9,6 +9,17 @@ const REASONS = [
   'STORE_NOT_ACTIVE',
 ] as const;
 
+/** A delivery window of an order for a later time, on the store's clock (T-ORDER-011). */
+export class DeliveryWindowDto {
+  @ApiProperty() startsAt!: Date;
+  @ApiProperty() endsAt!: Date;
+  @ApiProperty({ example: 'Asia/Aden', description: 'The store city’s time zone' })
+  timeZone!: string;
+  @ApiProperty({ example: '2026-12-26', description: 'In that time zone' }) localDate!: string;
+  @ApiProperty({ example: '13:00' }) localStart!: string;
+  @ApiProperty({ example: '14:00' }) localEnd!: string;
+}
+
 export class SetStoreLaterOrdersDto {
   @ApiPropertyOptional()
   @ValidateIf((_, v) => v !== undefined)

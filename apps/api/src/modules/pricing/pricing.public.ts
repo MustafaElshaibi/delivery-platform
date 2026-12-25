@@ -10,6 +10,7 @@ export {
   cartHash,
   type PaymentMethodValue,
   type PricedQuote,
+  type PricedWindow,
   type QuotedLine,
   type QuoteRequest,
   QuoteService,

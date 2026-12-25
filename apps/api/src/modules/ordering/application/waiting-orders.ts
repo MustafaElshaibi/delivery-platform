@@ -11,6 +11,12 @@ export interface WaitingOrderRow {
   secondsToAccept: number;
   /** Seconds until the saved reminder time; 0 once it has passed. */
   secondsToReminder: number;
+  /** Set for an order for a later time (T-ORDER-011). */
+  windowStart: Date | null;
+  windowEnd: Date | null;
+  windowTimeZone: string | null;
+  travelAllowanceMinutes: number | null;
+  prepTimeMinutes: number;
 }
 
 /**
@@ -29,7 +35,11 @@ export function waitingOrders(
            o.market_id::text AS "marketId", o.placed_at AS "placedAt",
            floor(extract(epoch FROM o.acceptance_deadline - now()))::int AS "secondsToAccept",
            greatest(0, ceil(extract(epoch FROM coalesce(o.reminder_at, o.acceptance_deadline)
-                                                - now())))::int AS "secondsToReminder"
+                                                - now())))::int AS "secondsToReminder",
+           o.window_start AS "windowStart", o.window_end AS "windowEnd",
+           o.window_time_zone AS "windowTimeZone",
+           o.travel_allowance_minutes AS "travelAllowanceMinutes",
+           o.prep_time_minutes AS "prepTimeMinutes"
       FROM orders o
      WHERE o.status = 'PLACED' AND o.acceptance_deadline > now()
        AND (${storeIds === null} OR o.store_id = ANY(${storeIds ?? []}::uuid[]))

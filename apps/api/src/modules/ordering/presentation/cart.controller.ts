@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
@@ -17,6 +18,7 @@ import {
   type Principal,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { LaterOrderRules } from '../application/later-order-rules.js';
 import { CartService } from '../application/cart.service.js';
 import { CheckoutService } from '../application/checkout.service.js';
 import {
@@ -25,6 +27,8 @@ import {
   QuoteDto,
   QuoteRequestDto,
   UpdateCartItemDto,
+  CheckoutWindowsDto,
+  CheckoutWindowsQueryDto,
 } from './cart.dto.js';
 
 /** The customer's own cart and checkout quote (T-CART-001, T-PRICING-002). */
@@ -36,6 +40,7 @@ export class CartController {
   constructor(
     private readonly carts: CartService,
     private readonly checkout: CheckoutService,
+    private readonly later: LaterOrderRules,
   ) {}
 
   @Get('cart')
@@ -78,6 +83,15 @@ export class CartController {
   async clear(@CurrentPrincipal() p: Principal) {
     await this.carts.clear(p.userId);
     return this.carts.get(p.userId);
+  }
+
+  @Get('checkout/windows')
+  @ApiOperation({
+    summary: 'Delivery windows a store offers for a later time (T-ORDER-011, D-100, D-101)',
+  })
+  @ApiEnvelopedResponse(CheckoutWindowsDto)
+  windows(@Query() query: CheckoutWindowsQueryDto) {
+    return this.later.offered(query.storeId);
   }
 
   @Post('checkout/quote')

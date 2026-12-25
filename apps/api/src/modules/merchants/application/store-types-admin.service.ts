@@ -329,7 +329,9 @@ export class StoreTypesAdminService {
           code: market.code,
           name: market.name,
           enabled: switches.some((s) => s.marketId === market.id && s.enabled),
-          laterOrdersAllowed: switches.some((s) => s.marketId === market.id && s.laterOrdersAllowed),
+          laterOrdersAllowed: switches.some(
+            (s) => s.marketId === market.id && s.laterOrdersAllowed,
+          ),
           branchCount: own.find((c) => c.marketId === market.id)?.count ?? 0,
         })),
       };

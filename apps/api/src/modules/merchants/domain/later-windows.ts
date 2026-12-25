@@ -138,11 +138,7 @@ export function laterTiming(settings: LaterSettings, store: LaterStore) {
  * The windows a customer may choose at `now`, earliest first. The store and its merchant are
  * active (the caller checks); capacity is the caller's too.
  */
-export function laterWindows(
-  settings: LaterSettings,
-  store: LaterStore,
-  now: Date,
-): LaterWindow[] {
+export function laterWindows(settings: LaterSettings, store: LaterStore, now: Date): LaterWindow[] {
   const facts = {
     merchantStatus: 'ACTIVE' as const,
     storeStatus: 'ACTIVE' as const,

@@ -69,10 +69,16 @@ export class OrderLifecycle {
         version: number;
         storeId: string;
         deadlinePassed: boolean | null;
+        later: boolean;
+        cancellationClosed: boolean | null;
+        cancellationDeadline: Date | null;
       }[]
     >`
       SELECT status, version, store_id AS "storeId",
-             (acceptance_deadline <= now()) AS "deadlinePassed"
+             (acceptance_deadline <= now()) AS "deadlinePassed",
+             window_start IS NOT NULL AS later,
+             (cancellation_deadline <= now()) AS "cancellationClosed",
+             cancellation_deadline AS "cancellationDeadline"
         FROM orders WHERE id = ${input.orderId}::uuid FOR UPDATE`;
     const current = rows[0];
     if (!current) {
@@ -84,7 +90,26 @@ export class OrderLifecycle {
     if (input.expectedStatus && input.expectedStatus !== current.status) {
       throw orderStateConflict(current.status, input.to);
     }
-    assertTransition(current.status, input.to, input.actor.type, input.reasonCode);
+    assertTransition(current.status, input.to, input.actor.type, input.reasonCode, current.later);
+    // D-109: until the deadline the customer may still cancel, so nothing is prepared yet; after
+    // it the customer's own cancellation is closed and support handles it.
+    const customerAfterAcceptance =
+      input.actor.type === 'CUSTOMER' && current.status === 'ACCEPTED' && input.to === 'CANCELLED';
+    if (input.to === 'PREPARING' && current.later && !current.cancellationClosed) {
+      throw new DomainError(
+        'CONFLICT',
+        'PREPARATION_TOO_EARLY',
+        'This order is for later. It can be started once the customer can no longer cancel.',
+        [{ field: 'cancellationDeadline', issue: current.cancellationDeadline!.toISOString() }],
+      );
+    }
+    if (customerAfterAcceptance && current.cancellationClosed) {
+      throw new DomainError(
+        'CONFLICT',
+        'CANCELLATION_DEADLINE_PASSED',
+        'It is too late to cancel this order yourself. Contact support.',
+      );
+    }
     if (input.to === 'ACCEPTED' && current.deadlinePassed) {
       throw new DomainError(
         'CONFLICT',
@@ -139,7 +164,7 @@ export class OrderLifecycle {
 
     if (
       ENDED_BEFORE_HANDOVER.includes(input.to) &&
-      ['PLACED', 'AWAITING_PAYMENT'].includes(current.status)
+      (['PLACED', 'AWAITING_PAYMENT'].includes(current.status) || customerAfterAcceptance)
     ) {
       // Nothing was prepared yet: goods are usable (D-010) and no cash will be collected.
       const reason = input.reasonCode ?? input.to;
@@ -153,13 +178,26 @@ export class OrderLifecycle {
       });
     }
 
+    // D-109: the customer's cancellation closes the delivery with the order, in this
+    // transaction (lock order: order, then delivery). Staff cancellation does its own.
+    if (customerAfterAcceptance) {
+      await this.deliveries.cancelForOrder(tx, input.orderId, {
+        type: 'CUSTOMER',
+        id: input.actor.id!,
+        reasonCode: input.reasonCode!,
+      });
+    }
+
     // ADR-0048: the discount's budget is spent when the order completes and comes back when it
     // ends any other way. The promotion row is locked last.
     if (input.to === 'COMPLETED') await this.redemptions.spend(tx, input.orderId);
     else if (terminal) await this.redemptions.release(tx, input.orderId);
 
     if (input.to === 'ACCEPTED') await this.createDelivery(tx, input.orderId);
-    if (input.to === 'READY') await this.deliveries.readyForPickup(tx, input.orderId);
+    // D-110: "ready" never pulls a later order's courier search earlier.
+    if (input.to === 'READY' && !current.later) {
+      await this.deliveries.readyForPickup(tx, input.orderId);
+    }
 
     await this.outbox.append(tx, {
       eventType: `order.${input.to.toLowerCase()}`,
@@ -211,6 +249,13 @@ export class OrderLifecycle {
         o.paymentMethod === 'CASH' ? (revision?.payableMinor ?? o.payableMinor) : 0n,
       paymentMethod: o.paymentMethod,
       currency: o.currency,
+      later:
+        o.windowStart && o.travelAllowanceMinutes !== null
+          ? {
+              windowStartsAt: o.windowStart,
+              travelAllowanceMinutes: o.travelAllowanceMinutes,
+            }
+          : null,
     });
   }
 

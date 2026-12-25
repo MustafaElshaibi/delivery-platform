@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { IsDateString } from 'class-validator';
+import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -87,6 +88,12 @@ export class OfferDto {
   employerName!: string | null;
   @ApiProperty() expiresAt!: Date;
   @ApiProperty({ description: 'By the server clock' }) secondsLeft!: number;
+  @ApiProperty({
+    type: DeliveryWindowDto,
+    nullable: true,
+    description: 'Set for an order for a later time: deliver inside it (T-ORDER-011)',
+  })
+  deliveryWindow!: DeliveryWindowDto | null;
 }
 
 class EarnedDeliveryDto {

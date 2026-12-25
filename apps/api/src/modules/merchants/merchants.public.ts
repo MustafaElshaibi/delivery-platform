@@ -74,3 +74,4 @@ export {
   type WindowView,
   windowView,
 } from './domain/later-windows.js';
+export { DeliveryWindowDto } from './presentation/later-orders.dto.js';

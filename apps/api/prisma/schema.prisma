@@ -1308,6 +1308,7 @@ model PriceQuote {
   windowStart            DateTime?          @map("window_start") @db.Timestamptz(3)
   windowEnd              DateTime?          @map("window_end") @db.Timestamptz(3)
   windowTimeZone         String?            @map("window_time_zone")
+  windowCancellationDeadline DateTime?        @map("window_cancellation_deadline") @db.Timestamptz(3)
   expiresAt              DateTime           @map("expires_at") @db.Timestamptz(3)
   createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   order                  Order?
