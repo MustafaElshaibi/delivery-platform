@@ -74,13 +74,6 @@ const lockCourierCash = (tx: TransactionClient, courierId: string) =>
 const notFound = () =>
   new DomainError('NOT_FOUND', 'DISCREPANCY_NOT_FOUND', 'This cash difference does not exist.');
 
-/**
- * Courier cash reconciliation (T-SETTLEMENT-003; D-012, D-017b). Finance closes a courier's cash:
- * what was counted is a handover, the rest is a remittance shortage with a reason, moved to
- * suspense in the books. Shortages (remittance and customer collection) are resolved by review: one
- * person proposes, a different person approves; the approved resolution moves the amount out of
- * suspense. Nothing becomes courier debt without that approval. Development posting rules.
- */
 const cashChanged = (heldMinor: bigint) =>
   new DomainError(
     'CONFLICT',
@@ -89,6 +82,13 @@ const cashChanged = (heldMinor: bigint) =>
     [{ field: 'expectedHeldMinor', issue: `held now ${heldMinor}` }],
   );
 
+/**
+ * Courier cash reconciliation (T-SETTLEMENT-003; D-012, D-017b). Finance closes a courier's cash:
+ * what was counted is a handover, the rest is a remittance shortage with a reason, moved to
+ * suspense in the books. Shortages (remittance and customer collection) are resolved by review: one
+ * person proposes, a different person approves; the approved resolution moves the amount out of
+ * suspense. Nothing becomes courier debt without that approval. Development posting rules.
+ */
 @Injectable()
 export class CashReviewService {
   constructor(
