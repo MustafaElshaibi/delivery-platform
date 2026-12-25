@@ -1306,6 +1306,11 @@ export const en = {
     contact: 'Contact',
     address: 'Address',
     courierNotes: 'Notes for the courier',
+    deliveryInstructionsLabel: 'Delivery instructions',
+    deliveryInstructions: {
+      CALL_ON_ARRIVAL: 'Call on arrival',
+      DO_NOT_RING: "Don't ring the bell",
+    },
     items: 'Items',
     payment: 'Payment',
     history: 'History',

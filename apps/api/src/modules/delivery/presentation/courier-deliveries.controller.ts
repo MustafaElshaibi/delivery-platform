@@ -105,6 +105,8 @@ class CustomerContactDto {
   @ApiProperty() addressLabel!: string;
   @ApiProperty() addressDetails!: string;
   @ApiProperty({ type: String, nullable: true }) courierNotes!: string | null;
+  @ApiProperty({ enum: ['CALL_ON_ARRIVAL', 'DO_NOT_RING'], isArray: true })
+  deliveryInstructions!: string[];
 }
 
 class CourierHandoverDto {

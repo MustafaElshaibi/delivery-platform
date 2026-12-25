@@ -286,6 +286,7 @@ class CourierApi {
 
   /// The active delivery's status, or null when there is none.
   String? deliveryStatus;
+  List<String> instructions = const [];
   String orderStatus = 'PREPARING';
 
   /// Idempotency keys the server has seen, per route, and the last body of each action.
@@ -337,6 +338,7 @@ class CourierApi {
       'addressLabel': 'Home',
       'addressDetails': 'Crater, near the old market, blue door',
       'courierNotes': 'Call on arrival',
+      'deliveryInstructions': instructions,
     },
     'items': [
       {'name': 'Zurbian', 'quantity': 2},

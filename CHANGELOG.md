@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-25): delivery instructions and the delivery fee on store cards (T-ORDER-017, T-PRICING-006)
+
+- Checkout has two optional buttons, "Call on arrival" and "Don't ring the bell". The assigned courier, the customer's order page and the admin order page show the choice.
+- Store cards show the delivery fee, or "Free delivery", in the store list, search and favourites.
+- API: `deliveryInstructions` on `POST /orders`, in the order's `address` and in the courier's current delivery; `deliveryFeeMinor` on store cards. Migration `20270217100000_delivery_instructions`. Deploy the migration and the API before the apps and the console: the new courier app and console expect the field.
+
 ### Added (2026-12-25): map improvements in the apps (T-MOBILE-012)
 
 - Customer app: choosing an address says when nothing delivers there and no longer saves it; checkout shows the address on a map and lets the customer change it; an address more than 2 km from the customer is hinted (D-122), only when they already allowed their location.

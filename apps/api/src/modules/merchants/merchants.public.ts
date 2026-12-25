@@ -49,6 +49,12 @@ export {
   StoreRatingModule,
   StoreRatingRegistry,
 } from './application/store-rating-port.js';
+export {
+  type ServedBranch,
+  StoreDeliveryFeeModule,
+  type StoreDeliveryFeePort,
+  StoreDeliveryFeeRegistry,
+} from './application/store-delivery-fee-port.js';
 export { StoreTypeQueries, type StoreTypeFacts } from './application/store-types.queries.js';
 export { coarsePoint, HIDDEN_PICKUP_RADIUS_METERS } from './domain/store-types.js';
 export {

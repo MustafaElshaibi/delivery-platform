@@ -536,6 +536,19 @@ class AppStrings {
 
   String prepTime(int minutes) =>
       _t(_K.prepTimeTpl).replaceAll('{n}', '$minutes');
+  String get instructionsTitle => _t(_K.instructionsTitle);
+  String get callOnArrival => _t(_K.callOnArrival);
+  String get doNotRing => _t(_K.doNotRing);
+  String get freeDelivery => _t(_K.freeDelivery);
+  String deliveryCost(String amount) =>
+      _t(_K.deliveryCostTpl).replaceAll('{amount}', amount);
+
+  /// The words for a delivery instruction code; null for one this app does not know yet.
+  String? deliveryInstruction(String code) => switch (code) {
+    'CALL_ON_ARRIVAL' => callOnArrival,
+    'DO_NOT_RING' => doNotRing,
+    _ => null,
+  };
   String minimumOrder(String amount) =>
       _t(_K.minimumOrderTpl).replaceAll('{amount}', amount);
   String viewCart(int count) => _t(_K.viewCartTpl).replaceAll('{n}', '$count');
@@ -729,6 +742,11 @@ enum _K {
   storeTemporarilyClosed,
   storeUnavailableShort,
   prepTimeTpl,
+  instructionsTitle,
+  callOnArrival,
+  doNotRing,
+  freeDelivery,
+  deliveryCostTpl,
   minimumOrderTpl,
   viewCartTpl,
   myOrders,
@@ -1150,6 +1168,11 @@ const _ar = <_K, String>{
   _K.storeTemporarilyClosed: 'مغلق مؤقتًا',
   _K.storeUnavailableShort: 'غير متاح',
   _K.prepTimeTpl: '{n} دقيقة',
+  _K.instructionsTitle: 'تعليمات للمندوب (اختياري)',
+  _K.callOnArrival: 'اتصل عند الوصول',
+  _K.doNotRing: 'لا تقرع الجرس',
+  _K.freeDelivery: 'توصيل مجاني',
+  _K.deliveryCostTpl: 'التوصيل {amount}',
   _K.minimumOrderTpl: 'الحد الأدنى للطلب {amount}',
   _K.viewCartTpl: 'السلة ({n})',
   _K.myOrders: 'طلباتي',
@@ -1564,6 +1587,11 @@ const _en = <_K, String>{
   _K.storeTemporarilyClosed: 'Temporarily closed',
   _K.storeUnavailableShort: 'Unavailable',
   _K.prepTimeTpl: '{n} min',
+  _K.instructionsTitle: 'Instructions for the courier (optional)',
+  _K.callOnArrival: 'Call on arrival',
+  _K.doNotRing: "Don't ring the bell",
+  _K.freeDelivery: 'Free delivery',
+  _K.deliveryCostTpl: 'Delivery {amount}',
   _K.minimumOrderTpl: 'Minimum order {amount}',
   _K.viewCartTpl: 'Cart ({n})',
   _K.myOrders: 'My orders',

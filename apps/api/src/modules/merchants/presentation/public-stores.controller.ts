@@ -140,6 +140,13 @@ export class PublicStoreDto {
   })
   rating!: StoreRatingDto | null;
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Minor units, by the rules a quote for the same point applies now; null = no rule. Only on lists for a delivery point. The quote decides',
+  })
+  deliveryFeeMinor?: string | null;
+  @ApiPropertyOptional({
     type: NextOpeningDto,
     nullable: true,
     description:

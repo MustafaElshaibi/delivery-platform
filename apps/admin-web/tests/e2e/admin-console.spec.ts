@@ -1654,7 +1654,7 @@ test('an administrator finds an order by its reference and cancels it while it i
   setSeedToken(admin);
   // A cash order the branch accepted and is preparing (seeded through the real API).
   const branch = await seedDeliveryBranch();
-  const orderId = await placeOrder(branch);
+  const orderId = await placeOrder(branch, { deliveryInstructions: ['DO_NOT_RING'] });
   await merchantAction(branch, orderId, 'accept', 'PLACED');
   await merchantAction(branch, orderId, 'start-preparing', 'ACCEPTED');
   const ref = await orderRefOf(orderId);
@@ -1673,6 +1673,7 @@ test('an administrator finds an order by its reference and cancels it while it i
     await row.getByRole('link', { name: ref }).click();
     await expect(page.getByTestId('order-status')).toHaveAttribute('data-status', 'PREPARING');
     await expect(page.getByTestId('contact-phone')).toContainText('+967');
+    await expect(page.getByTestId('delivery-instructions')).toContainText("Don't ring the bell");
   });
 
   await test.step('cancelling needs a reason, a note and a choice for the prepared goods', async () => {

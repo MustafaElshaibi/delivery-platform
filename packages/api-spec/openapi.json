@@ -57833,6 +57833,11 @@
               }
             ]
           },
+          "deliveryFeeMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Minor units, by the rules a quote for the same point applies now; null = no rule. Only on lists for a delivery point. The quote decides"
+          },
           "opensNext": {
             "nullable": true,
             "description": "Only on a filtered or paged list: when a closed branch opens next; null while open or not within a week",
@@ -66508,6 +66513,16 @@
             "type": "string",
             "nullable": true
           },
+          "deliveryInstructions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CALL_ON_ARRIVAL",
+                "DO_NOT_RING"
+              ]
+            }
+          },
           "contactName": {
             "type": "string",
             "nullable": true
@@ -66523,6 +66538,7 @@
           "label",
           "details",
           "courierNotes",
+          "deliveryInstructions",
           "contactName",
           "contactPhone",
           "location"
@@ -66880,6 +66896,17 @@
             "nullable": true,
             "example": "1000000",
             "description": "Cash only: which note you will pay with (minor units). Omit when not known; the total itself means exact. 422 PAYS_WITH_TOO_LOW below the total."
+          },
+          "deliveryInstructions": {
+            "type": "array",
+            "description": "What the courier should do at the door; each at most once",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CALL_ON_ARRIVAL",
+                "DO_NOT_RING"
+              ]
+            }
           }
         },
         "required": [
@@ -70084,6 +70111,16 @@
           "courierNotes": {
             "type": "string",
             "nullable": true
+          },
+          "deliveryInstructions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CALL_ON_ARRIVAL",
+                "DO_NOT_RING"
+              ]
+            }
           }
         },
         "required": [
@@ -70091,7 +70128,8 @@
           "phone",
           "addressLabel",
           "addressDetails",
-          "courierNotes"
+          "courierNotes",
+          "deliveryInstructions"
         ]
       },
       "HandoverItemDto": {
