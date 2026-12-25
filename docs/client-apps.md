@@ -13,6 +13,7 @@
 - **Generated clients:**
   - TypeScript comes from `packages/api-spec/openapi.json`. The tool is chosen in T-FOUND-017, with `openapi-typescript` plus `openapi-fetch` recommended because they are lightweight and type-only.
   - Dart uses `openapi-generator` (`dart-dio`) in T-FOUND-018.
+- **Order numbers.** People see `#` and the server's `orderNumber` (T-ORDER-015). No client computes a reference from an id; ids stay in routes and keys only.
 - **UI states.** Loading, empty, error and offline states are explicit. Errors are shown from `error.code` mapped to localised messages.
 - **Language and layout.** Arabic is the primary language, with RTL layouts, and English is secondary.
 
