@@ -150,7 +150,8 @@ const _en = <_E, String>{
   _E.noCamera: 'No camera is available on this device. Choose a photo.',
   _E.unsupportedType: 'Only JPEG or PNG photos are accepted.',
   _E.tooLarge: 'The photo is larger than 10 MB.',
-  _E.errHourly: 'You uploaded many files in a short time. Try again in an hour.',
+  _E.errHourly:
+      'You uploaded many files in a short time. Try again in an hour.',
   _E.pickFailed: 'The photo could not be read. Try again.',
   _E.errNoIncident: 'There is no report for this delivery.',
   _E.errLimit: 'You reached the most files allowed. Mark the wrong ones first.',

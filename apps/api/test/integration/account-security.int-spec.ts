@@ -310,6 +310,36 @@ describe('Account security (real API + PostgreSQL + Redis)', () => {
     });
   });
 
+  describe('ending one of your own sessions (ASVS 7.5.2)', () => {
+    it('asks for a recent proof, then ends it', async () => {
+      const who = await account(['CUSTOMER']);
+      const other = await signIn(who);
+      const present = await signIn(who);
+      const auth = bearer(present.accessToken);
+      const end = () => http().delete(`/api/v1/me/sessions/${other.sessionId}`).set(auth);
+      await prisma.userSession.update({
+        where: { id: present.sessionId },
+        data: { recentAuthAt: new Date(Date.now() - 24 * 3600_000) },
+      });
+
+      const refused = await end().expect(403);
+      expect(refused.body.error.code).toBe('RECENT_AUTH_REQUIRED');
+      expect(await revokedReason(other.sessionId)).toBeNull();
+      // A wrong proof does not count.
+      await http()
+        .post('/api/v1/auth/step-up')
+        .set(auth)
+        .send({ password: `${PASSWORD}-wrong` })
+        .expect(422);
+      await end().expect(403);
+
+      await http().post('/api/v1/auth/step-up').set(auth).send({ password: PASSWORD }).expect(200);
+      await end().expect(200);
+      expect(await revokedReason(other.sessionId)).not.toBeNull();
+      await http().get('/api/v1/me').set(bearer(other.accessToken)).expect(401);
+    });
+  });
+
   describe('signing in again from the same client', () => {
     it('ends the session whose current refresh token the client sends', async () => {
       const who = await account(['CUSTOMER']);

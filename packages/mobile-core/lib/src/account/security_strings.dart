@@ -53,6 +53,13 @@ class SecurityStrings {
   String get endOthers =>
       _t('تسجيل الخروج من كل الأجهزة الأخرى', 'Sign out all other devices');
   String get retry => _t('إعادة المحاولة', 'Retry');
+  String get confirmTitle => _t('أكّد أنك أنت', 'Confirm it is you');
+  String get code => _t(
+    'رمز تطبيق المصادقة أو رمز استرداد',
+    'Authenticator code or recovery code',
+  );
+  String get confirm => _t('تأكيد', 'Confirm');
+  String get cancel => _t('إلغاء', 'Cancel');
 
   String app(String clientType) => switch (clientType) {
     'CUSTOMER_APP' => _t('تطبيق العملاء', 'Customer app'),
@@ -70,6 +77,10 @@ class SecurityStrings {
     SessionEnded() => _t(
       'انتهت الجلسة. سجّل الدخول من جديد.',
       'Your session ended. Sign in again.',
+    ),
+    ServerRejection(code: 'STEP_UP_FAILED') => _t(
+      'لم يتطابق ما أدخلته.',
+      'That did not match.',
     ),
     ServerRejection(code: 'RATE_LIMITED') => _t(
       'محاولات كثيرة. انتظر بضع دقائق.',

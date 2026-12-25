@@ -703,7 +703,7 @@ const GEOGRAPHY = 'Open: geography and market configuration, commercial activati
 export const STEP_UP: Record<string, StepUp> = {
   // Own account, own session, files.
   'PATCH /me': no(OWN),
-  'DELETE /me/sessions/:sessionId': no('ends a session of the same account only'),
+  'DELETE /me/sessions/:sessionId': yes,
   'POST /me/password': no(OWN_CREDENTIAL),
   'POST /me/phone/change': yes,
   'POST /me/email/change': yes,

@@ -67,7 +67,7 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/auth/mfa/verify` | bearer (MFA pending) | `{code}` or `{recoveryCode}`. 422 `MFA_CODE_INVALID`. |
 | GET / PATCH | `/me` | bearer | Profile, including `permissions` (effective permissions computed by the server, for UI only), `mfaEnabled`, `mfaState` (of this session, computed now) and `mfaRequired` (platform staff and merchant owners). PATCH updates `displayName`. |
 | GET | `/me/sessions` | bearer | Own active sessions |
-| DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404) |
+| DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404). Needs a recent proof of identity (403 `RECENT_AUTH_REQUIRED`, ASVS 7.5.2); sign-out uses `/auth/logout` and needs none |
 | POST | `/me/password` | bearer | Current password required; signs out other sessions. A wrong current password (here, on phone or email change and on password step-up) is 401 `INVALID_CREDENTIALS` and counts toward the sign-in lockout; a locked account gets the same answer and keeps its sessions. Clients must not treat this 401 as a lost session |
 | POST | `/me/phone/verification`, `/me/email/verification` | bearer | 202 `{challengeId}`. 429 `OTP_RESEND_TOO_SOON` / `OTP_LIMIT_REACHED`, 409 `ALREADY_VERIFIED`. |
 | POST | `/me/phone/change`, `/me/email/change` | bearer, recent auth (D-061b) | `{value, currentPassword}`, then confirm the code. 403 `RECENT_AUTH_REQUIRED`. The former contact is told afterwards |
