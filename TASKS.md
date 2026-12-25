@@ -106,6 +106,7 @@ _Last updated: 2026-12-25 (session 58: T-PAY-CASH-005 and T-SETTLEMENT-009 done;
 - Blockers: owner + accountant input.
 - Evidence: D-013 ledger structure approved; custody postings proposed (docs/payments-and-settlements.md). D-011 and D-012 approved; the online posting matrix P1–P12 is in docs/payment-lifecycle.md §8 (session 48, ADR-0036). Blocker for DONE: qualified accountant review (external).
 - **Session 54:** the documents now describe what the code does. Only the accountant review remains.
+- **Session 59:** draft step 6 (tax and documents) in `docs/accounting-review-step-6-tax.md`; D-075 to D-078 are open. It is not an accountant's approval.
 
 ### T-REQ-006 Initial API contract index
 

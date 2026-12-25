@@ -6,6 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
+- **59** (2026-12-25): draft accounting review step 6, tax and documents; D-075 to D-078 are open. No code changed. [Note](docs/sessions/2026-12-25-session-59-tax-review.md)
 - **58** (2026-12-25): the customer answers about the recorded cash, courier hand-in order by order, no platform codes at own-courier stores, 3-day wait before stores are paid, store debt limit, order receipt. No posting rule changed. [Note](docs/sessions/2026-12-25-session-58.md)
 - **57** (2026-12-24): draft accounting review, fourteen choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
 - **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
@@ -70,7 +71,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 Details and recommendations are in [`docs/open-decisions.md`](docs/open-decisions.md).
 
 1. **GitHub billing:** needed only for the Android build and publishing images; the other checks run on the owner's server.
-2. **Accounting:** review of the chart of accounts and posting rules before real money (D-012, D-013), the production gate (D-055), and how to reverse courier pay already in the ledger (D-064).
+2. **Accounting:** review of the chart of accounts and posting rules before real money (D-012, D-013), the production gate (D-055), and how to reverse courier pay already in the ledger (D-064); tax, tax-inclusive prices, tax documents and a unique order number (D-075 to D-078).
 3. **Security:** second factor, recovery, patch times, paid services, internal encryption (D-061a to D-061f), and step-up on more staff actions (D-059).
 4. **Providers:** Stripe eligibility and settlement model (D-018a), SMS and WhatsApp accounts (D-019), an email provider, address search and routing if wanted (D-020), VPS provider (D-026), off-site backup store (D-024).
 5. **Legal:** retention periods (D-023).
