@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { CatalogService } from '../../src/modules/catalog/application/catalog.service.js';
@@ -268,17 +267,17 @@ describe('Catalogue import from a file (real API + PostgreSQL + Redis)', () => {
     const plan = await previewed(s, text);
     // The second product fails after the category, the first product and its audit row were written.
     const catalog = app.get(CatalogService);
-    const write = catalog.createProductIn.bind(catalog);
+    const write = catalog.createProductIn;
     let calls = 0;
-    const spy = jest.spyOn(catalog, 'createProductIn').mockImplementation(async (...args) => {
+    catalog.createProductIn = async (...args: Parameters<typeof write>) => {
       calls += 1;
       if (calls === 2) throw new Error('refused by the test');
-      return write(...args);
-    });
+      return write.apply(catalog, args);
+    };
     try {
       await confirm(s, text, plan.fingerprint).expect(500);
     } finally {
-      spy.mockRestore();
+      catalog.createProductIn = write;
     }
     expect(calls).toBe(2);
     expect(await productCount(s.storeId)).toBe(0);
