@@ -1358,6 +1358,9 @@ enum PaymentStatus {
 /// Never cascade-deleted. State changes are conditional updates on (status, version).
 model Order {
   id                     String                       @id @default(uuid(7)) @db.Uuid
+  /// The reference people read out (T-ORDER-015, ADR-0050). Assigned by the database default,
+  /// unique, never changed; not a secret and not a tax invoice number.
+  orderNumber            Int                          @unique @default(dbgenerated("next_order_number()")) @map("order_number")
   customerId             String                       @map("customer_id") @db.Uuid
   customer               User                         @relation(fields: [customerId], references: [id], onDelete: Restrict)
   storeId                String                       @map("store_id") @db.Uuid

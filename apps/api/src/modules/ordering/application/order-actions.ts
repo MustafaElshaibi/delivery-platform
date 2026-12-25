@@ -15,6 +15,7 @@ import {
   type OrderStatus,
   type RefundStatus,
 } from '../domain/order-state.js';
+import { orderNumberText } from '../domain/order-number.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound } from './order.service.js';
 import { OrderRevisions } from './order-revisions.js';
@@ -32,6 +33,7 @@ export type RejectReason = (typeof REJECT_REASONS)[number];
 
 export interface MerchantOrderSummary {
   id: string;
+  orderNumber: string;
   status: OrderStatus;
   customerStatus: string;
   version: number;
@@ -373,6 +375,7 @@ export class OrderActions {
 function summary(
   o: {
     id: string;
+    orderNumber: number;
     status: OrderStatus;
     version: number;
     currency: string;
@@ -391,6 +394,7 @@ function summary(
 ): MerchantOrderSummary {
   return {
     id: o.id,
+    orderNumber: orderNumberText(o.orderNumber),
     status: o.status,
     customerStatus: customerStatusOf({ order: o.status, delivery, refund }).customerStatus,
     deliveryStatus: delivery ?? null,
