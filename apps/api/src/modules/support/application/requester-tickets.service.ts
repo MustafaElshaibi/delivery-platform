@@ -1,4 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import {
+  assertUnderHourlyQuota,
+  quotaWindowStart,
+} from '../../../platform/rate-limit/account-quota.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import {
   PrismaService,
@@ -75,6 +81,7 @@ const summary = (t: SummaryRow): OwnTicketSummary => ({
 export class RequesterTickets {
   constructor(
     private readonly prisma: PrismaService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly idempotency: IdempotencyService,
     private readonly policies: PolicyResolver,
     private readonly orders: SupportOrderAccess,
@@ -120,6 +127,18 @@ export class RequesterTickets {
             'You already have the most open tickets allowed. Please reply to one of them.',
           );
         }
+        assertUnderHourlyQuota(
+          await tx.supportTicket.count({
+            where: {
+              openedBy: who.userId,
+              requesterId: who.userId,
+              createdAt: { gt: quotaWindowStart() },
+            },
+          }),
+          this.env.ACCOUNT_SUPPORT_TICKETS_PER_HOUR,
+          'SUPPORT_HOURLY_LIMIT',
+          'You sent many support requests in a short time. Please try again later.',
+        );
         const ticket = await tx.supportTicket.create({
           data: {
             requesterId: who.userId,
@@ -188,6 +207,20 @@ export class RequesterTickets {
           where: { id: ticketId, requesterId: who.userId, requesterApp: who.app },
         });
         if (!ticket) throw ticketNotFound();
+        // One account's replies are serialized across its tickets, so the quota holds.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`support-reply:${who.userId}`}))`;
+        assertUnderHourlyQuota(
+          await tx.supportTicketMessage.count({
+            where: {
+              authorId: who.userId,
+              authorType: 'REQUESTER',
+              createdAt: { gt: quotaWindowStart() },
+            },
+          }),
+          this.env.ACCOUNT_SUPPORT_MESSAGES_PER_HOUR,
+          'SUPPORT_HOURLY_LIMIT',
+          'You sent many support messages in a short time. Please try again later.',
+        );
         const now = new Date();
         const { reopenWindowDays } = await this.window(ticket.marketId, tx);
         const status = statusAfterRequesterReply(

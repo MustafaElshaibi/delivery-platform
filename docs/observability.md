@@ -58,7 +58,8 @@ Polling (relay, sweepers, BullMQ) creates no traces. Outgoing `fetch` calls (SMS
 | `payments.webhook.refused`, `settlement.payout_webhook.refused` | reason (and provider) | Webhooks refused before storage |
 | `delivery.unassigned`, `.oldest_age` (s) | state: searching, escalated | Deliveries without a courier (worker) |
 | `app.errors` | source: http, job, worker-loop, process | Unexpected errors |
-| `security.access_refused` | status, code, actor: user or anonymous | Refused access (below); a rise suggests probing or a broken client |
+| `security.access_refused` | status, code, actor: user or anonymous | Refused access ([logging](logging.md)); a rise suggests probing or a broken client |
+| `security.request_refused` | type, status, code, actor | Other refusals: input, rules, not found, limits ([logging](logging.md)) |
 
 Several worker instances report the same queue and outbox gauges: take the maximum, not the sum.
 
@@ -66,15 +67,9 @@ Several worker instances report the same queue and outbox gauges: take the maxim
 
 Pino lines inside a traced operation carry `trace_id` and `span_id`. Request lines already carry the request ID (`req.id`), and the "Unhandled error" line carries `requestId` too. Client responses are unchanged (`meta.requestId` only).
 
-## Security events (refused access)
+## Security events
 
-The HTTP exception filter records every 401 and 403, a failed second factor or step-up (`MFA_CODE_INVALID`, `STEP_UP_FAILED`), and the ownership refusals that answer 404 so as not to reveal that the resource exists (merchant and branch membership, and files). Each is counted in `security.access_refused` and logged at `warn` as `Access refused` with `securityEvent: "access_refused"`:
-
-`status`, `code`, `method`, `route` (the route template, not the path), `userId` and `sessionId` when signed in, `requestId`, `suppressed`. No token, phone, email, address or request content. Like every line written during a request it also carries the request object, with credentials redacted and the query string removed.
-
-Per process and minute at most 60 lines for anonymous requests, 10 per signed-in user and 600 for all signed-in users are written; `suppressed` says how many were counted but not written since the line before. The counter is never sampled. The ordinary request line is separate and unsampled; in the Compose deployment Docker's log rotation bounds the disk (`deploy/compose.yaml`).
-
-Not covered: ownership checks that are a filter in the query itself (for example a customer asking for another customer's order) cannot be told apart from a missing resource; refused Socket.IO handshakes; 429 rate limiting. Alert rules exist as files ([deploy/monitoring](../deploy/monitoring/README.md)); nothing delivers them yet (D-061e).
+Refused access, refused input and state, limit hits and token authentications are logged and counted. The events, their fields and their budgets are in [`logging.md`](logging.md), with the log inventory. Alert rules exist as files ([deploy/monitoring](../deploy/monitoring/README.md)); nothing delivers them yet (D-061e).
 
 ## Error tracking
 

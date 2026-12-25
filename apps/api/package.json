@@ -28,6 +28,7 @@
     "admin:bootstrap": "node --enable-source-maps dist/cli/bootstrap-admin.js",
     "postings:backfill-accruals": "node --enable-source-maps dist/cli/backfill-accruals.js",
     "keys:rotate": "node --enable-source-maps dist/cli/rotate-encryption-keys.js",
+    "sessions:revoke-all": "node --enable-source-maps dist/cli/revoke-all-sessions.js",
     "settlement:aden-schedule": "node --enable-source-maps dist/cli/set-settlement-schedule.js",
     "reviews:rebuild-aggregates": "node --enable-source-maps dist/cli/rebuild-rating-aggregates.js",
     "secrets:generate": "node dist/cli/generate-secrets.js",

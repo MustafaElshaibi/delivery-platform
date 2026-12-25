@@ -181,8 +181,11 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
   });
 
   await test.step('sign out ends the session', async () => {
+    await page.evaluate(() => Object.assign(window, { readInThisSession: true }));
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login$/);
+    // A new page, so nothing of the signed-in one is left in memory (ASVS 14.3.1).
+    expect(await page.evaluate(() => 'readInThisSession' in window)).toBe(false);
     await page.goto('/');
     await expect(page).toHaveURL(/\/login$/);
   });

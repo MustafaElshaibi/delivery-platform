@@ -83,6 +83,21 @@ class SecurityRepository {
   Future<void> end(String sessionId) =>
       callApi(() => _mobile.api.me.meRevokeSession(sessionId: sessionId));
 
+  /// Proves identity again: the password, or for an account with a second factor a code from
+  /// the authenticator (six digits) or a recovery code.
+  Future<void> confirmIdentity(String proof, {required bool withPassword}) {
+    final text = proof.trim();
+    return callApi(
+      () => _mobile.api.auth.authStepUp(
+        body: withPassword
+            ? StepUpDto(password: proof)
+            : RegExp(r'^\d{6}$').hasMatch(text)
+            ? StepUpDto(code: text)
+            : StepUpDto(recoveryCode: text),
+      ),
+    );
+  }
+
   /// Every session but the present one.
   Future<void> endOthers() async {
     for (final session in await sessions()) {

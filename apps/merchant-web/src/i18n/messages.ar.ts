@@ -146,6 +146,7 @@ export const ar: Messages = {
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
     FILE_CONTENT_REJECTED: 'رُفضت الصورة: ليست صورة يمكن قراءتها أو أبعادها كبيرة جدًا.',
     FILE_TYPE_NOT_ALLOWED: 'استخدم صورة PNG أو JPEG أو WebP.',
+    UPLOAD_HOURLY_LIMIT: 'رفعت ملفات كثيرة خلال وقت قصير. حاول مجددًا بعد ساعة.',
     FILE_TOO_LARGE: 'حجم الصورة أكبر من 5 ميغابايت.',
     IMAGE_NOT_USABLE: 'لا يمكن استخدام هذه الصورة. ارفعها مرة أخرى.',
     STORAGE_NOT_CONFIGURED: 'لا يمكن حفظ الصور على هذا الخادم بعد.',

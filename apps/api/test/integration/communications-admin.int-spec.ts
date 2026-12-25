@@ -2,6 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { encryptSecret } from '../../src/common/security/secret-box.js';
+import { APP_ENV } from '../../src/config/config.module.js';
+import type { AppEnv } from '../../src/config/env.js';
 import { devOtpKey } from '../../src/modules/communications/infrastructure/dev.adapter.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
@@ -112,6 +114,44 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     await update({ accountSid: 'ACstub', authToken: 'entered-again', from: 'Wassel' }).expect(200);
     const replaced = await prisma.messageProvider.findUniqueOrThrow({ where: { id } });
     expect(replaced.encryptedCredentials).not.toBe(lost);
+  });
+
+  it('saves SMTP settings only for a host and port the operator listed (ASVS 1.3.6)', async () => {
+    const env = app.get<AppEnv>(APP_ENV);
+    const before = env.SMTP_ALLOWED_HOSTS;
+    env.SMTP_ALLOWED_HOSTS = ['smtp.example.com'];
+    try {
+      const code = `mail-${randomUUID().slice(0, 8)}`;
+      const credentials = (host: string, port: string) => ({
+        host,
+        port,
+        username: 'mailer',
+        password: 'not-a-real-password',
+        from: 'mail@example.com',
+      });
+      const create = (host: string, port: string) =>
+        http()
+          .post('/api/v1/admin/communications/providers')
+          .set(admin)
+          .send({ code, adapter: 'smtp', credentials: credentials(host, port) });
+
+      const internal = await create('127.0.0.1', '587').expect(400);
+      expect(internal.body.error.code).toBe('SMTP_HOST_NOT_ALLOWED');
+      const port = await create('smtp.example.com', '6379').expect(400);
+      expect(port.body.error.code).toBe('SMTP_PORT_NOT_ALLOWED');
+      await expect(prisma.messageProvider.count({ where: { code } })).resolves.toBe(0);
+
+      const made = await create('smtp.example.com', '587').expect(201);
+      const id = made.body.data.providers.find((p: { code: string }) => p.code === code).id;
+      const changed = await http()
+        .patch(`/api/v1/admin/communications/providers/${id}`)
+        .set(admin)
+        .send({ credentials: credentials('postgres', '5432') })
+        .expect(400);
+      expect(changed.body.error.code).toBe('SMTP_HOST_NOT_ALLOWED');
+    } finally {
+      env.SMTP_ALLOWED_HOSTS = before;
+    }
   });
 
   it('keeps operator, market and country chains apart', async () => {

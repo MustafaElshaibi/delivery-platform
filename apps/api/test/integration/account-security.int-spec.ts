@@ -3,6 +3,9 @@ import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import request from 'supertest';
 import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
+import { AllSessionsRevocation } from '../../src/modules/identity/identity.public.js';
+import { AuditLogService } from '../../src/platform/audit/audit-log.service.js';
+import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
@@ -307,6 +310,68 @@ describe('Account security (real API + PostgreSQL + Redis)', () => {
       });
       const stale = await end(admin.auth, who.userId).expect(403);
       expect(stale.body.error.code).toBe('RECENT_AUTH_REQUIRED');
+    });
+  });
+
+  describe('ending one of your own sessions (ASVS 7.5.2)', () => {
+    it('asks for a recent proof, then ends it', async () => {
+      const who = await account(['CUSTOMER']);
+      const other = await signIn(who);
+      const present = await signIn(who);
+      const auth = bearer(present.accessToken);
+      const end = () => http().delete(`/api/v1/me/sessions/${other.sessionId}`).set(auth);
+      await prisma.userSession.update({
+        where: { id: present.sessionId },
+        data: { recentAuthAt: new Date(Date.now() - 24 * 3600_000) },
+      });
+
+      const refused = await end().expect(403);
+      expect(refused.body.error.code).toBe('RECENT_AUTH_REQUIRED');
+      expect(await revokedReason(other.sessionId)).toBeNull();
+      // A wrong proof does not count.
+      await http()
+        .post('/api/v1/auth/step-up')
+        .set(auth)
+        .send({ password: `${PASSWORD}-wrong` })
+        .expect(422);
+      await end().expect(403);
+
+      await http().post('/api/v1/auth/step-up').set(auth).send({ password: PASSWORD }).expect(200);
+      await end().expect(200);
+      expect(await revokedReason(other.sessionId)).not.toBeNull();
+      await http().get('/api/v1/me').set(bearer(other.accessToken)).expect(401);
+    });
+  });
+
+  describe('the operator ends every session (ASVS 7.4.5)', () => {
+    it('signs out every account once, with an audit row and an event per account', async () => {
+      const one = await account(['CUSTOMER']);
+      const two = await account(['SUPPORT']);
+      const first = await signIn(one);
+      const second = await signIn(one);
+      const third = await signIn(two);
+      const run = () =>
+        new AllSessionsRevocation(prisma, app.get(AuditLogService), app.get(OutboxWriter)).run(
+          'test incident',
+        );
+
+      // Two commands at once end each session once and do not fail.
+      const [a, b] = await Promise.all([run(), run()]);
+      expect(a.sessions + b.sessions).toBeGreaterThanOrEqual(3);
+      for (const tokens of [first, second, third]) {
+        expect(await revokedReason(tokens.sessionId)).toBe('ALL_SESSIONS_REVOKED');
+        await http().get('/api/v1/me').set(bearer(tokens.accessToken)).expect(401);
+      }
+      await expect(prisma.userSession.count({ where: { revokedAt: null } })).resolves.toBe(0);
+      const events = await prisma.outboxMessage.findMany({
+        where: { aggregateId: one.userId, eventType: 'identity.sessions_revoked' },
+      });
+      expect(events).toHaveLength(1);
+      await expect(
+        prisma.auditLog.count({ where: { action: 'auth.all_sessions_revoked' } }),
+      ).resolves.toBeGreaterThanOrEqual(1);
+      // Signing in again works.
+      await signIn(one);
     });
   });
 

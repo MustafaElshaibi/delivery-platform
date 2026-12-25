@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from '@tanstack/react-form';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { z } from '../lib/zod';
 import { useHydrated } from '../lib/use-hydrated';
 import { AuthPage } from '../components/auth-page';
@@ -23,6 +24,9 @@ function LoginPage() {
   const describe = useDescribeError();
   const navigate = useNavigate();
   const loginFn = useServerFn(login);
+  // A session that ended by itself arrives here too: drop what it had read (ASVS 14.3.1).
+  const queryClient = useQueryClient();
+  useEffect(() => queryClient.clear(), [queryClient]);
   const [error, setError] = useState<string | null>(null);
   const hydrated = useHydrated();
 

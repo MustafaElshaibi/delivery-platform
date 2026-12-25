@@ -11,6 +11,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 - **59, favourites and order again** (2026-12-25): customers save stores and refill the cart from a finished order at today's prices (T-MOBILE-011). [Note](docs/sessions/2026-12-25-session-59-favourites-reorder.md)
 - **59, home banners** (2026-12-25): staff set banners per market; the customer home shows them (T-CONTENT-001). Deploy the API and its migration before the new console and app. D-085 to D-088 are open. [Note](docs/sessions/2026-12-25-session-59-home-banners.md)
 - **59, order numbers** (2026-12-25): every order has a unique 8-digit number (T-ORDER-015, D-078, ADR-0050) in the API, both web apps and both mobile apps. Not checked: a real phone, the Arabic screens by eye, how long the migration takes on a large orders table. [Note](docs/sessions/2026-12-25-session-59-order-number.md)
+- **59, security findings** (2026-12-25): 21 low findings fixed (T-SEC-004): limits per account, allowed mail servers, a fresh proof before ending a session, security logging. The operator must set `SMTP_ALLOWED_HOSTS` before email settings saved in the console work. [Note](docs/sessions/2026-12-25-session-59-security-findings.md)
 - **59, orders for a later time** (2026-12-25): rules for T-ORDER-011; the owner approved all of D-100 to D-116. No code changed. [Note](docs/sessions/2026-12-25-session-59-scheduled-orders.md)
 - **58** (2026-12-25): the customer answers about the recorded cash, courier hand-in order by order, no platform codes at own-courier stores, 3-day wait before stores are paid, store debt limit, order receipt. No posting rule changed. [Note](docs/sessions/2026-12-25-session-58.md)
 - **57** (2026-12-24): draft accounting review, fourteen choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
@@ -44,6 +45,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
+Local gate of 2026-12-25 with the low security findings added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 897 passed, 3 skipped; API e2e 18; integration 1,835 passed, 2 skipped; web unit 152 admin and 74 merchant; Flutter core 78, customer 340, courier 165; Playwright 43/43 admin and 16/16 merchant. The mobile journeys were not run.
+
 Local gate of 2026-12-25 with the order numbers added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 890 passed, 3 skipped; API e2e 18; integration 1,824 passed, 2 skipped; web unit 152 admin and 74 merchant; Flutter core 77, customer 339, courier 165; Playwright 43/43 admin and 16/16 merchant. The mobile journeys passed on the order number branch before the merge, not on the merged code.
 
 Local gate of 2026-12-25 with the home banners added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 887 passed, 3 skipped; API e2e 18; integration 1,818 passed, 2 skipped; web unit 152 admin and 74 merchant; Flutter core 77, customer 339, courier 165; Playwright 16/16 merchant and 42 of 43 admin. The promo code journey failed because its "Market" label also matched the "Supermarket" checkbox; the test now asks for the exact label and passed twice when run alone. The mobile journeys were not run.
@@ -60,7 +63,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 
 - **CI runs on the owner's server only.** The last green GitHub Actions run on `main` was on 2026-12-06; later runs were refused because of the account's billing limit. The same checks run on the owner's Woodpecker server ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)); a branch made before 2026-12-23 must merge `main` first. The Android build and the image publishing workflow still need GitHub.
 - **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
-- **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 9 medium and 36 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
+- **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 7 medium and 15 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
 - **Web sessions:** token-refresh de-duplication is per process, so several instances need sticky sessions or a shared store. The merchant web server code is a copy of the admin one, so security fixes go into both.
 - **Shared Redis in tests:** realtime tests that share one Redis server can disturb each other (T-E2E-001).

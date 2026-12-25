@@ -119,4 +119,48 @@ void main() {
     final ended = backend.requests.where((r) => r.method == 'DELETE');
     expect(ended.map((r) => r.path), ['/api/v1/me/sessions/$_other']);
   });
+
+  testWidgets(
+    'ending a session asks for the password again when the proof is old',
+    (tester) async {
+      var proved = false;
+      backend.overrides['/api/v1/me/sessions/$_other'] = (_) => proved
+          ? reply(200, ok({'status': 'ok'}))
+          : reply(
+              403,
+              failure(
+                'RECENT_AUTH_REQUIRED',
+                details: [
+                  {'field': 'stepUp', 'issue': 'password'},
+                ],
+              ),
+            );
+      var attempts = 0;
+      backend.overrides['/api/v1/auth/step-up'] = (_) {
+        if (attempts++ == 0) return reply(422, failure('STEP_UP_FAILED'));
+        proved = true;
+        return reply(200, ok({'status': 'ok'}));
+      };
+      await open(tester);
+      await tester.ensureVisible(find.byKey(const Key('end-other-sessions')));
+      await tester.tap(find.byKey(const Key('end-other-sessions')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('proof')), 'a wrong one');
+      await tester.tap(find.byKey(const Key('confirm-proof')));
+      await tester.pumpAndSettle();
+      expect(find.text('That did not match.'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('proof')),
+        'the current passphrase',
+      );
+      await tester.tap(find.byKey(const Key('confirm-proof')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('proof')), findsNothing);
+      final ended = backend.requests.where((r) => r.method == 'DELETE');
+      expect(ended, hasLength(2));
+    },
+  );
 }

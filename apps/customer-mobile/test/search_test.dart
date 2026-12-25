@@ -231,6 +231,16 @@ void main() {
     expect(find.text(en.searchPrompt), findsOneWidget);
   });
 
+  testWidgets('a session that ended leaves no searches behind', (tester) async {
+    final kept = MemoryValueStore('{"owner":"someone","items":["bread"]}');
+    await launch(
+      tester,
+      backend: FakeBackend(refreshDelay: Duration.zero),
+      overrides: [recentSearchStoreProvider.overrideWithValue(kept)],
+    );
+    expect(kept.value, isNull);
+  });
+
   testWidgets('large text does not overflow', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

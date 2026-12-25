@@ -49,6 +49,7 @@ export const supportAr: typeof supportEn = {
 };
 
 export const supportErrorsAr: typeof supportErrorsEn = {
+  SUPPORT_HOURLY_LIMIT: 'أرسلت رسائل دعم كثيرة خلال وقت قصير. حاول مجددًا بعد ساعة.',
   SUPPORT_TOO_MANY_OPEN_TICKETS: 'لديك أكبر عدد مسموح به من طلبات الدعم المفتوحة. ردّ على أحدها.',
   SUPPORT_TICKET_NOT_FOUND: 'طلب الدعم غير موجود.',
   SUPPORT_TICKET_CLOSED: 'هذا الطلب مغلق. افتح طلبًا جديدًا إذا احتجت إلى المساعدة.',

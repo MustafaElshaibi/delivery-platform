@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +24,7 @@ import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
 import '../../features/orders/receipt_screen.dart';
 import '../../features/search/search_screen.dart';
+import '../../features/search/recent_searches.dart';
 import '../../features/stores/kind_stores_screen.dart';
 import '../../features/stores/store_screen.dart';
 import '../../features/support/support_pages.dart';
@@ -34,7 +37,13 @@ import 'gate.dart';
 /// refreshed when either changes, so the navigation stack survives session updates.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
-  ref.listen(sessionStateProvider, (_, _) => refresh.value++);
+  ref.listen(sessionStateProvider, (_, next) {
+    // However the session ended, what was typed in it does not stay on the device (ASVS 14.3.1).
+    if (next.value is SignedOut) {
+      unawaited(ref.read(recentSearchStoreProvider).write(null));
+    }
+    refresh.value++;
+  });
   ref.listen(profileProvider, (_, _) => refresh.value++);
   ref.listen(currentChallengeProvider, (_, _) => refresh.value++);
 

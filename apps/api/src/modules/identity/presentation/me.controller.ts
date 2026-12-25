@@ -62,7 +62,8 @@ export class MeController {
   }
 
   @Delete('sessions/:sessionId')
-  @ApiOperation({ summary: 'Revoke one of your sessions' })
+  @RequireRecentAuth()
+  @ApiOperation({ summary: 'Revoke one of your sessions (needs a recent proof of identity)' })
   @ApiEnvelopedResponse(StatusResponseDto)
   async revokeSession(
     @CurrentPrincipal() principal: Principal,

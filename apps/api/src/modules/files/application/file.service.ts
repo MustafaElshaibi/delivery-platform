@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { accessRefusal, DomainError } from '../../../common/errors/domain-error.js';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import {
+  assertUnderHourlyQuota,
+  quotaWindowStart,
+} from '../../../platform/rate-limit/account-quota.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
@@ -108,6 +114,7 @@ export class FileService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly removal: FileRemovalRules,
     private readonly uploads: FileUploadRules,
@@ -210,6 +217,16 @@ export class FileService {
     const contentType = input.contentType as AllowedType;
     const expiresAt = new Date(Date.now() + UPLOAD_WINDOW_MINUTES * 60_000);
     const row = await this.prisma.$transaction(async (tx) => {
+      // One account's uploads are serialized, so parallel requests cannot pass the quota.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`upload-quota:${principal.userId}`}))`;
+      assertUnderHourlyQuota(
+        await tx.storedFile.count({
+          where: { ownerId: principal.userId, createdAt: { gt: quotaWindowStart() } },
+        }),
+        this.env.ACCOUNT_UPLOADS_PER_HOUR,
+        'UPLOAD_HOURLY_LIMIT',
+        'You uploaded many files in a short time. Please try again later.',
+      );
       const id = (await tx.$queryRaw<{ id: string }[]>`SELECT uuidv7()::text AS id`)[0]!.id;
       return tx.storedFile.create({
         data: {

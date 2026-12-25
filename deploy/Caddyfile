@@ -1,4 +1,7 @@
-# Wassel reverse proxy (T-OPS-010). HTTPS for every site; HTTP redirects to it.
+# Wassel reverse proxy (T-OPS-010). HTTPS for every site. Plain HTTP redirects to it only where a
+# person with a browser can arrive: the consoles, and reading a file. Everything a program calls is
+# refused over HTTP, so a client with the wrong address fails at once instead of going on to send
+# its token or its upload unencrypted every time (ASVS 4.1.2).
 # TLS is an email address (Let's Encrypt in production) or `internal` (Caddy's own CA, trials).
 # Caddy replaces any X-Forwarded-For a client sends with the real client address (no trusted
 # proxies are configured here), so the consoles and the API can rely on it.
@@ -34,6 +37,13 @@
 	log
 }
 
+# No redirect for the API (see the top of this file). Certificate challenges still work: Caddy
+# answers them before any site rule.
+http://{$API_DOMAIN} {
+	log
+	respond "HTTPS is required." 403
+}
+
 {$API_DOMAIN} {
 	import common
 	# Geo boundaries are the largest bodies (512 kB); Socket.IO upgrades pass through.
@@ -51,12 +61,14 @@
 	reverse_proxy admin-web:3000
 }
 
-# Plain HTTP for the files domain redirects like the other sites. It is written out because the
-# automatic redirect would log the tile addresses (see below).
+# Plain HTTP for the files domain redirects a read and refuses the rest (an upload is a program's
+# PUT). It is written out because the automatic redirect would log the tile addresses (see below).
 http://{$FILES_DOMAIN} {
 	log
 	log_skip /map-tiles/*
-	redir https://{host}{uri} 308
+	@read method GET HEAD
+	redir @read https://{host}{uri} 308
+	respond "HTTPS is required." 403
 }
 
 # Object storage (ADR-0022). The Host header is passed on unchanged (Caddy's default): presigned

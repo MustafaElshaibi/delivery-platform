@@ -24,6 +24,109 @@ Widget _problem(BuildContext context, String? message) {
   );
 }
 
+/// True once the server accepted a fresh proof; false when the person gave up.
+Future<bool> _confirmIdentity(
+  BuildContext context,
+  SecurityRepository repository, {
+  required bool withPassword,
+}) async {
+  final proved = await showDialog<bool>(
+    context: context,
+    builder: (_) =>
+        _ProofDialog(repository: repository, withPassword: withPassword),
+  );
+  return proved ?? false;
+}
+
+class _ProofDialog extends StatefulWidget {
+  const _ProofDialog({required this.repository, required this.withPassword});
+
+  final SecurityRepository repository;
+  final bool withPassword;
+
+  @override
+  State<_ProofDialog> createState() => _ProofDialogState();
+}
+
+class _ProofDialogState extends State<_ProofDialog> {
+  final _proof = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _proof.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    if (_busy || _proof.text.trim().isEmpty) return;
+    final s = SecurityStrings.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.confirmIdentity(
+        _proof.text,
+        withPassword: widget.withPassword,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = s.failure(error);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SecurityStrings.of(context);
+    return AlertDialog(
+      title: Text(s.confirmTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _problem(context, _error),
+            TextField(
+              key: const Key('proof'),
+              controller: _proof,
+              obscureText: widget.withPassword,
+              autofocus: true,
+              textDirection: TextDirection.ltr,
+              autofillHints: [
+                widget.withPassword
+                    ? AutofillHints.password
+                    : AutofillHints.oneTimeCode,
+              ],
+              decoration: InputDecoration(
+                labelText: widget.withPassword ? s.currentPassword : s.code,
+              ),
+              onSubmitted: (_) => _confirm(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          key: const Key('confirm-proof'),
+          onPressed: _busy ? null : _confirm,
+          child: Text(s.confirm),
+        ),
+      ],
+    );
+  }
+}
+
 /// Change password and signed-in devices (ASVS 6.2.2, 7.5.2).
 class SecurityScreen extends StatefulWidget {
   const SecurityScreen({super.key, required this.repository});
@@ -256,7 +359,18 @@ class _DevicesState extends State<_Devices> {
       _error = null;
     });
     try {
-      await action();
+      try {
+        await action();
+      } on ServerRejection catch (refusal) {
+        // Ending a session asks for a recent proof (ASVS 7.5.2); then do what was asked.
+        if (refusal.code != 'RECENT_AUTH_REQUIRED' || !mounted) rethrow;
+        final proved = await _confirmIdentity(
+          context,
+          widget.repository,
+          withPassword: refusal.details.any((d) => d.issue == 'password'),
+        );
+        if (proved) await action();
+      }
     } catch (error) {
       if (mounted) setState(() => _error = s.failure(error));
     } finally {
