@@ -273,6 +273,15 @@ API and rules: [ADR-0040](adr/0040-support-tickets.md). Requesters list, open, r
 
 Customer app, account area, "Become a courier" (`/courier-application`): the city (`GET /me/courier-application/cities`) and vehicle; no documents, since the API takes none. States: not applied (form), waiting, approved (work is in the courier app with the same account), rejected with the reason (may apply again), suspended with the reason, employment ended (may apply again). An unverified phone is sent to verification first. A waiting store nomination is linked, not repeated. There is no notification of the decision: the screen reads it again on resume and on pull.
 
+## Favourite stores and order again (T-MOBILE-011)
+
+API and rules: [api-contracts.md](api-contracts.md), "Favourite stores and order again".
+
+- **Favourites:** the heart in a store's app bar adds or removes it. `/favourites` opens from the home app bar and from the account area, and lists the favourites that the store list would show at the current delivery address, so a closed store is listed as closed and a hidden or out-of-area store is left out.
+- **Order again:** a button on a finished order. It asks the server to fill the cart, then shows what was left out or reduced and why, and which prices changed. A cart that already holds items is replaced only after the customer confirms. When nothing can be bought, the cart is left as it was. The app computes no price.
+- **Text:** Arabic and English, in `features/favourites/favourite_strings.dart` and `features/orders/reorder_strings.dart`.
+- **Not checked on a phone:** covered by widget tests (`test/favourites_reorder_test.dart`) only.
+
 ## Live updates (T-RT-001/002, implemented in session 24)
 
 Contract and rooms: [realtime-events.md](realtime-events.md); reasons: [ADR-0014](adr/0014-realtime.md).

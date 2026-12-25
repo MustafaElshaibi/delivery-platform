@@ -14,6 +14,7 @@ import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../../shared/widgets/search_field.dart';
 import '../../shared/widgets/ui.dart';
+import '../favourites/favourite_button.dart';
 import '../home/home_screen.dart' show CartBar;
 import '../shop_providers.dart';
 import 'store_card.dart';
@@ -132,6 +133,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          if (loaded != null) FavouriteButton(storeId: widget.storeId),
           if (loaded != null)
             IconButton(
               key: const Key('search-menu'),

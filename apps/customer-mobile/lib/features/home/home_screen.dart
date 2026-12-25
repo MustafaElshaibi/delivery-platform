@@ -11,6 +11,7 @@ import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/brand_logo.dart';
 import '../addresses/cart_address_check.dart';
+import '../favourites/favourite_strings.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
 import '../search/search_screen.dart' show searchFocusProvider;
@@ -45,6 +46,13 @@ class HomeScreen extends ConsumerWidget {
                           alignment: AlignmentDirectional.centerStart,
                           child: BrandLogo(height: 34),
                         ),
+                      ),
+                      IconButton(
+                        key: const Key('open-favourites'),
+                        tooltip: FavouriteStrings.of(context).title,
+                        color: context.palette.onHeader,
+                        icon: const Icon(Icons.favorite_border_rounded),
+                        onPressed: () => context.push(Routes.favourites),
                       ),
                       NotificationsBell(color: context.palette.onHeader),
                     ],

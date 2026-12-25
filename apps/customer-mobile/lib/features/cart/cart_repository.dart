@@ -46,4 +46,16 @@ class CartRepository {
 
   Future<CartDto> clear() async =>
       (await callApi(() => _mobile.api.orders.cartClear())).data;
+
+  /// Fills the cart from a finished order (T-MOBILE-011). Throws [ServerRejection]
+  /// `CART_NOT_EMPTY` or `CART_STORE_MISMATCH` until the customer agrees to replace the cart.
+  Future<ReorderDto> reorder(
+    String orderId, {
+    required bool replaceCart,
+  }) async => (await callApi(
+    () => _mobile.api.orders.ordersReorder(
+      orderId: orderId,
+      body: ReorderRequestDto(replaceCart: replaceCart),
+    ),
+  )).data;
 }

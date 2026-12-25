@@ -25,6 +25,7 @@ import { QuoteService } from '../../pricing/pricing.public.js';
 import { OrderReviewRegistry } from '../application/order-review-port.js';
 import { OrderReceiptService } from '../application/order-receipt.service.js';
 import { OrderService } from '../application/order.service.js';
+import { ReorderService } from '../application/reorder.service.js';
 import { QuoteDto } from './cart.dto.js';
 import {
   DeliveryPinDto,
@@ -33,6 +34,8 @@ import {
   OrderSummaryDto,
   PlaceOrderDto,
   ReceiptDto,
+  ReorderDto,
+  ReorderRequestDto,
   TrackingDto,
 } from './order.dto.js';
 
@@ -49,7 +52,24 @@ export class OrdersController {
     private readonly reviews: OrderReviewRegistry,
     private readonly trackingViews: TrackingService,
     private readonly receipts: OrderReceiptService,
+    private readonly reorders: ReorderService,
   ) {}
+
+  @Post('orders/:orderId/reorder')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Fill my cart again from one of my finished orders, at current prices, saying what was left out ' +
+      '(409 CART_NOT_EMPTY or CART_STORE_MISMATCH unless replaceCart; 422 ORDER_STILL_OPEN)',
+  })
+  @ApiEnvelopedResponse(ReorderDto)
+  reorder(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: ReorderRequestDto,
+  ) {
+    return this.reorders.again(p.userId, orderId, body.replaceCart === true);
+  }
 
   @Get('orders/:orderId/receipt')
   @ApiOperation({
