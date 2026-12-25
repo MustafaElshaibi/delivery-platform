@@ -4,6 +4,7 @@ import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
 import { cashAnswerErrorsAr, cashAnswersAr } from './cash-answers.ar';
 import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
+import { bannerErrorsAr, bannersAr } from './banners.ar';
 import { promotionErrorsAr, promotionsAr } from './promotions.ar';
 import type { Messages } from './messages.en';
 
@@ -18,6 +19,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
   promotions: promotionsAr,
+  banners: bannersAr,
   finance: financeAr,
   handIns: cashHandInsAr,
   outgoing: outgoingAr,
@@ -149,6 +151,7 @@ export const ar: Messages = {
   errors: {
     ...cashHandInErrorsAr,
     ...promotionErrorsAr,
+    ...bannerErrorsAr,
     STORE_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
     STORE_PICTURE_NOT_FOUND: 'أُزيلت هذه الصورة من قبل. أعد تحميل الصفحة.',
     PRODUCT_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',

@@ -23,7 +23,7 @@ test('a promo code is drafted by one person and approved by another', async ({ p
 
   await test.step('the page says what is missing and links to the policy', async () => {
     await page.getByRole('link', { name: 'Promo codes' }).click();
-    await form.getByLabel('Market').selectOption(branch.marketId);
+    await form.getByLabel('Market', { exact: true }).selectOption(branch.marketId);
     await expect(form.getByTestId('limits-missing')).toContainText('no limits for promo codes');
     await form.getByRole('link', { name: 'Set them in the policy editor' }).click();
     await expect(page).toHaveURL(new RegExp(`subjectId=${branch.marketId}`));
@@ -44,7 +44,7 @@ test('a promo code is drafted by one person and approved by another', async ({ p
 
   await test.step('the draft is saved and its drafter cannot activate it', async () => {
     await page.goto('/promo-codes');
-    await form.getByLabel('Market').selectOption(branch.marketId);
+    await form.getByLabel('Market', { exact: true }).selectOption(branch.marketId);
     await form.getByLabel('Code (4 to 20 letters and digits)').fill(code.toLowerCase());
     await form.getByLabel('Name customers see').fill('Welcome');
     await form.getByLabel('Percent off').fill('10');

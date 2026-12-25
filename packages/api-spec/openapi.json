@@ -8111,7 +8111,7 @@
     },
     "/api/v1/files/uploads": {
       "post": {
-        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with store.settings. MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
+        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with store.settings. HOME_BANNER (public, PNG/JPEG/WebP, 2 MiB, 4096 px a side) needs banners.manage. MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
         "operationId": "Files_start",
         "parameters": [],
         "requestBody": {
@@ -8583,7 +8583,7 @@
             }
           }
         },
-        "summary": "Remove a file (its owner; branding files: branding.manage)",
+        "summary": "Remove a file (its owner; branding files: branding.manage; banner pictures: banners.manage, and not while a banner shows them)",
         "tags": [
           "files"
         ]
@@ -23619,6 +23619,690 @@
           }
         },
         "summary": "Names of a visible branch’s running offers",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/admin/markets/{marketId}/banners": {
+      "get": {
+        "operationId": "AdminBanners_list",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BannerDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A market's banners in order, running or not (removed ones left out)",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminBanners_create",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBannerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BannerDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a banner. 400 BANNER_LINK_INVALID (not in this market) or IMAGE_NOT_USABLE; 409 BANNER_IMAGE_IN_USE; 422 BANNER_LIMIT_REACHED (100 per market)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/markets/{marketId}/banner-targets": {
+      "get": {
+        "operationId": "AdminBanners_targets",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Store name contains (Arabic or English)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BannerTargetsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The stores and store types a banner of this market can link to",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/banners/{bannerId}": {
+      "patch": {
+        "operationId": "AdminBanners_update",
+        "parameters": [
+          {
+            "name": "bannerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBannerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BannerDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change, order or switch off a banner (409 BANNER_VERSION_CONFLICT when stale)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/banners/{bannerId}/removal": {
+      "post": {
+        "operationId": "AdminBanners_remove",
+        "parameters": [
+          {
+            "name": "bannerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveBannerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove a banner and delete its picture",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/banners": {
+      "get": {
+        "operationId": "PublicBanners_near",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicBannerDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Banners running now (server's clock) in the one market serving a point, in order; one whose store or store type is not available at the point is left out. 409 MARKET_AMBIGUOUS as GET /stores",
         "tags": [
           "stores"
         ],
@@ -54863,6 +55547,7 @@
               "PRODUCT_IMAGE",
               "STORE_LOGO",
               "STORE_COVER",
+              "HOME_BANNER",
               "COURIER_DOCUMENT",
               "MERCHANT_DOCUMENT",
               "REFUND_EVIDENCE",
@@ -54905,6 +55590,7 @@
               "PRODUCT_IMAGE",
               "STORE_LOGO",
               "STORE_COVER",
+              "HOME_BANNER",
               "COURIER_DOCUMENT",
               "MERCHANT_DOCUMENT",
               "REFUND_EVIDENCE",
@@ -61451,6 +62137,409 @@
           "id",
           "name",
           "nameAr"
+        ]
+      },
+      "BannerLinkViewDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "STORE_TYPE"
+            ]
+          },
+          "storeId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "storeTypeCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "boolean",
+            "description": "false: paused, closed or switched off, so nobody sees the banner"
+          }
+        },
+        "required": [
+          "type",
+          "storeId",
+          "storeTypeCode",
+          "name",
+          "nameAr",
+          "available"
+        ]
+      },
+      "BannerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageFileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "altAr": {
+            "type": "string"
+          },
+          "altEn": {
+            "type": "string"
+          },
+          "link": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BannerLinkViewDto"
+              }
+            ]
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "SCHEDULED",
+              "ACTIVE",
+              "ENDED"
+            ],
+            "description": "At the server's clock"
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "marketId",
+          "imageFileId",
+          "imageUrl",
+          "altAr",
+          "altEn",
+          "link",
+          "startsAt",
+          "endsAt",
+          "position",
+          "enabled",
+          "state",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "BannerTargetStoreDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "SUSPENDED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nameAr",
+          "status"
+        ]
+      },
+      "BannerTargetTypeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "nameAr"
+        ]
+      },
+      "BannerTargetsDto": {
+        "type": "object",
+        "properties": {
+          "stores": {
+            "description": "At most 50, by name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BannerTargetStoreDto"
+            }
+          },
+          "storeTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BannerTargetTypeDto"
+            }
+          }
+        },
+        "required": [
+          "stores",
+          "storeTypes"
+        ]
+      },
+      "BannerLinkDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "STORE_TYPE"
+            ]
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required when type is STORE"
+          },
+          "storeTypeCode": {
+            "type": "string",
+            "description": "Required when type is STORE_TYPE"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "CreateBannerDto": {
+        "type": "object",
+        "properties": {
+          "imageFileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A finished HOME_BANNER file you uploaded"
+          },
+          "altAr": {
+            "type": "string",
+            "maxLength": 150,
+            "description": "Read by screen readers, in Arabic"
+          },
+          "altEn": {
+            "type": "string",
+            "maxLength": 150,
+            "description": "Read by screen readers, in English"
+          },
+          "link": {
+            "nullable": true,
+            "description": "null: no link",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BannerLinkDto"
+              }
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "With an offset or Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Shown until this moment, not including it"
+          },
+          "position": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Smaller shows first"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "false: kept but not shown"
+          }
+        },
+        "required": [
+          "imageFileId",
+          "altAr",
+          "altEn",
+          "startsAt",
+          "endsAt",
+          "position",
+          "enabled"
+        ]
+      },
+      "UpdateBannerDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 0
+          },
+          "imageFileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "altAr": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "altEn": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "link": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BannerLinkDto"
+              }
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "position": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "RemoveBannerDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "PublicBannerLinkDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "STORE_TYPE"
+            ]
+          },
+          "storeId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "storeTypeCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "storeId",
+          "storeTypeCode"
+        ]
+      },
+      "PublicBannerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "altAr": {
+            "type": "string"
+          },
+          "altEn": {
+            "type": "string"
+          },
+          "link": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicBannerLinkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "imageUrl",
+          "altAr",
+          "altEn",
+          "link"
         ]
       },
       "SettlementRunDto": {

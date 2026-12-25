@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from './config/config.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
+import { BannersModule } from './modules/banners/banners.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { FavouriteStoresModule } from './modules/customers/favourite-stores.module.js';
 import { RetentionModule } from './modules/retention/retention.module.js';
@@ -59,6 +60,7 @@ import { FilesModule } from './modules/files/files.module.js';
     CatalogModule,
     PricingModule,
     PromotionsModule,
+    BannersModule,
     PaymentsModule,
     SettlementModule,
     StoreDebtModule,

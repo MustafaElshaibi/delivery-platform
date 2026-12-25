@@ -526,6 +526,15 @@ D-061a to D-061c were approved on 2026-12-23 and are built as far as their rows 
 
 **Open (T-MERCHANT-009):** an applicant has a phone account, and the merchant console signs in with email and password (D-002). The app therefore asks them to add and confirm an email first. Should the console also accept a verified phone number?
 
+### Raised while building home banners (T-CONTENT-001): **OPEN**
+
+| ID | Question | Built until then (the cautious choice) | Blocks |
+|---|---|---|---|
+| **D-085** Who publishes banners | D-070 says "staff" and names no role. May anyone else than Super Admin and Operations manage them, and does a banner need a second person's approval before it shows? | `banners.manage` for Super Admin and Operations, one person, every change audited. No step-up: a banner changes no money or access | Nothing |
+| **D-086** How many banners | Is there a limit per market? | At most 100 banners that are not removed, a technical bound. No limit on how many run at once | Nothing |
+| **D-087** A banner that leads nowhere from here | A store that is closed for now or busy is still listed, so its banner shows. A banner for a kind with no store at the customer's address is hidden. Is that right, and may a banner have no link at all? | As described; a banner without a link shows to everyone the market serves | Nothing |
+| **D-088** One picture or one per language | The text inside a picture is in one language. Do banners need an Arabic and an English picture? | One picture, with the alternative text in both languages, as for every other picture in the product | Nothing |
+
 ### Raised with the design system (session 55, [`design-system.md`](design-system.md)): **OPEN**
 
 Called D-068a to D-068d in commits before 2026-12-24; renumbered because D-068 is the kinds of store.

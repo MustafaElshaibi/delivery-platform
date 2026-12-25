@@ -19,6 +19,7 @@ import '../shop_providers.dart';
 import '../stores/store_feed_view.dart';
 import '../stores/store_repository.dart';
 import 'active_order_card.dart';
+import 'home_banners.dart';
 import 'kind_grid.dart';
 
 export '../stores/store_card.dart' show OpenBadge, StoreCard;
@@ -199,6 +200,7 @@ class _Browse extends ConsumerWidget {
   Future<void> _refresh(WidgetRef ref) async {
     ref
       ..invalidate(activeOrderProvider)
+      ..invalidate(bannersProvider)
       ..invalidate(storeFeedProvider);
     // A failure shows on the screen itself.
     await ref.refresh(browseProvider.future).then((_) {}, onError: (_) {});
@@ -249,8 +251,9 @@ class _Browse extends ConsumerWidget {
               ),
           ],
         ),
-        KindsHere(:final kinds) when kinds.isEmpty => withOrder(
-          EmptyPanel(message: s.noStores),
+        KindsHere(:final kinds) when kinds.isEmpty => _BelowNotices(
+          top: const Column(children: [ActiveOrderCard(), HomeBanners()]),
+          child: EmptyPanel(message: s.noStores),
         ),
         // One kind: its stores, with the filters. Several: the kinds, then what is open.
         KindsHere(:final kinds) when kinds.length == 1 => StoreFeedView(
@@ -259,6 +262,7 @@ class _Browse extends ConsumerWidget {
             SliverToBoxAdapter(child: _Notices()),
             SliverToBoxAdapter(child: ActiveOrderCard()),
             SliverToBoxAdapter(child: _SearchShortcut()),
+            SliverToBoxAdapter(child: HomeBanners()),
           ],
         ),
         KindsHere(:final kinds) => StoreFeedView(
@@ -268,6 +272,7 @@ class _Browse extends ConsumerWidget {
             const SliverToBoxAdapter(child: _Notices()),
             const SliverToBoxAdapter(child: ActiveOrderCard()),
             const SliverToBoxAdapter(child: _SearchShortcut()),
+            const SliverToBoxAdapter(child: HomeBanners()),
             KindGrid(kinds: kinds),
             SliverToBoxAdapter(
               child: Padding(

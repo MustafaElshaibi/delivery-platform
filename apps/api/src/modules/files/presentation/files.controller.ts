@@ -104,6 +104,7 @@ export class FilesController {
       'STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same ' +
       'types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with ' +
       'store.settings. ' +
+      'HOME_BANNER (public, PNG/JPEG/WebP, 2 MiB, 4096 px a side) needs banners.manage. ' +
       'MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and ' +
       'merchants.manage; it is read only through the merchant document routes. ' +
       'REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the ' +
@@ -146,7 +147,10 @@ export class FilesController {
   }
 
   @Delete('files/:fileId')
-  @ApiOperation({ summary: 'Remove a file (its owner; branding files: branding.manage)' })
+  @ApiOperation({
+    summary:
+      'Remove a file (its owner; branding files: branding.manage; banner pictures: banners.manage, and not while a banner shows them)',
+  })
   @ApiEnvelopedResponse(OkDto)
   async remove(
     @CurrentPrincipal() principal: Principal,

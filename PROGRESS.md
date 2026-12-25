@@ -9,6 +9,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 - **59** (2026-12-25): draft accounting review step 6, tax and documents; D-075 to D-077 are open, D-078 is approved. No code changed. [Note](docs/sessions/2026-12-25-session-59-tax-review.md)
 - **59, catalogue import** (2026-12-25): a merchant downloads the menu as CSV, edits it, sees every change and error, and saves all of it at once (T-CATALOG-007). No migration. D-080 and D-081 are open. [Note](docs/sessions/2026-12-25-session-59-catalogue-import.md)
 - **59, favourites and order again** (2026-12-25): customers save stores and refill the cart from a finished order at today's prices (T-MOBILE-011). [Note](docs/sessions/2026-12-25-session-59-favourites-reorder.md)
+- **59, home banners** (2026-12-25): staff set banners per market; the customer home shows them (T-CONTENT-001). Deploy the API and its migration before the new console and app. D-085 to D-088 are open. [Note](docs/sessions/2026-12-25-session-59-home-banners.md)
 - **58** (2026-12-25): the customer answers about the recorded cash, courier hand-in order by order, no platform codes at own-courier stores, 3-day wait before stores are paid, store debt limit, order receipt. No posting rule changed. [Note](docs/sessions/2026-12-25-session-58.md)
 - **57** (2026-12-24): draft accounting review, fourteen choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
 - **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
@@ -19,7 +20,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-182 of 218 tasks are done, 27 in progress, 5 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+183 of 218 tasks are done, 27 in progress, 4 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -37,9 +38,11 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 11/17 | Favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 12/17 | Home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
+
+Local gate of 2026-12-25 with the home banners added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 887 passed, 3 skipped; API e2e 18; integration 1,818 passed, 2 skipped; web unit 152 admin and 74 merchant; Flutter core 77, customer 339, courier 165; Playwright 16/16 merchant and 42 of 43 admin. The promo code journey failed because its "Market" label also matched the "Supermarket" checkbox; the test now asks for the exact label and passed twice when run alone. The mobile journeys were not run.
 
 Local gate of 2026-12-25 on the catalogue import, favourites and order again, and the tax draft together (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 883 passed, 3 skipped (no Stripe key); API e2e 18; integration 1,797 passed, 2 skipped, in three parallel parts on separate databases; web unit 149 admin and 74 merchant; Flutter core 77, customer 326, courier 165; Playwright 42/42 admin and 16/16 merchant on the development server. The mobile journeys ran on the favourites branch only. No CI result was awaited.
 
@@ -88,7 +91,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 ## Next recommended tasks
 
 1. Get CI running again (decision 1), then run the full pipeline on `main`.
-2. T-CONTENT-001: home banners (being built). Before the pilot, also find why the owner's CI server failed for a short time on 2026-12-23 (session 56 note).
+2. Before the pilot, find why the owner's CI server failed for a short time on 2026-12-23 (session 56 note).
 3. Choose the VPS and the off-site store. That unblocks the staging rehearsal, backup drill, alerts and load run (T-OPS-002 to 005, T-OPS-007).
 4. Open the provider accounts, then run the real delivery and payment tests (T-NOTIFY-007, T-PAYMENT-007, T-MOBILE-004).
 5. Book the accountant's review (T-REQ-005, T-SETTLEMENT-002).
