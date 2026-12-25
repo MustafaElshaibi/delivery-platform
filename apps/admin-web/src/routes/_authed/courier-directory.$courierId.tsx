@@ -7,6 +7,7 @@ import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { formatAge } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
+import { orderRef } from '../../lib/delivery-labels';
 import { courierProfile } from '../../server/directory.functions';
 import { courierCash, policyView } from '../../server/policies.functions';
 
@@ -41,7 +42,7 @@ function CourierProfilePage() {
   const delivery = (d: (typeof c.recentDeliveries)[number]) => (
     <>
       <Link to="/orders/$orderId" params={{ orderId: d.orderId }} className="link">
-        <bdi dir="ltr">#{d.orderId.slice(-6).toUpperCase()}</bdi>
+        <bdi dir="ltr">{orderRef(d.orderNumber)}</bdi>
       </Link>
       <span>{d.storeName}</span>
       <span data-status={d.status}>
@@ -122,7 +123,7 @@ function CourierProfilePage() {
           {c.incidents.map((i) => (
             <li key={i.incidentId} className="flex flex-wrap gap-3 py-2 ws-body-sm">
               <Link to="/orders/$orderId" params={{ orderId: i.orderId }} className="link">
-                <bdi dir="ltr">#{i.orderId.slice(-6).toUpperCase()}</bdi>
+                <bdi dir="ltr">{orderRef(i.orderNumber)}</bdi>
               </Link>
               <span>{t.deliveries.cause[i.cause] ?? i.cause}</span>
               {i.resolution && <span>{t.deliveries.resolution[i.resolution] ?? i.resolution}</span>}

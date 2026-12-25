@@ -15,7 +15,7 @@ import {
 } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
-import { shortRef } from '../../lib/delivery-labels';
+import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -79,7 +79,7 @@ function OrderPage() {
               <div className="ws-body-sm">
                 <PlatformLegForm
                   deliveryId={order.data.value.delivery.deliveryId}
-                  orderId={order.data.value.id}
+                  orderNumber={order.data.value.orderNumber}
                   version={order.data.value.delivery.version}
                   onResult={(result) => {
                     setNotice(result.ok ? result.message : null);
@@ -131,7 +131,7 @@ function OrderDetail({ order }: { order: Order }) {
     <>
       <div className="flex flex-wrap items-baseline gap-x-4">
         <h1 className="ws-title-lg" dir="ltr">
-          {shortRef(order.id)}
+          {orderRef(order.orderNumber)}
         </h1>
         <span data-status={order.status} data-testid="order-status">
           <StatusTag status={order.status}>
@@ -188,7 +188,7 @@ function OrderDetail({ order }: { order: Order }) {
                 <dt className="inline font-medium">{t.orders.courier}: </dt>
                 <dd className="inline font-mono" dir="ltr">
                   {order.delivery.courierId
-                    ? shortRef(order.delivery.courierId)
+                    ? `#${order.delivery.courierId.replace(/-/g, '').slice(-6).toUpperCase()}`
                     : t.orders.noCourier}
                 </dd>
               </div>
@@ -333,7 +333,7 @@ function CancelForm({ order, onCancelled }: { order: Order; onCancelled: (m: str
         },
       }),
     onSuccess: async (result) => {
-      if (result.ok) onCancelled(t.orders.cancelled(shortRef(order.id)));
+      if (result.ok) onCancelled(t.orders.cancelled(orderRef(order.orderNumber)));
       await queryClient.invalidateQueries({ queryKey: orderKey(order.id) });
       await queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
     },

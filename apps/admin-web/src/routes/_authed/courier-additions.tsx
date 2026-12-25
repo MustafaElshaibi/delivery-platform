@@ -6,7 +6,7 @@ import { z } from '../../lib/zod';
 import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
-import { shortRef } from '../../lib/delivery-labels';
+import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor, toMinor } from '../../lib/money';
 import { ruleStates, SCOPE_ORDER } from '../../lib/payout-rules';
 import { hasPermission } from '../../lib/permissions';
@@ -132,7 +132,8 @@ function MarketAdditions({
     return c ? (locale === 'ar' ? c.nameAr : c.nameEn) : t.pay.unknownScope;
   };
   const scopeLabel = (scope: string, scopeId: string) => {
-    if (scope === 'COURIER') return t.additions.courierLabel(shortRef(scopeId));
+    if (scope === 'COURIER')
+      return t.additions.courierLabel(`#${scopeId.replace(/-/g, '').slice(-6).toUpperCase()}`);
     if (scope === 'MARKET') return t.pay.wholeMarket(options.marketName);
     if (scope === 'CITY') return t.pay.cityLabel(cityName(scopeId));
     const area = options.areas.find((a) => a.id === scopeId);
@@ -695,7 +696,7 @@ function AdditionRow({
     <li className="space-y-2 py-3 ws-body-sm" data-testid={`addition-${a.kind}-${a.orderId}`}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <bdi dir="ltr" className="ws-num font-medium">
-          {shortRef(a.orderId)}
+          {orderRef(a.orderNumber)}
         </bdi>
         <span>{t.additions.kindLabel[a.kind] ?? a.kind}</span>
         <bdi dir="ltr" className="font-semibold">

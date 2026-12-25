@@ -6,6 +6,7 @@ import { Alert, Badge, Card, Loading, StatusTag } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
+import { orderRef } from '../../lib/delivery-labels';
 import { customerProfile } from '../../server/directory.functions';
 import { getCashBlock, getUser } from '../../server/users.functions';
 
@@ -102,7 +103,7 @@ function CustomerProfilePage() {
           {c.recentOrders.map((o) => (
             <li key={o.orderId} className="flex flex-wrap gap-3 py-2 ws-body-sm">
               <Link to="/orders/$orderId" params={{ orderId: o.orderId }} className="link">
-                <bdi dir="ltr">#{o.orderId.slice(-6).toUpperCase()}</bdi>
+                <bdi dir="ltr">{orderRef(o.orderNumber)}</bdi>
               </Link>
               <span>{o.storeName}</span>
               <span data-status={o.status}>

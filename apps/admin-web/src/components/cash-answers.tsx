@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useDescribeError, useLocale, useT } from '../i18n/i18n';
 import { intlLocale } from '../i18n/locale';
 import { canReview, type CashAnswerCode, type CashAnswerState } from '../lib/cash-answers';
-import { shortRef } from '../lib/delivery-labels';
+import { orderRef } from '../lib/delivery-labels';
 import { formatMinor } from '../lib/money';
 import { useHydrated } from '../lib/use-hydrated';
 import {
@@ -131,7 +131,7 @@ function AnswerRow({
         <span>
           {t.cashAnswers.order}{' '}
           <Link to="/orders/$orderId" params={{ orderId: row.orderId }} className="link">
-            <bdi dir="ltr">{shortRef(row.orderId)}</bdi>
+            <bdi dir="ltr">{orderRef(row.orderNumber)}</bdi>
           </Link>
         </span>
         <span>

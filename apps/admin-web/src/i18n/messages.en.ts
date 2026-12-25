@@ -308,7 +308,7 @@ export const en = {
     ORDER_STATE_CONFLICT: 'The order changed meanwhile. It was reloaded; check it again.',
     ORDER_NOT_FOUND: 'This order does not exist.',
     INVALID_SEARCH:
-      'Enter an order reference (for example #44CD3D), a name, an email, or at least the last 4 digits of a phone number.',
+      'Enter an order number (for example #48213907), a name, an email, or at least the last 4 digits of a phone number.',
     PIN_NOT_AVAILABLE: 'This delivery has no code to confirm any more. It was reloaded.',
     NO_CASH_HELD: 'This courier holds no cash in this market.',
     CASH_CHANGED: "The courier's cash changed since you looked. It was reloaded: count again.",
@@ -1267,8 +1267,8 @@ export const en = {
     },
     title: 'Orders',
     intro:
-      'Find an order by its reference (for example #44CD3D) or the customer phone. Opening an order shows the customer contact and is recorded in the audit log.',
-    search: 'Reference or customer phone',
+      'Find an order by its number (for example #48213907) or the customer phone. Opening an order shows the customer contact and is recorded in the audit log.',
+    search: 'Order number or customer phone',
     find: 'Find',
     clear: 'Clear',
     allStatuses: 'All statuses',

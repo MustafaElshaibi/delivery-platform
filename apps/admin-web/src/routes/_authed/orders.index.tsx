@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Alert, Button, Card, Loading, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
-import { shortRef } from '../../lib/delivery-labels';
+import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { listOrders, ORDER_STATUSES } from '../../server/orders.functions';
@@ -140,7 +140,7 @@ function OrdersPage() {
                         className="link ws-num"
                         dir="ltr"
                       >
-                        {shortRef(o.id)}
+                        {orderRef(o.orderNumber)}
                       </Link>
                     </td>
                     <td>
