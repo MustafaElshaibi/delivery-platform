@@ -3,6 +3,7 @@
  * provide every key (the compiler checks it). Functions take the values a text includes.
  */
 import { courierErrorsEn, couriersEn } from './couriers.en';
+import { importErrorsEn, importEn } from './import.en';
 import { offerErrorsEn, offersEn } from './offers.en';
 import { receiptEn } from './receipt.en';
 import { settlementsEn } from './settlements.en';
@@ -134,6 +135,7 @@ export const en = {
     RECEIPT_NOT_AVAILABLE: 'A receipt exists only for a delivered order.',
     ...courierErrorsEn,
     ...offerErrorsEn,
+    ...importErrorsEn,
     ...supportErrorsEn,
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     STEP_UP_FAILED: 'That did not match.',
@@ -442,6 +444,8 @@ export const en = {
       tooLarge: 'The cover picture is larger than 5 MB.',
     },
   },
+
+  catalogImport: importEn,
 
   catalog: {
     noPicture: 'No picture',
