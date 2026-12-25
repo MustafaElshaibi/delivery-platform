@@ -205,6 +205,9 @@ export const ROUTES: Record<string, string[]> = {
     PUT /merchant/stores/:storeId/busy
     GET /merchant/stores/:storeId/catalog
     POST /merchant/stores/:storeId/categories
+    GET /merchant/stores/:storeId/catalog/import/file
+    POST /merchant/stores/:storeId/catalog/import/preview
+    POST /merchant/stores/:storeId/catalog/import
     PATCH /merchant/stores/:storeId/categories/:categoryId
     POST /merchant/stores/:storeId/products
     PATCH /merchant/stores/:storeId/products/:productId
@@ -780,6 +783,8 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /merchant/stores/:storeId/closures': no(BRANCH),
   'DELETE /merchant/stores/:storeId/closures/:closureId': no(BRANCH),
   'POST /merchant/stores/:storeId/categories': no(BRANCH),
+  'POST /merchant/stores/:storeId/catalog/import/preview': no(BRANCH),
+  'POST /merchant/stores/:storeId/catalog/import': no(BRANCH),
   'PATCH /merchant/stores/:storeId/categories/:categoryId': no(BRANCH),
   'POST /merchant/stores/:storeId/products': no(BRANCH),
   'PATCH /merchant/stores/:storeId/products/:productId': no(BRANCH),

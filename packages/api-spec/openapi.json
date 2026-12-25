@@ -15443,6 +15443,408 @@
         ]
       }
     },
+    "/api/v1/merchant/stores/{storeId}/catalog/import/file": {
+      "get": {
+        "operationId": "CatalogImport_file",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "Language of the column titles",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ar"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogImportFileDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The catalogue as a CSV file to edit and upload (titles when empty)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/stores/{storeId}/catalog/import/preview": {
+      "post": {
+        "operationId": "CatalogImport_preview",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogImportPreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogImportPlanDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What a file would create and change, with every error. Saves nothing",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/stores/{storeId}/catalog/import": {
+      "post": {
+        "operationId": "CatalogImport_confirm",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; retries replay",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogImportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogImportResultDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save the previewed file: everything in one transaction, or nothing",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
     "/api/v1/admin/stores/{storeId}/inventory-mode": {
       "patch": {
         "operationId": "AdminCatalog_change",
@@ -56956,6 +57358,332 @@
         "required": [
           "onHand",
           "reason"
+        ]
+      },
+      "CatalogImportFileDto": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "example": "catalog.csv"
+          },
+          "content": {
+            "type": "string",
+            "description": "UTF-8 CSV text starting with a byte-order mark"
+          },
+          "rows": {
+            "type": "number",
+            "description": "Rows under the titles; 0 for an empty catalogue"
+          }
+        },
+        "required": [
+          "fileName",
+          "content",
+          "rows"
+        ]
+      },
+      "ImportCurrencyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "YER"
+          },
+          "exponent": {
+            "type": "number",
+            "example": 2,
+            "description": "Decimals of the currency"
+          }
+        },
+        "required": [
+          "code",
+          "exponent"
+        ]
+      },
+      "ImportNewCategoryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "nameAr"
+        ]
+      },
+      "ImportNewSizeDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceMinor": {
+            "type": "string",
+            "description": "Minor units"
+          }
+        },
+        "required": [
+          "row",
+          "name",
+          "nameAr",
+          "priceMinor"
+        ]
+      },
+      "ImportNewProductDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number"
+          },
+          "category": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceMinor": {
+            "type": "string",
+            "description": "Minor units; with sizes, the lowest of their prices"
+          },
+          "requiresPrescription": {
+            "type": "boolean"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportNewSizeDto"
+            }
+          }
+        },
+        "required": [
+          "row",
+          "category",
+          "name",
+          "nameAr",
+          "description",
+          "priceMinor",
+          "requiresPrescription",
+          "sizes"
+        ]
+      },
+      "ImportChangeDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "category",
+              "name",
+              "nameAr",
+              "description",
+              "price",
+              "requiresPrescription",
+              "variant",
+              "variantAr",
+              "variantPrice"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "nullable": true,
+            "description": "Old value; amounts in minor units"
+          },
+          "to": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string",
+            "nullable": true,
+            "description": "Current name of the size changed"
+          }
+        },
+        "required": [
+          "row",
+          "field",
+          "from",
+          "to",
+          "size"
+        ]
+      },
+      "ImportUpdateDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportChangeDto"
+            }
+          }
+        },
+        "required": [
+          "productId",
+          "name",
+          "changes"
+        ]
+      },
+      "ImportRowErrorDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number",
+            "description": "As a spreadsheet numbers it; the titles are row 1"
+          },
+          "column": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "column",
+          "code",
+          "message"
+        ]
+      },
+      "CatalogImportPlanDto": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Send it back with the same file to confirm"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/ImportCurrencyDto"
+          },
+          "rowCount": {
+            "type": "number"
+          },
+          "unchanged": {
+            "type": "number",
+            "description": "Existing products in the file that stay as they are"
+          },
+          "newCategories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportNewCategoryDto"
+            }
+          },
+          "creates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportNewProductDto"
+            }
+          },
+          "updates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportUpdateDto"
+            }
+          },
+          "errors": {
+            "description": "The first 500",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRowErrorDto"
+            }
+          },
+          "errorCount": {
+            "type": "number"
+          },
+          "canImport": {
+            "type": "boolean",
+            "description": "No errors and at least one change"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "currency",
+          "rowCount",
+          "unchanged",
+          "newCategories",
+          "creates",
+          "updates",
+          "errors",
+          "errorCount",
+          "canImport"
+        ]
+      },
+      "CatalogImportPreviewDto": {
+        "type": "object",
+        "properties": {
+          "fileBase64": {
+            "type": "string",
+            "description": "The CSV file, base64. At most 512 KB and 2000 rows; UTF-8, with or without a BOM"
+          }
+        },
+        "required": [
+          "fileBase64"
+        ]
+      },
+      "CatalogImportResultDto": {
+        "type": "object",
+        "properties": {
+          "createdProducts": {
+            "type": "number"
+          },
+          "updatedProducts": {
+            "type": "number"
+          },
+          "createdCategories": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "createdProducts",
+          "updatedProducts",
+          "createdCategories"
+        ]
+      },
+      "CatalogImportDto": {
+        "type": "object",
+        "properties": {
+          "fileBase64": {
+            "type": "string",
+            "description": "The CSV file, base64. At most 512 KB and 2000 rows; UTF-8, with or without a BOM"
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "The `fingerprint` of the preview being confirmed"
+          }
+        },
+        "required": [
+          "fileBase64",
+          "fingerprint"
         ]
       },
       "InventoryModeDto": {
