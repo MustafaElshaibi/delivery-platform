@@ -165,17 +165,25 @@ export class CashHandInService {
    * answered for longer than `unansweredBefore` allows.
    */
   async needingAttention(marketId: string, unansweredBefore: Date): Promise<HandInRecord[]> {
-    const find = (where: Prisma.CourierCashHandoverWhereInput) =>
+    const find = (
+      where: Prisma.CourierCashHandoverWhereInput,
+      orderBy: Prisma.CourierCashHandoverOrderByWithRelationInput[] = [
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ],
+      take = 200,
+    ) =>
       this.prisma.courierCashHandover.findMany({
         where: { marketId, ...where },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        take: 200,
+        orderBy,
+        take,
         include: WITH_DETAIL,
       });
     const [open, unanswered, reviewed] = await Promise.all([
       find({ answer: { answer: 'DISPUTED' }, review: null }),
       find({ answerRequested: true, answer: null, createdAt: { lt: unansweredBefore } }),
-      find({ review: { isNot: null } }),
+      // The latest reviews, newest first: an oldest-first cap would hide every new one.
+      find({ review: { isNot: null } }, [{ review: { reviewedAt: 'desc' } }, { id: 'asc' }], 20),
     ]);
     return [...open, ...unanswered, ...reviewed].map(record);
   }

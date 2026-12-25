@@ -57,6 +57,7 @@ export const cashHandInsEn = {
     receiverSignature: "Receiver's signature",
     answer: "Courier's answer",
     courierNote: "Courier's note",
+    financeNote: 'Finance note (not printed)',
     reviewNote: (who: string, note: string) => `Reviewed by ${who}: ${note}`,
     print: 'Print',
     back: "Back to the courier's cash",

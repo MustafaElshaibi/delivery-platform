@@ -81,6 +81,14 @@ const notFound = () =>
  * person proposes, a different person approves; the approved resolution moves the amount out of
  * suspense. Nothing becomes courier debt without that approval. Development posting rules.
  */
+const cashChanged = (heldMinor: bigint) =>
+  new DomainError(
+    'CONFLICT',
+    'CASH_CHANGED',
+    "The courier's cash changed since you looked. Check the new amount and count again.",
+    [{ field: 'expectedHeldMinor', issue: `held now ${heldMinor}` }],
+  );
+
 @Injectable()
 export class CashReviewService {
   constructor(
@@ -146,14 +154,7 @@ export class CashReviewService {
       );
     }
     // Cash collected (or handed in) after Finance looked must never be declared short.
-    if (before.heldMinor !== input.expectedHeldMinor) {
-      throw new DomainError(
-        'CONFLICT',
-        'CASH_CHANGED',
-        "The courier's cash changed since you looked. Check the new amount and count again.",
-        [{ field: 'expectedHeldMinor', issue: `held now ${before.heldMinor}` }],
-      );
-    }
+    if (before.heldMinor !== input.expectedHeldMinor) throw cashChanged(before.heldMinor);
     if (input.countedMinor > before.heldMinor) {
       throw new DomainError(
         'RULE_VIOLATION',
@@ -170,6 +171,10 @@ export class CashReviewService {
       );
     }
     const open = await openCashOrders(tx, input.courierId, input.marketId);
+    // A delivery does not take the courier's lock: cash collected since `figures` read it must not
+    // enter the split, or more would be covered as short than is declared.
+    const openMinor = open.reduce((sum, o) => sum + o.openMinor, 0n);
+    if (openMinor !== before.heldMinor) throw cashChanged(openMinor);
     const first = input.paymentIds?.length
       ? await this.payments.chosenOrders(tx, open, { ...input, paymentIds: input.paymentIds })
       : [];

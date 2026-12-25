@@ -288,15 +288,17 @@ export class PaymentsService {
       throw new DomainError('INVALID_INPUT', 'INVALID_AMOUNT', 'Enter a positive amount.');
     }
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('courier-cash:' || ${input.courierId}))`;
-    const before = await this.cashSummary(tx, input.courierId, input.marketId);
+    // One read decides: a delivery does not take the courier's lock, so a separate total could
+    // disagree with the orders. What is open is the cash in hand.
     const open = await openCashOrders(tx, input.courierId, input.marketId);
+    const heldMinor = open.reduce((sum, o) => sum + o.openMinor, 0n);
     const chosen = await this.chosenOrders(tx, open, input);
-    if (input.amountMinor > before.heldMinor) {
+    if (input.amountMinor > heldMinor) {
       throw new DomainError(
         'RULE_VIOLATION',
         'HANDOVER_EXCEEDS_HELD_CASH',
         'This is more than the courier holds in this market.',
-        [{ field: 'amountMinor', issue: `held ${before.heldMinor}` }],
+        [{ field: 'amountMinor', issue: `held ${heldMinor}` }],
       );
     }
     const allocations = planHandIn(
@@ -305,7 +307,7 @@ export class PaymentsService {
       input.allowPartlyCoveredOrder ?? false,
     );
     const id = await this.writeHandover(tx, input, allocations);
-    return { id, heldMinor: before.heldMinor - input.amountMinor };
+    return { id, heldMinor: heldMinor - input.amountMinor };
   }
 
   /**

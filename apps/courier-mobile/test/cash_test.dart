@@ -48,6 +48,8 @@ Map<String, Object?> _handIn({
 List<(Map<String, Object?>, Object?)> _script(
   CourierApi api, {
   String kind = 'PLATFORM',
+  String held = '7000',
+  bool shortage = false,
   int exponent = 2,
   String amount = '150050',
   int failures = 0,
@@ -63,7 +65,7 @@ List<(Map<String, Object?>, Object?)> _script(
       'employerName': kind == 'MERCHANT' ? 'Aden Demo Kitchen' : null,
       'currency': 'YER',
       'currencyExponent': exponent,
-      'heldMinor': '7000',
+      'heldMinor': held,
       'openOrderCount': 1,
       'openOrders': [
         {
@@ -73,7 +75,15 @@ List<(Map<String, Object?>, Object?)> _script(
           'openMinor': '7000',
         },
       ],
-      'openShortages': <Object>[],
+      'openShortages': [
+        if (shortage)
+          {
+            'id': 'dddddddd-0000-4000-8000-000000000001',
+            'amountMinor': '500',
+            'createdAt': '2026-12-20T10:00:00.000Z',
+            'orders': <Object>[],
+          },
+      ],
       'awaitingAnswer': kind == 'PLATFORM' && answer == null
           ? [_handIn(amount: amount, exponent: exponent)]
           : <Object>[],
@@ -185,12 +195,35 @@ void main() {
     await launch(
       tester,
       locale: const Locale('en'),
-      before: (api) => _script(api, kind: 'MERCHANT'),
+      before: (api) => _script(api, kind: 'MERCHANT', held: '0'),
     );
     await tapKey(tester, 'open-my-cash');
     expect(find.text(en.cash.merchant('Aden Demo Kitchen')), findsOneWidget);
     expect(find.byKey(const Key('cash-held')), findsNothing);
   });
+
+  for (final (name, held, shortage) in [
+    ('cash still held', '7000', false),
+    ('an open shortage', '0', true),
+  ]) {
+    testWidgets('a merchant courier with $name also sees the platform part', (
+      tester,
+    ) async {
+      await launch(
+        tester,
+        locale: const Locale('en'),
+        before: (api) =>
+            _script(api, kind: 'MERCHANT', held: held, shortage: shortage),
+      );
+      await tapKey(tester, 'open-my-cash');
+      expect(find.byKey(const Key('cash-merchant')), findsOneWidget);
+      expect(find.byKey(const Key('cash-held')), findsOneWidget);
+      expect(
+        find.textContaining(en.cash.shortage),
+        shortage ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('the notification opens My cash', (tester) async {
     await launch(

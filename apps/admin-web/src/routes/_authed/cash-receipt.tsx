@@ -65,8 +65,9 @@ function CashReceiptPage() {
           <dd>{r.courierName}</dd>
           <dt className="text-text-muted">{text.receivedBy}</dt>
           <dd>{r.receivedByName}</dd>
-          <dt className="text-text-muted">{t.handIns.note}</dt>
-          <dd>{r.note ?? '—'}</dd>
+          {/* Finance's notes are not on the paper the courier gets. */}
+          <dt className="text-text-muted print:hidden">{text.financeNote}</dt>
+          <dd className="print:hidden">{r.note ?? '—'}</dd>
         </dl>
         <div className="mt-4 overflow-x-auto">
           <table className="ws-table">
@@ -119,7 +120,11 @@ function CashReceiptPage() {
               {text.courierNote}: “{r.answer.note}”
             </p>
           )}
-          {r.review && <p>{text.reviewNote(r.review.reviewedByName, r.review.note)}</p>}
+          {r.review && (
+            <p className="print:hidden">
+              {text.reviewNote(r.review.reviewedByName, r.review.note)}
+            </p>
+          )}
         </div>
       </Card>
     </div>

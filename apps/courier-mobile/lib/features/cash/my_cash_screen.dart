@@ -78,23 +78,24 @@ class _MyCashBody extends StatelessWidget {
         ],
       ],
     ];
-    if (cash.kind == MyCashDtoKind.merchant) {
+    final merchant = cash.kind == MyCashDtoKind.merchant;
+    final store = Notice(
+      key: const Key('cash-merchant'),
+      message: s.merchant(cash.employerName ?? s.theStore),
+      icon: Icons.storefront_outlined,
+    );
+    // A merchant's courier may still hold platform cash from before: that part stays visible.
+    if (merchant && cash.heldMinor == '0' && cash.openShortages.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...waiting,
-          Notice(
-            key: const Key('cash-merchant'),
-            message: s.merchant(cash.employerName ?? s.theStore),
-            icon: Icons.storefront_outlined,
-          ),
-        ],
+        children: [...waiting, store],
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...waiting,
+        if (merchant) store,
         const SizedBox(height: WasselSpace.s2),
         MoneyBlock(
           label: s.held,

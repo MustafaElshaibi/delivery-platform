@@ -10,7 +10,10 @@ import {
   CashReviewService,
   PaymentsService,
 } from '../../src/modules/payments/payments.public.js';
-import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
@@ -49,6 +52,11 @@ describe('Courier cash hand-ins by order (real API + PostgreSQL)', () => {
 
   /** One cash order delivered by this courier, the only one online in the shop's city. */
   async function deliver(shop: Shop, courier: Courier): Promise<Delivered> {
+    return (await depart(shop, courier))();
+  }
+
+  /** The order up to the door: calling the result collects the cash (one request). */
+  async function depart(shop: Shop, courier: Courier): Promise<() => Promise<Delivered>> {
     const { orderId } = await orders.placeOrder(shop.shop, shop.productId);
     await orders.merchant(shop.shop.owner, orderId, 'accept').expect(200);
     const delivery = await prisma.delivery.findFirstOrThrow({ where: { orderId } });
@@ -70,11 +78,34 @@ describe('Courier cash hand-ins by order (real API + PostgreSQL)', () => {
       await post(`deliveries/${delivery.id}/${step}`);
     }
     const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
-    await post(`deliveries/${delivery.id}/delivered`, {
-      collectedMinor: order.payableMinor.toString(),
+    return async () => {
+      await post(`deliveries/${delivery.id}/delivered`, {
+        collectedMinor: order.payableMinor.toString(),
+      });
+      const payment = await prisma.payment.findFirstOrThrow({ where: { orderId } });
+      return { orderId, paymentId: payment.id, due: order.payableMinor };
+    };
+  }
+
+  /**
+   * The transaction, with `before` committed elsewhere just ahead of the first read of the open
+   * orders: what a delivery can do, because it does not take the courier's lock.
+   */
+  function interleaved(tx: TransactionClient, before: () => Promise<unknown>): TransactionClient {
+    let done = false;
+    return new Proxy(tx, {
+      get(target, property) {
+        const value = Reflect.get(target, property) as unknown;
+        if (property !== '$queryRaw') return value;
+        return async (query: TemplateStringsArray, ...values: unknown[]) => {
+          if (!done && query.join('').includes('courier_cash_coverage')) {
+            done = true;
+            await before();
+          }
+          return (value as typeof tx.$queryRaw).call(target, query, ...values);
+        };
+      },
     });
-    const payment = await prisma.payment.findFirstOrThrow({ where: { orderId } });
-    return { orderId, paymentId: payment.id, due: order.payableMinor };
   }
 
   async function setup(count: number) {
@@ -467,6 +498,96 @@ describe('Courier cash hand-ins by order (real API + PostgreSQL)', () => {
     const mine = (await http().get('/api/v1/courier/cash/hand-ins').set(t.courier.auth)).body.data;
     expect(JSON.stringify(mine)).not.toContain(note);
     expect(await invariant(t.id, t.marketId)).toBe(0n);
+  });
+
+  it('cash collected while a close or a hand-in is being recorded is refused clearly', async () => {
+    const t = await setup(1);
+    const [first] = t.delivered as [Delivered];
+    const input = {
+      courierId: t.id,
+      marketId: t.marketId,
+      currency: 'YER',
+    };
+    const collect = await depart(t.shop, t.courier);
+    let second: Delivered | undefined;
+    // `figures` reads the old orders, then the delivery commits, then the split reads again.
+    let reads = 0;
+    const close = prisma.$transaction(
+      (tx) => {
+        const late = interleaved(tx, async () => {
+          second = await collect();
+        });
+        const skipFirst = new Proxy(tx, {
+          get(target, property) {
+            if (property !== '$queryRaw') return Reflect.get(target, property) as unknown;
+            return (query: TemplateStringsArray, ...values: unknown[]) => {
+              const open = query.join('').includes('courier_cash_coverage');
+              if (open) reads += 1;
+              return (open && reads === 2 ? late : target).$queryRaw(query, ...values);
+            };
+          },
+        });
+        return review.closeRemittance(skipFirst, {
+          ...input,
+          countedMinor: first.due - 100n,
+          expectedHeldMinor: first.due,
+          reason: 'Short by one',
+          actorId: randomUUID(),
+        });
+      },
+      { timeout: 30_000 },
+    );
+    await expect(close).rejects.toMatchObject({ code: 'CASH_CHANGED' });
+    expect(await invariant(t.id, t.marketId)).toBe(first.due + second!.due);
+
+    // A hand-in of the older orders goes through, and reports what is really left.
+    const third = await depart(t.shop, t.courier);
+    let added: Delivered | undefined;
+    const recorded = await prisma.$transaction(
+      (tx) =>
+        payments.recordHandover(
+          {
+            ...input,
+            amountMinor: first.due,
+            paymentIds: [first.paymentId],
+            note: null,
+            receivedBy: randomUUID(),
+          },
+          interleaved(tx, async () => {
+            added = await third();
+          }),
+        ),
+      { timeout: 30_000 },
+    );
+    expect(recorded.heldMinor).toBe(second!.due + added!.due);
+    expect(await invariant(t.id, t.marketId)).toBe(second!.due + added!.due);
+  });
+
+  it('lists the newest twenty reviewed disputes, newest first', async () => {
+    const t = await setup(1);
+    const [only] = t.delivered as [Delivered];
+    const reviewed: string[] = [];
+    for (let i = 0; i < 21; i += 1) {
+      const id = (
+        await handIn(financeA, t.id, [only], {
+          amountMinor: '1',
+          allowPartlyCoveredOrder: true,
+        }).expect(200)
+      ).body.data.recordedHandInId as string;
+      await answer(t.courier.auth, id, {
+        answer: 'DISPUTED',
+        claimedMinor: '2',
+        note: 'Gave two',
+      }).expect(200);
+      await http()
+        .post(`/api/v1/admin/cash-hand-ins/${id}/review`)
+        .set(financeB)
+        .send({ note: 'Checked' })
+        .expect(200);
+      reviewed.push(id);
+    }
+    const rows = await handIns.needingAttention(t.marketId, new Date(0));
+    expect(rows.map((r) => r.id)).toEqual(reviewed.slice(1).reverse());
   });
 
   it('the database keeps coverage, answers and receipts honest', async () => {
