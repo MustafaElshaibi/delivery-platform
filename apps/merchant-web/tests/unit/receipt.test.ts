@@ -13,6 +13,7 @@ const receipt: Receipt = {
   orderedAtLocal: '2027-02-07 13:00',
   deliveredAt: '2027-02-07T11:00:00.000Z',
   deliveredAtLocal: '2027-02-07 14:00',
+  deliveryWindow: null,
   seller: {
     storeName: 'Crater Grill',
     storeNameAr: 'مشويات كريتر',
