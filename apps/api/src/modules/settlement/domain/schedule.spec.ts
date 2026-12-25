@@ -151,7 +151,13 @@ describe('payableFrom (D-074l)', () => {
     ['Aden, late in the day', '2035-01-06T20:59:00Z', 3, 'Asia/Aden', '2035-01-08T21:00:00.000Z'],
     ['month end', '2035-01-30T21:00:00Z', 1, 'Asia/Aden', '2035-01-31T21:00:00.000Z'],
     ['leap day', '2036-02-27T21:00:00Z', 1, 'Asia/Aden', '2036-02-28T21:00:00.000Z'],
-    ['across spring forward', '2035-03-24T00:00:00Z', 3, 'Europe/London', '2035-03-26T23:00:00.000Z'],
+    [
+      'across spring forward',
+      '2035-03-24T00:00:00Z',
+      3,
+      'Europe/London',
+      '2035-03-26T23:00:00.000Z',
+    ],
     ['across fall back', '2035-10-26T23:00:00Z', 3, 'Europe/London', '2035-10-30T00:00:00.000Z'],
     // Midnight does not exist there that day: the first instant after it.
     ['a midnight gap', '2035-09-01T12:00:00Z', 1, 'America/Santiago', '2035-09-02T04:00:00.000Z'],

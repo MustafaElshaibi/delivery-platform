@@ -478,11 +478,7 @@ function PrepareButton({
       </p>
       {(localError || act.error) && <Alert>{localError || act.error}</Alert>}
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="submit"
-          disabled={act.pending || waiting}
-          data-testid="submit-payout.prepare"
-        >
+        <Button type="submit" disabled={act.pending || waiting} data-testid="submit-payout.prepare">
           {t.finance.common.send}
         </Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>

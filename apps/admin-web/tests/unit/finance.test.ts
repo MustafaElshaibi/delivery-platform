@@ -249,4 +249,3 @@ describe('the waiting time before a statement is paid (D-074l)', () => {
     expect(financeAr.payouts.waiting('14')).toContain('14');
   });
 });
-

@@ -478,9 +478,9 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
       await inTx(async (tx) =>
         payouts.cancel(tx, { ...(await step(proposed)), reason: 'waiting' }, user(), true),
       );
-      await expect(
-        prepare({ ...terms(o, 200n), retryOfPayoutId: proposed }),
-      ).rejects.toMatchObject(waiting);
+      await expect(prepare({ ...terms(o, 200n), retryOfPayoutId: proposed })).rejects.toMatchObject(
+        waiting,
+      );
 
       expect((await app.get(PayoutReadService).payout(gone.id)).payableFrom).toBeNull();
       await confirm(gone.id);

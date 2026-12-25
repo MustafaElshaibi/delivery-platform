@@ -334,7 +334,8 @@ export const financeAr: typeof financeEn = {
     close: 'سبب الإغلاق',
     retryOf: 'إعادة محاولة لـ',
     maskedDestination: 'وجهة الصرف',
-    waiting: (date: string) => `لا يمكن الدفع بعد. تُدفع مستحقات المتاجر بعد مهلة انتظار: ابتداءً من ${date}.`,
+    waiting: (date: string) =>
+      `لا يمكن الدفع بعد. تُدفع مستحقات المتاجر بعد مهلة انتظار: ابتداءً من ${date}.`,
     prepareTitle: 'إعداد صرف',
     methodLabel: 'الطريقة',
     destinationLabel: 'وجهة صرف متحقَّق منها',
