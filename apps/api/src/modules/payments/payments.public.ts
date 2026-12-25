@@ -1,6 +1,18 @@
 /** Public contract of the payments module (AGENTS.md §2). */
 import type { SealedColumn } from '../../platform/key-rotation/sealed-column.js';
-export { PaymentsService, type PaymentView } from './application/payments.service.js';
+export {
+  CASH_HANDED_IN_EVENT,
+  PaymentsService,
+  type PaymentView,
+} from './application/payments.service.js';
+export {
+  CashHandInService,
+  type CoveredOrder,
+  type HandInAnswerKind,
+  type HandInRecord,
+} from './application/cash-hand-in.service.js';
+export type { OpenCashOrder } from './application/cash-coverage.js';
+export { MAX_ORDERS_PER_HAND_IN, receiptNumberText } from './domain/cash-hand-in.js';
 export { CASH_KINDS, CashPostingsService } from './application/cash-postings.service.js';
 export {
   CashReviewService,

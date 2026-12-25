@@ -1287,7 +1287,7 @@ model PriceQuote {
   promotion              Promotion?         @relation(fields: [promotionId], references: [id], onDelete: Restrict)
   /// The code the customer entered, even when the store offer was better.
   promoCode              String?            @map("promo_code")
-  promoNotice           String?           @map("promo_notice")
+  promoNotice            String?            @map("promo_notice")
 
   @@index([customerId, createdAt])
   @@map("price_quotes")
@@ -1621,6 +1621,7 @@ model Payment {
   /// Courier who collected the cash (custody, D-012).
   collectedBy         String?                     @map("collected_by") @db.Uuid
   discrepancies       CashDiscrepancy[]
+  cashCoverage        CourierCashCoverage[]
   /// Set when cash is collected: whose cash it is (D-012; CHECK and trigger).
   cashCustody         CashCustody?                @map("cash_custody")
   version             Int                         @default(0)
@@ -2543,6 +2544,7 @@ model CashDiscrepancy {
   resolvedAt         DateTime?              @map("resolved_at") @db.Timestamptz(3)
   /// Copied from the payment; MERCHANT differences only take NO_LEDGER_EFFECT.
   custody            CashCustody            @default(PLATFORM)
+  coverage           CourierCashCoverage[]
 
   @@index([status, createdAt])
   @@index([marketId, status])
@@ -2580,18 +2582,78 @@ model CourierCashReconciliation {
 }
 
 model CourierCashHandover {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  courierId   String   @map("courier_id") @db.Uuid
-  marketId    String   @map("market_id") @db.Uuid
-  market      Market   @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  currency    String   @db.Char(3)
-  amountMinor BigInt   @map("amount_minor")
-  receivedBy  String   @map("received_by") @db.Uuid
-  note        String?
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String                     @id @default(uuid(7)) @db.Uuid
+  courierId       String                     @map("courier_id") @db.Uuid
+  marketId        String                     @map("market_id") @db.Uuid
+  market          Market                     @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency        String                     @db.Char(3)
+  amountMinor     BigInt                     @map("amount_minor")
+  receivedBy      String                     @map("received_by") @db.Uuid
+  note            String?
+  createdAt       DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// From an identity column (shown as CR-000123); gaps are allowed.
+  receiptNumber   BigInt                     @unique @default(autoincrement()) @map("receipt_number")
+  /// False only for hand-ins older than T-SETTLEMENT-009: the courier is not asked about them.
+  answerRequested Boolean                    @default(true) @map("answer_requested")
+  coverage        CourierCashCoverage[]
+  answer          CourierCashHandoverAnswer?
+  review          CourierCashDisputeReview?
 
   @@index([courierId, marketId])
   @@map("courier_cash_handovers")
+}
+
+/// Owner: payments (T-SETTLEMENT-009). Which collected payment a hand-in or a declared remittance
+/// shortage covers (exactly one source). Append-only; the sums are enforced in the migration.
+model CourierCashCoverage {
+  id            String               @id @default(uuid(7)) @db.Uuid
+  paymentId     String               @map("payment_id") @db.Uuid
+  payment       Payment              @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  handoverId    String?              @map("handover_id") @db.Uuid
+  handover      CourierCashHandover? @relation(fields: [handoverId], references: [id], onDelete: Restrict)
+  discrepancyId String?              @map("discrepancy_id") @db.Uuid
+  discrepancy   CashDiscrepancy?     @relation(fields: [discrepancyId], references: [id], onDelete: Restrict)
+  courierId     String               @map("courier_id") @db.Uuid
+  marketId      String               @map("market_id") @db.Uuid
+  currency      String               @db.Char(3)
+  amountMinor   BigInt               @map("amount_minor")
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([handoverId, paymentId])
+  @@unique([discrepancyId, paymentId])
+  @@index([paymentId])
+  @@index([courierId, marketId])
+  @@map("courier_cash_coverage")
+}
+
+enum CashHandInAnswerKind {
+  CONFIRMED
+  DISPUTED
+}
+
+/// Owner: payments. The courier's one answer to a hand-in. Append-only.
+model CourierCashHandoverAnswer {
+  handoverId   String               @id @map("handover_id") @db.Uuid
+  handover     CourierCashHandover  @relation(fields: [handoverId], references: [id], onDelete: Restrict)
+  courierId    String               @map("courier_id") @db.Uuid
+  answer       CashHandInAnswerKind
+  claimedMinor BigInt?              @map("claimed_minor")
+  note         String?
+  answeredAt   DateTime             @default(now()) @map("answered_at") @db.Timestamptz(3)
+
+  @@index([courierId])
+  @@map("courier_cash_handover_answers")
+}
+
+/// Owner: payments. A second person's note on a disputed hand-in. Append-only; moves no money.
+model CourierCashDisputeReview {
+  handoverId String              @id @map("handover_id") @db.Uuid
+  handover   CourierCashHandover @relation(fields: [handoverId], references: [id], onDelete: Restrict)
+  reviewedBy String              @map("reviewed_by") @db.Uuid
+  note       String
+  reviewedAt DateTime            @default(now()) @map("reviewed_at") @db.Timestamptz(3)
+
+  @@map("courier_cash_dispute_reviews")
 }
 
 // ── Delivery incidents (T-DELIVERY-007; D-009) ──────────────────────────────────

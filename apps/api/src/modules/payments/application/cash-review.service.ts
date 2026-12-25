@@ -17,6 +17,8 @@ import {
   type Resolution,
   resolvableShortage,
 } from '../domain/cash-review.js';
+import { allocate } from '../domain/cash-hand-in.js';
+import { openCashOrders } from './cash-coverage.js';
 import { CASH_KINDS, CashPostingsService } from './cash-postings.service.js';
 import { PaymentsService } from './payments.service.js';
 
@@ -96,17 +98,8 @@ export class CashReviewService {
   ): Promise<CourierCashFigures> {
     const base = await this.payments.cashSummary(db, courierId, marketId);
     const remittanceShortageMinor = base.shortageMinor;
-    const collections = await db.payment.findMany({
-      where: {
-        collectedBy: courierId,
-        marketId,
-        method: 'CASH',
-        status: 'COLLECTED',
-        cashCustody: 'PLATFORM',
-      },
-      select: { collectedMinor: true, collectedAt: true },
-    });
-    const leftHand = base.handedInMinor + remittanceShortageMinor;
+    // The oldest cash is the oldest order nothing covers yet (an order left out stays old).
+    const open = await openCashOrders(db, courierId, marketId);
     return {
       collectedMinor: base.collectedMinor,
       handedInMinor: base.handedInMinor,
@@ -114,8 +107,8 @@ export class CashReviewService {
       heldMinor: base.heldMinor,
       openShortageMinor: base.openShortageMinor,
       oldestHeldAt: oldestHeldAt(
-        collections.map((c) => ({ amountMinor: c.collectedMinor ?? 0n, at: c.collectedAt! })),
-        leftHand,
+        open.map((o) => ({ amountMinor: o.openMinor, at: o.collectedAt })),
+        0n,
       ),
     };
   }
@@ -136,6 +129,8 @@ export class CashReviewService {
       expectedHeldMinor: bigint;
       reason: string | undefined;
       actorId: string;
+      /** The orders the counted amount covers first; then the oldest. */
+      paymentIds?: readonly string[] | undefined;
     },
   ): Promise<{ handoverId: string | null; discrepancyId: string | null; shortageMinor: bigint }> {
     if (input.countedMinor < 0n || input.countedMinor > 10n ** 15n) {
@@ -167,23 +162,37 @@ export class CashReviewService {
         [{ field: 'countedMinor', issue: `held ${before.heldMinor}` }],
       );
     }
+    if (input.actorId === input.courierId) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'HANDOVER_SELF_RECORD',
+        'Someone other than the courier must record their cash.',
+      );
+    }
+    const open = await openCashOrders(tx, input.courierId, input.marketId);
+    const first = input.paymentIds?.length
+      ? await this.payments.chosenOrders(tx, open, { ...input, paymentIds: input.paymentIds })
+      : [];
+    const { covered, rest } = allocate(
+      [...first, ...open.filter((o) => !first.includes(o))],
+      input.countedMinor,
+    );
     const shortage = before.heldMinor - input.countedMinor;
     const reason = shortage > 0n ? cleanReason(input.reason) : input.reason?.trim() || null;
     let handoverId: string | null = null;
     if (input.countedMinor > 0n) {
-      handoverId = (
-        await this.payments.recordHandover(
-          {
-            courierId: input.courierId,
-            marketId: input.marketId,
-            currency: input.currency,
-            amountMinor: input.countedMinor,
-            note: reason,
-            receivedBy: input.actorId,
-          },
-          tx,
-        )
-      ).id;
+      handoverId = await this.payments.writeHandover(
+        tx,
+        {
+          courierId: input.courierId,
+          marketId: input.marketId,
+          currency: input.currency,
+          amountMinor: input.countedMinor,
+          note: reason,
+          receivedBy: input.actorId,
+        },
+        covered,
+      );
     }
     let discrepancyId: string | null = null;
     if (shortage > 0n) {
@@ -201,6 +210,7 @@ export class CashReviewService {
         },
       });
       discrepancyId = row.id;
+      await this.payments.writeCoverage(tx, input, { discrepancyId }, rest);
       await this.rules.record(tx, {
         rule: 'cash.remittance_shortage',
         sourceId: row.id,

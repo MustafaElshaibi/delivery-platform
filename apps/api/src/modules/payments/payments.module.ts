@@ -12,6 +12,7 @@ import { RefundOutgoingWaiting } from './infrastructure/refund-outgoing-waiting.
 import { CashRefundsService } from './application/cash-refunds.service.js';
 import { AdminCashRefundsController } from './presentation/admin-cash-refunds.controller.js';
 import { CashPostingsService } from './application/cash-postings.service.js';
+import { CashHandInService } from './application/cash-hand-in.service.js';
 import { CashReviewService } from './application/cash-review.service.js';
 import { OnlinePaymentsService } from './application/online-payments.service.js';
 import { OnlinePostingsService } from './application/online-postings.service.js';
@@ -65,6 +66,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     PaymentsService,
     CashPostingsService,
     CashReviewService,
+    CashHandInService,
     OrderPaymentRegistry,
     OnlinePostingsService,
     ProviderFeeService,
@@ -112,6 +114,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     PaymentsService,
     CashPostingsService,
     CashReviewService,
+    CashHandInService,
     PAYMENT_PROVIDER,
     PaymentRegistryService,
     OrderPaymentRegistry,

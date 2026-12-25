@@ -227,7 +227,12 @@ describe('Cash custody postings (real API + PostgreSQL)', () => {
     const handover = await http()
       .post(`/api/v1/admin/couriers/${t.courier.userId}/cash/handovers`)
       .set(finance)
-      .send({ amountMinor: '100000', note: 'Receipt 7' })
+      .send({
+        paymentIds: [(await paymentOf(t.orderId)).id],
+        amountMinor: '100000',
+        allowPartlyCoveredOrder: true,
+        note: 'Receipt 7',
+      })
       .expect(200);
     const row = await prisma.courierCashHandover.findFirstOrThrow({
       where: { courierId: t.courier.userId },

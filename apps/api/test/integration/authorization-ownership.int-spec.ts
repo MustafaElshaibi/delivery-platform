@@ -818,6 +818,36 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       expect(listed).toEqual([own.deliveryId]);
       expect(JSON.stringify(res.body.data)).not.toContain(other.deliveryId);
     });
+
+    it("a courier never reaches another courier's cash hand-in (T-SETTLEMENT-009)", async () => {
+      const [a, b] = [done[0]!, done[1]!];
+      const finance = await world.staff('FINANCE');
+      const payment = await world.prisma.payment.findFirstOrThrow({
+        where: { collectedBy: a.userId },
+      });
+      const recorded = await send(finance, 'post', `/admin/couriers/${a.userId}/cash/handovers`, {
+        paymentIds: [payment.id],
+        amountMinor: payment.collectedMinor!.toString(),
+      }).expect(200);
+      const id = recorded.body.data.recordedHandInId as string;
+      expect(
+        await outcome(b.auth, 'post', `/courier/cash/hand-ins/${id}/answer`, {
+          answer: 'CONFIRMED',
+        }),
+      ).toEqual({ status: 404, code: 'HAND_IN_NOT_FOUND' });
+      for (const path of ['/courier/cash', '/courier/cash/hand-ins']) {
+        const res = await send(b.auth, 'get', path).expect(200);
+        const text = JSON.stringify(res.body.data);
+        expect(text).not.toContain(id);
+        expect(text).not.toContain(payment.orderId);
+      }
+      expect(
+        (await outcome(finance, 'get', `/admin/couriers/${b.userId}/cash/handovers/${id}`)).status,
+      ).toBe(404);
+      expect(
+        (await send(a.auth, 'get', '/courier/cash').expect(200)).body.data.awaitingAnswer,
+      ).toHaveLength(1);
+    });
   });
 
   describe('a courier or merchant the platform has refused', () => {

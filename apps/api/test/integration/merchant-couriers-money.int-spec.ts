@@ -191,7 +191,14 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
     const handover = await http()
       .post(`/api/v1/admin/couriers/${courierId}/cash/handovers`)
       .set(finance)
-      .send({ amountMinor: '1000' });
+      .send({
+        // A merchant's cash (or an unknown id) is never accepted as the platform's.
+        paymentIds: [
+          (await prisma.payment.findFirst({ where: { collectedBy: courierId } }))?.id ??
+            randomUUID(),
+        ],
+        amountMinor: '1000',
+      });
     expect(handover.status).toBe(422);
     const close = await http()
       .post(`/api/v1/admin/couriers/${courierId}/cash/close`)

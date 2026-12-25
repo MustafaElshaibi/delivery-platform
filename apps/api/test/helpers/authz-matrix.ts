@@ -245,6 +245,9 @@ export const ROUTES: Record<string, string[]> = {
     GET /courier/me
     PUT /courier/me/availability
     POST /courier/me/location
+    GET /courier/cash
+    GET /courier/cash/hand-ins
+    POST /courier/cash/hand-ins/:id/answer
     GET /courier/earnings
     GET /courier/earnings/statements
     GET /courier/earnings/statements/:statementId
@@ -449,6 +452,8 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'courier_cash.read': lines(`
     GET /admin/couriers/:courierId/cash
+    GET /admin/couriers/:courierId/cash/handovers/:handoverId
+    GET /admin/cash-hand-ins/attention
     GET /admin/cash-discrepancies
     GET /admin/cash-reconciliation
     GET /admin/cash-reconciliation/days
@@ -461,6 +466,7 @@ export const ROUTES: Record<string, string[]> = {
   'courier_cash.record': lines(`
     POST /admin/couriers/:courierId/cash/handovers
     POST /admin/couriers/:courierId/cash/close
+    POST /admin/cash-hand-ins/:id/review
     POST /admin/cash-discrepancies/:id/propose
     POST /admin/cash-discrepancies/:id/approve
     POST /admin/cash-discrepancies/:id/reject
@@ -728,6 +734,7 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /courier/me/location': no(COURIER),
   'POST /courier/offers/:offerId/accept': no(COURIER),
   'POST /courier/offers/:offerId/decline': no(COURIER),
+  'POST /courier/cash/hand-ins/:id/answer': no(COURIER),
   'POST /courier/deliveries/:deliveryId/arrived': no(COURIER),
   'POST /courier/deliveries/:deliveryId/picked-up': no(COURIER),
   'POST /courier/deliveries/:deliveryId/departed': no(COURIER),
@@ -898,6 +905,7 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/courier-pay-addition-reversals/:id/reject': yes,
   'POST /admin/couriers/:courierId/cash/handovers': yes,
   'POST /admin/couriers/:courierId/cash/close': yes,
+  'POST /admin/cash-hand-ins/:id/review': yes,
   'POST /admin/cash-discrepancies/:id/propose': yes,
   'POST /admin/cash-discrepancies/:id/approve': yes,
   'POST /admin/cash-discrepancies/:id/reject': yes,

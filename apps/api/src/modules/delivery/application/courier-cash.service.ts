@@ -7,8 +7,10 @@ import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import {
+  CashHandInService,
   CashReviewService,
   type DiscrepancyView,
+  MAX_ORDERS_PER_HAND_IN,
   PaymentsService,
   type Resolution,
 } from '../../payments/payments.public.js';
@@ -17,6 +19,7 @@ import {
   CashReconciliationService,
   type ReconciliationReport,
 } from './cash-reconciliation.service.js';
+import { coveredView, type CoveredOrderView } from './cash-hand-in-view.js';
 import { CashExposureService } from './cash-exposure.service.js';
 import type { CourierKindValue } from './courier.service.js';
 import { DeliveryService } from './delivery.service.js';
@@ -55,11 +58,28 @@ export interface CourierCashView {
   limitSource: 'COURIER' | 'MARKET' | null;
   handovers: {
     id: string;
+    receiptNumber: string;
     amountMinor: string;
     note: string | null;
     receivedBy: string;
     createdAt: Date;
+    orderCount: number;
+    answerRequested: boolean;
+    answer: 'CONFIRMED' | 'DISPUTED' | null;
+    claimedMinor: string | null;
+    reviewed: boolean;
   }[];
+  /** All orders with cash not handed in; `openOrders` holds the oldest 200. */
+  openOrderCount: number;
+  openOrders: {
+    paymentId: string;
+    orderId: string;
+    deliveredAt: Date;
+    collectedMinor: string;
+    openMinor: string;
+  }[];
+  /** Set by the answer to recording or closing: the hand-in just written, if any. */
+  recordedHandInId?: string;
 }
 
 const notFound = () =>
@@ -84,6 +104,7 @@ export class CourierCashService {
     private readonly accounts: AccountQueries,
     private readonly exposure: CashExposureService,
     private readonly merchants: MerchantQueries,
+    private readonly handIns: CashHandInService,
   ) {}
 
   async view(courierId: string): Promise<CourierCashView> {
@@ -104,11 +125,8 @@ export class CourierCashService {
     const limit = await this.policies.resolve('courier.cash_limit', { marketId, courierId });
     const marketLimit = await this.policies.resolve('courier.cash_limit', { marketId });
     const courierOverride = limit.source?.scope === 'COURIER' ? limit.value : null;
-    const handovers = await this.prisma.courierCashHandover.findMany({
-      where: { courierId, marketId },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
+    const handovers = await this.handIns.recent(courierId, marketId, 50);
+    const open = await this.handIns.openOrders(courierId, marketId);
     return {
       courierId,
       marketId,
@@ -134,17 +152,36 @@ export class CourierCashService {
           : null,
       handovers: handovers.map((h) => ({
         id: h.id,
+        receiptNumber: h.receiptNumber,
         amountMinor: h.amountMinor.toString(),
         note: h.note,
         receivedBy: h.receivedBy,
         createdAt: h.createdAt,
+        orderCount: h.orders.length,
+        answerRequested: h.answerRequested,
+        answer: h.answer?.answer ?? null,
+        claimedMinor: h.answer?.claimedMinor?.toString() ?? null,
+        reviewed: h.review !== null,
+      })),
+      openOrderCount: open.length,
+      openOrders: open.slice(0, MAX_ORDERS_PER_HAND_IN).map((o) => ({
+        paymentId: o.paymentId,
+        orderId: o.orderId,
+        deliveredAt: o.collectedAt,
+        collectedMinor: o.collectedMinor.toString(),
+        openMinor: o.openMinor.toString(),
       })),
     };
   }
 
   async recordHandover(
     courierId: string,
-    input: { amountMinor: string; note?: string },
+    input: {
+      paymentIds: string[];
+      amountMinor: string;
+      allowPartlyCoveredOrder?: boolean;
+      note?: string;
+    },
     actor: { principal: Principal; ctx: RequestContext },
   ): Promise<CourierCashView> {
     if (!/^[1-9][0-9]{0,15}$/.test(input.amountMinor)) {
@@ -157,7 +194,7 @@ export class CourierCashService {
     const market = await this.markets.get(marketId);
     if (!market) throw notFound();
     const note = input.note?.trim() || null;
-    await this.prisma.$transaction(async (tx) => {
+    const id = await this.prisma.$transaction(async (tx) => {
       const recorded = await this.payments.recordHandover(
         {
           courierId,
@@ -166,6 +203,8 @@ export class CourierCashService {
           amountMinor: BigInt(input.amountMinor),
           note,
           receivedBy: actor.principal.userId,
+          paymentIds: input.paymentIds,
+          allowPartlyCoveredOrder: input.allowPartlyCoveredOrder ?? false,
         },
         tx,
       );
@@ -183,13 +222,15 @@ export class CourierCashService {
             currency: market.currencyCode,
             amountMinor: input.amountMinor,
             heldAfterMinor: recorded.heldMinor.toString(),
+            paymentIds: input.paymentIds,
             note,
           },
         },
         tx,
       );
+      return recorded.id;
     });
-    return this.view(courierId);
+    return { ...(await this.view(courierId)), recordedHandInId: id };
   }
 
   /**
@@ -198,7 +239,12 @@ export class CourierCashService {
    */
   async close(
     courierId: string,
-    input: { countedMinor: string; expectedHeldMinor: string; reason?: string },
+    input: {
+      countedMinor: string;
+      expectedHeldMinor: string;
+      reason?: string;
+      paymentIds?: string[];
+    },
     actor: { principal: Principal; ctx: RequestContext },
   ): Promise<CourierCashView> {
     if (!/^(0|[1-9][0-9]{0,15})$/.test(input.countedMinor)) {
@@ -210,7 +256,7 @@ export class CourierCashService {
     if (!marketId) throw notFound();
     const market = await this.markets.get(marketId);
     if (!market) throw notFound();
-    await this.prisma.$transaction(async (tx) => {
+    const handoverId = await this.prisma.$transaction(async (tx) => {
       const closed = await this.review.closeRemittance(tx, {
         courierId,
         marketId,
@@ -219,6 +265,7 @@ export class CourierCashService {
         expectedHeldMinor: BigInt(input.expectedHeldMinor),
         reason: input.reason,
         actorId: actor.principal.userId,
+        paymentIds: input.paymentIds,
       });
       await this.audit.record(
         {
@@ -240,18 +287,25 @@ export class CourierCashService {
         },
         tx,
       );
+      return closed.handoverId;
     });
-    return this.view(courierId);
+    const view = await this.view(courierId);
+    return handoverId ? { ...view, recordedHandInId: handoverId } : view;
   }
 
   async discrepancies(filter: {
     marketId: string;
     status?: 'OPEN' | 'PROPOSED' | 'RESOLVED';
     courierId?: string;
-  }): Promise<(DiscrepancyView & { courierName: string })[]> {
+  }): Promise<(DiscrepancyView & { courierName: string; orders: CoveredOrderView[] })[]> {
     const rows = await this.review.list(filter);
     const names = await this.names(rows.map((r) => r.courierId));
-    return rows.map((r) => ({ ...r, courierName: names.get(r.courierId) ?? '' }));
+    const covered = await this.handIns.ordersOfShortages(rows.map((r) => r.id));
+    return rows.map((r) => ({
+      ...r,
+      courierName: names.get(r.courierId) ?? '',
+      orders: (covered.get(r.id) ?? []).map(coveredView),
+    }));
   }
 
   /** Propose, approve or reject a shortage resolution (four eyes by user id, D-017b). Audited. */
@@ -260,7 +314,7 @@ export class CourierCashService {
     step: 'propose' | 'approve' | 'reject',
     input: { resolution?: Resolution; reason?: string },
     actor: { principal: Principal; ctx: RequestContext },
-  ): Promise<DiscrepancyView & { courierName: string }> {
+  ): Promise<DiscrepancyView & { courierName: string; orders: CoveredOrderView[] }> {
     const actorId = actor.principal.userId;
     const result = await this.prisma.$transaction(async (tx) => {
       const before = await this.review.get(id, tx);
@@ -298,7 +352,12 @@ export class CourierCashService {
       return after;
     });
     const names = await this.names([result.courierId]);
-    return { ...result, courierName: names.get(result.courierId) ?? '' };
+    const covered = await this.handIns.ordersOfShortages([result.id]);
+    return {
+      ...result,
+      courierName: names.get(result.courierId) ?? '',
+      orders: (covered.get(result.id) ?? []).map(coveredView),
+    };
   }
 
   async reconciliation(marketId: string): Promise<

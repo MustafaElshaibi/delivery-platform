@@ -8,6 +8,7 @@ import { LedgerModule } from '../ledger/ledger.module.js';
 import { AccrualBackfillService } from './application/accrual-backfill.service.js';
 import { AccrualPostingService } from './application/accrual-posting.service.js';
 import { PaymentsModule } from '../payments/payments.module.js';
+import { CashHandInsService } from './application/cash-hand-ins.service.js';
 import { CompensationService } from './application/compensation.service.js';
 import { CourierAdditionRulesService } from './application/courier-addition-rules.service.js';
 import { CourierAdditionsService } from './application/courier-additions.service.js';
@@ -40,6 +41,8 @@ import {
   AdminCashReconciliationController,
   AdminCourierCashController,
 } from './presentation/courier-cash.controller.js';
+import { AdminCashHandInsController } from './presentation/admin-cash-hand-ins.controller.js';
+import { CourierMyCashController } from './presentation/courier-my-cash.controller.js';
 import { AdminCourierDirectoryController } from './presentation/courier-directory.controller.js';
 import { CourierDeliveriesController } from './presentation/courier-deliveries.controller.js';
 import {
@@ -86,6 +89,8 @@ import {
     MerchantReturnsController,
     AdminCourierCashController,
     AdminCashReconciliationController,
+    AdminCashHandInsController,
+    CourierMyCashController,
     AdminPayoutRulesController,
     AdminCompensationController,
     AdminCourierAdditionsController,
@@ -103,6 +108,7 @@ import {
     IncidentEvidenceService,
     CustodyTransferService,
     CourierCashService,
+    CashHandInsService,
     PayoutRulesService,
     CompensationService,
     CourierAdditionRulesService,

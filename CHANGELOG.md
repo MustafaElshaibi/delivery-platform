@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-24): couriers hand in cash order by order (T-SETTLEMENT-009, part 1)
+
+- **Breaking:** `POST /admin/couriers/:courierId/cash/handovers` takes `paymentIds` with `amountMinor`; the amount-only form is gone. Each hand-in has a numbered receipt (`CR-000123`, printable) and lists its orders; a shortage lists its orders too.
+- Couriers see "My cash" in the courier app, get a notice and confirm or dispute each hand-in once. Finance sees disputed and unanswered hand-ins, and a second person marks a dispute reviewed. No ledger change.
+- API: `GET /courier/cash`, `GET /courier/cash/hand-ins`, `POST /courier/cash/hand-ins/:id/answer`, receipt, attention and review routes.
+- Migration `20270205100000_cash_hand_in_by_order` (backfills existing hand-ins and shortages, oldest first; fails if they cannot be covered).
+
 ### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
 
 - `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.
