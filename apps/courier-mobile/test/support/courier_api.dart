@@ -63,6 +63,7 @@ class CourierApi {
     _notifications();
     _nominations();
     _evidence();
+    _ownChange();
   }
 
   final FakeBackend backend;
@@ -76,6 +77,33 @@ class CourierApi {
   final opened = <Uri>[];
 
   int get locationPosts => log.where((e) => e == 'POST location').length;
+
+  // ---- Cash (T-PAY-CASH-005) --------------------------------------------------------------------
+
+  /// What the server says about the customer's note and the change to bring.
+  String? paysWithMinor;
+  String? changeMinor;
+
+  /// The own-change view (`GET /courier/me/own-change`); null: not used in this market.
+  Map<String, Object?>? ownChange;
+  final ownChangeSent = <String>[];
+
+  void _ownChange() {
+    backend.overrides['/api/v1/courier/me/own-change'] = (r) {
+      if (r.method == 'POST') {
+        final amount =
+            (jsonDecode(r.data as String) as Map)['amountMinor'] as String;
+        ownChangeSent.add(amount);
+        ownChange = {
+          ...ownChange!,
+          'declaredMinor': amount,
+          'declaredAt': '2026-11-27T09:00:00.000Z',
+        };
+        return reply(200, ok(ownChange));
+      }
+      return reply(200, ok(ownChange));
+    };
+  }
 
   // ---- Merchant couriers (T-DELIVERY-011) -------------------------------------------------------
 
@@ -280,6 +308,8 @@ class CourierApi {
     'distanceToStoreM': 450,
     'tripDistanceM': 2300,
     'cashToCollectMinor': '170000',
+    'customerPaysWithMinor': paysWithMinor,
+    'changeNeededMinor': changeMinor,
     'currency': 'YER',
     'currencyExponent': 2,
     'payoutMinor': leg == 'STORE' ? null : payoutMinor,
@@ -310,6 +340,8 @@ class CourierApi {
       {'name': 'Zurbian', 'quantity': 2},
     ],
     'cashToCollectMinor': '170000',
+    'customerPaysWithMinor': paysWithMinor,
+    'changeNeededMinor': changeMinor,
     'currency': 'YER',
     'currencyExponent': 2,
     'payoutMinor': leg == 'STORE' ? null : payoutMinor,

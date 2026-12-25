@@ -7,6 +7,7 @@ import 'statement_strings.dart';
 
 export 'evidence_strings.dart' show EvidenceStrings;
 export 'job_strings.dart' show JobStrings;
+import 'cash_strings.dart';
 export 'nomination_strings.dart' show NominationStrings;
 export 'statement_strings.dart' show PayoutWording, StatementStrings;
 
@@ -35,6 +36,7 @@ class AppStrings {
 
   /// Offer and delivery text (T-MOBILE-006).
   JobStrings get job => JobStrings.forLocale(locale);
+  CashStrings get cash => CashStrings.forLocale(locale);
 
   /// Photos of a failed delivery (T-DELIVERY-014).
   EvidenceStrings get evidence => EvidenceStrings.forLocale(locale);
@@ -145,7 +147,10 @@ class AppStrings {
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
     'SETTLEMENT_STATEMENT_NOT_FOUND' => statements.notFound,
     _ =>
-      nominations.forCode(code) ?? job.forCode(code) ?? evidence.forCode(code),
+      nominations.forCode(code) ??
+          job.forCode(code) ??
+          evidence.forCode(code) ??
+          cash.forCode(code),
   };
 }
 

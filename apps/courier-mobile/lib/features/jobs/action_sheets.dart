@@ -189,7 +189,12 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
       ),
       if (differs) ...[
         const SizedBox(height: 8),
-        Notice(key: const Key('cash-differs'), message: s.amountDiffers),
+        Notice(
+          key: const Key('cash-differs'),
+          message: BigInt.parse(minor) > BigInt.parse(d.cashToCollectMinor)
+              ? AppStrings.of(context).cash.overpayment
+              : s.amountDiffers,
+        ),
       ],
       const SizedBox(height: 16),
       _error(context, job?.problem),

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/ui.dart';
+import 'change_line.dart';
 import 'job_controller.dart';
 
 /// The pending offer: the courier's pay (D-011) first, then the way in straight lines, the cash
@@ -167,6 +168,14 @@ class _OfferCardState extends ConsumerState<OfferCard> {
                         nominations.handCashTo(employer),
                         key: const Key('offer-hand-cash'),
                       ),
+                    ?changeLine(
+                      context,
+                      key: const Key('offer-change'),
+                      paysWithMinor: offer.customerPaysWithMinor,
+                      changeMinor: offer.changeNeededMinor,
+                      exponent: offer.currencyExponent.toInt(),
+                      currency: offer.currency,
+                    ),
                   ],
                 ),
                 if (offer.additions case final extras?)
