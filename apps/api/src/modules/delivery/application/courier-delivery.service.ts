@@ -18,6 +18,7 @@ import {
   type DeliveryStatus,
   deliveryStateConflict,
 } from '../domain/delivery-state.js';
+import { changeFor } from '../domain/change.js';
 import { custodyOf } from '../domain/delivery-leg.js';
 import { type CourierHandoverView, DeliveryPinService } from './delivery-pin.service.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
@@ -85,6 +86,10 @@ export interface CurrentDeliveryView {
   };
   items: { name: string; quantity: number }[];
   cashToCollectMinor: string;
+  /** The note the customer said they will pay with, while it still covers the total. */
+  customerPaysWithMinor: string | null;
+  /** Change to bring for that note; null when not said. */
+  changeNeededMinor: string | null;
   currency: string;
   /** Minor digits of [currency], so the app formats and parses cash without guessing. */
   currencyExponent: number;
@@ -173,6 +178,7 @@ export class CourierDeliveryService {
       },
       items: details.items,
       cashToCollectMinor: d.expectedCashMinor.toString(),
+      ...changeFor(details.customerPaysWithMinor, d.expectedCashMinor),
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
       payoutMinor: assignment?.payoutMinor?.toString() ?? null,

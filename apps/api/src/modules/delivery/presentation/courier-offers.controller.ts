@@ -54,6 +54,18 @@ export class OfferDto {
   @ApiProperty({ description: 'Straight-line store → drop-off estimate' }) tripDistanceM!: number;
   @ApiProperty({ description: 'Cash to collect from the customer (minor units)' })
   cashToCollectMinor!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The note the customer said they will pay with; null when not said or too small',
+  })
+  customerPaysWithMinor!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Change to bring, from the current cash to collect; null when not said',
+  })
+  changeNeededMinor!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty({ type: 'integer', example: 2, description: 'Minor digits of the currency' })
   currencyExponent!: number;

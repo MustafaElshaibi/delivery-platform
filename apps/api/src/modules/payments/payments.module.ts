@@ -5,12 +5,15 @@ import type { AppEnv } from '../../config/env.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
+import { IdentityModule } from '../identity/identity.module.js';
 import { FilesModule } from '../files/files.public.js';
 import { OutgoingMoneyModule } from '../outgoing-money/outgoing-money.public.js';
 import { keyRing } from '../../common/security/key-rings.js';
 import { RefundOutgoingWaiting } from './infrastructure/refund-outgoing-waiting.js';
 import { CashRefundsService } from './application/cash-refunds.service.js';
 import { AdminCashRefundsController } from './presentation/admin-cash-refunds.controller.js';
+import { CashAnswerService } from './application/cash-answers.service.js';
+import { AdminCashAnswersController } from './presentation/admin-cash-answers.controller.js';
 import { CashPostingsService } from './application/cash-postings.service.js';
 import { CashReviewService } from './application/cash-review.service.js';
 import { OnlinePaymentsService } from './application/online-payments.service.js';
@@ -46,13 +49,22 @@ import { WebhookPayloadRetention } from './infrastructure/webhook-payload-retent
 import { AdminPaymentProvidersController } from './presentation/admin-payment-providers.controller.js';
 
 /**
- * Payments (T-PAY-CASH-001, D-005, D-018). Owns: payments. Cash obligations now; online payments
+ * Payments (T-PAY-CASH-001, D-005, D-018). Owns: payments,
+ * customer_cash_answers and their reviews. Cash obligations now; online payments
  * behind provider interfaces once a provider is approved (D-018a). Cash custody postings to the
  * ledger (T-PAY-CASH-003) through CashPostingsService.
  */
 @Module({
-  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule, OutgoingMoneyModule],
+  imports: [
+    LedgerModule,
+    GeoModule,
+    ConfigurationCoreModule,
+    FilesModule,
+    OutgoingMoneyModule,
+    IdentityModule,
+  ],
   controllers: [
+    AdminCashAnswersController,
     AdminCashRefundsController,
     AdminPaymentCasesController,
     AdminPaymentProvidersController,
@@ -65,6 +77,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     PaymentsService,
     CashPostingsService,
     CashReviewService,
+    CashAnswerService,
     OrderPaymentRegistry,
     OnlinePostingsService,
     ProviderFeeService,
@@ -110,6 +123,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
   ],
   exports: [
     PaymentsService,
+    CashAnswerService,
     CashPostingsService,
     CashReviewService,
     PAYMENT_PROVIDER,

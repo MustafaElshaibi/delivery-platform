@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID, Length } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 
 export class PlaceOrderDto {
   @ApiProperty({ format: 'uuid', description: 'The quote the customer confirmed' })
@@ -24,6 +24,16 @@ export class PlaceOrderDto {
   @IsOptional()
   @IsIn(['REMOVE_AND_CONTINUE', 'ASK_ME', 'CANCEL_ORDER'])
   missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER' | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '1000000',
+    description:
+      'Cash only: which note you will pay with (minor units). Omit when not known; the total itself means exact. 422 PAYS_WITH_TOO_LOW below the total.',
+  })
+  @IsOptional()
+  @Matches(/^(0|[1-9][0-9]{0,15})$/)
+  customerPaysWithMinor?: string | null;
 }
 
 class OrderItemOptionDto {
@@ -82,6 +92,21 @@ class OrderPaymentDto {
   @ApiProperty({ enum: ['CASH', 'ONLINE'] }) method!: string;
   @ApiProperty({ example: 'EXPECTED' }) status!: string;
   @ApiProperty() expectedMinor!: string;
+}
+
+export class OrderCashCheckDto {
+  @ApiProperty({ description: 'The cash total of the order' }) dueMinor!: string;
+  @ApiProperty({ description: 'What the courier recorded' }) recordedMinor!: string;
+  @ApiProperty({ description: 'recorded − due (negative: less than the total)' })
+  differenceMinor!: string;
+  @ApiProperty({ type: String, nullable: true, enum: ['CORRECT', 'TIP', 'NOT_TIP', 'WRONG'] })
+  answer!: string | null;
+  @ApiProperty({ type: String, nullable: true }) customerAmountMinor!: string | null;
+  @ApiProperty({ type: String, nullable: true }) tipAmountMinor!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) answeredAt!: Date | null;
+  @ApiProperty({ description: 'No answer yet and still in time (policy payments.cash_answer)' })
+  canAnswer!: boolean;
+  @ApiProperty() answerBy!: Date;
 }
 
 const ORDER_STATUSES = [
@@ -150,6 +175,18 @@ export class OrderDto {
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: String, nullable: true }) missingItemsPolicy!: string | null;
   @ApiProperty({ type: OrderPaymentDto, nullable: true }) payment!: OrderPaymentDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The note the customer said they will pay with (cash orders)',
+  })
+  customerPaysWithMinor!: string | null;
+  @ApiProperty({
+    type: OrderCashCheckDto,
+    nullable: true,
+    description: 'Set once the cash was collected at delivery',
+  })
+  cashCheck!: OrderCashCheckDto | null;
   @ApiProperty({ type: Date, nullable: true }) placedAt!: Date | null;
   @ApiProperty({ type: Date, nullable: true }) acceptanceDeadline!: Date | null;
   @ApiProperty({ type: String, nullable: true }) closedReason!: string | null;

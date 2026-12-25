@@ -17149,6 +17149,282 @@
         ]
       }
     },
+    "/api/v1/admin/cash-answers": {
+      "get": {
+        "operationId": "AdminCashAnswers_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "reviewed",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "answer",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "CORRECT",
+                "TIP",
+                "NOT_TIP",
+                "WRONG"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CashAnswerDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Customers' cash answers of a market, newest first, paged (`meta.nextCursor`); reviewed=false lists those waiting",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/cash-answers/{id}/review": {
+      "post": {
+        "operationId": "AdminCashAnswers_review",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewCashAnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CashAnswerDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a disagreeing answer reviewed, once (409 CASH_ANSWER_ALREADY_REVIEWED); audited, moves no money",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/cash-refunds": {
       "get": {
         "operationId": "AdminCashRefunds_list",
@@ -30709,6 +30985,135 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/cash-answer": {
+      "post": {
+        "operationId": "OrderCashAnswer_answer",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashAnswerBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Say whether the recorded cash is right and what an extra was; once (409 CASH_ALREADY_ANSWERED, CASH_ANSWER_CLOSED, CASH_ANSWER_AMOUNT_CHANGED, CASH_ANSWER_NOT_AVAILABLE). Moves no money.",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders/{orderId}/amendment/approve": {
       "post": {
         "operationId": "CustomerOrderActions_approveAmendment",
@@ -38123,6 +38528,298 @@
         "summary": "Close the courier's cash: the counted amount is handed in, anything missing is a remittance shortage (reason required) pending review",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/couriers/{courierId}/own-change": {
+      "get": {
+        "operationId": "AdminOwnChange_view",
+        "parameters": [
+          {
+            "name": "courierId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OwnChangeDto"
+                        }
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The courier's own change money as declared today (null for merchant couriers)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/courier/me/own-change": {
+      "get": {
+        "operationId": "CourierOwnChange_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OwnChangeDto"
+                        }
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What I declared today, or null when the market does not use it (or I am not asked)",
+        "tags": [
+          "couriers"
+        ]
+      },
+      "post": {
+        "operationId": "CourierOwnChange_declare",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclareOwnChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OwnChangeDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Declare the change money I carry today; the latest counts (422 OWN_CHANGE_NOT_ENABLED, OWN_CHANGE_TOO_HIGH, OWN_CHANGE_PLATFORM_ONLY). Never blocks going on duty.",
+        "tags": [
+          "couriers"
         ]
       }
     },
@@ -56045,6 +56742,119 @@
           "strategy"
         ]
       },
+      "CashAnswerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "CORRECT",
+              "TIP",
+              "NOT_TIP",
+              "WRONG"
+            ]
+          },
+          "dueMinor": {
+            "type": "string",
+            "description": "The order total in cash"
+          },
+          "recordedMinor": {
+            "type": "string",
+            "description": "What the courier recorded"
+          },
+          "customerAmountMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the customer says (WRONG)"
+          },
+          "tipAmountMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "TIP only"
+          },
+          "answeredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string"
+          },
+          "custody": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ],
+            "description": "Whose cash it is"
+          },
+          "needsReview": {
+            "type": "boolean",
+            "description": "WRONG or NOT_TIP"
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "reviewedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reviewNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "marketId",
+          "currency",
+          "answer",
+          "dueMinor",
+          "recordedMinor",
+          "customerAmountMinor",
+          "tipAmountMinor",
+          "answeredAt",
+          "courierId",
+          "courierName",
+          "custody",
+          "needsReview",
+          "reviewedAt",
+          "reviewedByName"
+        ]
+      },
+      "ReviewCashAnswerDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "3–500 characters: what was checked"
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
       "RefundDisbursementDto": {
         "type": "object",
         "properties": {
@@ -61307,6 +62117,66 @@
           "expectedMinor"
         ]
       },
+      "OrderCashCheckDto": {
+        "type": "object",
+        "properties": {
+          "dueMinor": {
+            "type": "string",
+            "description": "The cash total of the order"
+          },
+          "recordedMinor": {
+            "type": "string",
+            "description": "What the courier recorded"
+          },
+          "differenceMinor": {
+            "type": "string",
+            "description": "recorded − due (negative: less than the total)"
+          },
+          "answer": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CORRECT",
+              "TIP",
+              "NOT_TIP",
+              "WRONG",
+              null
+            ]
+          },
+          "customerAmountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "tipAmountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "answeredAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "canAnswer": {
+            "type": "boolean",
+            "description": "No answer yet and still in time (policy payments.cash_answer)"
+          },
+          "answerBy": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dueMinor",
+          "recordedMinor",
+          "differenceMinor",
+          "answer",
+          "customerAmountMinor",
+          "tipAmountMinor",
+          "answeredAt",
+          "canAnswer",
+          "answerBy"
+        ]
+      },
       "OrderReviewSummaryDto": {
         "type": "object",
         "properties": {
@@ -61432,6 +62302,21 @@
               }
             ]
           },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The note the customer said they will pay with (cash orders)"
+          },
+          "cashCheck": {
+            "nullable": true,
+            "description": "Set once the cash was collected at delivery",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderCashCheckDto"
+              }
+            ]
+          },
           "placedAt": {
             "format": "date-time",
             "type": "string",
@@ -61478,6 +62363,8 @@
           "notes",
           "missingItemsPolicy",
           "payment",
+          "customerPaysWithMinor",
+          "cashCheck",
           "placedAt",
           "acceptanceDeadline",
           "closedReason",
@@ -61517,6 +62404,12 @@
               "CANCEL_ORDER"
             ],
             "description": "Required for grocery stores (D-015); ignored otherwise"
+          },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000000",
+            "description": "Cash only: which note you will pay with (minor units). Omit when not known; the total itself means exact. 422 PAYS_WITH_TOO_LOW below the total."
           }
         },
         "required": [
@@ -61643,6 +62536,35 @@
           "actorType",
           "reasonCode",
           "createdAt"
+        ]
+      },
+      "CashAnswerBodyDto": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "CORRECT",
+              "TIP",
+              "NOT_TIP",
+              "WRONG"
+            ],
+            "description": "CORRECT (not offered when more than due was recorded), TIP or NOT_TIP (only then), WRONG"
+          },
+          "recordedMinor": {
+            "type": "string",
+            "example": "175000",
+            "description": "The recorded amount your screen showed (409 CASH_ANSWER_AMOUNT_CHANGED)"
+          },
+          "customerAmountMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "WRONG only: what you paid (may be 0)"
+          }
+        },
+        "required": [
+          "answer",
+          "recordedMinor"
         ]
       },
       "TransitionResultDto": {
@@ -62781,6 +63703,21 @@
               }
             ]
           },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The note the customer said they will pay with (cash orders)"
+          },
+          "cashCheck": {
+            "nullable": true,
+            "description": "Set once the cash was collected at delivery",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderCashCheckDto"
+              }
+            ]
+          },
           "placedAt": {
             "format": "date-time",
             "type": "string",
@@ -62882,6 +63819,8 @@
           "notes",
           "missingItemsPolicy",
           "payment",
+          "customerPaysWithMinor",
+          "cashCheck",
           "placedAt",
           "acceptanceDeadline",
           "closedReason",
@@ -64260,6 +65199,16 @@
             "type": "string",
             "description": "Cash to collect from the customer (minor units)"
           },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The note the customer said they will pay with; null when not said or too small"
+          },
+          "changeNeededMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Change to bring, from the current cash to collect; null when not said"
+          },
           "currency": {
             "type": "string"
           },
@@ -64312,6 +65261,8 @@
           "distanceToStoreM",
           "tripDistanceM",
           "cashToCollectMinor",
+          "customerPaysWithMinor",
+          "changeNeededMinor",
           "currency",
           "currencyExponent",
           "payoutMinor",
@@ -64589,6 +65540,16 @@
           "cashToCollectMinor": {
             "type": "string"
           },
+          "customerPaysWithMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The note the customer said they will pay with; null when not said or too small"
+          },
+          "changeNeededMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Change to bring, from the current cash to collect; null when not said"
+          },
           "currency": {
             "type": "string"
           },
@@ -64642,6 +65603,8 @@
           "customer",
           "items",
           "cashToCollectMinor",
+          "customerPaysWithMinor",
+          "changeNeededMinor",
           "currency",
           "currencyExponent",
           "payoutMinor",
@@ -65599,6 +66562,59 @@
         "required": [
           "countedMinor",
           "expectedHeldMinor"
+        ]
+      },
+      "OwnChangeDto": {
+        "type": "object",
+        "properties": {
+          "maximumMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: not used in this market"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2
+          },
+          "businessDate": {
+            "type": "string",
+            "example": "2026-12-24",
+            "description": "The market's local day"
+          },
+          "declaredMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Latest declaration of that day"
+          },
+          "declaredAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "maximumMinor",
+          "currency",
+          "currencyExponent",
+          "businessDate",
+          "declaredMinor",
+          "declaredAt"
+        ]
+      },
+      "DeclareOwnChangeDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string",
+            "example": "500000",
+            "description": "Your own change money, in minor units (may be 0)"
+          }
+        },
+        "required": [
+          "amountMinor"
         ]
       },
       "CashDiscrepancyDto": {
