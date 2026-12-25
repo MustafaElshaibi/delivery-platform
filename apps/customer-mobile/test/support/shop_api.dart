@@ -418,6 +418,8 @@ class ShopApi {
     },
     'notes': null,
     'missingItemsPolicy': null,
+    'customerPaysWithMinor': null,
+    'cashCheck': null,
     'payment': {
       'method': 'CASH',
       'status': 'PENDING',

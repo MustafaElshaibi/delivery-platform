@@ -17,6 +17,7 @@ import '../shop_providers.dart';
 import '../support/support_pages.dart';
 import 'amendment_card.dart';
 import 'cancel_order.dart';
+import 'cash_answer_card.dart';
 import 'delivery_pin.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
@@ -111,6 +112,7 @@ class OrderScreen extends ConsumerWidget {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Text(ended, key: const Key('order-closed-reason')),
                     ),
+                  OrderCashSection(order: order),
                   if (deliveryInProgress(order.deliveryStatus))
                     DeliveryPinCard(orderId: orderId),
                   if (trackingPossible(order.deliveryStatus))
