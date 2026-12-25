@@ -141,6 +141,17 @@ Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 resu
 | `courier_cash_handovers` | payments | Append-only (trigger + REVOKE). Amount 1–10^15; currency equals the market's (trigger); market FK. Cash in hand = collected − handed in. |
 | `cash_block_lifts` | ordering | Append-only for the runtime role (REVOKE). Staff reviews that lifted a customer’s no-show block (D-021, session 38). |
 
+## Implemented: customer cash answer, pays-with, own change (T-PAY-CASH-005; migration `customer_cash_answer`)
+
+No ledger effect: the books use what the courier recorded; releasing a tip waits for the accountant.
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `customer_cash_answers` | payments | One per payment (UNIQUE), append-only (trigger + REVOKE). A trigger requires a COLLECTED cash payment with the same order, market, currency, due and recorded amounts. CHECKs: `tip_amount_minor` only with TIP and equal to recorded − due > 0; `customer_amount_minor` only with WRONG, 0–10^15, not the recorded amount; no CORRECT above due, no NOT_TIP at or below it |
+| `customer_cash_answer_reviews` | payments | PK is the answer (one review), append-only; note 3–500 characters; only for WRONG and NOT_TIP (trigger) |
+| `courier_own_change_declarations` | delivery | Append-only; amount 0–10^15; `business_date` is the market city's local day; the latest of a day counts. Never platform cash |
+| `orders.customer_pays_with_minor` | ordering | NULL = not said; cash orders only, 0–10^15 (CHECK); not below the total at placement (application) |
+
 ## Implemented: orders and payments (session 12; migration `orders_payments`)
 
 | Table | Owner | Key constraints |
