@@ -97,6 +97,17 @@ final browseProvider = FutureProvider<BrowseResult?>((ref) async {
   );
 }, retry: noRetry);
 
+/// The banners of the delivery address's market. The home shows nothing while they are unknown.
+final bannersProvider = FutureProvider<List<PublicBannerDto>>((ref) async {
+  final stores = ref.watch(storeRepositoryProvider);
+  final address = await ref.watch(deliveryAddressProvider.future);
+  if (address == null) return const [];
+  return stores.banners(
+    GeoPoint(address.location.lat.toDouble(), address.location.lng.toDouble()),
+    marketId: address.marketId,
+  );
+}, retry: noRetry);
+
 /// Which stores a list shows: one kind or all, and its filters.
 typedef StoreQuery = ({String? kind, bool openNow, bool goodOnly});
 

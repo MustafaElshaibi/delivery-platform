@@ -105,6 +105,19 @@ class StoreRepository {
     return const KindsHere([]);
   }
 
+  /// The banners running at [point], in the order staff gave them. The server leaves out one
+  /// that is not running or whose link leads nowhere from here (T-CONTENT-001).
+  Future<List<PublicBannerDto>> banners(
+    GeoPoint point, {
+    String? marketId,
+  }) async => (await callApi(
+    () => _mobile.api.stores.publicBannersNear(
+      lat: point.lat,
+      lng: point.lng,
+      marketId: marketId,
+    ),
+  )).data;
+
   /// A page of the stores delivering to [point], open first then nearest, as the server
   /// filtered them.
   Future<StorePage> stores(
