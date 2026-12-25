@@ -168,6 +168,10 @@ export const ROUTES: Record<string, string[]> = {
     GET /me/merchant-application
     GET /me/merchant-application/options
     POST /me/merchant-application
+    GET /me/favourite-stores
+    GET /me/favourite-stores/ids
+    PUT /me/favourite-stores/:storeId
+    DELETE /me/favourite-stores/:storeId
     GET /cart
     DELETE /cart
     POST /cart/items
@@ -184,6 +188,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /orders/:orderId/review
     PUT /orders/:orderId/review
     POST /orders/:orderId/cancel
+    POST /orders/:orderId/reorder
     POST /orders/:orderId/amendment/approve
     POST /orders/:orderId/amendment/decline
     POST /orders/:orderId/payment/checkout-session
@@ -727,6 +732,9 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /me/addresses/:addressId/default': no(OWN),
 
   // Customer ordering.
+  'PUT /me/favourite-stores/:storeId': no(OWN),
+  'DELETE /me/favourite-stores/:storeId': no(OWN),
+  'POST /orders/:orderId/reorder': no(OWN_ORDER),
   'DELETE /cart': no(OWN_ORDER),
   'POST /cart/items': no(OWN_ORDER),
   'PATCH /cart/items/:itemId': no(OWN_ORDER),
