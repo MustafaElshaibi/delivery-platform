@@ -8,6 +8,7 @@ import type {
 export interface CoveredOrderView {
   paymentId: string;
   orderId: string;
+  orderNumber: string;
   amountMinor: string;
   collectedMinor: string;
   deliveredAt: Date;
@@ -34,9 +35,11 @@ export interface HandInView {
   reviewedAt: Date | null;
 }
 
-export const coveredView = (o: CoveredOrder): CoveredOrderView => ({
+/** [numbers]: order id to order number, from the ordering module. */
+export const coveredView = (o: CoveredOrder, numbers: Map<string, string>): CoveredOrderView => ({
   paymentId: o.paymentId,
   orderId: o.orderId,
+  orderNumber: numbers.get(o.orderId) ?? '',
   amountMinor: o.amountMinor.toString(),
   collectedMinor: o.collectedMinor.toString(),
   deliveredAt: o.deliveredAt,
@@ -46,6 +49,7 @@ export const handInView = (
   r: HandInRecord,
   currencyExponent: number,
   receivedByName: string,
+  numbers: Map<string, string>,
 ): HandInView => ({
   id: r.id,
   receiptNumber: r.receiptNumber,
@@ -55,7 +59,7 @@ export const handInView = (
   createdAt: r.createdAt,
   receivedByName,
   answerRequested: r.answerRequested,
-  orders: r.orders.map(coveredView),
+  orders: r.orders.map((o) => coveredView(o, numbers)),
   answer: r.answer
     ? { ...r.answer, claimedMinor: r.answer.claimedMinor?.toString() ?? null }
     : null,

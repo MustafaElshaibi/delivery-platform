@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useRef, useState } from 'react';
@@ -29,8 +29,10 @@ import {
   validSubject,
 } from '../../lib/support';
 import { useHydrated } from '../../lib/use-hydrated';
+import { orderRef } from '../../lib/order-ref';
+import { orderKey } from '../../lib/branch';
+import { getOrder } from '../../server/orders.functions';
 import { listTickets, openTicket } from '../../server/support.functions';
-import { shortRef } from './stores.$storeId.orders';
 
 /**
  * Support tickets of the signed-in member (T-SUPPORT-002, ADR-0040). The API decides which
@@ -140,6 +142,13 @@ function NewTicket({ orderId }: { orderId: string | undefined }) {
   const [body, setBody] = useState('');
   const [tried, setTried] = useState(false);
   const attempt = useRef<Attempt | null>(null);
+  // The link that opens this form carries the order id; the number people read comes from the API.
+  const getFn = useServerFn(getOrder);
+  const about = useQuery({
+    queryKey: orderKey(orderId ?? ''),
+    queryFn: () => getFn({ data: { orderId: orderId! } }),
+    enabled: Boolean(orderId),
+  });
   const open = useMutation({
     mutationFn: (chosen: TicketCategory) => {
       attempt.current = attemptFor(attempt.current, [chosen, subject, body, orderId ?? ''], () =>
@@ -178,7 +187,9 @@ function NewTicket({ orderId }: { orderId: string | undefined }) {
       >
         {orderId && (
           <p className="flex flex-wrap items-center gap-3 ws-body-sm" data-testid="ticket-order">
-            <span>{t.support.aboutOrder(shortRef(orderId))}</span>
+            <span>
+              {t.support.aboutOrder(about.data?.ok ? orderRef(about.data.value.orderNumber) : '')}
+            </span>
             <Link to="/support" search={{}} className="link">
               {t.support.removeOrder}
             </Link>

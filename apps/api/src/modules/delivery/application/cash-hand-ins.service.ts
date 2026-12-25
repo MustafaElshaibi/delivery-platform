@@ -19,6 +19,7 @@ import {
 } from '../../payments/payments.public.js';
 import { coveredView, handInView, type HandInView } from './cash-hand-in-view.js';
 import type { CourierKindValue } from './courier.service.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 /** The most open orders one answer lists (oldest first): what one hand-in can name. */
 const OPEN_ORDERS_SHOWN = 200;
@@ -33,6 +34,7 @@ export interface MyCashView {
   openOrderCount: number;
   openOrders: {
     orderId: string;
+    orderNumber: string;
     deliveredAt: Date;
     collectedMinor: string;
     openMinor: string;
@@ -65,6 +67,7 @@ const notFound = () =>
 @Injectable()
 export class CashHandInsService {
   constructor(
+    private readonly orderRefs: OrderParties,
     private readonly prisma: PrismaService,
     private readonly handIns: CashHandInService,
     private readonly payments: PaymentsService,
@@ -96,6 +99,10 @@ export class CashHandInsService {
       (d) => d.kind === 'COURIER_REMITTANCE_SHORTAGE' && d.status !== 'RESOLVED',
     );
     const covered = await this.handIns.ordersOfShortages(shortages.map((s) => s.id));
+    const numbers = await this.orderRefs.numbers([
+      ...open.map((o) => o.orderId),
+      ...[...covered.values()].flat().map((o) => o.orderId),
+    ]);
     return {
       kind,
       employerName,
@@ -105,6 +112,7 @@ export class CashHandInsService {
       openOrderCount: open.length,
       openOrders: open.slice(0, OPEN_ORDERS_SHOWN).map((o) => ({
         orderId: o.orderId,
+        orderNumber: numbers.get(o.orderId) ?? '',
         deliveredAt: o.collectedAt,
         collectedMinor: o.collectedMinor.toString(),
         openMinor: o.openMinor.toString(),
@@ -113,7 +121,7 @@ export class CashHandInsService {
         id: s.id,
         amountMinor: (-BigInt(s.differenceMinor)).toString(),
         createdAt: s.createdAt,
-        orders: (covered.get(s.id) ?? []).map(coveredView),
+        orders: (covered.get(s.id) ?? []).map((o) => coveredView(o, numbers)),
       })),
       awaitingAnswer: await this.views(await this.handIns.awaitingAnswer(courierId)),
     };
@@ -236,8 +244,11 @@ export class CashHandInsService {
   async views(records: HandInRecord[]): Promise<HandInView[]> {
     const exponents = await this.exponents(records);
     const names = await this.names(records.map((r) => r.receivedBy));
+    const numbers = await this.orderRefs.numbers(
+      records.flatMap((r) => r.orders.map((o) => o.orderId)),
+    );
     return records.map((r) =>
-      handInView(r, exponents.get(r.marketId) ?? 0, names.get(r.receivedBy) ?? ''),
+      handInView(r, exponents.get(r.marketId) ?? 0, names.get(r.receivedBy) ?? '', numbers),
     );
   }
 

@@ -32,6 +32,7 @@ import {
   TicketPriorityDto,
   TicketStatusDto,
 } from './support.dto.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 const IDEMPOTENCY = {
   name: 'Idempotency-Key',
@@ -52,26 +53,30 @@ const staff = (p: Principal, ctx: RequestContext): Staff => ({
 @ApiErrorResponses(400, 401, 403, 404, 409, 422)
 @Controller('admin/support/tickets')
 export class AdminSupportController {
-  constructor(private readonly desk: SupportDesk) {}
+  constructor(
+    private readonly desk: SupportDesk,
+    private readonly orderRefs: OrderParties,
+  ) {}
 
   @Get()
   @RequirePermissions(Permission.SUPPORT_READ)
   @ApiOperation({ summary: 'Tickets with filters and cursor pages' })
   @ApiEnvelopedResponse(AdminTicketPageDto)
-  list(
+  async list(
     @CurrentPrincipal() p: Principal,
     @Query() query: AdminTicketsQueryDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.desk.list(staff(p, ctx), query);
+    const page = await this.desk.list(staff(p, ctx), query);
+    return { ...page, items: await this.orderRefs.numbered(page.items) };
   }
 
   @Get(':ticketId')
   @RequirePermissions(Permission.SUPPORT_READ)
   @ApiOperation({ summary: 'One ticket: every message (internal notes included) and its history' })
   @ApiEnvelopedResponse(AdminTicketDto)
-  get(@Param('ticketId', new ParseUUIDPipe()) ticketId: string) {
-    return this.desk.get(ticketId);
+  async get(@Param('ticketId', new ParseUUIDPipe()) ticketId: string) {
+    return this.orderRefs.one(await this.desk.get(ticketId));
   }
 
   @Post()
@@ -112,13 +117,13 @@ export class AdminSupportController {
     summary: 'Assign to active support staff, or unassign. 409 SUPPORT_TICKET_CHANGED',
   })
   @ApiEnvelopedResponse(AdminTicketDto)
-  assign(
+  async assign(
     @CurrentPrincipal() p: Principal,
     @Param('ticketId', new ParseUUIDPipe()) ticketId: string,
     @Body() body: AssignTicketDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.desk.assign(staff(p, ctx), ticketId, body);
+    return this.orderRefs.one(await this.desk.assign(staff(p, ctx), ticketId, body));
   }
 
   @Post(':ticketId/priority')
@@ -126,13 +131,13 @@ export class AdminSupportController {
   @RequirePermissions(Permission.SUPPORT_MANAGE)
   @ApiOperation({ summary: 'Change the priority (staff only; the requester never sees it)' })
   @ApiEnvelopedResponse(AdminTicketDto)
-  priority(
+  async priority(
     @CurrentPrincipal() p: Principal,
     @Param('ticketId', new ParseUUIDPipe()) ticketId: string,
     @Body() body: TicketPriorityDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.desk.setPriority(staff(p, ctx), ticketId, body);
+    return this.orderRefs.one(await this.desk.setPriority(staff(p, ctx), ticketId, body));
   }
 
   @Post(':ticketId/status')
@@ -143,12 +148,12 @@ export class AdminSupportController {
       'Move the ticket. 409 SUPPORT_TICKET_CHANGED, SUPPORT_TICKET_TRANSITION_NOT_ALLOWED or SUPPORT_TICKET_CLOSED',
   })
   @ApiEnvelopedResponse(AdminTicketDto)
-  status(
+  async status(
     @CurrentPrincipal() p: Principal,
     @Param('ticketId', new ParseUUIDPipe()) ticketId: string,
     @Body() body: TicketStatusDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.desk.setStatus(staff(p, ctx), ticketId, body);
+    return this.orderRefs.one(await this.desk.setStatus(staff(p, ctx), ticketId, body));
   }
 }

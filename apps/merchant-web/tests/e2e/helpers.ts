@@ -656,6 +656,19 @@ async function unusedPhone(): Promise<string> {
   });
 }
 
+/** The reference people see for an order (ADR-0050), as stored. */
+export async function orderRefOf(orderId: string): Promise<string> {
+  return withDb(async (db) => {
+    const res = await db.query<{ order_number: number }>(
+      'SELECT order_number FROM orders WHERE id = $1',
+      [orderId],
+    );
+    const number = res.rows[0]?.order_number;
+    if (!number) throw new Error(`no order ${orderId}`);
+    return `#${number}`;
+  });
+}
+
 async function withDb<T>(fn: (db: pg.Client) => Promise<T>): Promise<T> {
   const db = new pg.Client({ connectionString: apiTestEnv().DATABASE_URL });
   await db.connect();

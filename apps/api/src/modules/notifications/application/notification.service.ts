@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 import type { NotificationApp } from '../domain/notification-policy.js';
 import { KEY_OF_NOTIFICATION_TYPE, templateKey } from '../domain/template-registry.js';
 import { pickRendered, TemplateResolver } from './template-resolver.js';
@@ -70,7 +71,20 @@ export class NotificationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly templates: TemplateResolver,
+    private readonly orderRefs: OrderParties,
   ) {}
+
+  /**
+   * Adds `orderNumber` to every record about an order. Looked up when read, not stored, so
+   * notifications written before orders had numbers show one too.
+   */
+  private async withOrderNumbers(items: NotificationView[]): Promise<NotificationView[]> {
+    const numbers = await this.orderRefs.numbers(items.map((i) => i.data['orderId']));
+    return items.map((item) => {
+      const number = numbers.get(item.data['orderId'] ?? '');
+      return number ? { ...item, data: { ...item.data, orderNumber: number } } : item;
+    });
+  }
 
   /** Adds the published template text; any lookup problem leaves the built-in rendering. */
   private async withText(items: NotificationView[]): Promise<NotificationView[]> {
@@ -89,7 +103,7 @@ export class NotificationService {
       const rows = key ? published.get(key) : undefined;
       if (!key || !def || !rows) return item;
       const values = {
-        orderRef: item.data['orderId']?.slice(0, 8).toUpperCase(),
+        orderRef: item.data['orderNumber'],
         deliveryRef: item.data['deliveryId']?.slice(0, 8).toUpperCase(),
         ticketRef: item.data['ticketNumber'],
         reasonCode: item.data['reasonCode'],
@@ -141,7 +155,7 @@ export class NotificationService {
     ]);
     const page = rows.slice(0, limit);
     return {
-      items: await this.withText(page.map(view)),
+      items: await this.withText(await this.withOrderNumbers(page.map(view))),
       nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
       unreadCount,
     };
@@ -162,7 +176,7 @@ export class NotificationService {
     });
     const row = await this.prisma.notification.findFirst({ where, select });
     if (!row) throw notFound();
-    const [item] = await this.withText([view(row)]);
+    const [item] = await this.withText(await this.withOrderNumbers([view(row)]));
     return item as NotificationView;
   }
 

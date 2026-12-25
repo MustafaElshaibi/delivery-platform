@@ -9,6 +9,7 @@ import { DeliveryService } from '../../delivery/delivery.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { AccountDirectory, type AccountFilter } from '../../identity/identity.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { orderNumberText } from '../domain/order-number.js';
 
 export const DIRECTORY_PAGE = 25;
 const RECENT = 10;
@@ -108,6 +109,7 @@ export class CustomerDirectoryService {
         take: RECENT,
         select: {
           id: true,
+          orderNumber: true,
           status: true,
           storeId: true,
           marketId: true,
@@ -146,6 +148,7 @@ export class CustomerDirectoryService {
       createdAt: summary.createdAt,
       recentOrders: orders.map((o) => ({
         orderId: o.id,
+        orderNumber: orderNumberText(o.orderNumber),
         status: o.status,
         storeName: names.get(o.storeId) ?? '',
         paymentMethod: o.paymentMethod,

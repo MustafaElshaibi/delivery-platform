@@ -76,7 +76,7 @@ const v = (
 });
 
 const CODE = v('code', '123456', 'The one-time code', { sensitive: true, mustUse: true });
-const ORDER_REF = v('orderRef', 'A1B2C3D4', 'Short reference of the order (not the full id)');
+const ORDER_REF = v('orderRef', '48213907', 'The order number (not the order id)');
 const REASON = v('reasonCode', 'OUT_OF_STOCK', 'Machine reason code, when there is one', {
   optional: true,
 });

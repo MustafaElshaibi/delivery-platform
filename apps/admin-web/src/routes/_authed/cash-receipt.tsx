@@ -5,7 +5,7 @@ import { z } from '../../lib/zod';
 import { HandInAnswerTag, useDateTime } from '../../components/cash-hand-in';
 import { Alert, Button, Card, Loading } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
-import { shortRef } from '../../lib/delivery-labels';
+import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -83,7 +83,7 @@ function CashReceiptPage() {
               {r.orders.map((o) => (
                 <tr key={o.paymentId}>
                   <td>
-                    <bdi dir="ltr">{shortRef(o.orderId)}</bdi>
+                    <bdi dir="ltr">{orderRef(o.orderNumber)}</bdi>
                   </td>
                   <td>{when(o.deliveredAt)}</td>
                   <td className="ws-end whitespace-nowrap">{money(o.collectedMinor)}</td>

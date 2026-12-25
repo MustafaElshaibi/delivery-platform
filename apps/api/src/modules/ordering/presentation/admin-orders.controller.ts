@@ -88,6 +88,8 @@ export class StaffCancelDto {
 
 export class StaffOrderRowDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '48213907', description: 'The reference people read out' })
+  orderNumber!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty() customerStatus!: string;
   @ApiProperty({ type: String, nullable: true, enum: DELIVERY_STATUSES })

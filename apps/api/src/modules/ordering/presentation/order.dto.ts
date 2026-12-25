@@ -163,6 +163,8 @@ export class SellerDto {
 
 export class OrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '48213907', description: 'The reference people read out' })
+  orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty({ type: SellerDto, description: 'Who sells, as recorded on the order' })
@@ -219,6 +221,8 @@ export class OrderDto {
 
 export class OrderSummaryDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '48213907', description: 'The reference people read out' })
+  orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;

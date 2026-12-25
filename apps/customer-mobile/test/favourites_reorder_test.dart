@@ -74,6 +74,7 @@ void main() {
       ok([
         {
           'id': 'order-9',
+          'orderNumber': '48213907',
           'storeId': ShopApi.storeId,
           'storeName': 'Zurbian House',
           'status': status,

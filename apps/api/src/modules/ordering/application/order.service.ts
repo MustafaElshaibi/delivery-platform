@@ -36,6 +36,7 @@ import {
 } from '../../promotions/promotions.public.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
 import { CartService } from './cart.service.js';
+import { orderNumberText } from '../domain/order-number.js';
 import { checkPaysWith } from '../domain/pays-with.js';
 import { revisionLines } from '../domain/order-revision.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
@@ -52,6 +53,8 @@ export interface PlaceOrderInput {
 
 export interface OrderView {
   id: string;
+  /** The reference people read out (ADR-0050); routes use [id]. */
+  orderNumber: string;
   storeId: string;
   storeName: string;
   /** Who sells, as recorded on the order (T-ORDER-014). */
@@ -130,6 +133,7 @@ export interface OrderView {
 
 export interface OrderSummary {
   id: string;
+  orderNumber: string;
   storeId: string;
   storeName: string;
   status: OrderStatus;
@@ -523,6 +527,7 @@ export class OrderService {
       take: 50,
       select: {
         id: true,
+        orderNumber: true,
         storeId: true,
         status: true,
         currency: true,
@@ -537,6 +542,7 @@ export class OrderService {
     const refunds = await this.refunds.statusByOrder(rows.map((r) => r.id));
     return rows.map((r) => ({
       id: r.id,
+      orderNumber: orderNumberText(r.orderNumber),
       storeId: r.storeId,
       storeName: names.get(r.storeId) ?? '',
       status: r.status,
@@ -618,6 +624,7 @@ export class OrderService {
       : o.merchantDiscountMinor + o.platformDiscountMinor;
     return {
       id: o.id,
+      orderNumber: orderNumberText(o.orderNumber),
       storeId: o.storeId,
       storeName: names.get(o.storeId) ?? '',
       seller: { storeName: o.sellerStoreName, storeNameAr: o.sellerStoreNameAr },

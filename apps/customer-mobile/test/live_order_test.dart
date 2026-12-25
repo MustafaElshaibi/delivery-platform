@@ -44,6 +44,8 @@ void main() {
   ) async {
     final (_, status) = await openOrder(tester);
     expect(find.text(ar.orderStatus('WAITING_FOR_STORE')), findsOneWidget);
+    // The order number from the API, not a reference made from the id.
+    expect(find.text(ar.orderNumber('\u2066#48213907\u2069')), findsOneWidget);
 
     status.add('ON_THE_WAY');
     realtime.emit('delivery.status_changed', {

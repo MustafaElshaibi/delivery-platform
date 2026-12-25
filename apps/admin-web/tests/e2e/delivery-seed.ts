@@ -498,6 +498,19 @@ export async function courierStep(
   });
 }
 
+/** The reference people see for an order (ADR-0050), as stored. */
+export async function orderRefOf(orderId: string): Promise<string> {
+  return withDb(async (db) => {
+    const res = await db.query<{ order_number: number }>(
+      'SELECT order_number FROM orders WHERE id = $1',
+      [orderId],
+    );
+    const number = res.rows[0]?.order_number;
+    if (!number) throw new Error(`no order ${orderId}`);
+    return `#${number}`;
+  });
+}
+
 /**
  * The automatic search has run out (D-008): instead of waiting 5 minutes, the test database
  * starts the search if the worker has not yet, then records the escalation the worker would.

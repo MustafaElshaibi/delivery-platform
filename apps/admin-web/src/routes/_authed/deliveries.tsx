@@ -7,7 +7,7 @@ import { IncidentEvidencePanel } from '../../components/incident-evidence';
 import { PlatformLegForm } from '../../components/platform-leg-form';
 import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
-import { formatAge, formatDistance, shortRef } from '../../lib/delivery-labels';
+import { formatAge, formatDistance, orderRef } from '../../lib/delivery-labels';
 import { canGiveToPlatform, pickerFits } from '../../lib/delivery-leg';
 import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
@@ -141,7 +141,7 @@ function HandoverRow({
   const confirm = useMutation({
     mutationFn: () => confirmFn({ data: { deliveryId: handover.deliveryId, reason } }),
     onSuccess: async (result) => {
-      if (result.ok) onConfirmed(t.deliveries.handoverConfirmed(shortRef(handover.orderId)));
+      if (result.ok) onConfirmed(t.deliveries.handoverConfirmed(orderRef(handover.orderNumber)));
       await queryClient.invalidateQueries({ queryKey: HANDOVERS_KEY });
     },
   });
@@ -149,7 +149,7 @@ function HandoverRow({
     <li className="space-y-3 py-4 ws-body-sm" data-testid={`handover-${handover.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span dir="ltr" className="ws-num font-semibold">
-          {shortRef(handover.orderId)}
+          {orderRef(handover.orderNumber)}
         </span>
         <bdi>{handover.storeName}</bdi>
         <span data-status={handover.state}>
@@ -203,7 +203,7 @@ function EscalatedRow({
     <li className="space-y-3 py-4 ws-body-sm" data-testid={`escalated-${delivery.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span dir="ltr" className="ws-num font-semibold">
-          {shortRef(delivery.orderId)}
+          {orderRef(delivery.orderNumber)}
         </span>
         <bdi>{delivery.storeName}</bdi>
         <span data-testid="delivery-leg" data-leg={delivery.leg} className="font-medium">
@@ -225,7 +225,7 @@ function EscalatedRow({
       {canGiveToPlatform(delivery) && (
         <PlatformLegForm
           deliveryId={delivery.deliveryId}
-          orderId={delivery.orderId}
+          orderNumber={delivery.orderNumber}
           version={delivery.version}
           onResult={onResult}
           onChanged={async () => {
@@ -270,7 +270,7 @@ function AssignForm({
       if (result.ok) {
         const name =
           list.find((c) => c.courierId === courierId)?.displayName ?? t.deliveries.theCourier;
-        onAssigned(t.deliveries.assigned(shortRef(delivery.orderId), name));
+        onAssigned(t.deliveries.assigned(orderRef(delivery.orderNumber), name));
         await queryClient.invalidateQueries({ queryKey: ESCALATED_KEY });
       } else {
         // Eligibility may have changed since the list was loaded.
@@ -432,7 +432,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
     <li className="space-y-3 py-4 ws-body-sm" data-testid={`incident-${incident.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span dir="ltr" className="ws-num font-semibold">
-          {shortRef(incident.orderId)}
+          {orderRef(incident.orderNumber)}
         </span>
         <bdi>{incident.storeName}</bdi>
         <span className="font-medium text-danger">{label(t.deliveries.cause, incident.cause)}</span>

@@ -30,6 +30,7 @@ import {
 } from '../domain/delivery-pin.js';
 import { ACTIVE_STATUSES, type DeliveryStatus } from '../domain/delivery-state.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 interface ConfirmationRow {
   id: string;
@@ -56,6 +57,7 @@ export interface CourierHandoverView {
 export interface PendingHandoverView {
   deliveryId: string;
   orderId: string;
+  orderNumber: string;
   storeName: string;
   courierId: string | null;
   deliveryStatus: DeliveryStatus;
@@ -119,6 +121,7 @@ const refuse = (code: string, left?: number) => pinError(code, MESSAGES[code] ??
 @Injectable()
 export class DeliveryPinService {
   constructor(
+    private readonly orderRefs: OrderParties,
     private readonly prisma: PrismaService,
     private readonly policies: PolicyResolver,
     private readonly fulfilment: FulfilmentRegistry,
@@ -384,10 +387,12 @@ export class DeliveryPinService {
         ? [...locked, ...(await find(['PENDING', 'ACTIVE'], LIMIT - locked.length))]
         : locked;
     const names = await this.merchants.storeNames(rows.map((r) => r.delivery.storeId));
+    const numbers = await this.orderRefs.numbers(rows.map((r) => r.delivery.orderId));
     const now = new Date();
     return rows.map((c) => ({
       deliveryId: c.deliveryId,
       orderId: c.delivery.orderId,
+      orderNumber: numbers.get(c.delivery.orderId) ?? '',
       storeName: names.get(c.delivery.storeId) ?? '',
       courierId: c.delivery.courierId,
       deliveryStatus: c.delivery.status,

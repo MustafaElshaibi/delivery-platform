@@ -9,6 +9,7 @@ import { AccountDirectory, AccountQueries } from '../../identity/identity.public
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { ACTIVE_STATUSES } from '../domain/delivery-state.js';
 import { CashExposureService } from './cash-exposure.service.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 export const DIRECTORY_PAGE = 25;
 const RECENT = 10;
@@ -53,6 +54,7 @@ const employment = (
 @Injectable()
 export class CourierDirectoryService {
   constructor(
+    private readonly orderRefs: OrderParties,
     private readonly prisma: PrismaService,
     private readonly accounts: AccountDirectory,
     private readonly contacts: AccountQueries,
@@ -182,9 +184,14 @@ export class CourierDirectoryService {
     const employers = await this.merchants.merchantNames(
       profile.employerMerchantId ? [profile.employerMerchantId] : [],
     );
+    const numbers = await this.orderRefs.numbers([
+      ...[...recent, ...(active ? [active] : [])].map((d) => d.orderId),
+      ...incidents.map((i) => i.delivery.orderId),
+    ]);
     const delivery = (d: (typeof recent)[number]) => ({
       deliveryId: d.id,
       orderId: d.orderId,
+      orderNumber: numbers.get(d.orderId) ?? '',
       status: d.status,
       storeName: names.get(d.storeId) ?? '',
       createdAt: d.createdAt,
@@ -210,6 +217,7 @@ export class CourierDirectoryService {
       incidents: incidents.map((i) => ({
         incidentId: i.id,
         orderId: i.delivery.orderId,
+        orderNumber: numbers.get(i.delivery.orderId) ?? '',
         cause: i.cause,
         status: i.status,
         resolution: i.resolution,

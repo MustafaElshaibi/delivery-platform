@@ -1,7 +1,3 @@
-/** The reference people use for an order everywhere in the product: the end of its id. */
-export const orderNumber = (orderId: string): string =>
-  `#${orderId.replaceAll('-', '').slice(-6).toUpperCase()}`;
-
 /** "2027-02-07 14:05" in the given IANA time zone, with Latin digits (both languages use it). */
 export function localDateTime(at: Date, timeZone: string): string {
   const parts = new Map(

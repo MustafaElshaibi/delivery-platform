@@ -307,6 +307,7 @@ void main() {
   testWidgets('the order on its way is shown, and opens', (tester) async {
     final summary = {
       'id': 'order-1',
+      'orderNumber': '48213907',
       'storeId': ShopApi.storeId,
       'storeName': 'Zurbian House',
       'status': 'PREPARING',

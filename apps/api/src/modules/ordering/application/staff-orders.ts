@@ -32,6 +32,7 @@ import {
   ORDER_STATUSES,
   type OrderStatus,
 } from '../domain/order-state.js';
+import { asciiSearchText, orderNumberText, parseOrderNumber } from '../domain/order-number.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound, OrderService } from './order.service.js';
 
@@ -80,6 +81,7 @@ export interface StaffCancelBody {
 
 export interface StaffOrderRow {
   id: string;
+  orderNumber: string;
   status: OrderStatus;
   customerStatus: string;
   deliveryStatus: string | null;
@@ -105,7 +107,7 @@ export interface StaffOrderFilter {
   status?: OrderStatus;
   storeId?: string;
   marketId?: string;
-  /** An order reference (the end of its id, 4–36 characters) or the customer's phone. */
+  /** An order number, the end of an order id (4–36 characters) or the customer's phone. */
   q?: string;
   cursor?: string;
   limit?: number;
@@ -159,7 +161,7 @@ export class StaffOrders {
       ...(filter.storeId ? { storeId: filter.storeId } : {}),
       ...(filter.marketId ? { marketId: filter.marketId } : {}),
     };
-    const q = filter.q?.trim();
+    const q = filter.q ? asciiSearchText(filter.q) : '';
     if (q) {
       const ref = q.replace(/^#/, '').toLowerCase();
       if (REF.test(ref)) {
@@ -168,13 +170,16 @@ export class StaffOrders {
         const ids = await this.prisma.$queryRaw<{ id: string }[]>`
           SELECT id FROM orders WHERE id::text LIKE ${'%' + ref}
            ORDER BY created_at DESC LIMIT 200`;
-        where.id = { in: ids.map((r) => r.id) };
+        const byId = { id: { in: ids.map((r) => r.id) } };
+        const number = parseOrderNumber(q);
+        // Eight digits are an order number; the id search of before still applies to them too.
+        where.AND = [number === null ? byId : { OR: [{ orderNumber: number }, byId] }];
       } else {
         let phone: string;
         try {
           phone = normalizePhone(q, this.env.DEFAULT_PHONE_REGION);
         } catch {
-          throw invalid('q', 'an order reference or a phone number', 'INVALID_SEARCH');
+          throw invalid('q', 'an order number or a phone number', 'INVALID_SEARCH');
         }
         where.contactPhone = phone;
       }
@@ -196,6 +201,7 @@ export class StaffOrders {
       take: limit + 1,
       select: {
         id: true,
+        orderNumber: true,
         status: true,
         storeId: true,
         marketId: true,
@@ -216,6 +222,7 @@ export class StaffOrders {
         const d = delivery.get(r.id) as DeliveryStatus | undefined;
         return {
           id: r.id,
+          orderNumber: orderNumberText(r.orderNumber),
           status: r.status,
           customerStatus: customerStatusOf({
             order: r.status,

@@ -9,7 +9,8 @@ import { PaymentsService, RefundsService } from '../../payments/payments.public.
 import { PromotionPricing } from '../../promotions/promotions.public.js';
 import type { Principal } from '../../identity/identity.public.js';
 import { revisionLines } from '../domain/order-revision.js';
-import { localDateTime, orderNumber } from '../domain/receipt.js';
+import { orderNumberText } from '../domain/order-number.js';
+import { localDateTime } from '../domain/receipt.js';
 import { orderNotFound } from './order.service.js';
 
 export interface ReceiptView {
@@ -129,7 +130,7 @@ export class OrderReceiptService {
     const branding = await this.policies.require('platform.branding', { marketId: o.marketId });
 
     return {
-      number: orderNumber(o.id),
+      number: `#${orderNumberText(o.orderNumber)}`,
       currency: o.currency,
       currencyExponent: market.currencyExponent,
       timeZone,

@@ -35,6 +35,7 @@ Map<String, Object?> _handIn({
     {
       'paymentId': 'cccccccc-0000-4000-8000-000000000001',
       'orderId': _order,
+      'orderNumber': '48213907',
       'amountMinor': amount,
       'collectedMinor': amount,
       'deliveredAt': '2026-12-19T10:00:00.000Z',
@@ -70,6 +71,7 @@ List<(Map<String, Object?>, Object?)> _script(
       'openOrders': [
         {
           'orderId': _order,
+          'orderNumber': '48213907',
           'deliveredAt': '2026-12-21T10:00:00.000Z',
           'collectedMinor': '9000',
           'openMinor': '7000',
@@ -141,7 +143,7 @@ void main() {
     await launch(tester, before: (api) => sent = _script(api, failures: 1));
     await tapKey(tester, 'open-my-cash');
     expect(find.text(t.waitingTitle), findsOneWidget);
-    expect(find.textContaining('#0ABC12'), findsWidgets);
+    expect(find.textContaining('#48213907'), findsWidgets);
     expect(find.textContaining('CR-000123'), findsWidgets);
     expect(find.textContaining('1,500.50 YER'), findsWidgets);
     expect(find.textContaining('70.00 YER'), findsWidgets);

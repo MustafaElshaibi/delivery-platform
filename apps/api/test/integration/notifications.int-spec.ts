@@ -114,7 +114,7 @@ describe('Notifications (real API + PostgreSQL)', () => {
         {
           id: expect.any(String),
           type: 'ORDER_ACCEPTED',
-          data: { orderId: placed.orderId },
+          data: { orderId: placed.orderId, orderNumber: placed.orderNumber },
           createdAt: expect.any(String),
           readAt: null,
         },
@@ -194,7 +194,16 @@ describe('Notifications (real API + PostgreSQL)', () => {
       const res = await list(rejected.customer.auth).expect(200);
       expect(
         res.body.data.items.map((n: { type: string; data: object }) => [n.type, n.data]),
-      ).toEqual([['ORDER_REJECTED', { orderId: rejected.orderId, reasonCode: 'OUT_OF_STOCK' }]]);
+      ).toEqual([
+        [
+          'ORDER_REJECTED',
+          {
+            orderId: rejected.orderId,
+            orderNumber: rejected.orderNumber,
+            reasonCode: 'OUT_OF_STOCK',
+          },
+        ],
+      ]);
 
       const cancelled = await orders.placeOrder(shop, productId);
       await world

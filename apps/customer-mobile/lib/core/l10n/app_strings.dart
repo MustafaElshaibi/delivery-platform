@@ -381,6 +381,8 @@ class AppStrings {
   String get verifyToOrder => _t(_K.verifyToOrder);
   String get orderPlacedTitle => _t(_K.orderPlacedTitle);
   String get orderTitle => _t(_K.orderTitle);
+  String orderNumber(String ref) =>
+      _t(_K.orderNumberTpl).replaceAll('{ref}', ref);
   String get pinTitle => _t(_K.pinTitle);
   String get pinShow => _t(_K.pinShow);
   String get pinNew => _t(_K.pinNew);
@@ -857,6 +859,7 @@ enum _K {
   verifyToOrder,
   orderPlacedTitle,
   orderTitle,
+  orderNumberTpl,
   pinTitle,
   pinShow,
   pinNew,
@@ -1280,6 +1283,7 @@ const _ar = <_K, String>{
   _K.verifyToOrder: 'أكّد رقم جوالك لإتمام الطلب.',
   _K.orderPlacedTitle: 'تم إرسال طلبك',
   _K.orderTitle: 'تفاصيل الطلب',
+  _K.orderNumberTpl: 'الطلب {ref}',
   _K.pinTitle: 'رمز التسليم',
   _K.pinShow: 'إظهار رمز التسليم',
   _K.pinNew: 'رمز جديد',
@@ -1694,6 +1698,7 @@ const _en = <_K, String>{
   _K.verifyToOrder: 'Confirm your number to place the order.',
   _K.orderPlacedTitle: 'Order placed',
   _K.orderTitle: 'Order details',
+  _K.orderNumberTpl: 'Order {ref}',
   _K.pinTitle: 'Delivery code',
   _K.pinShow: 'Show my delivery code',
   _K.pinNew: 'New code',
