@@ -1,3 +1,4 @@
+import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
@@ -17,6 +18,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 export const ar: Messages = {
   promotions: promotionsAr,
   finance: financeAr,
+  handIns: cashHandInsAr,
   outgoing: outgoingAr,
   refunds: refundsAr,
   merchantCouriers: merchantCouriersAr,
@@ -143,6 +145,7 @@ export const ar: Messages = {
   },
 
   errors: {
+    ...cashHandInErrorsAr,
     ...promotionErrorsAr,
     STORE_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
     STORE_PICTURE_NOT_FOUND: 'أُزيلت هذه الصورة من قبل. أعد تحميل الصفحة.',
@@ -795,12 +798,6 @@ export const ar: Messages = {
     marketDefault: 'الافتراضي للسوق',
     change: 'تغيير',
     collectedHandedIn: 'المحصَّل / المسلَّم، منذ البداية',
-    positiveAmount: 'أدخل مبلغًا موجبًا.',
-    handedIn: (currency: string) => `النقد المسلَّم (${currency})`,
-    receipt: 'رقم الإيصال أو ملاحظة',
-    record: 'تسجيل التسليم',
-    handovers: 'عمليات التسليم',
-    noneRecorded: 'لم يُسجَّل شيء.',
     books: 'في الدفاتر',
     openShortage: 'عجز مُعلن لم يُسوَّ',
     booksDiffer: 'الدفاتر تختلف عن النقد المسجّل: غالبًا نقد حُصّل قبل وجود الدفاتر. هذا ليس عجزًا.',
@@ -814,7 +811,6 @@ export const ar: Messages = {
     willBeShort: (amount: string) => `سيُسجَّل ${amount} عجزًا.`,
     differences: 'فروقات هذا المندوب',
   },
-
   recon: {
     title: 'مطابقة النقد',
     intro:

@@ -192,20 +192,3 @@ export const courierCash = createServerFn({ method: 'GET' })
       }),
     ),
   );
-
-export const recordCashHandover = createServerFn({ method: 'POST' })
-  .validator(
-    z.object({
-      courierId: z.uuid(),
-      amountMinor: z.string().regex(/^[1-9][0-9]{0,15}$/),
-      note: z.string().trim().max(500).optional(),
-    }),
-  )
-  .handler(async ({ data }) =>
-    call((api) =>
-      api.POST('/api/v1/admin/couriers/{courierId}/cash/handovers', {
-        params: { path: { courierId: data.courierId } },
-        body: { amountMinor: data.amountMinor, ...(data.note ? { note: data.note } : {}) },
-      }),
-    ),
-  );

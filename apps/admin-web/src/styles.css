@@ -115,3 +115,14 @@
     }
   }
 }
+
+/* A printed cash receipt is black on white, whatever the theme (T-SETTLEMENT-009). */
+@media print {
+  .ws-receipt,
+  .ws-receipt * {
+    background: #fff !important;
+    color: #000 !important;
+    border-color: #999 !important;
+    box-shadow: none !important;
+  }
+}

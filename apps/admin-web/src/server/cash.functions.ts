@@ -54,6 +54,7 @@ export const closeCourierCash = createServerFn({ method: 'POST' })
       countedMinor: z.string().regex(/^(0|[1-9][0-9]{0,15})$/),
       expectedHeldMinor: z.string().regex(/^(0|[1-9][0-9]{0,15})$/),
       reason: z.string().trim().max(500).optional(),
+      paymentIds: z.array(z.uuid()).max(200).optional(),
     }),
   )
   .handler(async ({ data }): Promise<Result<CourierCash>> =>
@@ -64,6 +65,7 @@ export const closeCourierCash = createServerFn({ method: 'POST' })
           countedMinor: data.countedMinor,
           expectedHeldMinor: data.expectedHeldMinor,
           ...(data.reason ? { reason: data.reason } : {}),
+          ...(data.paymentIds?.length ? { paymentIds: data.paymentIds } : {}),
         },
       }),
     ),

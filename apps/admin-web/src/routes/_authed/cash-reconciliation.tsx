@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { z } from '../../lib/zod';
+import { CashAttentionCard } from '../../components/cash-attention';
 import { CashReview } from '../../components/cash-review';
 import { Alert, Card, Loading, StatusTag } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
@@ -173,6 +174,7 @@ function MarketCash({
           <p className="mt-3 ws-caption text-warning">{t.cash.booksDiffer}</p>
         )}
       </Card>
+      <CashAttentionCard marketId={marketId} canReview={canDecide} viewerId={viewerId} />
       <Card title={t.recon.review}>
         <CashReview
           marketId={marketId}
