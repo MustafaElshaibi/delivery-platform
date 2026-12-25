@@ -73,7 +73,12 @@ export function WaitingOrdersAlert() {
   return (
     <>
       {/* Read out once when an order appears, not at every tick of its clock. */}
-      <p role="alert" className="sr-only">
+      <p
+        aria-live="assertive"
+        aria-atomic="true"
+        data-testid="waiting-announcement"
+        className="sr-only"
+      >
         {due.length > 0 &&
           `${t.waiting.title(due.length)}: ${due.map((o) => orderRef(o.orderNumber)).join(' ')}`}
       </p>

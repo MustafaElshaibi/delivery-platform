@@ -20,11 +20,25 @@ Branch `claude/t-order-016-store-reminder`, from `claude/lucid-gauss-bn6z9l`. `T
 
 ## Checks
 
-The gate is still running; results are recorded in a follow-up commit.
+| Check | Result |
+|---|---|
+| `lint`, `format:check`, `rules:check` | pass |
+| Typecheck of the API, API client and both consoles (inner `tsc` commands; nested pnpm scripts fail in this container) | pass |
+| API unit | 891 passed, 3 skipped |
+| API e2e | 18 passed |
+| API integration, full run with PostgreSQL, Redis and object storage | 117 suites passed, 1 skipped; 1837 tests passed, 2 skipped |
+| `db:drift`, `openapi:export` (no diff), `openapi:lint` | pass |
+| Builds of the API, API client and both consoles | pass |
+| merchant-web / admin-web unit | 74 / 152 passed |
+| admin-web Playwright | 44 passed |
+| merchant-web Playwright | 17 passed. The first run had 1 failure: the alert kept an empty `role="alert"` element that another journey matched. It is now a plain assertive live region; the whole merchant suite was run again |
 
 ## Not verified
 
-The full integration and browser suites had not finished when this was written.
+- `mobile:generate`, `mobile:analyze` and `mobile:test`: not run, there is no Flutter or Dart in this container. No mobile code changed and the apps call none of the new routes, but the generated Dart client was not rebuilt from the new OpenAPI file.
+- No screen reader was used, and the alert sound was checked with a stand-in audio object, not heard.
+- No screen was reviewed by eye by a person in Arabic or English.
+- No load test of the waiting-order queries on a large `orders` table.
 
 ## Deploy
 

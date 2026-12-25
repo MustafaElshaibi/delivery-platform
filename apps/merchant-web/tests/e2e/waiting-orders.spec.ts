@@ -73,7 +73,7 @@ test('an unanswered order alerts the store on any page until it is answered', as
     await expect(line).toContainText(/[0-7]:\d\d left to accept/);
     await expect(alert).toContainText('An order is waiting for your answer');
     await expect(page.getByRole('region', { name: /waiting for your answer/ })).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText(ref);
+    await expect(page.getByTestId('waiting-announcement')).toContainText(ref);
   });
 
   await test.step('the blocked sound is explained; one click turns it on', async () => {
