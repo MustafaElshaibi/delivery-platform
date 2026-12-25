@@ -10,7 +10,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 - **59, catalogue import** (2026-12-25): a merchant downloads the menu as CSV, edits it, sees every change and error, and saves all of it at once (T-CATALOG-007). No migration. D-080 and D-081 are open. [Note](docs/sessions/2026-12-25-session-59-catalogue-import.md)
 - **59, favourites and order again** (2026-12-25): customers save stores and refill the cart from a finished order at today's prices (T-MOBILE-011). [Note](docs/sessions/2026-12-25-session-59-favourites-reorder.md)
 - **59, home banners** (2026-12-25): staff set banners per market; the customer home shows them (T-CONTENT-001). Deploy the API and its migration before the new console and app. D-085 to D-088 are open. [Note](docs/sessions/2026-12-25-session-59-home-banners.md)
-- **59, orders for a later time** (2026-12-25): rules proposal for T-ORDER-011; D-100 to D-116 are open. No code changed. [Note](docs/sessions/2026-12-25-session-59-scheduled-orders.md)
+- **59, orders for a later time** (2026-12-25): rules for T-ORDER-011; the owner approved all of D-100 to D-116. No code changed. [Note](docs/sessions/2026-12-25-session-59-scheduled-orders.md)
 - **58** (2026-12-25): the customer answers about the recorded cash, courier hand-in order by order, no platform codes at own-courier stores, 3-day wait before stores are paid, store debt limit, order receipt. No posting rule changed. [Note](docs/sessions/2026-12-25-session-58.md)
 - **57** (2026-12-24): draft accounting review, fourteen choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
 - **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
@@ -21,7 +21,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-183 of 218 tasks are done, 28 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+183 of 219 tasks are done, 29 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -61,7 +61,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
 - **Web sessions:** token-refresh de-duplication is per process, so several instances need sticky sessions or a shared store. The merchant web server code is a copy of the admin one, so security fixes go into both.
 - **Shared Redis in tests:** realtime tests that share one Redis server can disturb each other (T-E2E-001).
-- **Stores are not reminded of a waiting order.** The approved 3-minute reminder (D-006) is saved on the order but nothing sends it. A store hears a new order only while the merchant page is open, and an unanswered order expires after 8 minutes.
+- **Stores are not reminded of a waiting order.** The approved 3-minute reminder (D-006) is saved on the order but nothing sends it. A store hears a new order only while the merchant page is open, and an unanswered order expires after 8 minutes. T-ORDER-016 is building it.
 
 ## Not done or not verified
 
@@ -89,7 +89,6 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
 9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
 10. **Design:** a merchant sales summary, courier tips, subscription and promoted stores (D-073b, D-073c).
-11. **Orders for a later time:** answer the list at the end of [`docs/scheduled-orders-proposal.md`](docs/scheduled-orders-proposal.md) (D-100 to D-116).
 
 ## Next recommended tasks
 

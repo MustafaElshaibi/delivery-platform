@@ -1,6 +1,6 @@
 # Orders for a later time: rules proposal (T-ORDER-011)
 
-> **Status: PROPOSAL, written 2026-12-25. Nothing here is decided and nothing is built.** No code, database or API changed. The owner decides the questions D-100 to D-116 ([open decisions](open-decisions.md#orders-for-a-later-time-t-order-011-open)); a short list to answer is [at the end](#decisions-to-answer). All numbers are proposed starting values and would be settings. Statements under "Today" were checked against the code on 2026-12-25; file paths are relative to `apps/api/src/`.
+> **Status: APPROVED by the owner on 2026-12-25 (every recommendation, D-100 to D-116, [decisions](open-decisions.md)). Nothing is built yet.** The other options stay here as a record. All numbers are starting values and will be settings. The questions for the accountant and the lawyer are still open. Statements under "Today" were checked against the code on 2026-12-25; file paths are relative to `apps/api/src/`.
 
 ## In short
 
