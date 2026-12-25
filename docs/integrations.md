@@ -48,6 +48,8 @@ Business event (outbox) → worker consumer → notification policy (which event
 Verification codes and account email → message router → provider chain → message_delivery_attempts
 ```
 
+A store that has not answered an order gets an in-app reminder in the merchant web portal (`ORDER_AWAITING_ANSWER`, T-ORDER-016). There is no push for the merchant web and no SMS yet (D-116).
+
 User preferences, quiet hours and order updates by SMS or email are not built.
 
 | Rule | Source |

@@ -683,3 +683,10 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-114** Store debt limit | What happens to placed orders when a store passes its limit? | No change: placed orders are delivered | **Approved** (owner, 2026-12-25) |
 | **D-115** Order again | Is the time copied? | No: chosen again at checkout | **Approved** (owner, 2026-12-25) |
 | **D-116** Reminders | How do the store and customer learn that something is due? | Portal alerts, a staff list and customer notifications now; SMS to stores when a provider exists | **Approved** (owner, 2026-12-25) |
+
+## Unanswered order reminder (T-ORDER-016): raised while building
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-120** Reminder while the customer decides | An order with a pending amendment (D-015 ASK_ME) is `PLACED` but the store cannot accept it. Should the store still be reminded? | No reminder, portal alert or staff list entry while the amendment is pending. If the customer approves and the reminder time has passed, the sweeper reminds then. The order stays on the order board | **Open** |
+| **D-121** Store phone for Support and Finance | They may see orders but not merchant records, so the staff list shows them no store phone. Should Support see it, to call the store? | No: the phone is shown only with `merchants.manage` (Operations admin, Super admin). No permission was added or widened | **Open** |

@@ -28,11 +28,11 @@ Verified by `test/integration/outbox.int-spec.ts` and `platform-data.int-spec.ts
 | Component | File | Behaviour |
 |---|---|---|
 | Outbox events | `ordering/application/order.service.ts`, `order-lifecycle.ts` | `order.placed` (payload: orderId, storeId, acceptanceDeadline, reminderAt) and one event per transition: `order.accepted`, `order.rejected`, `order.cancelled`, `order.expired`, `order.preparing`, `order.ready` (payload: orderId, storeId, from, to, reasonCode). PII-free. |
-| `OrderDeadlineScheduler` | `ordering/infrastructure/order-deadlines.ts` | External handler for `order.placed`: adds a delayed job to queue `order-deadlines` at the acceptance deadline + 1 s, jobId `expire-<orderId>` (BullMQ forbids `:`), so redelivery adds nothing |
-| `OrderDeadlineConsumer` | same | BullMQ worker (concurrency 5) running `OrderLifecycle.expireOne` (conditional, idempotent) |
-| `OrderDeadlineSweeper` | same | Every `ORDER_SWEEP_INTERVAL_SECONDS` (30 s): expires every `PLACED` order past its deadline, whatever happened to its job. Sweeps never overlap |
+| `OrderDeadlineScheduler` | `ordering/infrastructure/order-deadlines.ts` | External handler for `order.placed`: adds a delayed job to queue `order-deadlines` at the acceptance deadline + 1 s, jobId `expire-<orderId>` (BullMQ forbids `:`), and a `remind` job at `reminder_at` + 1 s, jobId `remind-<orderId>`, so redelivery adds nothing |
+| `OrderDeadlineConsumer` | same | BullMQ worker (concurrency 5): `expire` runs `OrderLifecycle.expireOne`, `remind` runs `OrderReminders.remindOne` (both conditional, idempotent) |
+| `OrderDeadlineSweeper` | same | Every `ORDER_SWEEP_INTERVAL_SECONDS` (30 s): expires every `PLACED` order past its deadline, then expires overdue amendments, then sends due reminders (oldest first, 100 a pass), whatever happened to the jobs. Sweeps never overlap |
 
-PostgreSQL deadlines are the source of truth: a merchant accept after the deadline is refused by the API (409 `ACCEPTANCE_DEADLINE_PASSED`) and by the `orders_guard` trigger, even if no job has run yet. The 3-minute reminder time is stored (`reminder_at`); sending it waits for merchant notifications, which in-app notifications (T-NOTIFY-001, ADR-0015) do not cover yet: they reach customers and couriers only.
+PostgreSQL deadlines are the source of truth: a merchant accept after the deadline is refused by the API (409 `ACCEPTANCE_DEADLINE_PASSED`) and by the `orders_guard` trigger, even if no job has run yet. The reminder (T-ORDER-016) is sent at most once per order: `order_reminders` and the outbox event `order.acceptance_reminder_due` are written in one transaction under the order's row lock ([order lifecycle](order-lifecycle.md#reminder-to-the-store-d-006-d-116-t-order-016)). Its only external handler is the notification consumer.
 
 ## Implemented: dispatch (session 13, T-DELIVERY-004, D-008)
 
@@ -75,7 +75,6 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 
 | Job | Trigger | Phase / task | Notes |
 |---|---|---|---|
-| Store acceptance reminder (sending) | Delayed job at `reminder_at` | P7, T-NOTIFY-001 | D-006; expiry is implemented above |
 | Offer expiry and next candidate | Delayed job per offer plus a 30 s sweeper | P6, T-DELIVERY-004 | D-008 |
 | Reservation expiry (online payment window) | Delayed job plus sweeper | P4/P8 | D-010 |
 | Courier heartbeat timeout (auto-release before pickup) | Repeatable job, 30 s | P6 | |
