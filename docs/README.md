@@ -13,6 +13,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`requirements-traceability.md`](requirements-traceability.md) | Plan §25 acceptance criteria and requirements mapped to tasks and evidence |
 | [`risks.md`](risks.md) | Risk register |
 | [`growth-plan.md`](growth-plan.md) | Phase 11: every kind of store, search, store applications, offers; order of work and open questions |
+| [`scheduled-orders-proposal.md`](scheduled-orders-proposal.md) | Proposal, not approved: rules for orders for a later time (T-ORDER-011) and the decisions D-100 to D-116 |
 
 ## Design
 
