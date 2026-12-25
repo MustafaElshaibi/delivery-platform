@@ -52,6 +52,13 @@
 - A first enrolment rests on the password alone. The holder is therefore told (in-app, and email or SMS) when a factor is added or turned off; replaced recovery codes are told in the app.
 - A lost factor is reset by a super administrator ([procedure](runbooks/support-procedures.md)).
 
+## Catalogue import (T-CATALOG-007)
+
+- The uploaded file is read as text by the API's own CSV reader; it is never stored. 512 KB and 2,000 rows at most; the 1 MB body limit applies to the two import routes only.
+- A preview is never trusted: confirming re-reads the file and re-plans it under locks ([`api-contracts.md`](api-contracts.md)).
+- Files the system produces put `'` before a cell a spreadsheet would run as a formula.
+- Ids in a file are looked up in the caller's branch only; another store's id reads as unknown.
+
 ## Planned controls
 
 - **Rate limiting.** `@nestjs/throttler` with Redis storage: a global default plus strict limits on auth, OTP, payment and location (T-FOUND-019).

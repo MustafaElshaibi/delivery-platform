@@ -4,7 +4,7 @@
 
 ## Conventions (summary) [Implemented]
 
-- **Base path:** `/api/v1`. JSON only, with a 100 kB request limit.
+- **Base path:** `/api/v1`. JSON only, with a 100 kB request limit (service-area boundaries 512 kB, the catalogue import 1 MB).
 - **Envelopes:**
   - Success: `{ success: true, data, meta: { requestId } }`
   - Error: `{ success: false, error: { code, message, details[] }, meta: { requestId } }`
@@ -273,6 +273,37 @@ All merchant routes are scoped by membership. Branch routes carry the branch in 
 | – | `/merchant/merchants/:merchantId/members`, `…/invitations` | **[Implemented]** See above (`members.manage`) |
 | GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4, R6]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5) |
 | POST | `/files/uploads` | **[Implemented]** Presigned upload; see [Files](#files-implemented-session-28-t-storage-001-adr-0022) |
+
+### Catalogue import from a file **[Implemented]** (T-CATALOG-007, D-070)
+
+All three need `merchant.portal` and the member's `catalog.manage` in the branch (outside the member's scope: 404; branch staff: 403).
+
+| Method | Path | Body / result |
+|---|---|---|
+| GET | `/merchant/stores/{storeId}/catalog/import/file?language=en\|ar` | `{fileName, content, rows}`: the branch's products as CSV text (byte-order mark, comma, every cell quoted). Only the titles when the branch has no products. A cell a spreadsheet would run as a formula starts with `'`, removed again on upload |
+| POST | `/merchant/stores/{storeId}/catalog/import/preview` | `{fileBase64}` → `{fingerprint, currency, rowCount, unchanged, newCategories, creates, updates (old and new values), errors [{row, column, code, message}] (first 500), errorCount, canImport}`. Saves nothing |
+| POST | `/merchant/stores/{storeId}/catalog/import` | `{fileBase64, fingerprint}` + `Idempotency-Key` → `{createdProducts, updatedProducts, createdCategories}`. One transaction: all or nothing, with the audit rows (`catalog.imported` and one per change) |
+
+**The file.** UTF-8 CSV, with or without a byte-order mark; separator comma, semicolon or tab (also Excel's `sep=` line). `.xlsx` is not accepted: the repository has no library that reads it safely. At most 512 KB and 2,000 rows. Columns, by English or Arabic title, in any order: `product_id`, `variant_id`, `category`, `category_ar`, `name`, `name_ar`, `description`, `variant`, `variant_ar`, `price`, `requires_prescription` (yes/no, نعم/لا). A missing column is like empty cells. An unknown title refuses the file.
+
+**How rows meet products.**
+- A row **with `product_id`** edits that product of this branch. Names never match anything.
+- A row **without** it is a new product; `category`, `name` and `price` are required. If its category already has a product of that name, it is an error (download the file to get the ids), so a hand-written file cannot be imported twice.
+- A **product with sizes** has one row per size (`variant_id`); product columns repeated on its rows must agree. A new product takes its sizes from several rows with the same category and name.
+- An **empty cell changes nothing**. A product the file does not mention is left as it is. Nothing is ever deleted, hidden, marked sold out, or restocked; choice groups and pictures are not in the file. New products in a `TRACKED` branch start with 0 stock.
+- A new category name is created. A file does not rename categories.
+- `requires_prescription`: `yes` marks; `no` on a marked product is refused (only platform staff clear it, D-069).
+- A file does not add sizes to, or remove them from, an existing product (D-080). A new product with sizes shows the lowest size price as its own (D-081).
+
+**Amounts** are read as text into minor units with the currency's decimals, never through floating point. Western, Arabic-Indic and Persian digits; `.` or `٫` before the decimals. `٬` groups thousands; `,` does so only when it cannot be read as a decimal (`1,500.00`, `1,234,567`). Refused, never rounded: more decimals than the currency has, `1,500`, `12,50`, signs, spaces, currency codes, more than 10^15 minor units.
+
+**Confirming.** The server reads the file again and plans it against the catalogue as it then is. The fingerprint covers the file and every category, product and size the plan can read (not the sold-out switches). Anything else: 409 `CATALOG_CHANGED`. The same key replays the first result (`Idempotent-Replayed`). The save holds the branch lock and the rows of the categories and of the products named in the file.
+
+File errors are 400: `IMPORT_EMPTY`, `IMPORT_TOO_LARGE`, `IMPORT_TOO_MANY_ROWS`, `IMPORT_NOT_CSV`, `IMPORT_NOT_UTF8`, `IMPORT_BROKEN_QUOTES`, `IMPORT_UNKNOWN_COLUMN`, `IMPORT_DUPLICATE_COLUMN`, `IMPORT_EXTRA_CELLS`. On confirm, 422 `IMPORT_HAS_ERRORS` or `IMPORT_NOTHING_TO_CHANGE`.
+
+Row codes: `REQUIRED`, `TOO_LONG`, `INVALID_CHARACTERS`, `INVALID_AMOUNT`, `AMBIGUOUS_AMOUNT`, `TOO_PRECISE`, `AMOUNT_TOO_LARGE`, `INVALID_YES_NO`, `PRODUCT_NOT_FOUND`, `VARIANT_NOT_FOUND`, `ALREADY_EXISTS`, `DUPLICATE_ROW`, `CONFLICTING_ROWS`, `CANNOT_CHANGE_SIZES`, `SIZE_ID_REQUIRED`, `DUPLICATE_SIZE_NAME`, `TOO_MANY_SIZES`, `AMBIGUOUS_CATEGORY`, `CATEGORY_CANNOT_BE_RENAMED`, `PRESCRIPTION_CLEAR_STAFF_ONLY`.
+
+Measured once in the development container (grocery branch, PostgreSQL in Docker): preview of 2,000 rows 0.1 s; saving 2,000 new products 26 s; saving 2,000 price changes 4 s. The save's limit is 60 s; while it runs, buyers of the products the file names wait.
 
 ### Courier **[Implemented, session 13]** (T-DELIVERY-001…007; permission `courier.work`)
 
