@@ -62,8 +62,7 @@ export function ReceiptDocument({ receipt, lang }: { receipt: Receipt; lang: Loc
             <li key={i} className="py-2">
               <div className="flex justify-between gap-4">
                 <span>
-                  {item.quantity} ×{' '}
-                  <bdi>{named(item.productName, item.productNameAr)}</bdi>
+                  {item.quantity} × <bdi>{named(item.productName, item.productNameAr)}</bdi>
                   {item.variantName && (
                     <>
                       {' · '}
