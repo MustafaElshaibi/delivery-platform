@@ -275,6 +275,8 @@ export class CommunicationsAdminService {
       const also = optional.length ? `, and may have: ${optional.join(', ')}` : '';
       throw invalid('INVALID_CREDENTIALS', `Credentials need: ${fields.join(', ')}${also}.`);
     }
+    const refusal = adapter.refuseCredentials?.(credentials as Record<string, string>);
+    if (refusal) throw invalid(refusal.code, refusal.message);
     return encryptSecret(ring, JSON.stringify(credentials));
   }
 

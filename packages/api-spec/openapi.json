@@ -1275,7 +1275,7 @@
             }
           }
         },
-        "summary": "Revoke one of your sessions",
+        "summary": "Revoke one of your sessions (needs a recent proof of identity)",
         "tags": [
           "me"
         ]

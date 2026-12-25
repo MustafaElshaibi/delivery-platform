@@ -48,6 +48,8 @@ export const supportEn = {
 };
 
 export const supportErrorsEn = {
+  SUPPORT_HOURLY_LIMIT:
+    'You sent many support requests in a short time. Please try again in an hour.',
   SUPPORT_TOO_MANY_OPEN_TICKETS:
     'You already have the most open tickets allowed. Reply to one of them.',
   SUPPORT_TICKET_NOT_FOUND: 'This ticket was not found.',

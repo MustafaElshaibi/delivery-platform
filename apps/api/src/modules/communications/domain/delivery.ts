@@ -126,6 +126,8 @@ export interface ProviderAdapter {
   readonly credentialFields?: readonly string[];
   /** Secrets an account may also have (for receipts); stored with the others. */
   readonly optionalCredentialFields?: readonly string[];
+  /** Why these credentials may not be saved, or null. Absent: any complete set may be. */
+  refuseCredentials?(credentials: Record<string, string>): { code: string; message: string } | null;
   /** Absent: this provider has no delivery receipts here. */
   readonly receipts?: ReceiptSupport;
   send(

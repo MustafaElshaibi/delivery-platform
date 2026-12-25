@@ -683,3 +683,17 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-114** Store debt limit | What happens to placed orders when a store passes its limit? | No change: placed orders are delivered | **Approved** (owner, 2026-12-25) |
 | **D-115** Order again | Is the time copied? | No: chosen again at checkout | **Approved** (owner, 2026-12-25) |
 | **D-116** Reminders | How do the store and customer learn that something is due? | Portal alerts, a staff list and customer notifications now; SMS to stores when a provider exists | **Approved** (owner, 2026-12-25) |
+
+## Security findings follow-up (session 59, T-SEC-004): **OPEN**
+
+Choices that belong to the owner. The software takes the careful one until then ([security review](security-review.md)).
+
+| ID | Question | Current behaviour | Status |
+|---|---|---|---|
+| **D-095** Courier's incident reference after sign-out | The courier app keeps the reference of its last incident report (delivery and store name) on the phone after sign-out, so photos can be added later. Clear it at sign-out, at the cost of that? | Kept, as before (ASVS 14.3.1 stays open) | **Open** |
+| **D-096** Concurrent sessions | Should an account have a maximum number of sessions, and what happens at it? | No maximum, documented | **Open** |
+| **D-097** Key rotation periods | How often are keys, passwords and provider secrets rotated on schedule? | Proposed: yearly, and at once after suspected exposure ([cryptography](cryptography.md)) | **Open** |
+| **D-098** Data classification | Are the four levels and their requirements right, and what are the missing retention periods (with D-023)? | Proposed ([data protection](data-protection.md)) | **Open** |
+| **D-099** Limit numbers and mail hosts | Are the per-account limits right for real use (`ACCOUNT_*`), and which SMTP hosts may the admin pages use (`SMTP_ALLOWED_HOSTS`)? | 120 changes a minute; an hour: 20 orders, 10 tickets, 60 messages, 200 uploads. No SMTP host is allowed in a deployed environment until listed | **Open**; the operator sets the hosts before saving SMTP settings |
+| **D-117** Sign-in code strength | Lengthen recovery codes from 40 to at least 112 bits (longer to type), and accept only the current TOTP step (stricter about phone clocks)? | 40 bits; one step either side (ASVS 11.5.1, 6.5.5) | **Open** |
+| **D-118** Password and SMS risk | Check passwords against a full breached set (a data set or a service), and offer something stronger than SMS codes or explain the risk? | A bundled list of 10,000; SMS only (ASVS 6.2.12, 6.6.1) | **Open** |

@@ -5,9 +5,11 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
+import { PinoLogger } from 'nestjs-pino';
 import type { Server, Socket } from 'socket.io';
 import { mayUseClient, type Principal, PrincipalResolver } from '../../identity/identity.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
+import { SecurityEventLog } from '../../../platform/observability/security-events.js';
 import { withSpan } from '../../../platform/observability/tracing.js';
 import { rooms } from '../domain/routing.js';
 import { TicketStore } from '../infrastructure/ticket-store.js';
@@ -33,6 +35,12 @@ interface SocketData {
 function mayListen(principal: Principal): boolean {
   return principal.mfa === 'SATISFIED' && mayUseClient(principal.clientType, principal.roles);
 }
+
+/** What proved the connection, as `authenticate` reads it. */
+const factorOf = (socket: Socket) =>
+  typeof (socket.handshake.auth as Record<string, unknown>)['token'] === 'string'
+    ? 'access_token'
+    : 'socket_ticket';
 
 /** A refused connection: the client receives `connect_error` with this message and data. */
 function refused(code: string): Error & { data: { code: string } } {
@@ -60,7 +68,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     private readonly principals: PrincipalResolver,
     private readonly tickets: TicketStore,
     private readonly memberships: MembershipAccess,
+    private readonly logger: PinoLogger,
   ) {}
+
+  private readonly securityEvents = new SecurityEventLog();
 
   afterInit(server: Server): void {
     server.use((socket, next) => {
@@ -74,10 +85,21 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   /** Authenticates and applies the connection limit; returns the refusal, or null to admit. */
   private async admit(socket: Socket): Promise<Error | null> {
     const principal = await this.authenticate(socket);
-    if (!principal || !mayListen(principal)) return refused('UNAUTHENTICATED');
+    if (!principal || !mayListen(principal)) {
+      this.logRefusal(401, 'UNAUTHENTICATED', principal);
+      return refused('UNAUTHENTICATED');
+    }
     const existing = await this.server.in(rooms.user(principal.userId)).fetchSockets();
-    if (existing.length >= MAX_SOCKETS_PER_USER) return refused('TOO_MANY_CONNECTIONS');
+    if (existing.length >= MAX_SOCKETS_PER_USER) {
+      this.logRefusal(429, 'TOO_MANY_CONNECTIONS', principal);
+      return refused('TOO_MANY_CONNECTIONS');
+    }
     (socket.data as SocketData).principal = principal;
+    const { userId, sessionId } = principal;
+    this.logger.info(
+      { securityEvent: 'authentication', factor: factorOf(socket), userId, sessionId },
+      'Socket connected',
+    );
     return null;
   }
 
@@ -102,6 +124,18 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   handleDisconnect(socket: Socket): void {
     const data = socket.data as Partial<SocketData>;
     if (data.recheck) clearInterval(data.recheck);
+  }
+
+  private logRefusal(status: number, code: string, principal: Principal | null): void {
+    const line = this.securityEvents.record(status === 429 ? 'limit_reached' : 'access_refused', {
+      status,
+      code,
+      method: 'WS',
+      route: 'socket.io',
+      userId: principal?.userId,
+      sessionId: principal?.sessionId,
+    });
+    if (line) this.logger.warn(line, 'Socket refused');
   }
 
   private async authenticate(socket: Socket): Promise<Principal | null> {

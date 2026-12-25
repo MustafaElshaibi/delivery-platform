@@ -155,6 +155,8 @@ export class S3ObjectStorage implements ObjectStorage, OnModuleDestroy {
       new GetObjectCommand({
         Bucket: this.bucket(kind),
         Key: key,
+        // A signed link is a private file: the browser must not keep a copy (ASVS 14.3.2).
+        ResponseCacheControl: 'no-store',
         ...(input.downloadName
           ? {
               ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(

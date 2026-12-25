@@ -36,3 +36,4 @@ export {
 export const IDENTITY_SEALED_COLUMNS: readonly SealedColumn[] = [
   { table: 'users', column: 'mfa_secret_enc', purpose: 'mfa' },
 ];
+export { AllSessionsRevocation } from './application/all-sessions-revocation.js';

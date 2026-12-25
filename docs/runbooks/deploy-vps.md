@@ -110,7 +110,7 @@ It refuses a market that is not in YER or has a city outside Asia/Aden, and repo
 
 - **Containers:** `docker compose ps` shows every service healthy.
 - **API:** `curl https://$API_DOMAIN/api/v1/health/ready` answers 200.
-- **Consoles:** both sign-in pages load over HTTPS, and HTTP redirects to HTTPS.
+- **Consoles:** both sign-in pages load over HTTPS, and HTTP redirects to HTTPS. The API domain answers 403 over plain HTTP.
 - **Data ports:** from another machine, 5432, 6379 and 8333 are unreachable on the public address.
 - **Storage:** `GET https://$API_DOMAIN/api/v1/admin/system/storage` (staff with `audit.read`) reports `reachable: true`.
 
