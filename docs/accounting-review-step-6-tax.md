@@ -199,7 +199,7 @@ Illustration only, at a rate of 5% that you have not confirmed: a delivery fee o
 - **Without gaps** (a locked counter) or **with gaps allowed** (a database sequence, as for cash hand-in receipts). Recommended: without gaps for tax documents, pending question 24.
 - A tax document is stored as issued and never changed; corrections are credit or debit notes.
 - Arabic is mandatory or not, currency, required fields and how long to keep copies: questions 24 and 25.
-- Separately from tax, the order receipt should get a unique order number.
+- Separately from tax, every order now has a unique order number (D-078, done).
 
 ## 5. Questions for the accountant
 
@@ -240,7 +240,7 @@ The recommended answers are the AI assistant's drafts, not facts. Please correct
 | O1 | Who is the legal entity that runs the platform, and is it registered for tax? | Settle the entity and ask the accountant about registration before launch | |
 | O2 | If tax applies, do customers pay more, or does the platform absorb tax inside its delivery fee? | Prices shown include tax; decide the amounts after question 1 | |
 | O3 | Is tax on commission added to the agreed rate or included in it? | Added, and written so in the store contract | |
-| O4 | Should the order receipt get a unique order number now, independently of tax? | Yes; it is a small change and can be done before launch | |
+| O4 | Should the order receipt get a unique order number now, independently of tax? | Yes; it is a small change and can be done before launch | **Yes (owner, 2026-12-25). Done** (D-078) |
 | O5 | May the system issue receipts and invoices in a store's name? | Yes, once the store contract authorises it | |
 
 ### For a lawyer in Aden
