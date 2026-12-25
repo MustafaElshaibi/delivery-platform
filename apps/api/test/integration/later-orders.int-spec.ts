@@ -682,8 +682,9 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
     it('no answer by the deadline expires it, and a late accept is refused', async () => {
       const s = await shop();
       const { c, orderId } = await later(s);
+      // Long overdue: the sweep takes the oldest first, up to 100, and other suites leave some.
       await asOwner(
-        `UPDATE orders SET acceptance_deadline = now() - interval '1 second' WHERE id = $1`,
+        `UPDATE orders SET acceptance_deadline = now() - interval '1 year' WHERE id = $1`,
         [orderId],
       );
       const late = await merchant(s, orderId, 'accept').expect(409);
@@ -966,7 +967,7 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
       const accepted = await later(s);
       await merchant(s, accepted.orderId, 'accept').expect(200);
       await asOwner(
-        `UPDATE orders SET acceptance_deadline = now() - interval '1 second' WHERE id = $1`,
+        `UPDATE orders SET acceptance_deadline = now() - interval '1 year' WHERE id = $1`,
         [unanswered.orderId],
       );
       await asOwner(`UPDATE deliveries SET dispatch_at = now() WHERE order_id = $1`, [

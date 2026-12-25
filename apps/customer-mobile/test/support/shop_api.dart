@@ -147,7 +147,6 @@ class ShopApi {
                 'currency': 'YER',
                 'payableMinor': '260000',
                 'confirmedPayableMinor': '260000',
-                'deliveryWindow': null,
                 'createdAt': '2026-11-27T10:00:00.000Z',
               },
           ]),
