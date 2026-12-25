@@ -1,5 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import type { DestinationStream } from 'pino';
+import type { Options } from 'pino-http';
 import type { IncomingMessage } from 'node:http';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
@@ -23,6 +25,22 @@ function prettyTransportAvailable(): boolean {
   }
 }
 
+function withDestination(
+  destination: DestinationStream | undefined,
+  options: Options,
+): Options | [Options, DestinationStream] {
+  return destination ? [{ ...options, transport: undefined }, destination] : options;
+}
+
+/** Where lines go: unset means standard output. Tests replace it to read what was written. */
+export const LOG_DESTINATION = Symbol('LOG_DESTINATION');
+
+@Module({
+  providers: [{ provide: LOG_DESTINATION, useValue: undefined }],
+  exports: [LOG_DESTINATION],
+})
+export class LogDestinationModule {}
+
 /** Structured JSON logging (Pino) for the API or worker process. */
 @Module({})
 export class LoggingModule {
@@ -31,9 +49,12 @@ export class LoggingModule {
       module: LoggingModule,
       imports: [
         LoggerModule.forRootAsync({
-          inject: [APP_ENV],
-          useFactory: (env: AppEnv) => ({
-            pinoHttp: {
+          imports: [LogDestinationModule],
+          inject: [APP_ENV, LOG_DESTINATION],
+          useFactory: (env: AppEnv, destination?: DestinationStream) => ({
+            // The closing line of a request carries what was assigned while it ran.
+            assignResponse: true,
+            pinoHttp: withDestination(destination, {
               level: env.LOG_LEVEL,
               redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
               serializers: { req: redactSearch },
@@ -49,7 +70,7 @@ export class LoggingModule {
                 env.NODE_ENV === 'development' && prettyTransportAvailable()
                   ? { target: 'pino-pretty', options: { singleLine: true } }
                   : undefined,
-            },
+            }),
           }),
         }),
       ],

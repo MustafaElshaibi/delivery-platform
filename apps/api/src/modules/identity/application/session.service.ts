@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
@@ -57,6 +58,7 @@ export class SessionService {
     private readonly audit: AuditLogService,
     private readonly outbox: OutboxWriter,
     private readonly secondFactor: SecondFactorPolicy,
+    private readonly logger: PinoLogger,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -143,6 +145,18 @@ export class SessionService {
       await this.revokeFamilyForReuse(session, context);
       throw invalidRefresh();
     }
+    // A log line, not an audit row: it happens every few minutes for every signed-in client.
+    this.logger.info(
+      {
+        securityEvent: 'authentication',
+        factor: 'refresh_token',
+        userId: session.userId,
+        sessionId: session.id,
+        clientType: session.clientType,
+        requestId: context.requestId,
+      },
+      'Session refreshed',
+    );
     return outcome;
   }
 
