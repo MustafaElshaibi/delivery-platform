@@ -21,11 +21,12 @@ Run locally on 2026-12-25; no CI run.
 
 - `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm rules:check`, `pnpm build`: pass.
 - `pnpm test:unit`: 825 passed, 3 skipped. `pnpm test:e2e`: 18 passed.
-- `pnpm test:integration`: first full run 1618 passed, 156 failed in 9 files, 2 skipped (`push-live` is skipped as a suite). Two causes: the file storage service was not started, and the authorization matrix did not list the new routes. After starting storage and adding the routes (with an ownership case for order again), the 9 files and `favourites-reorder` passed together: 624 of 624. The whole suite was not run a second time.
+- `pnpm test:integration`: after the review fixes, the whole suite from the start on a fresh test database with storage running: 113 suites passed, 1 skipped (`push-live`); 1780 tests passed, 2 skipped. An earlier run had 156 failures (storage not started, new routes missing from the authorization matrix).
 - `db:drift`: schema matches the migrations. `openapi:export` leaves no diff; `openapi:lint` passes.
-- `mobile:generate`, mobile format check, analyze (clean), tests: mobile-core 77, customer 324, courier 165 passed.
+- `mobile:generate`, mobile format check, analyze (clean), tests: mobile-core 77, customer 326, courier 165 passed.
 
 ## Not verified
 
 - The new screens were not seen on a phone (widget tests and rendered screenshots only).
-- `pnpm mobile:integration` journeys and the web console tests were not run; no web console changed.
+- The `pnpm mobile:integration` journeys passed (Linux desktop, not a device), but none of them opens favourites or order again.
+- The web console tests were not run; no web console changed.
