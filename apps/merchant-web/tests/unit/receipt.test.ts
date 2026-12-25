@@ -64,7 +64,7 @@ describe('receipt page (T-ORDER-014)', () => {
       'Crater Grill',
       'Grill Company',
       'The store&#x27;s own courier',
-      '1,000.00 YER each',
+      '\u20661,000.00 YER\u2069 each',
       'Cheese',
       'Discount: Lunch offer',
       '-100.00 YER',
