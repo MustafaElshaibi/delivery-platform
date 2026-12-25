@@ -1357,6 +1357,11 @@ model Order {
   version                Int                          @default(0)
   paymentMethod          PaymentMethod                @map("payment_method")
   currency               String                       @db.Char(3)
+  /// Seller snapshot (T-ORDER-014): names as they were at order time, shown on the receipt.
+  sellerStoreName        String                       @map("seller_store_name")
+  sellerStoreNameAr      String?                      @map("seller_store_name_ar")
+  sellerMerchantName     String                       @map("seller_merchant_name")
+  sellerMerchantNameAr   String?                      @map("seller_merchant_name_ar")
   /// Address snapshot (TR-A11): later edits of the saved address never change the order.
   addressId              String                       @map("address_id") @db.Uuid
   addressLabel           String                       @map("address_label")

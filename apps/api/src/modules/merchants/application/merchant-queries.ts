@@ -4,6 +4,14 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 
+/** Who sells at a branch, as the platform holds the names now. */
+export interface SellerNames {
+  storeName: string;
+  storeNameAr: string | null;
+  merchantName: string;
+  merchantNameAr: string | null;
+}
+
 /** Facts other modules need about a branch without reading merchant tables (AGENTS.md §2). */
 export interface StoreContext {
   storeId: string;
@@ -48,6 +56,23 @@ export class MerchantQueries {
       prepTimeMinutes: s.prepTimeMinutes,
       minimumOrderMinor: s.minimumOrderMinor,
       location: { lat: s.latitude, lng: s.longitude },
+    };
+  }
+
+  async sellerNames(
+    storeId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<SellerNames | null> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      select: { name: true, nameAr: true, merchant: { select: { name: true, nameAr: true } } },
+    });
+    if (!s) return null;
+    return {
+      storeName: s.name,
+      storeNameAr: s.nameAr,
+      merchantName: s.merchant.name,
+      merchantNameAr: s.merchant.nameAr,
     };
   }
 

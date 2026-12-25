@@ -8,7 +8,16 @@ export {
   type MemberPrincipal,
 } from './application/membership-access.js';
 export { StoreService, type StoreView } from './application/store.service.js';
-export { MerchantQueries, type StoreContext } from './application/merchant-queries.js';
+export {
+  MerchantQueries,
+  type SellerNames,
+  type StoreContext,
+} from './application/merchant-queries.js';
+export {
+  DELIVERY_PROVIDERS,
+  type DeliveryProvider,
+  deliveryProviderOf,
+} from './domain/delivery-provider.js';
 export {
   type ListedStoreView,
   type FeedStoreView,

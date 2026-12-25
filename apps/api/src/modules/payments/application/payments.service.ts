@@ -308,6 +308,21 @@ export class PaymentsService {
     return { id: row.id, heldMinor: before.heldMinor - input.amountMinor };
   }
 
+  /**
+   * What the customer actually paid (T-ORDER-014): the amount the courier recorded for cash, or
+   * the captured amount online. Null when nothing was recorded.
+   */
+  async paidForOrder(orderId: string, db: TransactionClient = this.prisma): Promise<bigint | null> {
+    const p = await db.payment.findFirst({
+      where: { orderId },
+      orderBy: { createdAt: 'desc' },
+      select: { method: true, collectedMinor: true, capturedMinor: true },
+    });
+    if (!p) return null;
+    if (p.method === 'CASH') return p.collectedMinor;
+    return p.capturedMinor > 0n ? p.capturedMinor : null;
+  }
+
   async forOrder(
     orderId: string,
     db: TransactionClient = this.prisma,

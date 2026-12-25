@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-24): order receipt, seller and delivery provider (T-ORDER-014)
+
+- A delivered order has a receipt in Arabic and English for the customer and, on the merchant portal, a printable page for the store: seller, who delivered, items, totals, payment and refunds. It says it is not a tax invoice.
+- API: `GET /orders/:orderId/receipt`, `GET /merchant/orders/:orderId/receipt` (409 `RECEIPT_NOT_AVAILABLE`); quotes add `storeName`, `storeNameAr`, `deliveryProvider`; orders add `seller`, `deliveryProvider`.
+- Checkout and the order screen show "Sold by" and "Delivered by".
+- Migration `20270207100000_order_seller_names`: orders keep the store and merchant names. Orders placed before it get the names current when it runs.
+
 ### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
 
 - `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.

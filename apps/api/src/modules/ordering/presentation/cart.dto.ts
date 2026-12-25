@@ -1,3 +1,4 @@
+import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -110,6 +111,10 @@ export class QuoteDto {
   @ApiProperty({ format: 'uuid' }) quoteId!: string;
   @ApiProperty() expiresAt!: Date;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ description: 'Who sells' }) storeName!: string;
+  @ApiProperty({ type: String, nullable: true }) storeNameAr!: string | null;
+  @ApiProperty({ enum: DELIVERY_PROVIDERS, description: 'Who delivers (D-014)' })
+  deliveryProvider!: string;
   @ApiProperty({ example: 'YER' }) currency!: string;
   @ApiProperty({ enum: ['CASH', 'ONLINE'] }) paymentMethod!: string;
   @ApiProperty({ type: [QuoteLineDto] }) lines!: QuoteLineDto[];
