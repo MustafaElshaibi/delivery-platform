@@ -12,6 +12,8 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/ui.dart';
+import '../later/later_strings.dart';
+import '../later/order_window_card.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import '../support/support_pages.dart';
@@ -123,7 +125,17 @@ class OrderScreen extends ConsumerWidget {
                     ),
                     gap,
                   ],
-                  OrderProgress(customerStatus: order.customerStatus),
+                  OrderProgress(
+                    customerStatus: order.customerStatus,
+                    label: orderStatusText(
+                      s,
+                      order.customerStatus,
+                      localDate: order.deliveryWindow?.localDate,
+                      localStart: order.deliveryWindow?.localStart,
+                      localEnd: order.deliveryWindow?.localEnd,
+                    ),
+                  ),
+                  OrderWindowCard(order: order),
                   OrderSellerAndReceipt(order: order),
                   if (ended != null)
                     Padding(
@@ -378,9 +390,29 @@ class _OrderCard extends StatelessWidget {
                     ),
                     const SizedBox(height: WasselSpace.s2),
                     StatusPill(
-                      label: s.orderStatus(order.customerStatus),
+                      label: orderStatusText(
+                        s,
+                        order.customerStatus,
+                        localDate: order.deliveryWindow?.localDate,
+                        localStart: order.deliveryWindow?.localStart,
+                        localEnd: order.deliveryWindow?.localEnd,
+                      ),
                       tone: orderTone(order.customerStatus),
                     ),
+                    // A scheduled order's status already says when.
+                    if (order.deliveryWindow case final window?
+                        when order.customerStatus != 'SCHEDULED')
+                      if (storeWindow(
+                            localDate: window.localDate,
+                            localStart: window.localStart,
+                            localEnd: window.localEnd,
+                            languageCode: s.locale.languageCode,
+                          )
+                          case final text?)
+                        Text(
+                          LaterStrings.of(s.locale.languageCode).forTime(text),
+                          style: theme.textTheme.bodySmall,
+                        ),
                   ],
                 ),
               ),

@@ -240,8 +240,19 @@ class _AmendmentCardState extends ConsumerState<AmendmentCard>
     ),
   );
 
-  /// The time of day on this device, with the date when it is not today.
+  /// The time of day on this device, with the date when it is not today. A later order's
+  /// times are all on the store city's clock (T-ORDER-011), so this one is too.
   String _clockTime(BuildContext context, DateTime at) {
+    if (widget.order.deliveryWindow case final window?) {
+      final moment = storeMoment(
+        at,
+        startsAt: window.startsAt,
+        localDate: window.localDate,
+        localStart: window.localStart,
+        languageCode: AppStrings.of(context).locale.languageCode,
+      );
+      if (moment != null) return moment;
+    }
     final loc = MaterialLocalizations.of(context);
     final local = at.toLocal();
     final time = loc.formatTimeOfDay(TimeOfDay.fromDateTime(local));
