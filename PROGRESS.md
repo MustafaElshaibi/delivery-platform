@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-12-25, session 58. Latest handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-25, session 59 (one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
@@ -40,6 +40,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P11 Growth | 11/17 | Favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
+
+Local gate of 2026-12-25 on the catalogue import, favourites and order again, and the tax draft together (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 883 passed, 3 skipped (no Stripe key); API e2e 18; integration 1,797 passed, 2 skipped, in three parallel parts on separate databases; web unit 149 admin and 74 merchant; Flutter core 77, customer 326, courier 165; Playwright 42/42 admin and 16/16 merchant on the development server. The mobile journeys ran on the favourites branch only. No CI result was awaited.
 
 Local gate of 2026-12-25 on the session 58 branch: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 822 passed, 3 skipped (no Stripe key); API e2e 18; integration 113 of 113 files, 1,762 passed, 2 skipped; web unit 149 admin and 74 merchant; Flutter core 77, customer 310, courier 165; Playwright 42/42 admin and 15/15 merchant; all four mobile journey sets. One merchant journey failed in the first run because it used a debt limit of 0 as a shortcut; it now uses a real debt, and the whole merchant suite was run again. The owner server's CI did not decide this merge.
 
