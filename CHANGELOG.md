@@ -11,6 +11,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - API: `GET /courier/cash`, `GET /courier/cash/hand-ins`, `POST /courier/cash/hand-ins/:id/answer`, receipt, attention and review routes.
 - Migration `20270205100000_cash_hand_in_by_order` (backfills existing hand-ins and shortages, oldest first; fails if they cannot be covered).
 
+### Added (2026-12-24): the customer answers about the recorded cash (T-PAY-CASH-005)
+
+- After a cash delivery the customer sees what the courier recorded and says whether it is right; only the customer can call an extra amount a tip, and no answer means an overpayment. Finance lists the answers that disagree and marks them reviewed. **No ledger change:** releasing a tip from overpayment suspense waits for the accountant.
+- Checkout asks, optionally, which note a cash customer will pay with; the courier sees the change to bring. Platform couriers can declare their own change money where Finance sets a maximum (`courier.own_change`, off by default).
+- Policy `payments.cash_answer` (72 hours, a development value). API: `POST /orders/:orderId/cash-answer`, `customerPaysWithMinor` and `cashCheck` on orders, `changeNeededMinor` on courier offer and delivery, `/admin/cash-answers`, `/courier/me/own-change`. Migration `20270204100000_customer_cash_answer`.
+
 ### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
 
 - `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.

@@ -1385,6 +1385,8 @@ model Order {
   exactPayableMinor      BigInt                       @map("exact_payable_minor")
   cashRoundingMinor      BigInt                       @map("cash_rounding_minor")
   payableMinor           BigInt                       @map("payable_minor")
+  /// Which note a cash customer said they will pay with (null: not said). T-PAY-CASH-005.
+  customerPaysWithMinor  BigInt?                      @map("customer_pays_with_minor")
   deliveryFeeRuleId      String                       @map("delivery_fee_rule_id") @db.Uuid
   deliveryFeeRuleVersion Int                          @map("delivery_fee_rule_version")
   commissionRuleId       String                       @map("commission_rule_id") @db.Uuid
@@ -1640,6 +1642,7 @@ model Payment {
   refundReservedMinor BigInt                      @default(0) @map("refund_reserved_minor")
   refundedMinor       BigInt                      @default(0) @map("refunded_minor")
   attempts            PaymentAttempt[]            @relation("PaymentAttempts")
+  customerCashAnswer  CustomerCashAnswer?
   refunds             Refund[]
   refundRequests      RefundRequest[]
   transitions         PaymentTransition[]
@@ -1939,6 +1942,7 @@ model CourierProfile {
   payAdditions       CourierPayAddition[]
   offers             DeliveryOffer[]
   policyRevisions    PolicyRevision[]
+  ownChange          CourierOwnChangeDeclaration[]
   kind               CourierKind           @default(PLATFORM)
   /// Set exactly for MERCHANT couriers (CHECK).
   employerMerchantId String?               @map("employer_merchant_id") @db.Uuid
@@ -4112,4 +4116,63 @@ model PromotionRedemption {
 
   @@index([promotionId, customerId, status])
   @@map("promotion_redemptions")
+}
+
+enum CustomerCashAnswerKind {
+  CORRECT
+  TIP
+  NOT_TIP
+  WRONG
+}
+
+/// Owner: payments. What the customer says about the cash the courier recorded (D-074g). One per
+/// payment, append-only. No ledger effect: the books use what the courier recorded.
+model CustomerCashAnswer {
+  id                  String                    @id @default(uuid(7)) @db.Uuid
+  paymentId           String                    @unique @map("payment_id") @db.Uuid
+  payment             Payment                   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  orderId             String                    @map("order_id") @db.Uuid
+  customerId          String                    @map("customer_id") @db.Uuid
+  marketId            String                    @map("market_id") @db.Uuid
+  currency            String                    @db.Char(3)
+  answer              CustomerCashAnswerKind
+  dueMinor            BigInt                    @map("due_minor")
+  recordedMinor       BigInt                    @map("recorded_minor")
+  /// WRONG only: what the customer says they paid.
+  customerAmountMinor BigInt?                   @map("customer_amount_minor")
+  /// TIP only: the whole difference.
+  tipAmountMinor      BigInt?                   @map("tip_amount_minor")
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  review              CustomerCashAnswerReview?
+
+  @@index([marketId, createdAt, id], map: "customer_cash_answers_market_idx")
+  @@map("customer_cash_answers")
+}
+
+/// Owner: payments. Finance looked at a WRONG or NOT_TIP answer. Once, append-only.
+model CustomerCashAnswerReview {
+  answerId   String             @id @map("answer_id") @db.Uuid
+  answer     CustomerCashAnswer @relation(fields: [answerId], references: [id], onDelete: Restrict)
+  reviewedBy String             @map("reviewed_by") @db.Uuid
+  note       String
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("customer_cash_answer_reviews")
+}
+
+/// Owner: delivery. A platform courier's own change money, as they declared it (D-074f). Not
+/// platform cash: never in limits or books. The latest of a local day counts. Append-only.
+model CourierOwnChangeDeclaration {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  courierId    String         @map("courier_id") @db.Uuid
+  courier      CourierProfile @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  marketId     String         @map("market_id") @db.Uuid
+  currency     String         @db.Char(3)
+  amountMinor  BigInt         @map("amount_minor")
+  businessDate DateTime       @map("business_date") @db.Date
+  timezone     String
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([courierId, businessDate, createdAt], map: "courier_own_change_declarations_day_idx")
+  @@map("courier_own_change_declarations")
 }

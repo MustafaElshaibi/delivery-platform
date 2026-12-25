@@ -22,6 +22,11 @@ import { IncidentEvidenceService } from './application/incident-evidence.service
 import { IncidentService } from './application/incident.service.js';
 import { LedgerCourierDirectory } from './application/ledger-courier-directory.js';
 import { MerchantCourierService } from './application/merchant-courier.service.js';
+import { OwnChangeService } from './application/own-change.service.js';
+import {
+  AdminOwnChangeController,
+  CourierOwnChangeController,
+} from './presentation/own-change.controller.js';
 import { PayoutRulesService } from './application/payout-rules.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
@@ -88,6 +93,8 @@ import {
     AdminDeliveriesController,
     MerchantReturnsController,
     AdminCourierCashController,
+    AdminOwnChangeController,
+    CourierOwnChangeController,
     AdminCashReconciliationController,
     AdminCashHandInsController,
     CourierMyCashController,
@@ -110,6 +117,7 @@ import {
     CourierCashService,
     CashHandInsService,
     PayoutRulesService,
+    OwnChangeService,
     CompensationService,
     CourierAdditionRulesService,
     CourierAdditionsService,

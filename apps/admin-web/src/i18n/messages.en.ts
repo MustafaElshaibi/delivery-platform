@@ -8,6 +8,7 @@ import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
 import { refundErrorsEn, refundsEn } from './refunds.en';
 import { promotionErrorsEn, promotionsEn } from './promotions.en';
+import { cashAnswerErrorsEn, cashAnswersEn } from './cash-answers.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
@@ -17,6 +18,7 @@ export const en = {
   outgoing: outgoingEn,
   refunds: refundsEn,
   merchantCouriers: merchantCouriersEn,
+  cashAnswers: cashAnswersEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -164,6 +166,7 @@ export const en = {
     REVIEW_ALREADY_HIDDEN: 'Someone else already hid this review.',
     REVIEW_NOT_HIDDEN: 'This review is not hidden.',
     ...merchantCourierErrorsEn,
+    ...cashAnswerErrorsEn,
     SUPPORT_TICKET_NOT_FOUND: 'This ticket does not exist.',
     SUPPORT_TICKET_CHANGED:
       'Someone else changed this ticket. It was reloaded: check it and try again.',

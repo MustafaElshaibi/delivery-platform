@@ -961,6 +961,7 @@ describe('Business policies (real API + PostgreSQL)', () => {
       ).toEqual([
         'courier.cash_limit',
         'courier.cash_remittance',
+        'courier.own_change',
         'order.minimum',
         'payment.methods',
         'payments.online_collection',

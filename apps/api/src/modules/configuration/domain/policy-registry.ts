@@ -457,6 +457,8 @@ const customerNoShows = z.object({ noShows: int(1, 20), windowDays: int(1, 365) 
 const orderMinimum = z.object({ amount: money }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
+const customerCashAnswer = z.object({ hours: int(1, 720) }).strict();
+const courierOwnChange = z.object({ maximum: positiveMoney }).strict();
 
 // ── Platform identity: Wassel branding (session 28, T-BRAND-001) ─────────────
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -1456,6 +1458,35 @@ export const POLICIES = {
     ],
     defaultValue: { dueAfterHours: 24 },
     appliesTo: 'The next reconciliation and the reconciliation screen.',
+  }),
+  'payments.cash_answer': define({
+    key: 'payments.cash_answer',
+    family: 'customers',
+    title: 'Answering about recorded cash',
+    description:
+      'How long after a cash delivery the customer can say whether the recorded cash is right and whether an extra amount was a tip (D-074g). No answer means an overpayment. 72 hours is a development value, not an approved rule.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schema: customerCashAnswer,
+    fields: [
+      { name: 'hours', label: 'Answer within', unit: 'hours', kind: 'int', min: 1, max: 720 },
+    ],
+    defaultValue: { hours: 72 },
+    appliesTo: 'Every unanswered cash delivery, including ones already delivered.',
+  }),
+  'courier.own_change': define({
+    key: 'courier.own_change',
+    family: 'couriers',
+    title: "Courier's own change money",
+    description:
+      "The most of their own change a platform courier may declare at the start of a shift (D-074f). Not set: couriers are not asked. It is never platform cash and never counts toward the courier's cash limit.",
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schedulable: true,
+    schema: courierOwnChange,
+    fields: [{ name: 'maximum', label: 'Maximum', unit: 'minor_units', kind: 'money' }],
+    defaultValue: null,
+    appliesTo: 'The next declaration. Earlier declarations are kept.',
   }),
   'payments.reconciliation': define({
     key: 'payments.reconciliation',

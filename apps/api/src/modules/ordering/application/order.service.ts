@@ -14,6 +14,8 @@ import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import {
+  CashAnswerService,
+  type CashCheckView,
   OnlinePaymentsService,
   PaymentsService,
   RefundsService,
@@ -30,6 +32,7 @@ import {
 } from '../../promotions/promotions.public.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
 import { CartService } from './cart.service.js';
+import { checkPaysWith } from '../domain/pays-with.js';
 import { revisionLines } from '../domain/order-revision.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
 
@@ -39,6 +42,8 @@ export interface PlaceOrderInput {
   paymentMethod: PaymentMethodValue;
   notes?: string | null;
   missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER' | null;
+  /** Cash only: which note the customer will pay with (null or absent: not said). */
+  customerPaysWithMinor?: string | null;
 }
 
 export interface OrderView {
@@ -105,6 +110,11 @@ export interface OrderView {
   notes: string | null;
   missingItemsPolicy: string | null;
   payment: { method: string; status: string; expectedMinor: string } | null;
+  customerPaysWithMinor: string | null;
+  /** The customer chose "the exact amount": show the choice, not the old number. */
+  customerPaysExact: boolean;
+  /** The recorded cash and the customer's answer, once collected (T-PAY-CASH-005). */
+  cashCheck: CashCheckView | null;
   placedAt: Date | null;
   acceptanceDeadline: Date | null;
   closedReason: string | null;
@@ -164,6 +174,7 @@ export class OrderService {
     private readonly cashLimits: CashOrderLimits,
     private readonly redemptions: PromotionRedemptions,
     private readonly promotions: PromotionPricing,
+    private readonly cashAnswers: CashAnswerService,
   ) {}
 
   /**
@@ -288,6 +299,10 @@ export class OrderService {
         [{ field: 'missingItemsPolicy', issue: 'required for this type of store (D-015)' }],
       );
     }
+    const paysWith = checkPaysWith(input.customerPaysWithMinor, {
+      paymentMethod: priced.paymentMethod,
+      payableMinor: priced.components.payable.minor,
+    });
     const address = await this.addresses.snapshotFor(tx, customerId, input.addressId);
     if (!address) throw addressNotFound();
 
@@ -353,6 +368,7 @@ export class OrderService {
         exactPayableMinor: c.exactPayable.minor,
         cashRoundingMinor: c.cashRoundingMinor,
         payableMinor: c.payable.minor,
+        customerPaysWithMinor: paysWith,
         promotionId: priced.discount?.promotionId ?? null,
         deliveryFeeRuleId: priced.deliveryFeeRule.id,
         deliveryFeeRuleVersion: priced.deliveryFeeRule.version,
@@ -657,6 +673,9 @@ export class OrderService {
             expectedMinor: payment.expectedMinor.toString(),
           }
         : null,
+      customerPaysWithMinor: o.customerPaysWithMinor?.toString() ?? null,
+      customerPaysExact: o.customerPaysWithMinor === o.payableMinor,
+      cashCheck: await this.cashAnswers.view(db, o.id),
       placedAt: o.placedAt,
       acceptanceDeadline: o.acceptanceDeadline,
       closedReason: o.closedReason,

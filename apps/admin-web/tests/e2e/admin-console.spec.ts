@@ -4,6 +4,7 @@ import * as OTPAuth from 'otpauth';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL } from './env';
 import {
   adminApiToken,
+  answerCashWrong,
   courierApplicant,
   courierOnline,
   courierStep,
@@ -1330,6 +1331,8 @@ test("Finance closes a courier's cash short; a second person approves the write-
     courierToken,
     { 'Idempotency-Key': `e2e-${randomInt(0, 1e9)}` },
   );
+  // The customer says they paid more than the courier recorded; it moves no money.
+  await answerCashWrong(orderId, due, due + 10000n);
   // The Operations person is also given Finance, to be the second pair of eyes.
   const opsId = await withDb(async (db) => {
     const r = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [ops.email]);
@@ -1441,6 +1444,14 @@ test("Finance closes a courier's cash short; a second person approves the write-
     await expect(page.getByText('Nothing to review.')).toBeVisible();
     const row = page.getByTestId(`recon-${applicant.userId}`);
     await expect(row.getByTestId('recon-open-shortage')).toContainText('0.00 YER');
+  });
+
+  await test.step("the customer's cash answer is marked reviewed with a note", async () => {
+    const answers = page.getByTestId('cash-answers');
+    await expect(answers.getByTestId('cash-answer-amount')).toContainText(fmt(due + 10000n));
+    await answers.getByLabel('What was checked').fill('Called the customer and the courier');
+    await answers.getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(answers).toContainText('No cash answers to show.');
   });
 });
 

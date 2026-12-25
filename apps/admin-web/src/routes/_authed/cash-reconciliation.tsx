@@ -3,6 +3,7 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { z } from '../../lib/zod';
 import { CashAttentionCard } from '../../components/cash-attention';
+import { CashAnswers } from '../../components/cash-answers';
 import { CashReview } from '../../components/cash-review';
 import { Alert, Card, Loading, StatusTag } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
@@ -182,6 +183,9 @@ function MarketCash({
           canDecide={canDecide}
           viewerId={viewerId}
         />
+      </Card>
+      <Card title={t.cashAnswers.title}>
+        <CashAnswers marketId={marketId} exponent={exponent} canRecord={canDecide} />
       </Card>
     </>
   );

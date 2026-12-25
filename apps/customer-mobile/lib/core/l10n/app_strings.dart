@@ -276,6 +276,37 @@ class AppStrings {
   String get total => _t(_K.total);
   String get placeOrder => _t(_K.placeOrder);
   String get quoteChanged => _t(_K.quoteChanged);
+  String get paysWithTitle => _t(_K.paysWithTitle);
+  String get paysWithUnknown => _t(_K.paysWithUnknown);
+  String get paysWithExact => _t(_K.paysWithExact);
+  String get paysWithOther => _t(_K.paysWithOther);
+  String get paysWithAmount => _t(_K.paysWithAmount);
+  String get paysWithTooLow => _t(_K.paysWithTooLow);
+  String get paysExactLine => _t(_K.paysExactLine);
+  String paysWithLine(String amount) =>
+      _t(_K.paysWithLineTpl).replaceAll('{amount}', amount);
+  String get cashCardTitle => _t(_K.cashCardTitle);
+  String cashQuestion(String amount) =>
+      _t(_K.cashQuestionTpl).replaceAll('{amount}', amount);
+  String cashExtraQuestion(String amount) =>
+      _t(_K.cashExtraQuestionTpl).replaceAll('{amount}', amount);
+  String get cashCorrect => _t(_K.cashCorrect);
+  String get cashTip => _t(_K.cashTip);
+  String get cashNotTip => _t(_K.cashNotTip);
+  String get cashOtherAmount => _t(_K.cashOtherAmount);
+  String get cashPaidField => _t(_K.cashPaidField);
+  String cashPaidInvalid(String amount) =>
+      _t(_K.cashPaidInvalidTpl).replaceAll('{amount}', amount);
+  String get cashSend => _t(_K.cashSend);
+  String get cashSaved => _t(_K.cashSaved);
+  String cashSaidCorrect(String amount) =>
+      _t(_K.cashSaidCorrect).replaceAll('{amount}', amount);
+  String cashSaidTip(String amount) =>
+      _t(_K.cashSaidTip).replaceAll('{amount}', amount);
+  String cashSaidNotTip(String amount) =>
+      _t(_K.cashSaidNotTip).replaceAll('{amount}', amount);
+  String cashSaidWrong(String amount) =>
+      _t(_K.cashSaidWrong).replaceAll('{amount}', amount);
   String get promoCode => _t(_K.promoCode);
   String get applyCode => _t(_K.applyCode);
   String get removeCode => _t(_K.removeCode);
@@ -423,6 +454,14 @@ class AppStrings {
 
   /// Message for a stable API error code, or null when the app has none for it.
   String? forCode(String code) => switch (code) {
+    'CASH_ANSWER_NOT_AVAILABLE' => _t(_K.errCashAnswerNotAvailable),
+    'CASH_ALREADY_ANSWERED' => _t(_K.errCashAlreadyAnswered),
+    'CASH_ANSWER_CLOSED' => _t(_K.errCashAnswerClosed),
+    'CASH_ANSWER_AMOUNT_CHANGED' => _t(_K.errCashAnswerChanged),
+    'CASH_ANSWER_AMOUNT_INVALID' => _t(_K.errCashAnswerAmount),
+    'PAYS_WITH_TOO_LOW' => _t(_K.errPaysWithTooLow),
+    'PAYS_WITH_TOO_HIGH' => _t(_K.errPaysWithTooHigh),
+    'CASH_ANSWER_TIP_REFUNDED' => _t(_K.errCashTipRefunded),
     'INVALID_CREDENTIALS' => _t(_K.errInvalidCredentials),
     'ACCOUNT_SUSPENDED' => _t(_K.errSuspended),
     'CLIENT_NOT_ALLOWED' => _t(_K.errClientNotAllowed),
@@ -527,6 +566,37 @@ class AppStrings {
 }
 
 enum _K {
+  paysExactLine,
+  errCashTipRefunded,
+  paysWithTitle,
+  paysWithUnknown,
+  paysWithExact,
+  paysWithOther,
+  paysWithAmount,
+  paysWithTooLow,
+  paysWithLineTpl,
+  cashCardTitle,
+  cashQuestionTpl,
+  cashExtraQuestionTpl,
+  cashCorrect,
+  cashTip,
+  cashNotTip,
+  cashOtherAmount,
+  cashPaidField,
+  cashPaidInvalidTpl,
+  cashSend,
+  cashSaved,
+  cashSaidCorrect,
+  cashSaidTip,
+  cashSaidNotTip,
+  cashSaidWrong,
+  errCashAnswerNotAvailable,
+  errCashAlreadyAnswered,
+  errCashAnswerClosed,
+  errCashAnswerChanged,
+  errCashAnswerAmount,
+  errPaysWithTooLow,
+  errPaysWithTooHigh,
   amTitle,
   amRemovedTpl,
   amReducedTpl,
@@ -879,6 +949,38 @@ enum _K {
 }
 
 const _ar = <_K, String>{
+  _K.paysExactLine: 'ستدفع المبلغ بالضبط',
+  _K.errCashTipRefunded:
+      'هذا المبلغ يُعاد إليك، فلا يمكن أن يكون إكرامية أيضًا',
+  _K.paysWithTitle: 'بأي مبلغ ستدفع؟ (اختياري)',
+  _K.paysWithUnknown: 'لا أعرف',
+  _K.paysWithExact: 'المبلغ بالضبط',
+  _K.paysWithOther: 'مبلغ أكتبه',
+  _K.paysWithAmount: 'المبلغ الذي ستدفع به',
+  _K.paysWithTooLow: 'اكتب مبلغًا لا يقل عن الإجمالي',
+  _K.paysWithLineTpl: 'ستدفع بمبلغ {amount}',
+  _K.cashCardTitle: 'النقد الذي دفعته',
+  _K.cashQuestionTpl: 'سجّل المندوب {amount}. هل هذا صحيح؟',
+  _K.cashExtraQuestionTpl: 'دفعت {amount} أكثر من الإجمالي. ما هي هذه الزيادة؟',
+  _K.cashCorrect: 'نعم، صحيح',
+  _K.cashTip: 'إكرامية للمندوب',
+  _K.cashNotTip: 'ليست إكرامية، أريد استردادها',
+  _K.cashOtherAmount: 'دفعت مبلغًا آخر',
+  _K.cashPaidField: 'المبلغ الذي دفعته',
+  _K.cashPaidInvalidTpl: 'اكتب المبلغ الذي دفعته، ويجب أن يختلف عن {amount}',
+  _K.cashSend: 'إرسال',
+  _K.cashSaved: 'شكرًا، حفظنا ردّك',
+  _K.cashSaidCorrect: 'قلت إن المبلغ المسجَّل صحيح: {amount}',
+  _K.cashSaidTip: 'قلت إن الزيادة {amount} إكرامية للمندوب',
+  _K.cashSaidNotTip: 'قلت إن الزيادة {amount} ليست إكرامية. ستتحقق واصل من ذلك',
+  _K.cashSaidWrong: 'قلت إنك دفعت {amount}. ستتحقق واصل من ذلك',
+  _K.errCashAnswerNotAvailable: 'لا يمكن الرد على النقد لهذا الطلب',
+  _K.errCashAlreadyAnswered: 'سبق أن رددت على هذا الطلب',
+  _K.errCashAnswerClosed: 'انتهى وقت الرد على هذا الطلب',
+  _K.errCashAnswerChanged: 'تغيّر المبلغ المسجَّل. راجعه ثم أجب من جديد',
+  _K.errCashAnswerAmount: 'المبلغ المكتوب غير صالح',
+  _K.errPaysWithTooLow: 'المبلغ الذي ستدفع به أقل من الإجمالي',
+  _K.errPaysWithTooHigh: 'المبلغ الذي ستدفع به أكبر من المسموح',
   _K.amTitle: 'لا يستطيع المتجر توفير جزء من طلبك',
   _K.amRemovedTpl: 'حُذف (كان {old})',
   _K.amReducedTpl: 'كان {old}، وأصبح {new}',
@@ -1245,6 +1347,41 @@ const _ar = <_K, String>{
 };
 
 const _en = <_K, String>{
+  _K.paysExactLine: 'You will pay the exact amount',
+  _K.errCashTipRefunded:
+      'This money is being returned to you, so it cannot also be a tip',
+  _K.paysWithTitle: 'What will you pay with? (optional)',
+  _K.paysWithUnknown: 'I do not know',
+  _K.paysWithExact: 'The exact amount',
+  _K.paysWithOther: 'Another amount',
+  _K.paysWithAmount: 'Amount you will pay with',
+  _K.paysWithTooLow: 'Enter an amount of at least the total',
+  _K.paysWithLineTpl: 'You will pay with {amount}',
+  _K.cashCardTitle: 'The cash you paid',
+  _K.cashQuestionTpl: 'The courier recorded {amount}. Is it right?',
+  _K.cashExtraQuestionTpl:
+      'You paid {amount} more than the total. What was it?',
+  _K.cashCorrect: 'Yes, it is right',
+  _K.cashTip: 'A tip for the courier',
+  _K.cashNotTip: 'Not a tip, I should get it back',
+  _K.cashOtherAmount: 'I paid another amount',
+  _K.cashPaidField: 'The amount you paid',
+  _K.cashPaidInvalidTpl: 'Enter what you paid. It must differ from {amount}',
+  _K.cashSend: 'Send',
+  _K.cashSaved: 'Thank you, your answer was saved',
+  _K.cashSaidCorrect: 'You said the recorded amount is right: {amount}',
+  _K.cashSaidTip: 'You said the extra {amount} was a tip for the courier',
+  _K.cashSaidNotTip:
+      'You said the extra {amount} was not a tip. Wassel will check it',
+  _K.cashSaidWrong: 'You said you paid {amount}. Wassel will check it',
+  _K.errCashAnswerNotAvailable: 'The cash of this order cannot be answered',
+  _K.errCashAlreadyAnswered: 'You already answered for this order',
+  _K.errCashAnswerClosed: 'The time to answer for this order has passed',
+  _K.errCashAnswerChanged:
+      'The recorded amount changed. Check it and answer again',
+  _K.errCashAnswerAmount: 'The amount you entered is not valid',
+  _K.errPaysWithTooLow: 'The amount you will pay with is below the total',
+  _K.errPaysWithTooHigh: 'The amount you will pay with is too large',
   _K.amTitle: 'The store cannot supply part of your order',
   _K.amRemovedTpl: 'removed (was {old})',
   _K.amReducedTpl: '{old} → {new}',

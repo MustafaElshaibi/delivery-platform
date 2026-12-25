@@ -247,6 +247,20 @@ function OrderDetail({ order }: { order: Order }) {
             {t.orders.paymentStatus[order.payment.status] ?? order.payment.status}
           </p>
         )}
+        {order.cashCheck && (
+          <p className="ws-body-sm text-text-muted" data-testid="order-cash-check">
+            {t.cashAnswers.recorded}: <bdi dir="ltr">{money(order.cashCheck.recordedMinor)}</bdi>
+            {order.cashCheck.answer &&
+              ` · ${t.cashAnswers.answer[order.cashCheck.answer] ?? order.cashCheck.answer}`}
+            {order.cashCheck.customerAmountMinor !== null && (
+              <>
+                {' · '}
+                {t.cashAnswers.says}:{' '}
+                <bdi dir="ltr">{money(order.cashCheck.customerAmountMinor)}</bdi>
+              </>
+            )}
+          </p>
+        )}
       </Card>
       <Card title={t.orders.history}>
         <ol className="space-y-1 ws-body-sm">

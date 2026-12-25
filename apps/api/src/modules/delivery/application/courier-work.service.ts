@@ -8,6 +8,8 @@ import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { AdditionRates, type AdditionTermsView } from './addition-rates.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
+import { FulfilmentRegistry } from './fulfilment-port.js';
+import { changeFor } from '../domain/change.js';
 import { tripDistance } from './payout-resolver.js';
 import { straightLineDistance } from '../../../common/geo/distance.js';
 
@@ -26,6 +28,10 @@ export interface OfferView {
   /** Straight-line store → drop-off distance, in metres. */
   tripDistanceM: number;
   cashToCollectMinor: string;
+  /** The note the customer said they will pay with, while it still covers the total. */
+  customerPaysWithMinor: string | null;
+  /** Change to bring for that note; null when not said. */
+  changeNeededMinor: string | null;
   currency: string;
   /** Minor digits of [currency] (YER 2, KWD 3), so the app formats without guessing. */
   currencyExponent: number;
@@ -89,6 +95,7 @@ export class CourierWorkService {
     private readonly markets: MarketQueries,
     private readonly additionsService: CourierAdditionsService,
     private readonly rates: AdditionRates,
+    private readonly fulfilment: FulfilmentRegistry,
   ) {}
 
   async currentOffer(courierId: string): Promise<OfferView | null> {
@@ -119,6 +126,7 @@ export class CourierWorkService {
     const d = await this.prisma.delivery.findUniqueOrThrow({ where: { id: o.deliveryId } });
     const names = await this.merchants.storeNames([d.storeId]);
     const market = await this.markets.get(d.marketId);
+    const paysWith = await this.fulfilment.get().paysWith(this.prisma, d.orderId);
     return {
       offerId: o.id,
       deliveryId: d.id,
@@ -130,6 +138,11 @@ export class CourierWorkService {
         { lat: d.dropoffLat, lng: d.dropoffLng },
       ).meters,
       cashToCollectMinor: d.expectedCashMinor.toString(),
+      ...changeFor(
+        paysWith.customerPaysWithMinor,
+        d.expectedCashMinor,
+        paysWith.originalPayableMinor,
+      ),
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
       payoutMinor: o.payoutMinor?.toString() ?? null,

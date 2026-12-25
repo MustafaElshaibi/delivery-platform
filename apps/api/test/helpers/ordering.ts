@@ -84,6 +84,8 @@ export function ordering(world: World) {
       location?: { lat: number; lng: number };
       /** An existing customer (default: a new one). */
       customer?: Awaited<ReturnType<World['customer']>>;
+      /** The note the customer says they will pay with. */
+      paysWithMinor?: string;
     } = {},
   ) {
     const c = extra.customer ?? (await world.customer());
@@ -121,6 +123,7 @@ export function ordering(world: World) {
         addressId,
         paymentMethod: 'CASH',
         ...(extra.missingItemsPolicy ? { missingItemsPolicy: extra.missingItemsPolicy } : {}),
+        ...(extra.paysWithMinor ? { customerPaysWithMinor: extra.paysWithMinor } : {}),
       })
       .expect(201);
     return { customer: c, orderId: order.body.data.id as string };

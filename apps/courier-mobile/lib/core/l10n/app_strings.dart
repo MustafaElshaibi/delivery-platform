@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'cash_strings.dart';
+import 'change_strings.dart';
 import 'evidence_strings.dart';
 import 'job_strings.dart';
 import 'nomination_strings.dart';
 import 'statement_strings.dart';
 
 export 'cash_strings.dart' show CashStrings;
+export 'change_strings.dart' show ChangeStrings;
 export 'evidence_strings.dart' show EvidenceStrings;
 export 'job_strings.dart' show JobStrings;
 export 'nomination_strings.dart' show NominationStrings;
@@ -40,6 +42,9 @@ class AppStrings {
 
   /// Offer and delivery text (T-MOBILE-006).
   JobStrings get job => JobStrings.forLocale(locale);
+
+  /// Change to bring and the courier's own change money (T-PAY-CASH-005).
+  ChangeStrings get change => ChangeStrings.forLocale(locale);
 
   /// Photos of a failed delivery (T-DELIVERY-014).
   EvidenceStrings get evidence => EvidenceStrings.forLocale(locale);
@@ -154,7 +159,7 @@ class AppStrings {
       nominations.forCode(code) ??
           job.forCode(code) ??
           evidence.forCode(code) ??
-          cash.forCode(code),
+          change.forCode(code),
   };
 }
 
