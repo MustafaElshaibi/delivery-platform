@@ -48,7 +48,10 @@ export function StoreAccountCard({ merchantId }: { merchantId: string }) {
           className={`mt-3 ws-body-sm ${a.state === 'OK' ? '' : 'font-medium text-warning'}`}
           data-testid="store-debt-state"
         >
-          {t.merchant.debtState[a.state] ?? a.state}
+          {/* Without its own couriers nothing is limited, so the state does not say it is. */}
+          {a.state === 'OVER' && !a.usesOwnCouriers
+            ? t.merchant.debtAtLimit
+            : (t.merchant.debtState[a.state] ?? a.state)}
         </p>
       )}
       {!a.usesOwnCouriers && (

@@ -679,6 +679,7 @@ export const en = {
       WARNING: 'Close to the limit',
       OVER: 'At the limit: orders with its own couriers are limited',
     } as Record<string, string>,
+    debtAtLimit: 'At the limit',
     debtNoOwnCouriers: 'No branch uses the store’s own couriers, so nothing is limited.',
     debtInProgress: 'Commission of deliveries still in progress is not included.',
     loadFailed: 'Could not load the merchant. Try again.',

@@ -660,6 +660,7 @@ export const ar: Messages = {
       WARNING: 'قريب من الحد',
       OVER: 'بلغ الحد: الطلبات بمندوبيه مقيّدة',
     } as Record<string, string>,
+    debtAtLimit: 'بلغ الحد',
     debtNoOwnCouriers: 'لا يستخدم أي فرع مندوبي المتجر، فلا يتقيّد شيء.',
     debtInProgress: 'لا تُحتسب عمولة التوصيلات الجارية.',
     loadFailed: 'تعذّر تحميل التاجر. حاول مرة أخرى.',
