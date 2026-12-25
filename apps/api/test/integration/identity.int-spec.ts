@@ -365,9 +365,39 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
     const verify = (body: object) =>
       http().post('/api/v1/auth/mfa/verify').set('Authorization', `Bearer ${token}`).send(body);
 
+    // Stored with a password hashing function and a salt each, not as the code or a bare hash.
+    const stored = await prisma.mfaRecoveryCode.findMany({
+      where: { user: { email: superAdmin.email } },
+    });
+    expect(stored).toHaveLength(recoveryCodes.length);
+    expect(stored.every((row) => row.codeHash.startsWith('$argon2id$'))).toBe(true);
+    expect(new Set(stored.map((row) => row.codeHash.split('$')[4])).size).toBe(stored.length);
+
     // The code used for activation (same time step) is a replay.
     // Same time step as activation, regardless of when this runs: always a replay.
     await verify({ code: totp.generate({ timestamp: activatedAt }) }).expect(422);
+    // Two requests with one code at once: exactly one of them gets it.
+    const rivals = await Promise.all(
+      [0, 1].map(async () => {
+        const rival = await http()
+          .post('/api/v1/auth/login')
+          .send({ identifier: superAdmin.email, password: PASSWORD, clientType: 'ADMIN_WEB' })
+          .expect(200);
+        return rival.body.data.accessToken as string;
+      }),
+    );
+    const outcomes = await Promise.all(
+      rivals.map((rival) =>
+        http()
+          .post('/api/v1/auth/mfa/verify')
+          .set('Authorization', `Bearer ${rival}`)
+          .send({ recoveryCode: recoveryCodes[1] }),
+      ),
+    );
+    expect(outcomes.map((response) => response.status).sort()).toEqual([200, 422]);
+    // A used code stays used.
+    await verify({ recoveryCode: recoveryCodes[1] }).expect(422);
+
     await verify({ recoveryCode: recoveryCodes[0] }).expect(200);
     await me(token).expect(200);
 
