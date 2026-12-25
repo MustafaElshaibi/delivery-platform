@@ -2,7 +2,13 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { z } from '../../lib/zod';
 import { CsvDownloadLink } from '../../components/csv';
-import { MarketSelect, Money, ReportState, useFinReport } from '../../components/finance';
+import {
+  MarketSelect,
+  Money,
+  ReportState,
+  useFinReport,
+  useMarketChoice,
+} from '../../components/finance';
 import {
   FigureRow,
   IncomeWarning,
@@ -36,7 +42,7 @@ export const Route = createFileRoute('/_authed/finance/overview')({
 
 function OverviewPage() {
   const t = useT();
-  const { marketId } = Route.useSearch();
+  const { marketId } = useMarketChoice(Route.useSearch().marketId);
   const navigate = useNavigate({ from: Route.fullPath });
   const { profile } = Route.useRouteContext();
   const account = hasPermission(profile, 'accounting.read');

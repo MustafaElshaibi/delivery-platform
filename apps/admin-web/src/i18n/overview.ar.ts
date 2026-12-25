@@ -96,5 +96,6 @@ export const overviewAr: typeof overviewEn = {
   financeSections: 'صفحات المالية',
   skip: 'انتقل إلى محتوى الصفحة',
   connection: 'تعذّر تحميل أحدث المعلومات. تحقق من الاتصال.',
+  pageFailed: 'تعذّر فتح هذه الصفحة. تحقق من الاتصال ثم أعد المحاولة.',
   retry: 'أعد المحاولة',
 };

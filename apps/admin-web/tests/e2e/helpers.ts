@@ -41,3 +41,16 @@ export async function signIn(page: Page, email: string, password: string): Promi
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
+
+/**
+ * Opens a page from the menu by its exact name. Setup and Administration are folded until they are
+ * opened or hold the current page, so their title may have to be pressed first (T-WEB-018).
+ */
+export async function openPage(page: Page, name: string): Promise<void> {
+  const menu = page.getByRole('navigation', { name: /^(Pages|الصفحات)$/ });
+  const link = menu.locator('a').filter({ hasText: new RegExp(`^${name}$`) });
+  await expect(link).toHaveCount(1);
+  if (!(await link.isVisible()))
+    await menu.locator('details').filter({ has: link }).locator('summary').click();
+  await link.click();
+}

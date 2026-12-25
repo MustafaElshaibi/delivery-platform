@@ -3,7 +3,13 @@ import { useServerFn } from '@tanstack/react-start';
 import { Fragment, type ReactNode, useState } from 'react';
 import { z } from '../../lib/zod';
 import { CsvDownloadLink } from '../../components/csv';
-import { MarketSelect, Money, ReportState, useFinReport } from '../../components/finance';
+import {
+  MarketSelect,
+  Money,
+  ReportState,
+  useFinReport,
+  useMarketChoice,
+} from '../../components/finance';
 import {
   ExplainedAmount,
   FigureRow,
@@ -65,7 +71,7 @@ function ReportsPage() {
   const payoutsFn = useServerFn(finPayoutReport);
   const to = search.to ?? todayUtc();
   const from = search.from ?? monthStart(to);
-  const { marketId } = search;
+  const { marketId } = useMarketChoice(search.marketId);
   const period = { marketId: marketId ?? '', from, to };
   const data = { marketId: period.marketId, from: dayStart(from), to: dayEnd(to) };
   const key = [marketId, from, to];

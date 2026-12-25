@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { useKeptState } from '../../components/kept-state';
 import { LoadMore } from '../../components/directory';
 import { IdRef } from '../../components/party-ref';
 import { useFormatTime } from '../../components/support';
@@ -55,8 +56,8 @@ function AuditLogPage() {
   const describe = useDescribeError();
   const formatTime = useFormatTime();
   const listFn = useServerFn(listAuditLog);
-  const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [filters, setFilters] = useState<Partial<Draft>>({});
+  const [draft, setDraft] = useKeptState<Draft>('draft', EMPTY);
+  const [filters, setFilters] = useKeptState<Partial<Draft>>('filters', {});
   const [problem, setProblem] = useState<string | null>(null);
 
   const log = useInfiniteQuery({
@@ -141,7 +142,7 @@ function AuditLogPage() {
         )}
         {log.isPending && <Loading>{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
-        {!log.isPending && !failed && rows.length === 0 && (
+        {log.data && !failed && rows.length === 0 && (
           <p className="ws-body-sm text-text-muted" data-testid="no-audit">
             {a.none}
           </p>

@@ -16,6 +16,7 @@ import {
   Position,
   StatusBadge,
   useFinanceAct,
+  useMarketChoice,
   useFinList,
 } from '../../components/finance';
 import { useT } from '../../i18n/i18n';
@@ -51,7 +52,9 @@ export const Route = createFileRoute('/_authed/finance/statements/')({
 
 function StatementsPage() {
   const t = useT();
-  const search = Route.useSearch();
+  const chosen = Route.useSearch();
+  const { marketId } = useMarketChoice(chosen.marketId);
+  const search = { ...chosen, marketId };
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
   const list = useFinServer(search);

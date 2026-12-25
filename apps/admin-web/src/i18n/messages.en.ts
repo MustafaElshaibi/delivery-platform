@@ -496,8 +496,9 @@ export const en = {
     validId: 'Enter a valid user ID (UUID)',
     userId: 'User ID',
     lookUp: 'Look up',
-    searchLater:
-      'Search by phone, email or name needs a list endpoint (planned with the admin directory, T-WEB-006).',
+    others:
+      'The search above finds customers. Couriers and staff open from their own lists, or by the ID.',
+    manyFound: 'More people match. Type more of the name or the phone.',
     loadFailed: 'Could not load the user. Try again.',
     phone: 'Phone',
     verified: '(verified)',
@@ -626,6 +627,7 @@ export const en = {
     market: 'Market',
     branches: 'Branches',
     addTitle: 'Add a merchant',
+    byName: 'Name contains',
     created: (name: string) => `Merchant ${name} created (pending review).`,
     open: 'Open',
     merchantName: 'Merchant name',
@@ -824,6 +826,7 @@ export const en = {
   cash: {
     title: 'Courier cash',
     find: 'Find a courier',
+    byName: 'Courier name',
     courierId: 'Courier ID',
     lookUp: 'Look up',
     custody: 'Cash custody',
@@ -1543,9 +1546,11 @@ export const en = {
   },
   failedJobs: {
     title: 'Failed jobs',
-    intro: 'Review failed integration events and retry after fixing the cause.',
+    intro:
+      'Work done in the background (messages, notices to stores) that stopped after several tries. Look at the details, fix the cause, then retry.',
     eventType: 'Event type',
     reason: 'Reason for retry',
+    reasonHint: 'Write it first; it is kept with every job you retry.',
     attempts: 'Attempts',
     created: 'Created',
     action: 'Action',

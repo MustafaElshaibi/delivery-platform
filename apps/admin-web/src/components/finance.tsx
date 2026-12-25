@@ -61,6 +61,19 @@ function useMarketSubjects<T = Awaited<ReturnType<typeof policySubjects>>>(
   });
 }
 
+/**
+ * The market chosen in the address or, where the platform has only one, that one: nobody chooses
+ * from a list of one. The address stays as it is, so Back is not caught by a rewrite.
+ */
+export function useMarketChoice(chosen: string | undefined) {
+  const result = useMarketSubjects().data;
+  const markets = result?.ok ? result.value : [];
+  return {
+    marketId: chosen ?? (markets.length === 1 ? markets[0]?.id : undefined),
+    several: markets.length !== 1,
+  };
+}
+
 const digitsOfList = (result: Awaited<ReturnType<typeof policySubjects>>) =>
   marketExponents(result.ok ? result.value : []);
 const NO_DIGITS: ReadonlyMap<string, number> = new Map();

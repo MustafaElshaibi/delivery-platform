@@ -5,6 +5,7 @@ import { z } from '../../lib/zod';
 import { CashAttentionCard } from '../../components/cash-attention';
 import { CashAnswers } from '../../components/cash-answers';
 import { CashReview } from '../../components/cash-review';
+import { useMarketChoice } from '../../components/finance';
 import { Alert, Card, Loading, StatusTag } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatAge } from '../../lib/delivery-labels';
@@ -29,7 +30,7 @@ export const Route = createFileRoute('/_authed/cash-reconciliation')({
 function CashReconciliationPage() {
   const t = useT();
   const describe = useDescribeError();
-  const { marketId } = Route.useSearch();
+  const { marketId } = useMarketChoice(Route.useSearch().marketId);
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
   const subjectsFn = useServerFn(policySubjects);

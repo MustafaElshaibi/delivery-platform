@@ -3,6 +3,7 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
+import { useMarketChoice } from '../../components/finance';
 import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
@@ -39,7 +40,7 @@ const select = 'ws-input';
 function CommissionPage() {
   const t = useT();
   const describe = useDescribeError();
-  const { marketId } = Route.useSearch();
+  const { marketId } = useMarketChoice(Route.useSearch().marketId);
   const navigate = useNavigate({ from: Route.fullPath });
   const subjectsFn = useServerFn(policySubjects);
   const markets = useQuery({

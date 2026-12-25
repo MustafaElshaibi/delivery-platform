@@ -96,5 +96,6 @@ export const overviewEn = {
   financeSections: 'Finance pages',
   skip: 'Skip to the page',
   connection: 'The latest information could not be loaded. Check the connection.',
+  pageFailed: 'This page could not be opened. Check the connection and try again.',
   retry: 'Try again',
 };

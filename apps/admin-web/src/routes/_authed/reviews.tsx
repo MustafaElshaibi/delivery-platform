@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { useKeptState } from '../../components/kept-state';
 import { Filter, LoadMore, useYesNo } from '../../components/directory';
 import { useFormatTime } from '../../components/support';
 import { Alert, Badge, Button, Card, Loading, TextField } from '../../components/ui';
@@ -38,7 +39,7 @@ function ReviewsPage() {
   const { profile } = Route.useRouteContext();
   const listFn = useServerFn(listReviews);
   const marketsFn = useServerFn(listMarkets);
-  const [filters, setFilters] = useState<Filters>(EMPTY);
+  const [filters, setFilters] = useKeptState<Filters>('filters', EMPTY);
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
   const hidden = useYesNo();
   // Market names need geo.manage; without it the filter is simply not offered.
@@ -112,7 +113,7 @@ function ReviewsPage() {
       <Card>
         {reviews.isPending && <Loading>{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
-        {!reviews.isPending && !failed && rows.length === 0 && (
+        {reviews.data && !failed && rows.length === 0 && (
           <p className="ws-body-sm text-text-muted" data-testid="no-reviews">
             {r.none}
           </p>

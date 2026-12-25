@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { z } from '../../lib/zod';
-import { Card, MarketSelect, Money, useFinReport } from '../../components/finance';
+import { Card, MarketSelect, Money, useFinReport, useMarketChoice } from '../../components/finance';
 import { Icon } from '../../components/icon';
 import { Alert, Loading } from '../../components/ui';
 import { useT } from '../../i18n/i18n';
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_authed/finance/store-debts')({
 
 function StoreDebtsPage() {
   const t = useT();
-  const { marketId } = Route.useSearch();
+  const { marketId } = useMarketChoice(Route.useSearch().marketId);
   const navigate = useNavigate({ from: Route.fullPath });
   const fetchFn = useServerFn(finStoreDebts);
   const report = useFinReport(

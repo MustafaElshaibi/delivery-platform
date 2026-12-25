@@ -1,6 +1,7 @@
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter } from '@tanstack/react-router';
 import { createIsomorphicFn, getGlobalStartContext } from '@tanstack/react-start';
+import { PageError } from './components/page-error';
 import { askStepUp } from './lib/step-up';
 import { routeTree } from './routeTree.gen';
 
@@ -20,6 +21,7 @@ export function getRouter() {
     ssr: { nonce: requestNonce() },
     scrollRestoration: true,
     defaultPreload: 'intent',
+    defaultErrorComponent: PageError,
     Wrap: ({ children }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     ),

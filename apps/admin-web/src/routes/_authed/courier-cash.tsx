@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { z } from '../../lib/zod';
 import { CashHandInForm, HandInList } from '../../components/cash-hand-in';
 import { CourierOwnChange } from '../../components/cash-answers';
+import { CourierCashPicker } from '../../components/courier-cash-picker';
 import { CashReview } from '../../components/cash-review';
 import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
@@ -37,8 +38,9 @@ function CourierCashPage() {
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.cash.title}</h1>
       <Card title={t.cash.find}>
+        <CourierCashPicker current={id} />
         <form
-          className="flex flex-wrap items-end gap-3"
+          className="mt-5 border-t border-border pt-5 flex flex-wrap items-end gap-3"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -55,11 +57,14 @@ function CourierCashPage() {
               onChange={(e) => setCourierId(e.target.value)}
             />
           </div>
-          <Button type="submit">{t.cash.lookUp}</Button>
+          <Button type="submit" variant="ghost">
+            {t.cash.lookUp}
+          </Button>
         </form>
       </Card>
       {id && (
         <CourierCashCard
+          key={id}
           courierId={id}
           canRecord={hasPermission(profile, 'courier_cash.record')}
           viewerId={profile.id}

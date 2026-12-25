@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useFormatTime } from '../../components/support';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
@@ -17,7 +17,8 @@ export const Route = createFileRoute('/_authed/failed-jobs')({
 
 function FailedJobsPage() {
   const formatTime = useFormatTime();
-  const t = useT().failedJobs;
+  const texts = useT();
+  const t = texts.failedJobs;
   const describe = useDescribeError();
   const listFn = useServerFn(failedJobs);
   const retryFn = useServerFn(retryFailedJob);
@@ -48,7 +49,7 @@ function FailedJobsPage() {
       <h1 className="ws-title-lg">{t.title}</h1>
       <p className="ws-body-sm text-text-muted">{t.intro}</p>
       <Card>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid items-start gap-3 sm:grid-cols-2">
           <TextField
             label={t.eventType}
             value={eventType}
@@ -57,7 +58,12 @@ function FailedJobsPage() {
               setOffset(0);
             }}
           />
-          <TextField label={t.reason} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <TextField
+            label={t.reason}
+            hint={t.reasonHint}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </div>
       </Card>
       {list.data && !list.data.ok && <Alert>{describe(list.data.error)}</Alert>}
@@ -77,6 +83,7 @@ function FailedJobsPage() {
         </Card>
       )}
       <Card title={t.title}>
+        {list.isPending && !list.isError && <Loading>{texts.common.loading}</Loading>}
         <div className="overflow-x-auto">
           <table className="ws-table">
             <thead>

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useKeptState } from '../../components/kept-state';
 import { Alert, Card, Loading, PageHead, SelectField, StatusTag } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
@@ -31,10 +31,10 @@ function ApplicationsPage() {
   const marketsFn = useServerFn(listMarkets);
   const citiesFn = useServerFn(listCities);
   const typesFn = useServerFn(listStoreTypes);
-  const [state, setState] = useState<State | ''>('PENDING_REVIEW');
-  const [marketId, setMarketId] = useState('');
-  const [cityId, setCityId] = useState('');
-  const [storeType, setStoreType] = useState('');
+  const [state, setState] = useKeptState<State | ''>('state', 'PENDING_REVIEW');
+  const [marketId, setMarketId] = useKeptState('marketId', '');
+  const [cityId, setCityId] = useKeptState('cityId', '');
+  const [storeType, setStoreType] = useKeptState('storeType', '');
   const filter = {
     ...(state ? { state } : {}),
     ...(marketId ? { marketId } : {}),

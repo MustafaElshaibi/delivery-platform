@@ -4,7 +4,7 @@ import * as OTPAuth from 'otpauth';
 import { api, seedDeliveryBranch, withDb } from './delivery-seed';
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from './env';
 import { nextCode } from './finance-seed';
-import { signIn } from './helpers';
+import { openPage, signIn } from './helpers';
 import { seedingAdmin } from './refunds-seed';
 
 /**
@@ -73,7 +73,7 @@ test('a new store type is added, switched on in a market and used for a branch',
   await page.getByRole('button', { name: 'Verify' }).click();
 
   await test.step('adds the type', async () => {
-    await page.getByRole('link', { name: 'Store types' }).click();
+    await openPage(page, 'Store types');
     await expect(page.getByRole('heading', { name: 'Store types', level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add type' })).toBeEnabled();
     const form = page.getByTestId('add-store-type');

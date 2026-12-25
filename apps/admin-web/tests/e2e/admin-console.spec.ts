@@ -32,7 +32,7 @@ import {
   seedFinanceWorld,
   waitForStatement,
 } from './finance-seed';
-import { latestResetCode, signIn } from './helpers';
+import { latestResetCode, openPage, signIn } from './helpers';
 
 // The tests share the super administrator's authenticator, enrolled by the first test.
 test.describe.configure({ mode: 'serial' });
@@ -101,7 +101,7 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
   const customer = (await registered.json()).data as { userId: string; accessToken: string };
 
   await test.step('staff end the customer’s sessions without suspending the account', async () => {
-    await page.getByRole('link', { name: 'Users' }).click();
+    await openPage(page, 'Users');
     await page.getByLabel('User ID').fill(customer.userId);
     await page.getByRole('button', { name: 'Look up' }).click();
     const section = page.getByTestId('end-sessions');
@@ -140,7 +140,7 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
 
   let serverFnUrl = '';
   await test.step('staff suspend the customer; the API cuts the customer off at once', async () => {
-    await page.getByRole('link', { name: 'Users' }).click();
+    await openPage(page, 'Users');
     // The page still shows this customer. Wait for the empty search: it clears an ID typed before.
     await expect(page.getByTestId('user-status')).toHaveCount(0);
     await expect(page.getByLabel('User ID')).toHaveValue('');
@@ -215,7 +215,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
 
   await test.step('activation asks for a reason and checks readiness (D-004, session 28)', async () => {
     const marketCode = `sa-${randomInt(0, 1e9)}`;
-    await page.getByRole('link', { name: 'Geography' }).click();
+    await openPage(page, 'Geography');
     await expect(page.getByRole('button', { name: 'Create market' })).toBeEnabled();
     await page.getByLabel('Market code').fill(marketCode);
     await page.getByLabel('Market name').fill('Readiness (E2E)');
@@ -233,14 +233,14 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await expect(page.getByRole('alert')).toContainText('courier cash limit');
     await expect(market.getByTestId('market-status')).toHaveAttribute('data-status', 'INACTIVE');
     // Leaving a long Geography page (a reused test database holds many markets) can be slow.
-    await page.getByRole('link', { name: 'Staff' }).click();
+    await openPage(page, 'Staff');
     await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible({
       timeout: 30_000,
     });
   });
 
   await test.step('chooses a tile provider and switches it on (T-GEO-010)', async () => {
-    await page.getByRole('link', { name: 'Maps', exact: true }).click();
+    await openPage(page, 'Maps');
     const tiles = page.getByTestId('map-tiles');
     await tiles.getByLabel('Provider').selectOption('self_hosted');
     await tiles.getByLabel('Switched on').check();
@@ -261,7 +261,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
   });
 
   await test.step('sets Wassel branding with a logo uploaded to storage (T-BRAND-001)', async () => {
-    await page.getByRole('link', { name: 'Branding' }).click();
+    await openPage(page, 'Branding');
     await expect(page.getByRole('heading', { name: 'Branding', exact: true })).toBeVisible({
       timeout: 30_000,
     });
@@ -305,7 +305,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
   });
 
   await test.step('creates an Operations staff account', async () => {
-    await page.getByRole('link', { name: 'Staff' }).click();
+    await openPage(page, 'Staff');
     await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled();
     await page.getByLabel('Work email').fill(staffEmail);
     await page.getByLabel('Name').fill('Ops Person');
@@ -357,7 +357,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await page.getByRole('button', { name: 'Activate' }).click();
     await page.getByRole('link', { name: /continue/ }).click();
     await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
-    await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
+    await expect(page.locator('a[href="/staff"]')).toHaveCount(0);
     await page.goto('/staff');
     await expect(page).toHaveURL(/\/$/); // navigation guard; the API refuses regardless
   });
@@ -405,7 +405,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
       .fill(ops.totp.generate({ timestamp: Date.now() + 30_000 }));
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
-    await page.getByRole('link', { name: 'Geography' }).click();
+    await openPage(page, 'Geography');
     await expect(page.getByRole('heading', { name: 'Geography' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
   });
@@ -571,7 +571,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
   let owner = { headers: { Authorization: '' }, storeId: '' };
 
   await test.step('switches restaurants on: a new market offers no store type', async () => {
-    await page.getByRole('link', { name: 'Store types' }).click();
+    await openPage(page, 'Store types');
     const card = page.getByTestId('store-type-RESTAURANT');
     await card.getByRole('button', { name: /^Markets/ }).click();
     const box = card.getByTestId(`type-market-${code}-yer`).getByRole('checkbox');
@@ -861,7 +861,7 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
   });
 
   await test.step('Operations overrides the search radii for the market; the cash limit stays read-only', async () => {
-    await page.getByRole('link', { name: 'Policies' }).click();
+    await openPage(page, 'Policies');
     await page.getByRole('tab', { name: 'Market' }).click();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
     const radii = page.getByTestId('policy-dispatch.radii');
@@ -908,7 +908,7 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await expect(cash.getByRole('button', { name: /Override here|Change/ })).toHaveCount(0);
 
     // Courier pay (T-DELIVERY-010): Operations sees it, Finance changes it.
-    await page.getByRole('link', { name: 'Courier pay' }).click();
+    await openPage(page, 'Courier pay');
     await expect(page.getByRole('heading', { name: 'Courier pay', level: 1 })).toBeVisible();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
     const rules = page.getByTestId('pay-rules');
@@ -1050,7 +1050,7 @@ test('the console is Arabic and right to left by default; English is one click a
     await page.getByLabel('الرمز المكوّن من 6 أرقام').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'تحقق' }).click();
     await expect(page.getByTestId('roles')).toHaveText('مدير عام');
-    await page.getByRole('link', { name: 'السياسات' }).click();
+    await openPage(page, 'السياسات');
     const radii = page.getByTestId('policy-dispatch.radii');
     await expect(radii.getByRole('heading', { name: 'نطاقات البحث عن مندوب' })).toBeVisible();
     await expect(radii.getByTestId('policy-source')).toContainText(
@@ -1085,7 +1085,7 @@ test('Finance sets courier pay for a delivery zone, then ends it', async ({ page
     await expect(page).toHaveURL(/\/mfa\/verify$/);
     await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
-    await page.getByRole('link', { name: 'Courier pay' }).click();
+    await openPage(page, 'Courier pay');
     await expect(page.getByRole('heading', { name: 'Courier pay', level: 1 })).toBeVisible();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
     await expect(page.getByTestId('pay-rules')).toContainText('development value');
@@ -1140,7 +1140,7 @@ test('Finance schedules a policy change, then cancels it', async ({ page }) => {
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Policies' }).click();
+  await openPage(page, 'Policies');
 
   const card = page.getByTestId('policy-courier.cash_remittance');
   const before = await card.getByTestId('policy-effective').innerText();
@@ -1170,7 +1170,7 @@ test('Finance sets an optional cash order limit, in Arabic and English', async (
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Policies' }).click();
+  await openPage(page, 'Policies');
   await page.getByRole('tab', { name: 'Market' }).click();
   await page.locator('#policy-subject').selectOption({ index: 1 });
 
@@ -1202,7 +1202,7 @@ test('Finance sees which commission applies to a branch and runs a promotion', a
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Commission' }).click();
+  await openPage(page, 'Commission');
   await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
 
   const branch = page.getByLabel('Branch', { exact: true });
@@ -1231,7 +1231,7 @@ test('Finance sets a delivery fee from one zone to another, then ends it', async
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Delivery fees' }).click();
+  await openPage(page, 'Delivery fees');
   await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
 
   const zone = `Crater ${market.code} (Aden)`;
@@ -1700,7 +1700,7 @@ test('data retention: dry run, then place and release a legal hold', async ({ pa
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Data retention' }).click();
+  await openPage(page, 'Data retention');
   await expect(page.getByRole('cell', { name: 'Courier location history' }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Run a dry run' }).click();
@@ -1731,7 +1731,7 @@ test('failed jobs: review and retry an outbox event', async ({ page }) => {
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Failed jobs' }).click();
+  await openPage(page, 'Failed jobs');
   await expect(page.getByText(id)).toBeVisible();
   await expect(page.getByText('private provider token')).toHaveCount(0);
   await page
@@ -1862,7 +1862,7 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Messaging' }).click();
+  await openPage(page, 'Messaging');
 
   await page.getByLabel('Name (lowercase letters, digits, hyphens)').first().fill(provider);
   await page.getByLabel('Type').selectOption('dev');
@@ -1919,7 +1919,7 @@ test('a super admin configures a sandbox payment method', async ({ page }) => {
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Payment providers' }).click();
+  await openPage(page, 'Payment providers');
   await expect(page.getByRole('heading', { name: 'Payment providers' })).toBeVisible();
   await page.getByLabel('Adapter').selectOption('fake-sandbox');
   await page.getByLabel('Mode').selectOption('PRODUCTION');
@@ -2131,7 +2131,7 @@ test('a super admin drafts, previews, publishes and rolls back a notification te
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Notification templates' }).click();
+  await openPage(page, 'Notification templates');
   await expect(page.getByRole('heading', { name: 'Notification templates' })).toBeVisible();
 
   await page.getByRole('combobox', { name: 'Message', exact: true }).selectOption('auth.otp');
@@ -2569,7 +2569,7 @@ test('staff work a support ticket from an order to resolution and see it in the 
   });
 
   await test.step('the audit log shows the changes and no message text', async () => {
-    await page.getByRole('link', { name: 'Audit log' }).click();
+    await openPage(page, 'Audit log');
     await page.getByTestId('audit-resourceId').fill(ticketId);
     await page.getByRole('button', { name: 'Search' }).click();
     const entries = page.getByTestId('audit-entries');

@@ -1,11 +1,12 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
+import { AccountSearch } from '../../components/account-search';
 import {
   Alert,
   Button,
@@ -37,6 +38,7 @@ export const Route = createFileRoute('/_authed/users')({
 function UsersPage() {
   const t = useT();
   const { id } = Route.useSearch();
+  const { profile } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
   const hydrated = useHydrated();
   const form = useForm({
@@ -49,8 +51,9 @@ function UsersPage() {
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.users.title}</h1>
       <Card title={t.users.find}>
+        <AccountSearch />
         <form
-          className="flex flex-wrap items-end gap-3"
+          className="mt-5 border-t border-border pt-5 flex flex-wrap items-end gap-3"
           noValidate
           method="post"
           onSubmit={(event) => {
@@ -72,13 +75,21 @@ function UsersPage() {
               )}
             </form.Field>
           </div>
-          <Button type="submit" disabled={!hydrated}>
+          <Button type="submit" variant="ghost" disabled={!hydrated}>
             {t.users.lookUp}
           </Button>
         </form>
-        <p className="mt-2 ws-caption text-text-muted">{t.users.searchLater}</p>
+        <p className="mt-2 ws-caption text-text-muted">
+          {t.users.others}{' '}
+          {hasPermission(profile, 'deliveries.manage') &&
+            hasPermission(profile, 'courier_cash.read') && (
+              <Link to="/courier-directory" className="link">
+                {t.nav.courierDirectory}
+              </Link>
+            )}
+        </p>
       </Card>
-      {id && <UserDetails userId={id} />}
+      {id && <UserDetails key={id} userId={id} />}
     </div>
   );
 }
