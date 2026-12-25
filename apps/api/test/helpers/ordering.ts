@@ -126,7 +126,11 @@ export function ordering(world: World) {
         ...(extra.paysWithMinor ? { customerPaysWithMinor: extra.paysWithMinor } : {}),
       })
       .expect(201);
-    return { customer: c, orderId: order.body.data.id as string };
+    return {
+      customer: c,
+      orderId: order.body.data.id as string,
+      orderNumber: order.body.data.orderNumber as string,
+    };
   }
 
   /** Merchant action with a fresh Idempotency-Key. */

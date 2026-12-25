@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { ordering } from '../helpers/ordering.js';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
@@ -674,10 +675,16 @@ describe('Notification templates (real API + PostgreSQL)', () => {
     });
 
     it('adds the published text to in-app notifications and leaves the rest unchanged', async () => {
-      const customer = await marketplace(app).customer();
+      const world = marketplace(app);
+      const customer = await world.customer();
       const user = { id: customer.userId };
       const auth = customer.auth;
-      const orderId = randomUUID();
+      // A record as stored before orders had numbers: only the id.
+      const orders = ordering(world);
+      const priced = await orders.pricedShop(await world.staff('OPS_ADMIN'));
+      const { orderId, orderNumber } = await orders.placeOrder(priced.shop, priced.productId, {
+        customer,
+      });
       await prisma.notification.create({
         data: {
           userId: user.id,
@@ -699,14 +706,13 @@ describe('Notification templates (real API + PostgreSQL)', () => {
         body: 'Order {{orderRef}} is accepted',
       });
       const second = await http().get('/api/v1/me/notifications').set(auth).expect(200);
-      const ref = orderId.slice(0, 8).toUpperCase();
       expect(second.body.data.items[0]).toMatchObject({
         type: 'ORDER_ACCEPTED',
-        data: { orderId },
+        data: { orderId, orderNumber },
       });
       expect(second.body.data.items[0].text.en).toEqual({
         title: 'Accepted',
-        body: `Order ${ref} is accepted`,
+        body: `Order ${orderNumber} is accepted`,
       });
       // No Arabic template: the Arabic reader falls back to the English text (ar, then en).
       expect(second.body.data.items[0].text.ar.title).toBe('Accepted');

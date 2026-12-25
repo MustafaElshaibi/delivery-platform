@@ -59158,6 +59158,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "marketId": {
             "type": "string",
             "format": "uuid"
@@ -59232,6 +59236,7 @@
         "required": [
           "id",
           "orderId",
+          "orderNumber",
           "marketId",
           "currency",
           "answer",
@@ -59371,6 +59376,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "marketId": {
             "type": "string",
             "format": "uuid"
@@ -59416,6 +59425,7 @@
         "required": [
           "refundId",
           "orderId",
+          "orderNumber",
           "marketId",
           "currency",
           "amountMinor",
@@ -59537,6 +59547,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "48213907"
+          },
           "marketId": {
             "type": "string",
             "format": "uuid",
@@ -59602,6 +59617,7 @@
           "subjectId",
           "paymentId",
           "orderId",
+          "orderNumber",
           "marketId",
           "status",
           "resolution",
@@ -59662,6 +59678,11 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "48213907"
           },
           "marketId": {
             "type": "string",
@@ -59756,6 +59777,7 @@
           "subjectId",
           "paymentId",
           "orderId",
+          "orderNumber",
           "marketId",
           "status",
           "resolution",
@@ -60155,6 +60177,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "paymentId": {
             "type": "string",
             "format": "uuid"
@@ -60244,6 +60270,7 @@
         "required": [
           "id",
           "orderId",
+          "orderNumber",
           "paymentId",
           "method",
           "attemptId",
@@ -60389,6 +60416,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "currency": {
             "type": "string"
           },
@@ -60423,6 +60454,7 @@
         },
         "required": [
           "orderId",
+          "orderNumber",
           "currency",
           "refundableMinor",
           "refundableMethod",
@@ -61867,6 +61899,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "48213907"
+          },
           "accountCode": {
             "type": "string"
           },
@@ -61901,6 +61938,7 @@
           "sourceType",
           "sourceId",
           "orderId",
+          "orderNumber",
           "accountCode",
           "side",
           "amountMinor",
@@ -63418,6 +63456,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "deliveryFeeMinor": {
             "type": "string"
           },
@@ -63441,6 +63483,7 @@
         },
         "required": [
           "orderId",
+          "orderNumber",
           "deliveryFeeMinor",
           "currency",
           "reason",
@@ -65304,6 +65347,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907",
+            "description": "The reference people read out"
+          },
           "storeId": {
             "type": "string",
             "format": "uuid"
@@ -65470,6 +65518,7 @@
         },
         "required": [
           "id",
+          "orderNumber",
           "storeId",
           "storeName",
           "seller",
@@ -65552,6 +65601,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907",
+            "description": "The reference people read out"
+          },
           "storeId": {
             "type": "string",
             "format": "uuid"
@@ -65593,6 +65647,7 @@
         },
         "required": [
           "id",
+          "orderNumber",
           "storeId",
           "storeName",
           "status",
@@ -65878,6 +65933,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907",
+            "description": "The reference people read out"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -65956,6 +66016,7 @@
         },
         "required": [
           "id",
+          "orderNumber",
           "status",
           "customerStatus",
           "deliveryStatus",
@@ -66152,6 +66213,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907",
+            "description": "The reference people read out"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -66278,6 +66344,7 @@
         },
         "required": [
           "id",
+          "orderNumber",
           "status",
           "customerStatus",
           "deliveryStatus",
@@ -66347,6 +66414,11 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907",
+            "description": "The reference people read out"
           },
           "status": {
             "type": "string",
@@ -66424,6 +66496,7 @@
         },
         "required": [
           "id",
+          "orderNumber",
           "status",
           "customerStatus",
           "deliveryStatus",
@@ -66729,6 +66802,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907",
+            "description": "The reference people read out"
+          },
           "storeId": {
             "type": "string",
             "format": "uuid"
@@ -66950,6 +67028,7 @@
         },
         "required": [
           "id",
+          "orderNumber",
           "storeId",
           "storeName",
           "seller",
@@ -67221,6 +67300,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907",
+            "description": "The reference people read out"
+          },
           "status": {
             "type": "string"
           },
@@ -67247,6 +67331,7 @@
         },
         "required": [
           "orderId",
+          "orderNumber",
           "status",
           "storeName",
           "paymentMethod",
@@ -68069,6 +68154,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "status": {
             "type": "string"
           },
@@ -68083,6 +68172,7 @@
         "required": [
           "deliveryId",
           "orderId",
+          "orderNumber",
           "status",
           "storeName",
           "createdAt"
@@ -68098,6 +68188,10 @@
           "orderId": {
             "type": "string",
             "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
           },
           "cause": {
             "type": "string"
@@ -68121,6 +68215,7 @@
         "required": [
           "incidentId",
           "orderId",
+          "orderNumber",
           "cause",
           "status",
           "resolution",
@@ -68648,6 +68743,10 @@
             "format": "uuid",
             "description": "For a support ticket about this delivery"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -68745,6 +68844,7 @@
         "required": [
           "deliveryId",
           "orderId",
+          "orderNumber",
           "status",
           "version",
           "orderStatus",
@@ -68967,6 +69067,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "storeName": {
             "type": "string"
           },
@@ -69004,6 +69108,7 @@
         "required": [
           "deliveryId",
           "orderId",
+          "orderNumber",
           "storeName",
           "courierId",
           "deliveryStatus",
@@ -69300,6 +69405,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "storeId": {
             "type": "string",
             "format": "uuid"
@@ -69356,6 +69465,7 @@
         "required": [
           "deliveryId",
           "orderId",
+          "orderNumber",
           "storeId",
           "storeName",
           "status",
@@ -69382,6 +69492,10 @@
           "orderId": {
             "type": "string",
             "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
           },
           "storeId": {
             "type": "string",
@@ -69468,6 +69582,7 @@
           "id",
           "deliveryId",
           "orderId",
+          "orderNumber",
           "storeId",
           "storeName",
           "courierId",
@@ -69608,6 +69723,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "deliveredAt": {
             "format": "date-time",
             "type": "string"
@@ -69623,6 +69742,7 @@
         "required": [
           "paymentId",
           "orderId",
+          "orderNumber",
           "deliveredAt",
           "collectedMinor",
           "openMinor"
@@ -69882,6 +70002,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "amountMinor": {
             "type": "string",
             "description": "Covered here (minor units)"
@@ -69898,6 +70022,7 @@
         "required": [
           "paymentId",
           "orderId",
+          "orderNumber",
           "amountMinor",
           "collectedMinor",
           "deliveredAt"
@@ -70427,6 +70552,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "deliveredAt": {
             "format": "date-time",
             "type": "string"
@@ -70442,6 +70571,7 @@
         },
         "required": [
           "orderId",
+          "orderNumber",
           "deliveredAt",
           "collectedMinor",
           "openMinor"
@@ -70921,6 +71051,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "storeName": {
             "type": "string"
           },
@@ -70944,6 +71078,7 @@
           "decidedAt",
           "decisionNote",
           "orderId",
+          "orderNumber",
           "storeName",
           "currencyExponent"
         ]
@@ -70958,6 +71093,10 @@
           "orderId": {
             "type": "string",
             "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
           },
           "storeName": {
             "type": "string"
@@ -70985,6 +71124,7 @@
         "required": [
           "incidentId",
           "orderId",
+          "orderNumber",
           "storeName",
           "cause",
           "responsibleParty",
@@ -71324,6 +71464,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "courierId": {
             "type": "string",
             "format": "uuid"
@@ -71424,6 +71568,7 @@
           "id",
           "deliveryId",
           "orderId",
+          "orderNumber",
           "courierId",
           "marketId",
           "currency",
@@ -72441,9 +72586,10 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Ids and codes the type refers to, for example `orderId`, `deliveryId`, `ticketId`, `ticketNumber`, `reasonCode`. Never personal data",
+            "description": "Ids and codes the type refers to, for example `orderId`, `orderNumber` (beside every `orderId`), `deliveryId`, `ticketId`, `ticketNumber`, `reasonCode`. Never personal data",
             "example": {
-              "orderId": "0193e7c4-8f3a-7b2c-9d41-5a6b7c8d9e0f"
+              "orderId": "0193e7c4-8f3a-7b2c-9d41-5a6b7c8d9e0f",
+              "orderNumber": "48213907"
             }
           },
           "createdAt": {
@@ -74054,6 +74200,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "48213907"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -74086,6 +74237,7 @@
           "status",
           "subject",
           "orderId",
+          "orderNumber",
           "createdAt",
           "lastMessageAt",
           "resolvedAt",
@@ -74174,6 +74326,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "48213907"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -74191,6 +74348,7 @@
           "status",
           "subject",
           "orderId",
+          "orderNumber",
           "createdAt",
           "lastMessageAt"
         ]
@@ -74297,6 +74455,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "48213907"
+          },
           "marketId": {
             "type": "string",
             "format": "uuid",
@@ -74334,6 +74497,7 @@
           "requesterApp",
           "requesterName",
           "orderId",
+          "orderNumber",
           "marketId",
           "assigneeId",
           "assigneeName",
@@ -74527,6 +74691,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "48213907"
+          },
           "marketId": {
             "type": "string",
             "format": "uuid",
@@ -74616,6 +74785,7 @@
           "requesterApp",
           "requesterName",
           "orderId",
+          "orderNumber",
           "marketId",
           "assigneeId",
           "assigneeName",
@@ -75022,6 +75192,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
           "storeRating": {
             "type": "integer",
             "minimum": 1,
@@ -75046,6 +75220,7 @@
         "required": [
           "id",
           "orderId",
+          "orderNumber",
           "storeRating",
           "comment",
           "createdAt",
@@ -75093,6 +75268,10 @@
           "orderId": {
             "type": "string",
             "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
           },
           "marketId": {
             "type": "string",
@@ -75157,6 +75336,7 @@
         "required": [
           "id",
           "orderId",
+          "orderNumber",
           "marketId",
           "storeId",
           "storeName",

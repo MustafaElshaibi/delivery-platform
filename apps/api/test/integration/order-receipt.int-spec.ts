@@ -257,7 +257,7 @@ describe('Order receipt (real API + PostgreSQL)', () => {
     const collected = await deliver(priced, t.orderId, platform);
     const r = await receiptOf(t.c.auth, t.orderId);
     expect(r).toMatchObject({
-      number: `#${t.orderId.replaceAll('-', '').slice(-6).toUpperCase()}`,
+      number: `#${t.view.orderNumber}`,
       currency: 'YER',
       currencyExponent: 2,
       timeZone: 'Asia/Aden',
