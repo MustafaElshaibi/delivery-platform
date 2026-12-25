@@ -24,8 +24,8 @@ _Last updated: 2026-12-25 (session 58: T-PAY-CASH-005 and T-SETTLEMENT-009 done;
 | P8 Payments & settlements | 19 | 14 | 0 | 3 | 2 | 0 |
 | P9 Applications | 23 | 20 | 0 | 3 | 0 | 0 |
 | P10 Perf, security, pilot | 12 | 2 | 0 | 9 | 1 | 0 |
-| P11 Growth | 18 | 12 | 0 | 5 | 1 | 0 |
-| **Total** | **219** | **183** | **0** | **29** | **4** | **3** |
+| P11 Growth | 18 | 13 | 0 | 4 | 1 | 0 |
+| **Total** | **219** | **184** | **0** | **28** | **4** | **3** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -539,5 +539,5 @@ Approved 2026-12-23 (D-068 to D-070). Order and reasons: [`docs/growth-plan.md`]
 | T-ORDER-013 | Customer app: accept or decline a changed order | §11.3, TR-A18 | P1 | T-ORDER-008 | DONE | The order screen shows what the store cannot supply, the old and new total and discount, until when to answer and what happens without an answer; the customer accepts, or declines after a second question. An answer names the proposal it was shown (`amendmentId`, 409 `AMENDMENT_CHANGED` otherwise). The order list and the home card mark such orders. Tests: order-revisions integration, 43 widget tests, one journey against the real API. Known limits: a clock time instead of a countdown (the order carries no server time); the card warns about the store minimum on every proposal because the server does not say whether it applies; "store did not respond" is shown when both deadlines fall together (D-027). |
 | T-PROMO-002 | Platform codes: income reduction and store-courier limit | D-074a, D-074b | P1 | T-PROMO-001 | IN_PROGRESS | A code is refused at a store that may deliver with its own courier; the split between reduced income and marketing expense waits for the accountant. **Session 58:** the refusal is built, at quote and at order time (`PROMO_CODE_STORE_COURIER`, promotions.int-spec.ts); placed orders keep their discount |
 | T-ORDER-014 | Order receipt, seller and delivery provider shown, customer terms | Accounting review 2026-12-24 | P1 | T-ORDER-013 | IN_PROGRESS | Arabic and English receipt per order that names the store as seller and who delivers; the commission is not shown. The terms text waits for a lawyer. **Session 58:** receipt in the customer app and as a printable page in the merchant portal, seller and delivery provider at checkout and on the order (order-receipt.int-spec.ts, receipt_test.dart). It is not a tax invoice |
-| T-ORDER-015 | Unique order number | D-078 | P1 | T-ORDER-014 | IN_PROGRESS | Every order has a short number that the database keeps unique; receipts, apps, consoles, messages and search use the same one; older orders get one |
+| T-ORDER-015 | Unique order number | D-078 | P1 | T-ORDER-014 | DONE | Every order has a short number that the database keeps unique; receipts, apps, consoles, messages and search use the same one; older orders get one **Session 59:** eight digits (ADR-0050, migration `20270212100000_order_numbers`); order-numbers.int-spec.ts (same number everywhere, 20 parallel placements, unchangeable, existing orders), staff-orders.int-spec.ts (search). [Note](docs/sessions/2026-12-25-session-59-order-number.md) |
 | T-ORDER-016 | Store reminder and staff list for unanswered orders | D-006, D-116 | P1 | T-ORDER-015 | IN_PROGRESS | The merchant portal alerts the store when the saved reminder time passes; staff see orders waiting for an answer, the ones due first; nothing is sent twice or after the store answers |
