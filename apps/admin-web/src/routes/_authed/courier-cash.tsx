@@ -3,6 +3,7 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
+import { CourierOwnChange } from '../../components/cash-answers';
 import { CashReview } from '../../components/cash-review';
 import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
@@ -254,6 +255,8 @@ function CourierCashCard({
           exponent={exponent}
         />
       )}
+
+      <CourierOwnChange courierId={courierId} />
 
       <h3 className="mt-6 mb-2 font-semibold">{t.cash.differences}</h3>
       <CashReview
