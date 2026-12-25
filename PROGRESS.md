@@ -7,6 +7,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 ## Latest sessions
 
 - **59** (2026-12-25): draft accounting review step 6, tax and documents; D-075 to D-078 are open. No code changed. [Note](docs/sessions/2026-12-25-session-59-tax-review.md)
+- **59, catalogue import** (2026-12-25): a merchant downloads the menu as CSV, edits it, sees every change and error, and saves all of it at once (T-CATALOG-007). No migration. D-080 and D-081 are open. [Note](docs/sessions/2026-12-25-session-59-catalogue-import.md)
 - **58** (2026-12-25): the customer answers about the recorded cash, courier hand-in order by order, no platform codes at own-courier stores, 3-day wait before stores are paid, store debt limit, order receipt. No posting rule changed. [Note](docs/sessions/2026-12-25-session-58.md)
 - **57** (2026-12-24): draft accounting review, fourteen choices by the owner (D-074), six tasks added. No code changed. [Note](docs/sessions/2026-12-24-session-57.md)
 - **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
@@ -17,7 +18,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-180 of 217 tasks are done, 26 in progress, 7 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+181 of 217 tasks are done, 26 in progress, 6 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -35,7 +36,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 9/16 | Store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 10/16 | Catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
