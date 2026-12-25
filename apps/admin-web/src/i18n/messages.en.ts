@@ -7,12 +7,14 @@ import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
 import { refundErrorsEn, refundsEn } from './refunds.en';
+import { bannerErrorsEn, bannersEn } from './banners.en';
 import { promotionErrorsEn, promotionsEn } from './promotions.en';
 import { cashAnswerErrorsEn, cashAnswersEn } from './cash-answers.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
   promotions: promotionsEn,
+  banners: bannersEn,
   finance: financeEn,
   handIns: cashHandInsEn,
   outgoing: outgoingEn,
@@ -145,6 +147,7 @@ export const en = {
   errors: {
     ...cashHandInErrorsEn,
     ...promotionErrorsEn,
+    ...bannerErrorsEn,
     STORE_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
     STORE_PICTURE_NOT_FOUND: 'This picture was already removed. Reload the page.',
     PRODUCT_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
