@@ -24,8 +24,8 @@ _Last updated: 2026-12-25 (session 58: T-PAY-CASH-005 and T-SETTLEMENT-009 done;
 | P8 Payments & settlements | 19 | 14 | 0 | 3 | 2 | 0 |
 | P9 Applications | 23 | 20 | 0 | 3 | 0 | 0 |
 | P10 Perf, security, pilot | 12 | 2 | 0 | 9 | 1 | 0 |
-| P11 Growth | 16 | 11 | 0 | 2 | 1 | 2 |
-| **Total** | **217** | **182** | **0** | **26** | **4** | **5** |
+| P11 Growth | 17 | 11 | 0 | 3 | 1 | 2 |
+| **Total** | **218** | **182** | **0** | **27** | **4** | **5** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -106,7 +106,7 @@ _Last updated: 2026-12-25 (session 58: T-PAY-CASH-005 and T-SETTLEMENT-009 done;
 - Blockers: owner + accountant input.
 - Evidence: D-013 ledger structure approved; custody postings proposed (docs/payments-and-settlements.md). D-011 and D-012 approved; the online posting matrix P1–P12 is in docs/payment-lifecycle.md §8 (session 48, ADR-0036). Blocker for DONE: qualified accountant review (external).
 - **Session 54:** the documents now describe what the code does. Only the accountant review remains.
-- **Session 59:** draft step 6 (tax and documents) in `docs/accounting-review-step-6-tax.md`; D-075 to D-078 are open. It is not an accountant's approval.
+- **Session 59:** draft step 6 (tax and documents) in `docs/accounting-review-step-6-tax.md`; D-075 to D-077 are open, D-078 is approved. It is not an accountant's approval.
 
 ### T-REQ-006 Initial API contract index
 
@@ -539,3 +539,4 @@ Approved 2026-12-23 (D-068 to D-070). Order and reasons: [`docs/growth-plan.md`]
 | T-ORDER-013 | Customer app: accept or decline a changed order | §11.3, TR-A18 | P1 | T-ORDER-008 | DONE | The order screen shows what the store cannot supply, the old and new total and discount, until when to answer and what happens without an answer; the customer accepts, or declines after a second question. An answer names the proposal it was shown (`amendmentId`, 409 `AMENDMENT_CHANGED` otherwise). The order list and the home card mark such orders. Tests: order-revisions integration, 43 widget tests, one journey against the real API. Known limits: a clock time instead of a countdown (the order carries no server time); the card warns about the store minimum on every proposal because the server does not say whether it applies; "store did not respond" is shown when both deadlines fall together (D-027). |
 | T-PROMO-002 | Platform codes: income reduction and store-courier limit | D-074a, D-074b | P1 | T-PROMO-001 | IN_PROGRESS | A code is refused at a store that may deliver with its own courier; the split between reduced income and marketing expense waits for the accountant. **Session 58:** the refusal is built, at quote and at order time (`PROMO_CODE_STORE_COURIER`, promotions.int-spec.ts); placed orders keep their discount |
 | T-ORDER-014 | Order receipt, seller and delivery provider shown, customer terms | Accounting review 2026-12-24 | P1 | T-ORDER-013 | IN_PROGRESS | Arabic and English receipt per order that names the store as seller and who delivers; the commission is not shown. The terms text waits for a lawyer. **Session 58:** receipt in the customer app and as a printable page in the merchant portal, seller and delivery provider at checkout and on the order (order-receipt.int-spec.ts, receipt_test.dart). It is not a tax invoice |
+| T-ORDER-015 | Unique order number | D-078 | P1 | T-ORDER-014 | IN_PROGRESS | Every order has a short number that the database keeps unique; receipts, apps, consoles, messages and search use the same one; older orders get one |
