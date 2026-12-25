@@ -560,7 +560,7 @@ describe('Unanswered orders (real API + PostgreSQL + Redis)', () => {
     }
   });
 
-  it('staff with orders.read see the unanswered orders, overdue first; the phone needs merchants.manage', async () => {
+  it('staff with orders.read see the unanswered orders, overdue first; the phone is for Operations and Support (D-121)', async () => {
     const shop = await w.world.merchantWithStore(w.ops, w.geo);
     await http()
       .patch(`/api/v1/merchant/stores/${shop.storeId}`)
@@ -628,11 +628,12 @@ describe('Unanswered orders (real API + PostgreSQL + Redis)', () => {
       (await rows(auth)).items.find((o) => o.id === theirs.orderId) as
         { storePhone: string | null } | undefined;
     expect((await phoneFor(w.ops))?.storePhone).toBe('+967770000111');
-    for (const role of ['SUPPORT', 'FINANCE'] as const) {
-      const staff = await w.world.staff(role);
-      expect((await rows(staff)).visible).toBe(false);
-      expect((await phoneFor(staff))?.storePhone).toBeNull();
-    }
+    const support = await w.world.staff('SUPPORT');
+    expect((await rows(support)).visible).toBe(true);
+    expect((await phoneFor(support))?.storePhone).toBe('+967770000111');
+    const finance = await w.world.staff('FINANCE');
+    expect((await rows(finance)).visible).toBe(false);
+    expect((await phoneFor(finance))?.storePhone).toBeNull();
 
     const customer = await w.world.customer();
     await list(customer.auth).expect(403);

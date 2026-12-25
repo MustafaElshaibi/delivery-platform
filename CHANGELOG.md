@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added (2026-12-25): reminder for unanswered orders (T-ORDER-016)
 
-- A store that has not answered an order by its reminder time is reminded once. The merchant portal shows an alert with sound on every page, and the order board puts waiting orders first. Staff see unanswered orders on the admin Orders page.
+- A store that has not answered an order by its reminder time is reminded once. The merchant portal shows an alert with sound on every page, and the order board puts waiting orders first. Staff see unanswered orders on the admin Orders page; Operations and Support also see the store phone (D-121).
 - API: `GET /merchant/orders/waiting`, `GET /admin/orders/awaiting-answer`, notification type `ORDER_AWAITING_ANSWER`. `GET /merchant/orders` returns every waiting order first. Migration `20270216100000_order_reminders`.
 
 ### Changed (2026-12-25): approved security decisions (D-095, D-099, D-117)

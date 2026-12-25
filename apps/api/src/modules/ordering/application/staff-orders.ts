@@ -267,8 +267,8 @@ export class StaffOrders {
 
   /**
    * Orders whose store has not answered, the overdue reminders first, so staff can call
-   * (T-ORDER-016). The store's phone is given only to [seesStorePhone]: whoever may already read
-   * merchants. No customer data.
+   * (T-ORDER-016). The store's phone is given only to [seesStorePhone]: Operations and Support
+   * (D-121). No customer data.
    */
   async waiting(seesStorePhone: boolean): Promise<StaffWaitingOrders> {
     const rows = await waitingOrders(this.prisma, null, WAITING_MAX + 1);

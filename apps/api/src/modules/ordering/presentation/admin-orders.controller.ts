@@ -259,11 +259,15 @@ export class AdminOrdersController {
   @ApiOperation({
     summary:
       'Orders whose store has not answered, overdue reminders first (at most 100). The store ' +
-      'phone is filled only for staff who also hold merchants.manage',
+      'phone is filled only for staff who also hold merchants.manage or support.manage',
   })
   @ApiEnvelopedResponse(StaffWaitingOrdersDto)
   waiting(@CurrentPrincipal() p: Principal) {
-    return this.staff.waiting(p.permissions.has(Permission.MERCHANTS_MANAGE));
+    // D-121: Operations and Support call the store; Finance does not.
+    return this.staff.waiting(
+      p.permissions.has(Permission.MERCHANTS_MANAGE) ||
+        p.permissions.has(Permission.SUPPORT_MANAGE),
+    );
   }
 
   @Get(':orderId')
