@@ -33,6 +33,7 @@ Map<String, Object?> _statement(
   'exponent': exponent,
   'periodStart': periodStart,
   'periodEnd': '2026-11-30T00:00:00.000Z',
+  'payableFrom': null,
   'status': status,
   'broughtForwardMinor': '0',
   'periodNetMinor': net,
