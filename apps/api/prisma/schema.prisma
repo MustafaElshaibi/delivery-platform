@@ -195,6 +195,7 @@ model User {
   challenges     VerificationChallenge[]
   addresses      Address[]
   cart           Cart?
+  favouriteStores FavouriteStore[]
   orders         Order[]
   courierProfile CourierProfile?
   recoveryCodes  MfaRecoveryCode[]
@@ -845,6 +846,7 @@ model Store {
   products          Product[]
   inventoryItems    InventoryItem[]
   carts             Cart[]
+  favouritedBy      FavouriteStore[]
   orders            Order[]
   policyRevisions   PolicyRevision[]
   courierScopes     CourierProfileStore[]
@@ -1215,6 +1217,19 @@ enum PaymentMethod {
 }
 
 /// Owner: ordering. One cart per customer, for one branch (switching branches clears it).
+/// T-MOBILE-011: the stores a customer marked. Owner: customers.
+model FavouriteStore {
+  customerId String   @map("customer_id") @db.Uuid
+  customer   User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  storeId    String   @map("store_id") @db.Uuid
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([customerId, storeId])
+  @@index([storeId])
+  @@map("favourite_stores")
+}
+
 model Cart {
   id         String     @id @default(uuid(7)) @db.Uuid
   customerId String     @unique @map("customer_id") @db.Uuid

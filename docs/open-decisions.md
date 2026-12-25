@@ -583,6 +583,18 @@ Called D-068a to D-068d in commits before 2026-12-24; renumbered because D-068 i
 | Session 12 | New permission `pricing.manage` for delivery-fee and commission rules, granted to FINANCE and SUPER_ADMIN (least privilege; Operations does not get it). Reversible: change the role mapping in `permissions.ts`. |
 | Session 40 | Compensation (T-DELIVERY-014), engineering choices, reversible: `compensation.read` for Operations, Finance, Support; `compensation.manage` for Finance and SUPER_ADMIN; manual amounts only; the party held responsible is not compensated and UNDETERMINED blocks a proposal; approval does not post to the ledger (waits for the D-013 accounting review, T-SETTLEMENT-006). **Open:** compensation rates and per-reason rules; the brief's incident category list is not in the repository (the 8 D-009 causes are used). |
 
+### Raised while building favourites and order again (T-MOBILE-011): **OPEN**
+
+Each has the cautious choice in place; all are reversible.
+
+| Question | In place now |
+|---|---|
+| May a customer order an unfinished order again? | No: only finished orders (422 `ORDER_STILL_OPEN`) |
+| Items removed before acceptance: does "order again" add them back? | No: it repeats what the order ended with |
+| Does "order again" add to a cart from the same store, or replace it? | It replaces, after the customer confirms. Adding one item at a time still adds |
+| A product whose size or choice is gone: add it without it? | No: the line is left out and named |
+| How many favourite stores may a customer keep? | 100, a technical bound |
+
 ## Growth phase (2026-12-23)
 
 The owner's words: "take best decision you see. And improve the idea. I wanna the platform to be big like Talabat and can I add the restaurants, shops, markets, and anything I want, pharmacy, and home food". Plan and order of work: [`growth-plan.md`](growth-plan.md).

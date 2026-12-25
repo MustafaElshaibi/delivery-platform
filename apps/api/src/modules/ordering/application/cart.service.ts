@@ -107,12 +107,7 @@ export class CartService {
       if (cart.storeId !== input.storeId) {
         const count = await tx.cartItem.count({ where: { cartId: cart.id } });
         if (count > 0 && !input.replaceCart) {
-          throw new DomainError(
-            'CONFLICT',
-            'CART_STORE_MISMATCH',
-            'Your cart has items from another store. Replace the cart to continue.',
-            [{ field: 'storeId', issue: cart.storeId }],
-          );
+          throw storeMismatch(cart.storeId);
         }
         await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
         await tx.cart.update({ where: { id: cart.id }, data: { storeId: input.storeId } });
@@ -142,6 +137,53 @@ export class CartService {
       await tx.cart.update({ where: { id: cart.id }, data: { updatedAt: new Date() } });
     });
     return this.get(customerId);
+  }
+
+  /**
+   * Puts `lines` of one branch in the cart in place of what it holds (order again,
+   * T-MOBILE-011). The caller has checked them in this transaction. A cart that holds anything
+   * else is replaced only with the customer's consent; one that already holds exactly these
+   * lines is left alone, so a repeated request is harmless.
+   */
+  async fill(
+    tx: TransactionClient,
+    customerId: string,
+    storeId: string,
+    lines: readonly LineSelection[],
+    replaceCart: boolean,
+  ): Promise<void> {
+    const cart = await this.lockCart(tx, customerId, storeId);
+    const held = await tx.cartItem.findMany({ where: { cartId: cart.id } });
+    const unchanged =
+      cart.storeId === storeId &&
+      held.length === lines.length &&
+      lines.every((l) => held.some((h) => h.quantity === l.quantity && sameSelection(h, l)));
+    if (unchanged) return;
+    if (held.length > 0 && !replaceCart) {
+      throw cart.storeId === storeId
+        ? new DomainError(
+            'CONFLICT',
+            'CART_NOT_EMPTY',
+            'Your cart already has items. Replace the cart to continue.',
+          )
+        : storeMismatch(cart.storeId);
+    }
+    await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+    await tx.cart.update({ where: { id: cart.id }, data: { storeId, updatedAt: new Date() } });
+    // One by one in time order: the cart lists its lines by when they were added.
+    const start = Date.now();
+    for (const [i, l] of lines.entries()) {
+      await tx.cartItem.create({
+        data: {
+          cartId: cart.id,
+          productId: l.productId,
+          variantId: l.variantId ?? null,
+          optionIds: [...(l.optionIds ?? [])],
+          quantity: l.quantity,
+          createdAt: new Date(start + i),
+        },
+      });
+    }
   }
 
   async setQuantity(customerId: string, itemId: string, quantity: number): Promise<CartView> {
@@ -218,6 +260,14 @@ function base(item: {
     quantity: item.quantity,
   };
 }
+
+const storeMismatch = (storeId: string) =>
+  new DomainError(
+    'CONFLICT',
+    'CART_STORE_MISMATCH',
+    'Your cart has items from another store. Replace the cart to continue.',
+    [{ field: 'storeId', issue: storeId }],
+  );
 
 const tooMany = () =>
   new DomainError('INVALID_INPUT', 'INVALID_QUANTITY', 'The quantity is not valid.', [

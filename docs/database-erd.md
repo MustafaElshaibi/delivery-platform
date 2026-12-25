@@ -93,6 +93,12 @@ Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 resu
 | `cart_items` | ordering | Quantity 1–1000; ≤ 50 options; selections only (no prices) |
 | `price_quotes` | pricing | Every component; amounts 0–10^15 except the signed rounding line; formula CHECK (base, exact payable, payable); rounding only for CASH; commission strategy CHECK; immutable (trigger + REVOKE UPDATE) |
 
+## Implemented: favourite stores (T-MOBILE-011; migration `favourite_stores`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `favourite_stores` | customers | Primary key (customer_id, store_id), so a store is marked once; deleted with the user or the store. At most 100 per customer (application, under a per-customer lock) |
+
 ## Implemented: couriers and deliveries (session 13; migrations `couriers`, `deliveries`, `courier_market`, `cash_collection`, `offer_reassignment`, `delivery_incidents`)
 
 | Table | Owner | Key constraints |

@@ -244,6 +244,7 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | POST | `/checkout/quote` | C | **[Implemented]** `{addressId, paymentMethod, promoCode?}` → server-computed quote with `quoteId` and `expiresAt`, `discount {label, labelAr, amountMinor} \| null`, `promoNotice` and each line's `discountShareMinor` (see [offers and promo codes](#offers-and-promo-codes-t-promo-001-adr-0048)) |
 | POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. `customerPaysWithMinor?` (cash only): which note the customer will pay with; 422 `PAYS_WITH_TOO_LOW` below the total, `PAYS_WITH_TOO_HIGH`, `PAYS_WITH_NOT_CASH`. The order view returns `customerPaysWithMinor`, `customerPaysExact` (the stored amount was the original total: clients show the choice, and couriers get the current cash with change 0) and, once cash is collected, `cashCheck {dueMinor, recordedMinor, differenceMinor, answer, customerAmountMinor, tipAmountMinor, answeredAt, canAnswer, canTip, answerBy}`. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT`, `CASH_ORDER_VALUE_LIMIT`, `CASH_ORDER_FREQUENCY_LIMIT` (D-021, see [cash order limits](#t-order-010-cash-order-limits)), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
 | GET | `/checkout/quotes/:quoteId` | C (own) | **[Implemented]** A stored quote |
+| POST | `/orders/:orderId/reorder` | C (own) | **[Implemented]** Fill the cart again from a finished order (see [order again](#favourite-stores-and-order-again-t-mobile-011)) |
 | GET | `/orders`, `/orders/:orderId` | C (own) | **[Implemented]** Other customers' orders return 404; `customerStatus` computed on the server |
 | POST | `/orders/:orderId/cancel` **(I)** | C (own) | **[Implemented]** `{expectedStatus?, note?}`; free in AWAITING_PAYMENT/PLACED (D-007); 403 `ORDER_ACTION_NOT_ALLOWED` after acceptance (ask support); 409 `ORDER_STATE_CONFLICT` for a stale view |
 | GET | `/orders/:orderId/status-history` | C (own) | **[Implemented]** |
@@ -560,6 +561,26 @@ Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION
 - Never: commission, store share, courier pay or identity, who funded the discount, ids, address or contact data.
 
 Related: `POST /checkout/quote` and `GET /checkout/quotes/:quoteId` carry `storeName`, `storeNameAr` and `deliveryProvider`; the customer's order carries `seller` and `deliveryProvider` (`WASSEL`, `STORE`, `STORE_OR_WASSEL`).
+
+## Favourite stores and order again (T-MOBILE-011)
+
+All routes need `orders.own` and act only on the signed-in customer.
+
+| Method and path | Behaviour |
+|---|---|
+| `GET /me/favourite-stores?lat&lng&marketId` | The favourites that `GET /stores` would show at the point, as the same cards (with `opensNext`), open first, then nearest, then id. Closed stores stay; a hidden store, or one that does not deliver to the point, is left out until it does. 409 `MARKET_AMBIGUOUS` as there |
+| `GET /me/favourite-stores/ids` | `{storeIds}`: every marked store, newest first, wherever the customer is |
+| `PUT /me/favourite-stores/:storeId` | `{status: "ok"}`. Repeating does nothing. 404 `STORE_NOT_FOUND` for a store that is not shown to customers and not marked yet; 422 `FAVOURITES_FULL` at 100 |
+| `DELETE /me/favourite-stores/:storeId` | `{status: "ok"}`, also when it was not marked |
+
+`POST /orders/:orderId/reorder` with `{replaceCart?}` answers 200 `{storeId, currency, filled, changes, priceChanges, cart}`:
+
+- The order must be the customer's (else 404 `ORDER_NOT_FOUND`) and finished: `COMPLETED`, `CANCELLED`, `REJECTED`, `EXPIRED` or `FULFILLMENT_FAILED` (else 422 `ORDER_STILL_OPEN`). Its store must be shown to customers (404 `STORE_NOT_FOUND`). A closed or busy store, or one that does not deliver to the address, is refused at the quote, as for any cart.
+- Lines and quantities are those of the latest revision. Each is checked by the catalog's cart and quote validation. Prices and options are today's; nothing is reserved.
+- `changes`: `{productName, productNameAr, variantName, reason, orderedQuantity, addedQuantity}` for each line left out (`addedQuantity: 0`) or reduced. `reason`: `REMOVED` (no longer on the menu), `UNAVAILABLE` (hidden or sold out, also a sold-out size or choice), `OPTION_GONE` (the size or choice no longer exists), `OPTIONS_CHANGED` (the product's choice rules changed), `PRESCRIPTION`, `STOCK` (tracked branches: reduced to, or left out for, the stock there is). A line that cannot be bought as it was is left out whole; no choice is dropped or swapped.
+- `priceChanges`: `{productName, productNameAr, variantName, oldUnitPriceMinor, newUnitPriceMinor}` for added lines whose price of one unit with its options differs. Offers, fees and minimum order are the quote's.
+- The cart is replaced, never merged. When it holds anything else: 409 `CART_NOT_EMPTY` (same store) or `CART_STORE_MISMATCH` (another store, `details[0].issue` its id) unless `replaceCart: true`. A cart that already holds exactly the result is left alone, so a repeated request is harmless.
+- `filled: false` (nothing can be bought): the cart is not touched.
 
 ## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
 

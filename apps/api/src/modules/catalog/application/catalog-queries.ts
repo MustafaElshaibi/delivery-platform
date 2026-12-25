@@ -79,22 +79,42 @@ const productInclude = {
   optionGroups: { orderBy: order, include: { options: { orderBy: order } } },
 };
 
-const unavailable = (productId: string, issue: string) =>
-  new DomainError('RULE_VIOLATION', 'ITEM_UNAVAILABLE', 'An item is not available.', [
+/** Why one selection cannot be sold as it stands; order again tells the customer (T-MOBILE-011). */
+export type LineRefusalReason =
+  'REMOVED' | 'UNAVAILABLE' | 'OPTION_GONE' | 'OPTIONS_CHANGED' | 'PRESCRIPTION';
+
+/** A refused selection. The response is the same as any DomainError; `reason` stays inside. */
+export class CatalogLineRefusal extends DomainError {
+  constructor(
+    readonly reason: LineRefusalReason,
+    code: string,
+    message: string,
+    details: { field: string; issue: string }[],
+  ) {
+    super('RULE_VIOLATION', code, message, details);
+  }
+}
+
+const unavailable = (productId: string, issue: string, reason: LineRefusalReason = 'UNAVAILABLE') =>
+  new CatalogLineRefusal(reason, 'ITEM_UNAVAILABLE', 'An item is not available.', [
     { field: productId, issue },
   ]);
 
 /** D-069: names the refused line (the product id and its name). */
 const prescriptionRequired = (productId: string, name: string) =>
-  new DomainError(
-    'RULE_VIOLATION',
+  new CatalogLineRefusal(
+    'PRESCRIPTION',
     'PRESCRIPTION_REQUIRED',
     `${name} needs a prescription and is not sold in the app.`,
     [{ field: productId, issue: name }],
   );
 
-const invalidSelection = (productId: string, issue: string) =>
-  new DomainError('RULE_VIOLATION', 'INVALID_SELECTION', 'The selected options are not valid.', [
+const invalidSelection = (
+  productId: string,
+  issue: string,
+  reason: LineRefusalReason = 'OPTIONS_CHANGED',
+) =>
+  new CatalogLineRefusal(reason, 'INVALID_SELECTION', 'The selected options are not valid.', [
     { field: productId, issue },
   ]);
 
@@ -216,7 +236,7 @@ export class CatalogQueries {
     const byId = new Map(products.map((p) => [p.id, p]));
     return selections.map((sel) => {
       const p = byId.get(sel.productId);
-      if (!p || p.deletedAt) throw unavailable(sel.productId, 'not on this menu');
+      if (!p || p.deletedAt) throw unavailable(sel.productId, 'not on this menu', 'REMOVED');
       if (p.requiresPrescription) throw prescriptionRequired(p.id, p.name);
       if (!p.isActive || !p.category.isActive) throw unavailable(p.id, 'not offered');
       if (!p.isAvailable) throw unavailable(p.id, 'sold out');
@@ -225,15 +245,20 @@ export class CatalogQueries {
       if (p.variants.length > 0) {
         if (!sel.variantId) throw invalidSelection(p.id, 'choose a variant');
         variant = p.variants.find((v) => v.id === sel.variantId) ?? null;
-        if (!variant) throw invalidSelection(p.id, 'unknown variant');
+        if (!variant) throw invalidSelection(p.id, 'unknown variant', 'OPTION_GONE');
         if (!variant.isAvailable) throw unavailable(p.id, `variant ${variant.name} sold out`);
       } else if (sel.variantId) {
-        throw invalidSelection(p.id, 'this product has no variants');
+        throw invalidSelection(p.id, 'this product has no variants', 'OPTION_GONE');
       }
 
       const optionIds = sel.optionIds ?? [];
       if (new Set(optionIds).size !== optionIds.length) {
         throw invalidSelection(p.id, 'an option is selected twice');
+      }
+      // Before the choice limits: a choice that is gone is the cause, not the count left over.
+      const offered = new Set(p.optionGroups.flatMap((g) => g.options.map((o) => o.id)));
+      if (!optionIds.every((id) => offered.has(id))) {
+        throw invalidSelection(p.id, 'an option does not belong to this product', 'OPTION_GONE');
       }
       const chosen: CatalogLine['options'] = [];
       for (const group of p.optionGroups) {
@@ -253,9 +278,6 @@ export class CatalogQueries {
             priceMinor: o.priceMinor,
           });
         }
-      }
-      if (chosen.length !== optionIds.length) {
-        throw invalidSelection(p.id, 'an option does not belong to this product');
       }
       return {
         productId: p.id,
