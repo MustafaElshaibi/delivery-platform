@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { ApplicationsPanel, useApplications } from '../../components/applications-panel';
 import { Icon } from '../../components/icon';
+import { StoreAccount } from '../../components/store-account';
 import {
   Alert,
   Badge,
@@ -92,6 +93,9 @@ function Merchant({ membership: m }: { membership: MembershipView }) {
             </Link>
           )}
         </div>
+      </div>
+      <div className="mb-3 empty:hidden">
+        <StoreAccount merchantId={m.merchantId} />
       </div>
       {m.stores.length === 0 ? (
         <Empty icon="store">{t.home.noBranches}</Empty>

@@ -1098,4 +1098,35 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
       await prisma.settlementPayoutCase.findUniqueOrThrow({ where: { id: c.id } }),
     ).toMatchObject({ leaseToken: holder });
   });
+
+  it('holds a provider payout while its statement waits, before the request and before the call (D-074l)', async () => {
+    const o = await owed(1_000n);
+    const setWait = (payoutWaitDays: number) =>
+      ordering(world).setPolicy(finance, 'settlement.merchant_schedule', 'MARKET', o.m.id, {
+        frequency: 'WEEKLY',
+        weekday: 6,
+        cutoffLocalTime: '00:00',
+        timeZone: 'Asia/Aden',
+        generationDelayMinutes: 60,
+        payoutWaitDays,
+      });
+    const approved = await prepare(terms(o, 400n));
+    await approve(approved);
+    const queued = await processing(o, 600n);
+    await setWait(3);
+
+    await expect(requestExecution(approved)).rejects.toMatchObject({
+      code: 'PAYOUT_WAITING_PERIOD',
+    });
+    expect((await payout(approved)).status).toBe('APPROVED');
+    // Asked for, not yet called: held, nothing marked as sent.
+    expect(await execute(queued.id)).toBe('HELD');
+    expect(await payout(queued.id)).toMatchObject({ status: 'PROCESSING', providerCallAt: null });
+    await provider.requeueHeld();
+    expect(await execute(queued.id)).toBe('HELD');
+
+    await setWait(0);
+    expect(await execute(queued.id)).toBe('CALLED');
+    expect((await payout(queued.id)).providerCallAt).not.toBeNull();
+  });
 });

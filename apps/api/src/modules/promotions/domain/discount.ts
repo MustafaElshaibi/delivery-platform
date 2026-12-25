@@ -167,6 +167,10 @@ export const PROMO_CODE_REFUSALS = {
   EXHAUSTED: ['PROMO_CODE_EXHAUSTED', 'This code has been used up.'],
   NOT_APPLICABLE: ['PROMO_CODE_NOT_APPLICABLE', 'This code does not apply to this order.'],
   ALREADY_USED: ['PROMO_CODE_ALREADY_USED', 'You have already used this code.'],
+  STORE_COURIER: [
+    'PROMO_CODE_STORE_COURIER',
+    'This code does not work at this store because it uses its own couriers.',
+  ],
 } as const;
 
 export function promoCodeRefusal(reason: keyof typeof PROMO_CODE_REFUSALS): DomainError {

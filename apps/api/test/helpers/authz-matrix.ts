@@ -222,6 +222,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /merchant/stores/:storeId/offers/:offerId/budget
     GET /merchant/merchants/:merchantId/settlements
     GET /merchant/merchants/:merchantId/settlements/:statementId
+    GET /merchant/merchants/:merchantId/account
     GET /merchant/merchants/:merchantId/members
     POST /merchant/merchants/:merchantId/invitations
     DELETE /merchant/merchants/:merchantId/members/:memberId
@@ -307,6 +308,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/settlements/reports/payouts
     GET /admin/settlements/reports/payouts.csv
     GET /admin/settlements/reports/in-flight
+    GET /admin/store-debts
     GET /admin/settlements/runs
     GET /admin/settlements/statements
     GET /admin/settlements/statements/:statementId
@@ -524,6 +526,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/merchants
     POST /admin/merchants
     GET /admin/merchants/:merchantId
+    GET /admin/merchants/:merchantId/account
     POST /admin/merchants/:merchantId/status
     POST /admin/merchants/:merchantId/stores
     PATCH /admin/stores/:storeId/admin-settings
@@ -1047,6 +1050,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'ledger.adjustments': true,
   'settlement.courier_receivable_offset': true,
   'courier.cash_limit': true,
+  'merchant.debt_limit': true,
   'promotions.limits': true,
   'courier.cash_remittance': true,
   'courier.own_change': true,

@@ -249,6 +249,8 @@ const settlementSchedule = z
       .string()
       .regex(/^(0|[1-9][0-9]{0,14})$/, 'whole minor units, at most 15 digits')
       .optional(),
+    /** D-074l: days after the week closes before a statement may be paid; missing = no waiting. */
+    payoutWaitDays: int(0, 60).optional(),
   })
   .strict()
   .refine((v) => v.frequency !== 'WEEKLY' || v.weekday !== undefined, {
@@ -281,6 +283,15 @@ const settlementScheduleFields: readonly FieldSpec[] = [
     max: 1440,
   },
   { name: 'minimumPayoutMinor', label: 'Minimum payout', unit: 'minor_units', kind: 'text' },
+  {
+    name: 'payoutWaitDays',
+    label: 'Wait before paying a statement',
+    unit: 'days',
+    kind: 'int',
+    min: 0,
+    max: 60,
+    optional: true,
+  },
 ];
 
 const settlementSchedulePolicy = (key: string, family: PolicyFamily, title: string) =>
@@ -289,7 +300,7 @@ const settlementSchedulePolicy = (key: string, family: PolicyFamily, title: stri
     family,
     title,
     description:
-      'When statements are built from the ledger. Without a schedule a market has manual runs only (D-037); nothing is seeded. The minimum payout applies to payouts, not to statements.',
+      'When statements are built from the ledger. Without a schedule a market has manual runs only (D-037); nothing is seeded. The minimum payout applies to payouts, not to statements. A waiting time holds the payout of a statement until that many days after its period ends (D-074l).',
     scopes: ['PLATFORM', 'MARKET'],
     permission: 'policies.finance.manage',
     schedulable: true,
@@ -456,6 +467,9 @@ const paymentReconciliation = z
 const customerNoShows = z.object({ noShows: int(1, 20), windowDays: int(1, 365) }).strict();
 const orderMinimum = z.object({ amount: money }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
+const merchantDebtLimit = z
+  .object({ limit: money, warnAtPercent: int(1, 100).default(80) })
+  .strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 const customerCashAnswer = z.object({ hours: int(1, 720) }).strict();
 const courierOwnChange = z.object({ maximum: positiveMoney }).strict();
@@ -1435,6 +1449,31 @@ export const POLICIES = {
     fields: [{ name: 'limit', label: 'Limit', unit: 'minor_units', kind: 'money' }],
     defaultValue: null,
     appliesTo: 'The next offer acceptance or assignment. Cash already held is never erased.',
+  }),
+  'merchant.debt_limit': define({
+    key: 'merchant.debt_limit',
+    family: 'merchants',
+    title: 'Store debt limit',
+    description:
+      'Most a store may owe the platform (commission on cash its own couriers collected). At or above it, orders for its own couriers stop: platform couriers deliver a store-first branch, a store-couriers-only branch takes no new orders. Without a limit nothing is refused (D-074).',
+    scopes: ['MARKET', 'MERCHANT'],
+    permission: 'policies.finance.manage',
+    schedulable: true,
+    schema: merchantDebtLimit,
+    fields: [
+      { name: 'limit', label: 'Limit', unit: 'minor_units', kind: 'money' },
+      {
+        name: 'warnAtPercent',
+        label: 'Warn the store from (% of the limit)',
+        unit: 'none',
+        kind: 'int',
+        min: 1,
+        max: 100,
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo: 'New quotes and orders, and dispatch. Orders already placed are never changed.',
   }),
   'courier.cash_remittance': define({
     key: 'courier.cash_remittance',

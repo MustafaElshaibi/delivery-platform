@@ -962,6 +962,7 @@ describe('Business policies (real API + PostgreSQL)', () => {
         'courier.cash_limit',
         'courier.cash_remittance',
         'courier.own_change',
+        'merchant.debt_limit',
         'order.minimum',
         'payment.methods',
         'payments.online_collection',

@@ -130,6 +130,13 @@ export class PartyStatementDto {
   })
   periodStart!: string | null;
   @ApiProperty({ format: 'date-time' }) periodEnd!: string;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'Not paid before this instant (D-074l); null when the market has no waiting time',
+  })
+  payableFrom!: string | null;
   @ApiProperty({ enum: STATEMENT_STATUSES }) status!: string;
   @ApiProperty() broughtForwardMinor!: string;
   @ApiProperty() periodNetMinor!: string;

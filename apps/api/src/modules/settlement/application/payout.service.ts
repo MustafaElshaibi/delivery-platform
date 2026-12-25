@@ -21,6 +21,7 @@ import type { PartyType, StatementStatus, Stream } from '../domain/statement.js'
 import type { ConfiguredPayoutProvider } from './payout-provider.token.js';
 import { canSendPayouts } from '../domain/payout-provider.js';
 import { PAYOUT_PROVIDER } from './payout-provider.token.js';
+import { PayoutWaiting, waitingRefusal } from './payout-waiting.service.js';
 import { SCHEDULE_POLICIES } from './run-scheduling.service.js';
 import { type Actor, assertPayoutsEnabled, fourEyesRequired } from './settlement-actor.js';
 import { lockParty, lockStatements, reasonOf, statementNotFound } from './statement-lock.js';
@@ -120,6 +121,7 @@ export class PayoutService {
     private readonly policies: PolicyResolver,
     private readonly outbox: OutboxWriter,
     private readonly audit: AuditLogService,
+    private readonly waiting: PayoutWaiting,
     @Inject(APP_ENV) private readonly env: AppEnv,
     @Optional() @Inject(PAYOUT_PROVIDER) private readonly provider: ConfiguredPayoutProvider = null,
   ) {}
@@ -255,6 +257,7 @@ export class PayoutService {
     if (payout.expiresAt <= new Date()) {
       throw new DomainError('CONFLICT', 'PAYOUT_EXPIRED', 'This proposal has expired.');
     }
+    await this.assertWaited(tx, payout);
     if (await this.cancelIfChanged(tx, payout, actor)) return { materialChange: true };
     await this.move(tx, payout.id, {
       status: 'APPROVED',
@@ -325,6 +328,7 @@ export class PayoutService {
       );
     }
     this.assertVersion(payout, input);
+    await this.assertWaited(tx, payout);
     if (await this.cancelIfChanged(tx, payout, actor)) return { materialChange: true };
     await this.move(tx, payout.id, {
       status: 'PROCESSING',
@@ -619,6 +623,27 @@ export class PayoutService {
     );
   }
 
+  /** When the payout still has to wait, until when (D-074l). Never asked of one already sent. */
+  waitingUntil(
+    tx: TransactionClient,
+    payout: Pick<LockedPayout, 'stream' | 'marketId' | 'allocations'>,
+  ): Promise<Date | null> {
+    return this.waiting.waitingUntil(
+      tx,
+      payout.stream as Stream,
+      payout.marketId,
+      payout.allocations.map((a) => a.statementId),
+    );
+  }
+
+  async assertWaited(
+    tx: TransactionClient,
+    payout: Pick<LockedPayout, 'stream' | 'marketId' | 'allocations'>,
+  ): Promise<void> {
+    const until = await this.waitingUntil(tx, payout);
+    if (until) throw waitingRefusal(until);
+  }
+
   /** Locked statements and the checked allocations, explicit or oldest first. */
   private async allocate(
     tx: TransactionClient,
@@ -664,6 +689,7 @@ export class PayoutService {
         marketId: true,
         currency: true,
         status: true,
+        periodEnd: true,
         payableMinor: true,
         reservedMinor: true,
         paidMinor: true,
@@ -676,19 +702,37 @@ export class PayoutService {
       a.statementId.localeCompare(b.statementId);
     const overAllocated = () =>
       invalid('PAYOUT_OVER_ALLOCATED', 'The amount exceeds what is still payable.');
+    // D-074l: a statement is paid only after its waiting time, by one clock.
+    const payableFrom = await this.waiting.rule(stream, input.marketId, tx);
+    const now = await this.waiting.now(tx);
+    const waitsUntil = (r: (typeof rows)[number]) => {
+      const from = payableFrom(r.periodEnd);
+      return from && from > now ? from : null;
+    };
 
     if (!input.allocations) {
       let left = input.amountMinor!;
       if (left <= 0n) throw overAllocated();
       const picked: Allocation[] = [];
+      // Oldest first: the statements still waiting are at the end.
+      let until: Date | null = null;
       for (const id of ids) {
         if (left === 0n) break;
-        const available = headroom(byId.get(id)!);
+        const row = byId.get(id)!;
+        const from = waitsUntil(row);
+        if (from) {
+          // Kept only to say when enough would be payable.
+          until = from;
+          left -= headroom(row) < left ? headroom(row) : left;
+          continue;
+        }
+        const available = headroom(row);
         const amountMinor = available < left ? available : left;
         if (amountMinor > 0n) picked.push({ statementId: id, amountMinor });
         left -= amountMinor > 0n ? amountMinor : 0n;
       }
       if (left !== 0n) throw overAllocated();
+      if (until) throw waitingRefusal(until);
       return picked.sort(byStatement);
     }
 
@@ -722,6 +766,8 @@ export class PayoutService {
         );
       }
       if (a.amountMinor <= 0n || a.amountMinor > headroom(row)) throw overAllocated();
+      const from = waitsUntil(row);
+      if (from) throw waitingRefusal(from);
     }
     return [...input.allocations].sort(byStatement);
   }

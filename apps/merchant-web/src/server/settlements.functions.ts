@@ -36,3 +36,14 @@ export const getSettlement = createServerFn({ method: 'GET' })
       }),
     ),
   );
+
+/** What the merchant owes against its limit (D-074); amounts only for who may see statements. */
+export const getStoreAccount = createServerFn({ method: 'GET' })
+  .validator(z.object({ merchantId: z.uuid() }))
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.GET('/api/v1/merchant/merchants/{merchantId}/account', {
+        params: { path: { merchantId: data.merchantId } },
+      }),
+    ),
+  );

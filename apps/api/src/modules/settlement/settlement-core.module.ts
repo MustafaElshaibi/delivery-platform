@@ -11,6 +11,7 @@ import { CollectionService } from './application/collection.service.js';
 import { PayoutDestinationService } from './application/payout-destination.service.js';
 import { PayoutReadService } from './application/payout-read.service.js';
 import { PayoutService } from './application/payout.service.js';
+import { PayoutWaiting } from './application/payout-waiting.service.js';
 import { RunSchedulingService } from './application/run-scheduling.service.js';
 import { SettlementInvariantService } from './application/settlement-invariant.service.js';
 import { SettlementReadService } from './application/settlement-read.service.js';
@@ -34,6 +35,7 @@ const SERVICES = [
   SettlementInvariantService,
   PayoutDestinationService,
   PayoutService,
+  PayoutWaiting,
   CollectionService,
   PayoutReadService,
   PayoutProviderService,

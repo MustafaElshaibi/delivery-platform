@@ -126,6 +126,7 @@ Admin (`merchants.manage`: Operations, super admins; audited):
 |---|---|---|
 | GET / POST | `/admin/merchants` | List (`?status=`), create `{name, nameAr?, contactEmail?, contactPhone?, marketId}` → `PENDING_REVIEW` |
 | GET | `/admin/merchants/:merchantId` | Detail with branches, members, pending invitations |
+| GET | `/admin/merchants/:merchantId/account` | **D-074.** `{currency, exponent, debtMinor, limitMinor, warnAtPercent, state, limitScope, usesOwnCouriers}`; see [Store debt limit](#store-debt-limit-d-074) |
 | POST | `/admin/merchants/:merchantId/status` | `{status: ACTIVE \| SUSPENDED \| REJECTED, reason}`; 409 `MERCHANT_STATE_CONFLICT` |
 | POST | `/admin/merchants/:merchantId/stores` | Create branch `{name, nameAr?, kind, cityId, addressText, location, phone?, deliveryMode, inventoryMode?, prepTimeMinutes}`; `kind` is a store type code, active and enabled in the merchant's market (422 `STORE_TYPE_NOT_AVAILABLE`); `inventoryMode` defaults to the type's; 422 `STORE_CITY_OUTSIDE_MARKET`. Store responses carry `type {code, name, nameAr, icon}` |
 | PATCH | `/admin/stores/:storeId/admin-settings` | `{deliveryMode}` |
@@ -403,7 +404,7 @@ Mutations need recent authentication. Approval posts the accrual to the ledger i
 | GET | `/admin/couriers/:courierId/cash` | `courier_cash.read` | Cash in hand, deliveries in progress, exposure, effective limit and its source, handovers Session 43 (T-WEB-015): also `marketLimitMinor` (market default), `courierLimitMinor` (own override, null when none) and `remainingMinor` (limit − exposure, negative when over, null without a limit). Exposure comes from the same service assignment uses. T-DELIVERY-011: `kind` (`PLATFORM`\|`MERCHANT`) and `employerName` (the merchant of a merchant courier, else null), also in the responses of `handovers` and `close`, so no `couriers.manage` is needed to know whose courier this is |
 | POST | `/admin/couriers/:courierId/cash/handovers` | `courier_cash.record` | `{paymentIds (1–200 open orders), amountMinor, allowPartlyCoveredOrder?, note?}` (T-SETTLEMENT-009): the amount is what is still open on those orders (422 `HANDOVER_AMOUNT_MISMATCH`; with the flag it may fall short of part of the newest one, which stays open). 422 `HANDOVER_EXCEEDS_HELD_CASH`, `CASH_ORDER_NOT_ELIGIBLE` (another courier, market, merchant cash, not collected); 409 `CASH_ORDER_ALREADY_COVERED`; 403 `HANDOVER_SELF_RECORD`. The answer is the cash view with `recordedHandInId`; append-only; audited |
 
-Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalation`, `order.acceptance`, `checkout.quote`, `customer.cash_orders`, `delivery.unreachable`, `courier.cash_limit`, `merchant.invitation`; `delivery.tracking` (T-MOBILE-004); `customer.cash_value_limit`, `customer.cash_frequency_limit` (T-ORDER-010). A catalogue field with `optional: true` may be left out of the value. A market without a courier cash limit takes no cash orders: quotes are refused with 422 `PAYMENT_METHOD_UNAVAILABLE` (detail "no courier cash limit is configured for this market"); if the limit is removed after an order was taken, acceptance and manual assignment refuse with 422 `CASH_LIMIT_NOT_CONFIGURED` and the delivery escalates to Operations. History rows carry `createdByName`.
+Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalation`, `order.acceptance`, `checkout.quote`, `customer.cash_orders`, `delivery.unreachable`, `courier.cash_limit`, `merchant.invitation`; `delivery.tracking` (T-MOBILE-004); `customer.cash_value_limit`, `customer.cash_frequency_limit` (T-ORDER-010); `merchant.debt_limit` (D-074). A catalogue field with `optional: true` may be left out of the value. A market without a courier cash limit takes no cash orders: quotes are refused with 422 `PAYMENT_METHOD_UNAVAILABLE` (detail "no courier cash limit is configured for this market"); if the limit is removed after an order was taken, acceptance and manual assignment refuse with 422 `CASH_LIMIT_NOT_CONFIGURED` and the delivery escalates to Operations. History rows carry `createdByName`.
 
 **Sessions (DC-002):** a session's permissions are limited to its application; `GET /me` returns those. A customer-app session of a courier gets 403 on `/courier/*`.
 
@@ -486,11 +487,25 @@ Where the admin routes are indexed:
 
 **[Not built]** (in plan §11.3): a payment list (`/admin/payments`) and `POST /payments/:paymentId/refunds` (refunds are proposed per order instead). The plan's `payment-intents` route is `POST /orders/:orderId/payment/checkout-session`.
 
+## Store debt limit (D-074)
+
+A store with its own couriers keeps their cash and owes the platform the commission. `merchant.debt_limit` (scopes `MARKET`, `MERCHANT`; `policies.finance.manage`; fields `limit`, `warnAtPercent` 1–100, default 80) caps that debt. There is no default limit: without one nothing is refused.
+
+- **Debt:** `merchant_receivable` minus `merchant_payable` of the merchant in its market's books, never below zero. Commission of deliveries still in progress is not included.
+- **At or above the limit:** a `STORE_ONLY` branch takes no new order: `POST /checkout/quote` and `POST /orders` answer 422 `STORE_NOT_TAKING_ORDERS` (no details). A `STORE_FIRST_THEN_PLATFORM` branch keeps taking orders, and dispatch moves the delivery to platform couriers at once (leg change reason `STORE_DEBT_LIMIT`); without a `courier.cash_limit` in the market it is refused like `STORE_ONLY`. `PLATFORM_ONLY` is not affected. Orders already placed are not changed.
+- **Soft limit:** nothing is locked, so two orders at once may both pass just below it.
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| GET | `/admin/store-debts?marketId` | `settlements.read` | `{currency, exponent, marketLimitMinor, total, items[]}`: stores owing something, largest first, at most 100 of `total`; each `{merchantId, name, debtMinor, limitMinor, limitScope, state, usesOwnCouriers}` |
+| GET | `/admin/merchants/:merchantId/account` | `merchants.manage` | Debt, limit, its source (`limitScope`), `state` (`NO_LIMIT`, `OK`, `WARNING`, `OVER`) and `usesOwnCouriers` |
+| GET | `/merchant/merchants/:merchantId/account` | Any member | `{orderingLimited, usesOwnCouriers, account}`; `account` (amounts) only with `settlements.view`, otherwise null |
+
 ## Offers and promo codes (T-PROMO-001, ADR-0048)
 
 A customer sees a discount's name and amount, never who pays for it. Staff order detail adds `discountFunding`; the merchant order detail shows `merchantDiscountMinor` and `platformDiscountMinor`.
 
-Code refusals on `POST /checkout/quote` (422, `details[0].field = promoCode`): `PROMO_CODE_UNKNOWN` (also a draft, not yet started or another market's code), `PROMO_CODE_ENDED` (paused, ended or expired), `PROMO_CODE_EXHAUSTED`, `PROMO_CODE_NOT_APPLICABLE`, `PROMO_CODE_ALREADY_USED`. A code worth no more than the store's offer is not an error: `promoNotice = PROMO_STORE_OFFER_BETTER`. Between quote and order a stopped or exhausted promotion gives 409 `QUOTE_CHANGED`. The general rate limits apply.
+Code refusals on `POST /checkout/quote` (422, `details[0].field = promoCode`): `PROMO_CODE_UNKNOWN` (also a draft, not yet started or another market's code), `PROMO_CODE_ENDED` (paused, ended or expired), `PROMO_CODE_EXHAUSTED`, `PROMO_CODE_NOT_APPLICABLE`, `PROMO_CODE_ALREADY_USED`, `PROMO_CODE_STORE_COURIER` (D-074b: platform codes do not work at a store that uses its own couriers; also at `POST /orders` when the store changed since the quote). A code worth no more than the store's offer is not an error: `promoNotice = PROMO_STORE_OFFER_BETTER`. Between quote and order a stopped or exhausted promotion gives 409 `QUOTE_CHANGED`. The general rate limits apply.
 
 Store offers need the branch capability `offers.manage` (owners and managers; STAFF 403; another merchant 404):
 
@@ -511,7 +526,7 @@ Platform codes:
 |---|---|---|---|
 | GET | `/admin/promo-codes` | `promotions.read` | `?marketId&status`, paged |
 | POST | `/admin/promo-codes` | `promotions.manage` | Draft with code, market, budget, end and per-customer limit; 409 `PROMO_CODE_IN_USE` |
-| GET | `/admin/promo-codes/:codeId` | `promotions.read` | Adds `stores`: the 20 stores with the largest amounts, each `{storeId, storeName, uses, reservedMinor, spentMinor}` |
+| GET | `/admin/promo-codes/:codeId` | `promotions.read` | Adds `ownCourierStores` (chosen stores where the code cannot work, D-074b) and `stores`: the 20 stores with the largest amounts, each `{storeId, storeName, uses, reservedMinor, spentMinor}` |
 | POST | `/admin/promo-codes/:codeId/activate` | `promotions.approve` | Step-up, `{expectedVersion, reason}`; 403 `FOUR_EYES_REQUIRED` above the own-approval budget |
 | POST | `/admin/promo-codes/:codeId/resume` | `promotions.approve` | As activate |
 | POST | `/admin/promo-codes/:codeId/budget` | `promotions.approve` | As activate, with `budgetMinor`; only up to the own-approval budget |
@@ -729,6 +744,8 @@ For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-ite
 **Party names (R11):** the admin `StatementDto`, `PayoutDto`, `DestinationDto` and `AdjustmentDto` carry `partyName`, the party's display name or `null` when unknown (never contact details); merchant and courier views are unchanged.
 
 The action routes answer with the updated statement. A stale `expectedVersion` is 409 `SETTLEMENT_VERSION_CONFLICT`, another `expectedHash` 409 `SETTLEMENT_HASH_MISMATCH`, a wrong state 409 `SETTLEMENT_NOT_DRAFT` or `SETTLEMENT_NOT_PENDING_APPROVAL`; the version and hash make a repeated request harmless, so these routes take no `Idempotency-Key`. Schedules are the policies `settlement.merchant_schedule` and `settlement.courier_schedule` (`frequency`, `weekday` 1 = Monday … 7 = Sunday, `dayOfMonth`, `cutoffLocalTime`, `timeZone` required, `generationDelayMinutes`, optional `minimumPayoutMinor`), changed through the policy API with `policies.finance.manage` and optionally `effectiveFrom`; no dashboard page edits them yet.
+
+**Waiting before payment (D-074l):** the schedules take an optional `payoutWaitDays` (0–60; absent means none). A statement may be paid from local midnight, in the schedule's time zone, of the local date of `periodEnd` plus that many days. Statement views and payout views (while `PREPARED` or `APPROVED`) carry `payableFrom` (null when nothing waits). Preparing, approving, marking sent and executing earlier is 422 `PAYOUT_WAITING_PERIOD` (`details[0] = {field: payableFrom, issue: <instant>}`); `amountMinor` uses only statements that may be paid already. Sent payouts and collections are not affected. A remainder carried into a later statement waits with that statement.
 
 ## Payouts, destinations and collections (T-SETTLEMENT-004 R6)
 

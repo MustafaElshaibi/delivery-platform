@@ -366,3 +366,21 @@ export const removeProductPicture = createServerFn({ method: 'POST' })
       }),
     ),
   );
+
+/** What the merchant owes against the store debt limit (D-074). */
+export const getStoreAccount = createServerFn({ method: 'GET' })
+  .validator(z.object({ merchantId: z.uuid() }))
+  .handler(async ({ data }) =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.GET('/api/v1/admin/merchants/{merchantId}/account', {
+          params: { path: { merchantId: data.merchantId } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false as const, error: failureFrom(res.error) };
+        }
+        return { ok: true as const, account: res.data.data };
+      }),
+    ),
+  );

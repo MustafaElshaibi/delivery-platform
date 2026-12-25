@@ -18,6 +18,11 @@ export interface PromotionQuery {
   storeType: string;
   customerId: string;
   firstOrder: boolean;
+  /**
+   * The store may deliver with its own couriers (STORE_ONLY or STORE_FIRST_THEN_PLATFORM): it
+   * keeps the cash, so a platform code never applies there (D-074b). Its own offers still do.
+   */
+  storeMayUseOwnCouriers: boolean;
   /** As typed; matched in upper case. */
   promoCode: string | null;
   lines: readonly DiscountLine[];
@@ -89,6 +94,8 @@ export class PromotionPricing {
     if (!query.promoCode) return { discount: fromOffer, notice: null };
 
     const row = await this.code(db, query, now);
+    // After the code lookup: a code that is not running still answers as unknown or ended.
+    if (query.storeMayUseOwnCouriers) throw promoCodeRefusal('STORE_COURIER');
     const result = evaluate(await this.candidate(db, row, query.customerId), cart);
     if (!result.ok) throw promoCodeRefusal(result.reason);
     if (fromOffer && result.amountMinor <= fromOffer.amountMinor) {

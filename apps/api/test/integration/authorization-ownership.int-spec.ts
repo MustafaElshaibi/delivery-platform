@@ -580,6 +580,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     // drafts are covered in settlement-statements.int-spec.ts).
     add(owner, 'get', team('/settlements'), 'list settlement statements');
     add(owner, 'get', team(`/settlements/${randomUUID()}`), 'read a settlement statement');
+    add(all, 'get', team('/account'), 'read what the merchant owes');
     add(owner, 'post', team('/invitations'), 'invite a member', () => ({
       email: `x-${rand()}@example.test`,
       role: 'STAFF',

@@ -488,6 +488,8 @@ class AppStrings {
     'STORE_UNAVAILABLE' => _t(_K.errStoreUnavailable),
     // A branch with only its own couriers, and none now (D-014).
     'DELIVERY_UNAVAILABLE' => _t(_K.errStoreCannotDeliver),
+    // The store is limited for a reason the customer is not told (D-074).
+    'STORE_NOT_TAKING_ORDERS' => _t(_K.errStoreNotTakingOrders),
     'OUTSIDE_SERVICE_AREA' => _t(_K.errOutsideArea),
     'ADDRESS_MARKET_MISMATCH' => _t(_K.errAddressOtherMarket),
     'ADDRESS_MARKET_UNAVAILABLE' ||
@@ -509,6 +511,7 @@ class AppStrings {
     'PROMO_CODE_EXHAUSTED' => _t(_K.promoExhausted),
     'PROMO_CODE_NOT_APPLICABLE' => _t(_K.promoNotApplicable),
     'PROMO_CODE_ALREADY_USED' => _t(_K.promoUsed),
+    'PROMO_CODE_STORE_COURIER' => _t(_K.promoStoreCourier),
     'ADDRESS_LIMIT_REACHED' => _t(_K.errAddressLimit),
     'INVALID_LOCATION' => _t(_K.errInvalidLocation),
     'STORE_NOT_FOUND' ||
@@ -844,6 +847,7 @@ enum _K {
   promoExhausted,
   promoNotApplicable,
   promoUsed,
+  promoStoreCourier,
   storeOffersTpl,
   discountNamedTpl,
   missingItemsTitle,
@@ -884,6 +888,7 @@ enum _K {
   errInsufficientStock,
   errStoreClosed,
   errStoreCannotDeliver,
+  errStoreNotTakingOrders,
   errStoreBusy,
   errStoreUnavailable,
   errOutsideArea,
@@ -1264,6 +1269,7 @@ const _ar = <_K, String>{
   _K.promoExhausted: 'نفدت ميزانية هذا الرمز.',
   _K.promoNotApplicable: 'لا ينطبق هذا الرمز على هذا الطلب.',
   _K.promoUsed: 'استخدمتَ هذا الرمز من قبل بالعدد المسموح.',
+  _K.promoStoreCourier: 'لا يعمل هذا الرمز في هذا المتجر لأنه يوصّل بموصّليه.',
   _K.storeOffersTpl: 'عروض المتجر: {names}',
   _K.discountNamedTpl: 'الخصم: {name}',
   _K.quoteChanged: 'تغيّرت الأسعار أو التوفر. راجع الإجمالي الجديد ثم أكّد.',
@@ -1306,6 +1312,7 @@ const _ar = <_K, String>{
   _K.errInsufficientStock: 'الكمية المطلوبة غير متوفرة.',
   _K.errStoreClosed: 'المتجر مغلق الآن.',
   _K.errStoreCannotDeliver: 'لا يستطيع هذا المتجر توصيل الطلبات الآن.',
+  _K.errStoreNotTakingOrders: 'لا يستطيع هذا المتجر استقبال الطلبات الآن.',
   _K.errStoreBusy: 'المتجر مشغول الآن. حاول بعد قليل.',
   _K.errStoreUnavailable: 'المتجر لا يستقبل الطلبات الآن.',
   _K.errOutsideArea: 'هذا العنوان خارج منطقة توصيل المتجر.',
@@ -1674,6 +1681,8 @@ const _en = <_K, String>{
   _K.promoExhausted: 'This code has run out.',
   _K.promoNotApplicable: 'This code does not apply to this order.',
   _K.promoUsed: 'You have already used this code as often as allowed.',
+  _K.promoStoreCourier:
+      'This code does not work at this store because it uses its own couriers.',
   _K.storeOffersTpl: 'Store offers: {names}',
   _K.discountNamedTpl: 'Discount: {name}',
   _K.quoteChanged:
@@ -1718,6 +1727,7 @@ const _en = <_K, String>{
   _K.errInsufficientStock: 'Not enough in stock.',
   _K.errStoreClosed: 'The store is closed now.',
   _K.errStoreCannotDeliver: 'This store cannot deliver orders right now.',
+  _K.errStoreNotTakingOrders: 'This store cannot take orders right now.',
   _K.errStoreBusy: 'The store is busy now. Try again shortly.',
   _K.errStoreUnavailable: 'The store is not taking orders now.',
   _K.errOutsideArea: 'This address is outside the store\'s delivery area.',

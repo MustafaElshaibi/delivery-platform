@@ -671,6 +671,23 @@ export const en = {
       'This branch serves no area yet: customers cannot see it and it cannot be opened.',
   },
   merchant: {
+    debtTitle: 'What the store owes the platform',
+    debt: 'Debt',
+    debtLimit: 'Limit',
+    debtNoLimit: 'No limit is set: nothing is refused. Set it under Policies (Store debt limit).',
+    debtSource: { MARKET: 'From the market', MERCHANT: 'Set for this store' } as Record<
+      string,
+      string
+    >,
+    debtState: {
+      NO_LIMIT: 'No limit',
+      OK: 'Below the limit',
+      WARNING: 'Close to the limit',
+      OVER: 'At the limit: orders with its own couriers are limited',
+    } as Record<string, string>,
+    debtAtLimit: 'At the limit',
+    debtNoOwnCouriers: 'No branch uses the store’s own couriers, so nothing is limited.',
+    debtInProgress: 'Commission of deliveries still in progress is not included.',
     loadFailed: 'Could not load the merchant. Try again.',
     back: 'All merchants',
     onboarding: 'Onboarding status',

@@ -6,7 +6,12 @@
 export type DeliveryLegValue = 'STORE' | 'PLATFORM';
 
 export type LegChangeReasonValue =
-  'STORE_LEG_TIMEOUT' | 'STORE_LEG_DECLINED' | 'NO_STORE_COURIER' | 'STAFF';
+  | 'STORE_LEG_TIMEOUT'
+  | 'STORE_LEG_DECLINED'
+  | 'NO_STORE_COURIER'
+  /** The store owes the platform its debt limit or more, so platform couriers collect (D-074). */
+  | 'STORE_DEBT_LIMIT'
+  | 'STAFF';
 
 export const initialLeg = (
   mode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM',

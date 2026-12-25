@@ -29,6 +29,23 @@ export const Route = createFileRoute('/_authed/promo-codes/$codeId')({
   component: PromoCodePage,
 });
 
+/** Chosen stores where this code cannot work now (D-074b). A warning, not a block. */
+function OwnCourierStores({
+  stores,
+}: {
+  stores: readonly { storeId: string; storeName: string | null }[] | undefined;
+}) {
+  const t = useT();
+  if (!stores?.length) return null;
+  return (
+    <div className="ws-banner ws-banner--warning" data-testid="own-courier-stores">
+      <p className="ws-body-sm">
+        {t.promotions.ownCourierStores(stores.map((s) => s.storeName ?? s.storeId).join(', '))}
+      </p>
+    </div>
+  );
+}
+
 type Move = 'activate' | 'resume' | 'pause' | 'end';
 
 function PromoCodePage() {
@@ -114,6 +131,10 @@ function PromoCodePage() {
       {limits && !(limits.value?.maxCodeBudget && own) && (
         <LimitsMissing marketId={c.marketId} text={t.promotions.limitsMissing} />
       )}
+      <p className="max-w-3xl ws-body-sm text-text-muted" data-testid="never-own-couriers">
+        {t.promotions.neverOwnCouriers}
+      </p>
+      <OwnCourierStores stores={c.ownCourierStores} />
       {message && (message.ok ? <Notice>{message.text}</Notice> : <Alert>{message.text}</Alert>)}
       <Card>
         <dl className="grid gap-x-6 gap-y-2 ws-body-sm md:grid-cols-[max-content_1fr]">
