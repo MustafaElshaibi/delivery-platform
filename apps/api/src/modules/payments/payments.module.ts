@@ -48,6 +48,7 @@ import { WebhookVerifierRegistry } from './application/webhook-verifier.registry
 import { WebhookAdaptersBootstrap } from './infrastructure/webhook-adapters.bootstrap.js';
 import { WebhookPayloadRetention } from './infrastructure/webhook-payload-retention.js';
 import { AdminPaymentProvidersController } from './presentation/admin-payment-providers.controller.js';
+import { OrderingQueriesModule } from '../ordering/ordering.public.js';
 
 /**
  * Payments (T-PAY-CASH-001, D-005, D-018). Owns: payments,
@@ -63,6 +64,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     FilesModule,
     OutgoingMoneyModule,
     IdentityModule,
+    OrderingQueriesModule,
   ],
   controllers: [
     AdminCashAnswersController,

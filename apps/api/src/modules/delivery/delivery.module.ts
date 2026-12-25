@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module.js';
 import { GeoModule } from '../geo/geo.module.js';
+import { OrderingQueriesModule } from '../ordering/ordering.public.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
@@ -77,6 +78,7 @@ import {
     InventoryModule,
     PaymentsModule,
     LedgerModule,
+    OrderingQueriesModule,
     DeliveryCoreModule,
     ConfigurationCoreModule,
   ],

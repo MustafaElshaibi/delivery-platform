@@ -12,6 +12,7 @@ import {
   signedMoney,
   stillPayableFor,
 } from '../../lib/settlements';
+import { orderRef } from '../../lib/order-ref';
 import { getSettlement } from '../../server/settlements.functions';
 
 type LineRow = NonNullable<
@@ -117,7 +118,7 @@ function StatementPage() {
             {feeOwnershipChanges.map((c) => (
               <li key={c.orderId} className="flex flex-wrap items-center gap-3">
                 <span>
-                  {t.settlements.order}: <bdi dir="ltr">{c.orderId.slice(0, 8)}</bdi>
+                  {t.settlements.order}: <bdi dir="ltr">{orderRef(c.orderNumber)}</bdi>
                 </span>
                 <span className="font-medium">
                   <bdi dir="ltr">{signedMoney(c.deliveryFeeMinor, s.exponent, c.currency)}</bdi>
@@ -176,9 +177,9 @@ function StatementPage() {
                   </td>
                   <td>
                     {l.lineType === 'BROUGHT_FORWARD' ? t.settlements.broughtForward : l.kind}
-                    {l.orderId && (
+                    {l.orderNumber && (
                       <span className="ms-2 ws-caption text-text-muted">
-                        {t.settlements.order}: <bdi dir="ltr">{l.orderId.slice(0, 8)}</bdi>
+                        {t.settlements.order}: <bdi dir="ltr">{orderRef(l.orderNumber)}</bdi>
                       </span>
                     )}
                   </td>

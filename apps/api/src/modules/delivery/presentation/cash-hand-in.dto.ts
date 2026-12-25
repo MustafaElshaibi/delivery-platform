@@ -7,6 +7,7 @@ const ANSWERS = ['CONFIRMED', 'DISPUTED'] as const;
 export class CoveredOrderDto {
   @ApiProperty({ format: 'uuid' }) paymentId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ description: 'Covered here (minor units)' }) amountMinor!: string;
   @ApiProperty({ description: 'Collected for the order (minor units)' }) collectedMinor!: string;
   @ApiProperty() deliveredAt!: Date;
@@ -60,6 +61,7 @@ export class CashAttentionDto {
 
 export class MyOpenCashOrderDto {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() deliveredAt!: Date;
   @ApiProperty({ description: 'Recorded at delivery (minor units)' }) collectedMinor!: string;
   @ApiProperty({ description: 'Not handed in yet (minor units)' }) openMinor!: string;

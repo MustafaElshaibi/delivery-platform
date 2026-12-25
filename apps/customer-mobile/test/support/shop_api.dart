@@ -138,6 +138,7 @@ class ShopApi {
             for (final order in placedByKey.values)
               {
                 'id': order['id'],
+                'orderNumber': '48213907',
                 'storeId': storeId,
                 'storeName': 'Zurbian House',
                 'status': 'PLACED',
@@ -372,6 +373,7 @@ class ShopApi {
 
   static Map<String, Object?> order(String id) => {
     'id': id,
+    'orderNumber': '48213907',
     'storeId': storeId,
     'storeName': 'Zurbian House',
     'seller': {'storeName': 'Zurbian House', 'storeNameAr': 'بيت الزربيان'},

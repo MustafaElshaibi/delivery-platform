@@ -25,6 +25,7 @@ import { playChime, setSoundEnabled, soundEnabled } from '../../lib/chime';
 import { type LiveStatus, useLive } from '../../lib/live';
 import { useHydrated } from '../../lib/use-hydrated';
 import { formatInZone } from '../../lib/zoned-time';
+import { orderRef } from '../../lib/order-ref';
 import {
   confirmReturn,
   getOrder,
@@ -102,9 +103,6 @@ const NEXT: Record<string, Action | undefined> = {
 };
 
 const statusText = (t: Messages, status: string) => t.orders.status[status] ?? status;
-
-/** Short, readable reference staff can say aloud (last 6 characters of the id). */
-export const shortRef = (id: string) => `#${id.replace(/-/g, '').slice(-6).toUpperCase()}`;
 
 /** A clock that ticks every second (only after hydration, so SSR and client agree). */
 function useNow(): number {
@@ -263,7 +261,7 @@ function OrdersPage() {
                   className="link font-semibold tabular-nums"
                   onClick={() => setSelected(o.id)}
                 >
-                  {shortRef(o.id)}
+                  {orderRef(o.orderNumber)}
                 </button>
                 <span>{statusText(t, o.status)}</span>
                 <span className="ms-auto">
@@ -355,7 +353,7 @@ function OrderCard({
     >
       <div>
         <button type="button" dir="ltr" className="ws-title tabular-nums" onClick={onOpen}>
-          {shortRef(order.id)}
+          {orderRef(order.orderNumber)}
         </button>
         <p className="ws-body-sm flex flex-wrap justify-between gap-x-2">
           <span className="ws-muted">{t.orders.items(order.itemCount)}</span>
@@ -445,17 +443,18 @@ function OrderPanel({
     },
   });
 
+  const reference = detail.data?.ok ? orderRef(detail.data.value.orderNumber) : '';
   const drawer = (children: ReactNode) => (
     <Dialog
       kind="drawer"
-      label={t.orders.orderLabel(shortRef(orderId))}
+      label={t.orders.orderLabel(reference)}
       onClose={onClose}
       data-testid="order-panel"
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
           <h2 dir="ltr" className="ws-title-lg tabular-nums">
-            {shortRef(orderId)}
+            {reference}
           </h2>
           <Button variant="ghost" size="sm" onClick={onClose}>
             {t.common.close}
@@ -686,7 +685,7 @@ function OrderPanel({
                 variant="danger"
                 disabled={!hydrated || act.isPending}
                 onClick={() => {
-                  if (window.confirm(t.orders.confirmReject(shortRef(o.id)))) {
+                  if (window.confirm(t.orders.confirmReject(orderRef(o.orderNumber)))) {
                     act.mutate({
                       action: 'reject',
                       orderId: o.id,
@@ -740,7 +739,7 @@ function ReturnBox({ storeId, order }: { storeId: string; order: OrderDetail }) 
           <Button
             disabled={!hydrated || confirm.isPending}
             onClick={() => {
-              if (window.confirm(t.orders.confirmGoodsBack(shortRef(order.id)))) {
+              if (window.confirm(t.orders.confirmGoodsBack(orderRef(order.orderNumber)))) {
                 confirm.mutate();
               }
             }}

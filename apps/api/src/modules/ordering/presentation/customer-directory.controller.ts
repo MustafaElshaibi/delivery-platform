@@ -72,6 +72,8 @@ export class CustomerDirectoryPageDto {
 
 class CustomerOrderRowDto {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907', description: 'The reference people read out' })
+  orderNumber!: string;
   @ApiProperty() status!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty() paymentMethod!: string;

@@ -99,7 +99,7 @@ function CaseDetail({ c, viewer }: { c: PaymentCaseDetail; viewer: Viewer }) {
             </Field>
             {c.orderId && (
               <Field label={t.refunds.common.order}>
-                <OrderRef orderId={c.orderId} viewer={viewer} />
+                <OrderRef orderId={c.orderId} orderNumber={c.orderNumber!} viewer={viewer} />
               </Field>
             )}
             <Field label={t.refunds.cases.firstSeen}>

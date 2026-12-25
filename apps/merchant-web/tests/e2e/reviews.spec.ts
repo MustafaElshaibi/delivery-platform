@@ -3,6 +3,7 @@ import {
   adminAssign,
   courierStep,
   onlineCourier,
+  orderRefOf,
   placeOrder,
   reviewOrder,
   seedOrderingBranch,
@@ -50,7 +51,7 @@ test('the owner reads a delivered order’s review on the branch page', async ({
     await page.getByTestId(`finished-${orderId}`).getByRole('button').click();
     await page.getByRole('link', { name: 'Receipt' }).click();
     const receipt = page.getByTestId('receipt');
-    await expect(receipt).toContainText(`#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`);
+    await expect(receipt).toContainText(await orderRefOf(orderId));
     await expect(receipt).toContainText('This is a receipt, not a tax invoice.');
     await page.getByTestId('receipt-language').click();
     await expect(receipt).toHaveAttribute('dir', 'rtl');
@@ -70,7 +71,7 @@ test('the owner reads a delivered order’s review on the branch page', async ({
     const review = page.getByTestId('review');
     await expect(review).toContainText('Warm and well packed');
     await expect(review.getByRole('img', { name: 'Rated 4 out of 5' })).toBeVisible();
-    await expect(review).toContainText(`#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`);
+    await expect(review).toContainText(await orderRefOf(orderId));
     await expect(page.getByTestId('reviews-list')).not.toContainText('Customer');
   });
 });

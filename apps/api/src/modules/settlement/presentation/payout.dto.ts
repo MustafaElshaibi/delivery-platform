@@ -362,6 +362,7 @@ export class PartyStatementWithPayoutsDto extends PartyStatementDetailDto {
 /** A delivery fee that moved from the merchant to the platform (D-014). */
 export class FeeOwnershipChangeDto {
   @Id() orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() deliveryFeeMinor!: string;
   @ApiProperty() currency!: string;
   @ApiProperty({

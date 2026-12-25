@@ -1,3 +1,4 @@
+import { OrderParties } from '../../src/modules/ordering/ordering.public.js';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PinoLogger } from 'nestjs-pino';
@@ -47,7 +48,7 @@ describe('Push notifications (real API + PostgreSQL)', () => {
       .send({ token, platform: 'ANDROID', locale: 'en', ...extra });
 
   const deliveryOf = (provider: PushProvider) =>
-    new PushDelivery(prisma, provider, templates, logger);
+    new PushDelivery(prisma, provider, templates, logger, new OrderParties(prisma));
 
   /** A notification row for a user, as the recorder writes it. */
   const notify = (
@@ -281,12 +282,13 @@ describe('Push notifications (real API + PostgreSQL)', () => {
         },
       });
       try {
-        const orderId = randomUUID();
+        const priced = await orders.pricedShop(ops);
+        const { orderId, orderNumber } = await orders.placeOrder(priced.shop, priced.productId);
         const fake = new FakePushProvider();
         await deliveryOf(fake).deliver((await notify(me.userId, 'ORDER_EXPIRED', { orderId })).id);
         expect(fake.sent[0]).toMatchObject({
           title: 'Too late',
-          body: `Order ${orderId.slice(0, 8).toUpperCase()} timed out.`,
+          body: `Order ${orderNumber} timed out.`,
         });
       } finally {
         await prisma.notificationTemplateVersion.update({

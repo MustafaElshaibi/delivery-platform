@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { GeoModule } from '../geo/geo.module.js';
+import { OrderingQueriesModule } from '../ordering/ordering.public.js';
 import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
@@ -28,6 +29,7 @@ import { LocationPingRetention } from './infrastructure/location-ping-retention.
   imports: [
     InventoryModule,
     PaymentsModule,
+    OrderingQueriesModule,
     MerchantsModule,
     ConfigurationCoreModule,
     GeoModule,

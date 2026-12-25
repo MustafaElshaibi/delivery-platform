@@ -620,9 +620,13 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
       ['merchant_payable', '208207'],
       ['merchant_receivable', '-36793'],
     ]);
+    const { orderNumber } = await prisma.order.findUniqueOrThrow({
+      where: { id: second.orderId },
+    });
     expect(detail.body.data.feeOwnershipChanges).toEqual([
       {
         orderId: second.orderId,
+        orderNumber: String(orderNumber),
         deliveryFeeMinor: '65000',
         currency: 'YER',
         reason: 'STORE_LEG_DECLINED',

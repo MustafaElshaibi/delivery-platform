@@ -459,7 +459,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET | `/admin/orders?status&storeId&marketId&q&cursor` | `orders.read` | Newest first, 50 a page; `q` = the end of an order id (e.g. `#44CD3D`) or the customer phone (400 `INVALID_SEARCH` otherwise); `nextCursor` (an order id; 400 `INVALID_CURSOR` when unknown). Rows `{id, status, customerStatus, deliveryStatus, storeId, storeName, marketId, paymentMethod, currency, currencyExponent, payableMinor, placedAt, createdAt}`: **no customer contact** |
+| GET | `/admin/orders?status&storeId&marketId&q&cursor` | `orders.read` | Newest first, 50 a page; `q` = the [order number](#order-numbers-t-order-015) (with or without `#`, Arabic-Indic digits accepted), the end of an order id (e.g. `#44CD3D`) or the customer phone (400 `INVALID_SEARCH` otherwise); `nextCursor` (an order id; 400 `INVALID_CURSOR` when unknown). Rows `{id, status, customerStatus, deliveryStatus, storeId, storeName, marketId, paymentMethod, currency, currencyExponent, payableMinor, placedAt, createdAt, orderNumber}`: **no customer contact** |
 | GET | `/admin/orders/:id` | `orders.read` | The customer `OrderDto` plus `customerId`, `marketId`, `currencyExponent`, `history[]` (with notes), `delivery` (status, courier, escalation, `pinRequired`), `cancellation` (the D-007 record) and the hints `canCancel`, `inventoryChoiceNeeded`. **Audited** (`order.viewed`, D-023) |
 | POST | `/admin/orders/:id/cancel` **(I)** | `orders.cancel` | `{reasonCode: CUSTOMER_ASKED_SUPPORT\|STORE_CANNOT_FULFIL\|NO_COURIER_AVAILABLE\|DUPLICATE_ORDER\|SUSPECTED_FRAUD\|OTHER, note (3–1000), inventory: RELEASE\|WRITE_OFF, responsibleParty?, expectedStatus?}` → transition result. Cash orders in AWAITING_PAYMENT…READY: the delivery is cancelled (offers withdrawn, courier released, PIN void), stock released or written off (WRITE_OFF only after acceptance, else 400), cash voided, D-007 record, audit `order.cancelled_by_staff`. 409 `DELIVERY_ALREADY_PICKED_UP`, `ORDER_STATE_CONFLICT`; 422 `ONLINE_CANCELLATION_UNSUPPORTED`  Online orders (S6): captured money is refunded in the same transaction; the record's `paymentConsequence` is `CASH_VOIDED`, `ONLINE_VOIDED`, `ONLINE_REFUND_REQUESTED` or `ONLINE_PENDING_RECONCILIATION`. |
 | GET | `/admin/customers/:customerId/cash-block` | `users.read` | No-show review (D-021): `{blocked, noShows, threshold, windowDays, lastLift}` |
@@ -595,11 +595,17 @@ A pending amendment on `GET /orders/:orderId` adds `proposedDiscountMinor`. Each
 
 Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION_STATE_CONFLICT`; 400 `PROMOTION_INVALID`, `PROMOTION_PRODUCTS_INVALID`, `PROMOTION_STORES_INVALID`; 422 `PROMOTION_LIMITS_NOT_CONFIGURED`, `PROMOTION_OVER_LIMIT`, `PROMOTION_BUDGET_NOT_RAISED`, `PROMOTION_RAISE_NEEDS_NEW_CODE` (a code's budget raised above the own-approval amount, in any state), `PROMOTION_STORE_LIMIT` (30 unfinished offers on the branch); 409 `PROMOTION_PAUSED_BY_STAFF` (merchant resume). A draft cannot be edited: end it and make another. Every write is audited.
 
+## Order numbers (T-ORDER-015)
+
+Every order has a unique 8-digit number, assigned by the database when it is placed and never changed ([ADR-0050](adr/0050-order-numbers.md)). Responses carry it as `orderNumber` (a string without `#`) wherever they show an order: customer, merchant, courier and staff order views and lists, deliveries, cash hand-ins and cash answers, compensation and pay additions, incidents, refunds, payment cases, reviews, support tickets and settlement lines (null where a record is not about an order). The statement lines CSV has an `order_number` column after `order_id`. Notification `data` includes `orderNumber` next to `orderId`, also for notifications stored before this existed, and the `{{orderRef}}` template variable is that number.
+
+It is a reference, not a secret: it grants nothing and no route takes it in place of the id. It is not a tax invoice number.
+
 ## Order receipt (T-ORDER-014)
 
 `GET /orders/:orderId/receipt` (customer, own) and `GET /merchant/orders/:orderId/receipt`, for `COMPLETED` orders only. It is built from the order's own records (line snapshots, latest revision, payment, refunds), never from the current catalogue. It is **not a tax invoice**.
 
-- `number` (the order reference, `#` and the last six characters of the id), `orderedAt`/`deliveredAt` with `...Local` strings (`YYYY-MM-DD HH:mm`) in `timeZone`, the time zone of the branch's city.
+- `number` (`#` and the [order number](#order-numbers-t-order-015)), `orderedAt`/`deliveredAt` with `...Local` strings (`YYYY-MM-DD HH:mm`) in `timeZone`, the time zone of the branch's city.
 - `seller {storeName, storeNameAr, merchantName, merchantNameAr}` as recorded when the order was placed; `deliveredBy` `WASSEL` or `STORE`, from the delivery leg that delivered.
 - `items` (only what was supplied), `discount {label, labelAr, amountMinor}`, `totals` (`itemsSubtotal - discount + deliveryFee + serviceFee + tax + cashRounding = payable`), `payment {method, paidMinor}` (what the courier recorded, or what was captured), `refunds [{amountMinor, refundedAtLocal}]` (succeeded only; a confirmed cash handover shows the amount handed over), `support {phone, email}` from the market's branding, or null.
 - Never: commission, store share, courier pay or identity, who funded the discount, ids, address or contact data.

@@ -14,6 +14,7 @@ import { CashPostingsService, PaymentsService } from '../../payments/payments.pu
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { DeliveryPinService } from './delivery-pin.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 export type ResolutionValue =
   'RETURNED_TO_STORE' | 'DISPOSED' | 'LOST' | 'DELIVERED_LATER_BY_SUPPORT';
@@ -34,6 +35,7 @@ export interface IncidentView {
   id: string;
   deliveryId: string;
   orderId: string;
+  orderNumber: string;
   storeId: string;
   storeName: string;
   courierId: string | null;
@@ -56,6 +58,7 @@ export interface IncidentView {
 export interface EscalatedDeliveryView {
   deliveryId: string;
   orderId: string;
+  orderNumber: string;
   storeId: string;
   storeName: string;
   status: string;
@@ -91,6 +94,7 @@ const notFound = () =>
 @Injectable()
 export class IncidentService {
   constructor(
+    private readonly orderRefs: OrderParties,
     private readonly prisma: PrismaService,
     private readonly fulfilment: FulfilmentRegistry,
     private readonly payments: PaymentsService,
@@ -113,7 +117,8 @@ export class IncidentService {
     });
     const names = await this.merchants.storeNames(rows.map((r) => r.delivery.storeId));
     const exponents = await this.exponentsOf(rows.map((r) => r.delivery.marketId));
-    return rows.map((r) => view(r, names, exponents));
+    const numbers = await this.orderRefs.numbers(rows.map((r) => r.delivery.orderId));
+    return rows.map((r) => view(r, names, exponents, numbers));
   }
 
   async escalated(marketId?: string): Promise<EscalatedDeliveryView[]> {
@@ -127,9 +132,11 @@ export class IncidentService {
       take: 200,
     });
     const names = await this.merchants.storeNames(rows.map((d) => d.storeId));
+    const numbers = await this.orderRefs.numbers(rows.map((d) => d.orderId));
     return rows.map((d) => ({
       deliveryId: d.id,
       orderId: d.orderId,
+      orderNumber: numbers.get(d.orderId) ?? '',
       storeId: d.storeId,
       storeName: names.get(d.storeId) ?? '',
       status: d.status,
@@ -368,6 +375,7 @@ export class IncidentService {
       row,
       await this.merchants.storeNames([row.delivery.storeId]),
       await this.exponentsOf([row.delivery.marketId]),
+      await this.orderRefs.numbers([row.delivery.orderId]),
     );
   }
 
@@ -405,11 +413,13 @@ function view(
   },
   storeNames: Map<string, string>,
   exponents: Map<string, number>,
+  numbers: Map<string, string>,
 ): IncidentView {
   return {
     id: i.id,
     deliveryId: i.deliveryId,
     orderId: i.delivery.orderId,
+    orderNumber: numbers.get(i.delivery.orderId) ?? '',
     storeId: i.delivery.storeId,
     storeName: storeNames.get(i.delivery.storeId) ?? '',
     courierId: i.delivery.courierId,

@@ -1,3 +1,5 @@
+import '../formatting/order_ref.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../networking/api_failure.dart';
@@ -526,6 +528,8 @@ class _TicketScreenState extends State<TicketScreen> {
     final loadError = _loadError;
     final sendError = _sendError;
     final orderId = ticket.orderId;
+    final number = ticket.orderNumber;
+    final suffix = number == null ? '' : ' ${orderRef(number)}';
     final view = widget.onViewOrder;
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -541,12 +545,12 @@ class _TicketScreenState extends State<TicketScreen> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: view == null
-                ? Text(s.aboutOrder)
+                ? Text('${s.aboutOrder}$suffix')
                 : TextButton.icon(
                     key: const Key('view-order'),
                     onPressed: () => view(orderId),
                     icon: const Icon(Icons.receipt_long),
-                    label: Text(s.viewOrder),
+                    label: Text('${s.viewOrder}$suffix'),
                   ),
           ),
         const Divider(height: 24),

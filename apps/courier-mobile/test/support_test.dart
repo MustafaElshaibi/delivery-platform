@@ -44,6 +44,7 @@ void main() {
       find.byKey(const Key('delivery-support')),
       200,
     );
+    expect(find.textContaining('\u2066#48213907\u2069'), findsOneWidget);
     await tapKey(tester, 'delivery-support');
     await tester.enterText(find.byKey(const Key('ticket-subject')), 'Closed');
     await tester.enterText(find.byKey(const Key('ticket-body')), 'Shop shut');
@@ -55,7 +56,10 @@ void main() {
     expect(location(tester), Routes.ticket('opened-1'));
     // The courier app has no order screen to link to.
     expect(find.byKey(const Key('view-order')), findsNothing);
-    expect(find.text(enS.aboutOrder), findsOneWidget);
+    expect(
+      find.text('${enS.aboutOrder} \u2066#48213907\u2069'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a support notification opens its ticket', (tester) async {

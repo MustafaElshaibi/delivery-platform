@@ -14,8 +14,8 @@ import {
   validBody,
 } from '../../lib/support';
 import { useHydrated } from '../../lib/use-hydrated';
+import { orderRef } from '../../lib/order-ref';
 import { getTicket, replyToTicket } from '../../server/support.functions';
-import { shortRef } from './stores.$storeId.orders';
 
 /**
  * One support ticket and its public conversation. The API says whether a reply is accepted
@@ -96,7 +96,7 @@ function TicketPage() {
             <Badge tone={ticketTone(v.status)}>{t.support.statuses[v.status] ?? v.status}</Badge>
           </span>
           <span>{t.support.categories[v.category] ?? v.category}</span>
-          {v.orderId && <span>{t.support.aboutOrder(shortRef(v.orderId))}</span>}
+          {v.orderNumber && <span>{t.support.aboutOrder(orderRef(v.orderNumber))}</span>}
         </p>
       </div>
       <Card title={t.support.conversation}>

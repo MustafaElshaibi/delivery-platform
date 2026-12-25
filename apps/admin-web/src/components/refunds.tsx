@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { useDescribeError, useLocale, useT } from '../i18n/i18n';
 import { intlLocale } from '../i18n/locale';
-import { shortRef } from '../lib/delivery-labels';
+import { orderRef } from '../lib/delivery-labels';
 import { hasPermission } from '../lib/permissions';
 import {
   type Allocation,
@@ -239,10 +239,18 @@ export function RequestStatusBadge({ status }: { status: string }) {
   return <StatusBadge status={status} label={t.refunds.requestStatus[status] ?? status} />;
 }
 
-export function OrderRef({ orderId, viewer }: { orderId: string; viewer: Viewer }) {
+export function OrderRef({
+  orderId,
+  orderNumber,
+  viewer,
+}: {
+  orderId: string;
+  orderNumber: string;
+  viewer: Viewer;
+}) {
   const label = (
     <bdi dir="ltr" className="font-mono ws-caption">
-      {shortRef(orderId)}
+      {orderRef(orderNumber)}
     </bdi>
   );
   return hasPermission(viewer, 'orders.read') ? (

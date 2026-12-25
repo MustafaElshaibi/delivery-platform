@@ -18,6 +18,7 @@ import {
   OwnTicketsQueryDto,
   ReplyDto,
 } from './support.dto.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 const IDEMPOTENCY = {
   name: 'Idempotency-Key',
@@ -40,7 +41,10 @@ const requester = (p: Principal, ctx: RequestContext): Requester => ({
 @Controller('support/tickets')
 @RequirePermissions(Permission.SUPPORT_OWN)
 export class SupportController {
-  constructor(private readonly tickets: RequesterTickets) {}
+  constructor(
+    private readonly tickets: RequesterTickets,
+    private readonly orderRefs: OrderParties,
+  ) {}
 
   @Post()
   @ApiHeader(IDEMPOTENCY)
@@ -49,35 +53,36 @@ export class SupportController {
       'Open a ticket, optionally about one of your orders. 422 SUPPORT_TOO_MANY_OPEN_TICKETS at the cap',
   })
   @ApiEnvelopedResponse(OwnTicketDto, { status: 201 })
-  open(
+  async open(
     @CurrentPrincipal() p: Principal,
     @Body() body: OpenTicketDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.tickets.open(requester(p, ctx), body, key ?? '');
+    return this.orderRefs.one(await this.tickets.open(requester(p, ctx), body, key ?? ''));
   }
 
   @Get()
   @ApiOperation({ summary: 'Your tickets opened from this application, newest first' })
   @ApiEnvelopedResponse(OwnTicketPageDto)
-  list(
+  async list(
     @CurrentPrincipal() p: Principal,
     @Query() query: OwnTicketsQueryDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.tickets.list(requester(p, ctx), query);
+    const page = await this.tickets.list(requester(p, ctx), query);
+    return { ...page, items: await this.orderRefs.numbered(page.items) };
   }
 
   @Get(':ticketId')
   @ApiOperation({ summary: 'One of your tickets with its conversation' })
   @ApiEnvelopedResponse(OwnTicketDto)
-  get(
+  async get(
     @CurrentPrincipal() p: Principal,
     @Param('ticketId', new ParseUUIDPipe()) ticketId: string,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.tickets.get(requester(p, ctx), ticketId);
+    return this.orderRefs.one(await this.tickets.get(requester(p, ctx), ticketId));
   }
 
   @Post(':ticketId/messages')
@@ -87,13 +92,15 @@ export class SupportController {
       'Reply. Reopens a resolved ticket inside the reopen window; 409 SUPPORT_TICKET_CLOSED or SUPPORT_TICKET_REOPEN_EXPIRED',
   })
   @ApiEnvelopedResponse(OwnTicketDto, { status: 201 })
-  reply(
+  async reply(
     @CurrentPrincipal() p: Principal,
     @Param('ticketId', new ParseUUIDPipe()) ticketId: string,
     @Body() body: ReplyDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.tickets.reply(requester(p, ctx), ticketId, body.body, key ?? '');
+    return this.orderRefs.one(
+      await this.tickets.reply(requester(p, ctx), ticketId, body.body, key ?? ''),
+    );
   }
 }

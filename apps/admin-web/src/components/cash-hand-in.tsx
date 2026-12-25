@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useDescribeError, useLocale, useT } from '../i18n/i18n';
 import { intlLocale } from '../i18n/locale';
 import { handInRequest, selectionTotal } from '../lib/cash-hand-in';
-import { shortRef } from '../lib/delivery-labels';
+import { orderRef } from '../lib/delivery-labels';
 import { formatMinor, toMinor } from '../lib/money';
 import { useHydrated } from '../lib/use-hydrated';
 import { recordHandIn } from '../server/cash-hand-ins.functions';
@@ -136,11 +136,11 @@ export function CashHandInForm({
                       <label className="ws-choice">
                         <input
                           type="checkbox"
-                          aria-label={t.handIns.selectOrder(shortRef(o.orderId))}
+                          aria-label={t.handIns.selectOrder(orderRef(o.orderNumber))}
                           checked={selected.has(o.paymentId)}
                           onChange={(e) => toggle(o.paymentId, e.target.checked)}
                         />
-                        <bdi dir="ltr">{shortRef(o.orderId)}</bdi>
+                        <bdi dir="ltr">{orderRef(o.orderNumber)}</bdi>
                       </label>
                     </td>
                     <td>{when(o.deliveredAt)}</td>

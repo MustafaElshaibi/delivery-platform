@@ -33,6 +33,7 @@ import { CashRefundsService } from '../application/cash-refunds.service.js';
 import { DISBURSEMENT_CHANNELS } from '../domain/cash-refunds.js';
 import { IDEMPOTENCY, keyOf } from './admin-refunds.controller.js';
 import { EvidenceLinkDto } from '../../../platform/http/evidence-link.dto.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 const REFUND_STATUSES = ['REQUESTED', 'PROCESSING', 'SUCCEEDED', 'FAILED'] as const;
 const DISBURSEMENT_STATUSES = ['RECORDED', 'CONFIRMED', 'REJECTED'] as const;
@@ -88,6 +89,7 @@ export class RefundDisbursementDto {
 export class CashRefundDto {
   @ApiProperty({ format: 'uuid' }) refundId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty() currency!: string;
   @ApiProperty() amountMinor!: string;
@@ -108,7 +110,10 @@ export class CashRefundDto {
 @ApiErrorResponses(400, 401, 403, 404, 409, 422)
 @Controller('admin')
 export class AdminCashRefundsController {
-  constructor(private readonly cashRefunds: CashRefundsService) {}
+  constructor(
+    private readonly cashRefunds: CashRefundsService,
+    private readonly orderRefs: OrderParties,
+  ) {}
 
   @Get('cash-refunds')
   @RequirePermissions(Permission.PAYMENTS_READ)
@@ -117,8 +122,8 @@ export class AdminCashRefundsController {
   })
   @ApiQuery({ name: 'status', required: false, enum: REFUND_STATUSES })
   @ApiEnvelopedResponse(CashRefundDto, { isArray: true, paged: true })
-  list(@Query() q: CashRefundsQuery) {
-    return this.cashRefunds.list(q);
+  async list(@Query() q: CashRefundsQuery) {
+    return this.orderRefs.numberedPage(await this.cashRefunds.list(q));
   }
 
   @Post('refunds/:refundId/disbursement')

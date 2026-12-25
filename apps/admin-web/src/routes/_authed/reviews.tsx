@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Card, Loading, TextField } from '../../components
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
+import { orderRef } from '../../lib/delivery-labels';
 import { listMarkets } from '../../server/geo.functions';
 import { listReviews, moderateReview, type AdminReview } from '../../server/reviews.functions';
 
@@ -175,7 +176,7 @@ function ReviewRow({
       await queryClient.invalidateQueries({ queryKey: ['admin-reviews'] });
     },
   });
-  const orderRef = `#${review.orderId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+  const reference = orderRef(review.orderNumber);
 
   return (
     <li className="space-y-2 py-4 ws-body-sm" data-testid={`review-${review.orderId}`}>
@@ -196,11 +197,11 @@ function ReviewRow({
         )}
         {canSeeOrders ? (
           <Link to="/orders/$orderId" params={{ orderId: review.orderId }} className="link">
-            {r.order} <bdi dir="ltr">{orderRef}</bdi>
+            {r.order} <bdi dir="ltr">{reference}</bdi>
           </Link>
         ) : (
           <span>
-            {r.order} <bdi dir="ltr">{orderRef}</bdi>
+            {r.order} <bdi dir="ltr">{reference}</bdi>
           </span>
         )}
         <span className="text-text-muted">{formatTime(review.createdAt)}</span>

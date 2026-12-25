@@ -127,7 +127,8 @@ function PaymentCasesPage() {
                 />
                 {c.orderId && (
                   <span>
-                    {t.refunds.common.order}: <OrderRef orderId={c.orderId} viewer={profile} />
+                    {t.refunds.common.order}:{' '}
+                    <OrderRef orderId={c.orderId} orderNumber={c.orderNumber!} viewer={profile} />
                   </span>
                 )}
               </div>

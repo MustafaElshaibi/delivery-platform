@@ -12,6 +12,7 @@ import type { Principal, RequestContext } from '../../identity/identity.public.j
 import { AccrualPostingService } from './accrual-posting.service.js';
 import { merchantCourierNotPaid } from './courier-additions.service.js';
 import { assertCompensable, type CompensationBeneficiaryValue } from '../domain/compensation.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 export type CompensationStatusValue = 'PROPOSED' | 'APPROVED' | 'REJECTED';
 
@@ -31,6 +32,7 @@ export interface CompensationView {
   decidedAt: Date | null;
   decisionNote: string | null;
   orderId: string;
+  orderNumber: string;
   storeName: string;
   currencyExponent: number;
 }
@@ -39,6 +41,7 @@ export interface CompensationView {
 export interface CompensationCandidate {
   incidentId: string;
   orderId: string;
+  orderNumber: string;
   storeName: string;
   cause: string;
   responsibleParty: string;
@@ -48,7 +51,10 @@ export interface CompensationCandidate {
   currencyExponent: number;
 }
 
-type Row = Omit<CompensationView, 'amountMinor' | 'orderId' | 'storeName' | 'currencyExponent'> & {
+type Row = Omit<
+  CompensationView,
+  'amountMinor' | 'orderId' | 'orderNumber' | 'storeName' | 'currencyExponent'
+> & {
   amountMinor: bigint;
 };
 const WITH_DELIVERY = {
@@ -66,6 +72,7 @@ type Actor = { principal: Principal; ctx: RequestContext };
 @Injectable()
 export class CompensationService {
   constructor(
+    private readonly orderRefs: OrderParties,
     private readonly prisma: PrismaService,
     private readonly markets: MarketQueries,
     private readonly merchants: MerchantQueries,
@@ -101,9 +108,11 @@ export class CompensationService {
       this.prisma,
       rows.map((r) => r.delivery.marketId),
     );
+    const numbers = await this.orderRefs.numbers(rows.map((r) => r.delivery.orderId));
     return rows.map((r) => ({
       incidentId: r.id,
       orderId: r.delivery.orderId,
+      orderNumber: numbers.get(r.delivery.orderId) ?? '',
       storeName: names.get(r.delivery.storeId) ?? '',
       cause: r.cause,
       responsibleParty: r.responsibleParty!,
@@ -252,10 +261,15 @@ export class CompensationService {
       db,
       rows.map((r) => r.marketId),
     );
+    const numbers = await this.orderRefs.numbers(
+      rows.map((r) => r.incident.delivery.orderId),
+      db,
+    );
     return rows.map(({ incident, amountMinor, ...row }) => ({
       ...row,
       amountMinor: amountMinor.toString(),
       orderId: incident.delivery.orderId,
+      orderNumber: numbers.get(incident.delivery.orderId) ?? '',
       storeName: names.get(incident.delivery.storeId) ?? '',
       currencyExponent: markets.get(row.marketId)?.currencyExponent ?? 0,
     }));

@@ -20,6 +20,7 @@ import {
 import type { PayoutContext } from '../domain/payout-rules.js';
 import { AccrualPostingService } from './accrual-posting.service.js';
 import { AdditionRates, type AdditionRuleRow, TERM_COLUMN } from './addition-rates.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 export type AdditionKindValue = AdditionRuleKind | ManualAdditionKind;
 export type AdditionStatusValue = 'PROPOSED' | 'APPROVED' | 'REJECTED';
@@ -39,6 +40,7 @@ export interface CourierAdditionView {
   id: string;
   deliveryId: string;
   orderId: string;
+  orderNumber: string;
   courierId: string;
   marketId: string;
   currency: string;
@@ -109,6 +111,7 @@ interface DeliveryFacts {
 @Injectable()
 export class CourierAdditionsService {
   constructor(
+    private readonly orderRefs: OrderParties,
     private readonly prisma: PrismaService,
     private readonly rates: AdditionRates,
     private readonly merchants: MerchantQueries,
@@ -620,6 +623,10 @@ export class CourierAdditionsService {
             decisionNote: v.decisionNote,
           }
         : null;
+    const numbers = await this.orderRefs.numbers(
+      rows.map((r) => r.delivery.orderId),
+      db,
+    );
     return rows.map((r) => ({
       reversal: reversalView(reversalOf.get(r.id)),
       reversible:
@@ -629,6 +636,7 @@ export class CourierAdditionsService {
       id: r.id,
       deliveryId: r.deliveryId,
       orderId: r.delivery.orderId,
+      orderNumber: numbers.get(r.delivery.orderId) ?? '',
       courierId: r.courierId,
       marketId: r.marketId,
       currency: r.currency,

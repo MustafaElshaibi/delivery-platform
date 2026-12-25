@@ -5,6 +5,7 @@ import { builtInPushText, normalizeLocale, type PushOutcome, pushData } from '..
 import { KEY_OF_NOTIFICATION_TYPE } from '../domain/template-registry.js';
 import { PushProvider } from './push-provider.js';
 import { TemplateResolver } from './template-resolver.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 /** Thrown when some device needs another attempt; BullMQ retries the job with backoff. */
 export class PushRetryError extends Error {
@@ -37,6 +38,7 @@ export class PushDelivery {
     private readonly provider: PushProvider,
     private readonly templates: TemplateResolver,
     private readonly logger: PinoLogger,
+    private readonly orderRefs: OrderParties,
   ) {
     this.logger.setContext(PushDelivery.name);
   }
@@ -149,12 +151,14 @@ export class PushDelivery {
     if (key) {
       const short = (v: unknown) =>
         typeof v === 'string' ? v.slice(0, 8).toUpperCase() : undefined;
+      const orderId = typeof data['orderId'] === 'string' ? data['orderId'] : null;
+      const orderRef = orderId ? (await this.orderRefs.numbers([orderId])).get(orderId) : undefined;
       const rendered = await this.templates.render({
         key,
         channel: 'PUSH',
         requestedLocale: locale,
         values: {
-          orderRef: short(data['orderId']),
+          orderRef,
           deliveryRef: short(data['deliveryId']),
           ticketRef: typeof data['ticketNumber'] === 'string' ? data['ticketNumber'] : undefined,
           reasonCode: typeof data['reasonCode'] === 'string' ? data['reasonCode'] : undefined,

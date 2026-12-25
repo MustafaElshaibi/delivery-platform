@@ -94,6 +94,11 @@ class DeliveryCard extends ConsumerWidget {
                 key: const Key('delivery-status'),
                 style: theme.textTheme.headlineSmall,
               ),
+              Text(
+                AppStrings.of(context).cash.order(orderRef(d.orderNumber)),
+                key: const Key('delivery-order-number'),
+                style: theme.textTheme.titleMedium,
+              ),
               if (step.index case final index?) ...[
                 gap,
                 _Progress(index: index),

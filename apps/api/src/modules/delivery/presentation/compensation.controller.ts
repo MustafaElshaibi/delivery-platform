@@ -64,6 +64,7 @@ export class CompensationDto {
   @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
   @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty() currencyExponent!: number;
 }
@@ -71,6 +72,7 @@ export class CompensationDto {
 export class CompensationCandidateDto {
   @ApiProperty({ format: 'uuid' }) incidentId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty() cause!: string;
   @ApiProperty() responsibleParty!: string;

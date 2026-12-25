@@ -45,6 +45,7 @@ import {
 import { CASH_OVERPAYMENT_REASON } from '../domain/cash-refunds.js';
 import { MANUAL_REASONS } from '../domain/refunds.js';
 import { RefundRequestsService } from '../application/refund-requests.service.js';
+import { OrderParties } from '../../ordering/ordering.public.js';
 
 const STATUSES = ['PROPOSED', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
 const KEY_PATTERN = /^[A-Za-z0-9_\-:.]{8,128}$/;
@@ -153,6 +154,7 @@ class RefundRequestsQuery extends CappedPageQuery {
 export class RefundRequestDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) paymentId!: string;
   @ApiProperty({ enum: ['PROVIDER', 'CASH'] }) method!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true, description: 'Null for CASH' })
@@ -195,6 +197,7 @@ export class RefundLineSuggestionDto {
 
 export class OrderRefundsDto {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
   @ApiProperty() currency!: string;
   @ApiProperty({
     type: String,
@@ -227,15 +230,18 @@ export class OrderRefundsDto {
 @ApiErrorResponses(400, 401, 403, 404, 409, 422)
 @Controller('admin')
 export class AdminRefundsController {
-  constructor(private readonly requests: RefundRequestsService) {}
+  constructor(
+    private readonly requests: RefundRequestsService,
+    private readonly orderRefs: OrderParties,
+  ) {}
 
   @Get('refund-requests')
   @RequirePermissions(Permission.PAYMENTS_READ)
   @ApiOperation({ summary: 'Manual refund proposals, newest first, paged (`meta.nextCursor`)' })
   @ApiQuery({ name: 'status', required: false, enum: STATUSES })
   @ApiEnvelopedResponse(RefundRequestDto, { isArray: true, paged: true })
-  list(@Query() q: RefundRequestsQuery) {
-    return this.requests.list(q);
+  async list(@Query() q: RefundRequestsQuery) {
+    return this.orderRefs.numberedPage(await this.requests.list(q));
   }
 
   @Get('orders/:orderId/refunds')
@@ -245,8 +251,8 @@ export class AdminRefundsController {
       "Every refund of an order's payments and the amount that can still be proposed (no provider references)",
   })
   @ApiEnvelopedResponse(OrderRefundsDto)
-  ofOrder(@Param('orderId', new ParseUUIDPipe()) orderId: string) {
-    return this.requests.ofOrder(orderId);
+  async ofOrder(@Param('orderId', new ParseUUIDPipe()) orderId: string) {
+    return this.orderRefs.one(await this.requests.ofOrder(orderId));
   }
 
   @Post('orders/:orderId/refund-requests')
@@ -258,14 +264,16 @@ export class AdminRefundsController {
       'Propose a manual refund of a completed or closed order (nothing is refunded until a different person approves; 409 USE_CANCELLATION, REFUND_LIMIT_EXCEEDED)',
   })
   @ApiEnvelopedResponse(RefundRequestDto, { status: 201 })
-  propose(
+  async propose(
     @CurrentPrincipal() principal: Principal,
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
     @Body() body: ProposeRefundDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.requests.propose(orderId, body, keyOf(key), { principal, ctx });
+    return this.orderRefs.one(
+      await this.requests.propose(orderId, body, keyOf(key), { principal, ctx }),
+    );
   }
 
   @Post('orders/:orderId/cash-refund-requests')
@@ -277,14 +285,16 @@ export class AdminRefundsController {
       'Propose a cash refund of the overpayment a courier kept (decided by a different person on the refund-requests routes; 409 CASH_REFUND_NOT_ALLOWED, CASH_OVERPAYMENT_NOT_IN_BOOKS, CASH_OVERPAYMENT_NOT_HANDED_IN, REFUND_LIMIT_EXCEEDED, CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED)',
   })
   @ApiEnvelopedResponse(RefundRequestDto, { status: 201 })
-  proposeCash(
+  async proposeCash(
     @CurrentPrincipal() principal: Principal,
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
     @Body() body: ProposeCashRefundDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.requests.proposeCash(orderId, body, keyOf(key), { principal, ctx });
+    return this.orderRefs.one(
+      await this.requests.proposeCash(orderId, body, keyOf(key), { principal, ctx }),
+    );
   }
 
   @Post('refund-requests/:id/approve')
@@ -297,14 +307,16 @@ export class AdminRefundsController {
       'Approve (never the proposer): creates the refund; the provider call follows. 409 REFUND_LIMIT_EXCEEDED, 422 ALLOCATION_REQUIRED after completion',
   })
   @ApiEnvelopedResponse(RefundRequestDto)
-  approve(
+  async approve(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: ApproveRefundDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.requests.approve(id, body, keyOf(key), { principal, ctx });
+    return this.orderRefs.one(
+      await this.requests.approve(id, body, keyOf(key), { principal, ctx }),
+    );
   }
 
   @Post('refund-requests/:id/reject')
@@ -314,14 +326,14 @@ export class AdminRefundsController {
   @ApiHeader(IDEMPOTENCY)
   @ApiOperation({ summary: 'Reject (never the proposer; a note is required)' })
   @ApiEnvelopedResponse(RefundRequestDto)
-  reject(
+  async reject(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: RejectRefundDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.requests.reject(id, body, keyOf(key), { principal, ctx });
+    return this.orderRefs.one(await this.requests.reject(id, body, keyOf(key), { principal, ctx }));
   }
 
   @Post('refund-requests/:id/cancel')
@@ -331,13 +343,13 @@ export class AdminRefundsController {
   @ApiHeader(IDEMPOTENCY)
   @ApiOperation({ summary: 'Cancel an open proposal (the proposer, or anyone who may approve)' })
   @ApiEnvelopedResponse(RefundRequestDto)
-  cancel(
+  async cancel(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: CancelRefundDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.requests.cancel(id, body, keyOf(key), { principal, ctx });
+    return this.orderRefs.one(await this.requests.cancel(id, body, keyOf(key), { principal, ctx }));
   }
 }
