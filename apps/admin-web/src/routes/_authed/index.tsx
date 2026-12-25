@@ -1,28 +1,51 @@
-import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { useServerFn } from '@tanstack/react-start';
-import { Icon, type IconName } from '../../components/icon';
-import { buttonClass, Card } from '../../components/ui';
-import { useT } from '../../i18n/i18n';
+import { createFileRoute } from '@tanstack/react-router';
+import { OrderWeek } from '../../components/order-week';
+import { Alert, Card, Loading } from '../../components/ui';
+import { useOverview } from '../../components/use-overview';
+import { WorkList } from '../../components/work-list';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { intlLocale } from '../../i18n/locale';
 import { hasPermission } from '../../lib/permissions';
-import {
-  listEscalated,
-  listIncidents,
-  listPendingHandovers,
-} from '../../server/deliveries.functions';
 
 export const Route = createFileRoute('/_authed/')({
   component: Overview,
 });
 
-/** Real data only: what waits for a person now, and the account. No placeholder statistics. */
+/**
+ * Where a shift starts (T-WEB-018): the work this role can do now, each count leading to its
+ * page, then how the day is going. Real numbers only, read again every half minute.
+ */
 function Overview() {
   const t = useT();
+  const locale = useLocale();
+  const describe = useDescribeError();
   const { profile } = Route.useRouteContext();
+  const mayRead = hasPermission(profile, 'orders.read');
+  const overview = useOverview(mayRead);
+  const data = overview.data?.ok ? overview.data.value : null;
+  const time = new Intl.DateTimeFormat(intlLocale(locale), { timeStyle: 'short' });
   return (
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.overview.welcome(profile.displayName)}</h1>
-      {hasPermission(profile, 'deliveries.manage') && <Attention />}
+      {mayRead && (
+        <Card
+          title={t.overview.attention}
+          data-testid="attention"
+          actions={
+            data && (
+              <span className="ws-caption ws-muted">
+                {t.overview.updated(time.format(new Date(data.generatedAt)))}
+              </span>
+            )
+          }
+        >
+          <p className="-mt-2 mb-4 ws-body-sm ws-muted">{t.overview.attentionIntro}</p>
+          {overview.isPending && <Loading>{t.common.loading}</Loading>}
+          {overview.data && !overview.data.ok && <Alert>{describe(overview.data.error)}</Alert>}
+          {data && <WorkList work={data.work} />}
+        </Card>
+      )}
+      {data && <OrderWeek markets={data.markets} />}
       <Card title={t.overview.account}>
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[10rem_1fr]">
           <dt className="ws-muted">{t.common.email}</dt>
@@ -38,66 +61,5 @@ function Overview() {
         </dl>
       </Card>
     </div>
-  );
-}
-
-/** The three lists of the deliveries page as counts; the same requests and cache entries. */
-function Attention() {
-  const t = useT();
-  const escalatedFn = useServerFn(listEscalated);
-  const handoversFn = useServerFn(listPendingHandovers);
-  const incidentsFn = useServerFn(listIncidents);
-  const live = { staleTime: 0, refetchInterval: 15_000 } as const;
-  const escalated = useQuery({
-    queryKey: ['admin-deliveries-escalated'],
-    queryFn: () => escalatedFn(),
-    ...live,
-  });
-  const handovers = useQuery({
-    queryKey: ['admin-deliveries-handover-pending'],
-    queryFn: () => handoversFn(),
-    ...live,
-  });
-  const incidents = useQuery({
-    queryKey: ['admin-delivery-incidents', 'OPEN'],
-    queryFn: () => incidentsFn({ data: { status: 'OPEN' } }),
-    ...live,
-  });
-  const count = (list: { data?: { ok: boolean; value?: unknown[] } | undefined }) =>
-    list.data?.ok ? (list.data.value?.length ?? 0) : null;
-  const rows: { icon: IconName; label: string; n: number | null }[] = [
-    { icon: 'bike', label: t.overview.waitingCourier, n: count(escalated) },
-    { icon: 'clock', label: t.overview.waitingCode, n: count(handovers) },
-    { icon: 'alert', label: t.overview.toResolve, n: count(incidents) },
-  ];
-  return (
-    <Card
-      title={t.overview.attention}
-      data-testid="attention"
-      actions={
-        <Link to="/deliveries" className={buttonClass({ variant: 'soft', size: 'sm' })}>
-          {t.overview.seeAll}
-        </Link>
-      }
-    >
-      <dl className="grid gap-4 sm:grid-cols-3">
-        {rows.map(({ icon, label, n }) => (
-          <div key={icon} className="flex items-center gap-3">
-            <span
-              className={`grid size-12 flex-none place-items-center rounded-control ${
-                n ? 'bg-warning-soft text-warning' : 'bg-surface-sunken text-text-muted'
-              }`}
-            >
-              <Icon name={icon} />
-            </span>
-            <div className="flex flex-col-reverse">
-              <dt className="ws-body-sm ws-muted">{label}</dt>
-              {/* A dash until the number is known: a failed request is not "none". */}
-              <dd className="ws-title-lg">{n ?? '—'}</dd>
-            </div>
-          </div>
-        ))}
-      </dl>
-    </Card>
   );
 }

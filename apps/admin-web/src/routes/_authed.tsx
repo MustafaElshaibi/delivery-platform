@@ -1,14 +1,21 @@
+import { appName, WASSEL_BRANDING } from '@dp/api-client';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BrandMark } from '../components/brand-mark';
+import { ConnectionBanner } from '../components/connection-banner';
 import { Dialog } from '../components/dialog';
 import { Icon } from '../components/icon';
+import { PageFinder, useFinderKey } from '../components/page-finder';
 import { SideNav } from '../components/side-nav';
 import { StepUpDialog } from '../components/step-up-dialog';
 import { Button } from '../components/ui';
-import { LanguageSwitch, useT } from '../i18n/i18n';
+import { useOverview } from '../components/use-overview';
+import { LanguageSwitch, messagesFor, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
+import { APP } from '../lib/branding';
+import { pageName } from '../lib/menu';
+import { hasPermission } from '../lib/permissions';
 import { useHydrated } from '../lib/use-hydrated';
 import { getAuthState, logout } from '../server/auth.functions';
 
@@ -23,6 +30,13 @@ export const Route = createFileRoute('/_authed')({
     if (state.mfa !== 'SATISFIED') throw redirect({ to: nextStepFor(state.mfa) });
     return { profile: state.profile };
   },
+  // Each browser tab says which page it holds; staff keep several open side by side.
+  head: ({ matches, match }) => {
+    const locale = match.context.locale;
+    const name = appName(matches[0]?.loaderData ?? WASSEL_BRANDING, APP, locale);
+    const page = pageName(messagesFor(locale), matches.at(-1)?.pathname ?? '/');
+    return { meta: [{ title: page ? `${page} · ${name}` : name }] };
+  },
   component: AuthedLayout,
 });
 
@@ -32,8 +46,19 @@ function AuthedLayout() {
   const logoutFn = useServerFn(logout);
   const hydrated = useHydrated();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const openFinder = useCallback(() => setFinding(true), []);
+  useFinderKey(openFinder);
+  const overview = useOverview(hasPermission(profile, 'orders.read'));
+  const work = overview.data?.ok ? overview.data.value.work : [];
   return (
     <div className="min-h-dvh lg:ps-64 print:ps-0">
+      <a
+        href="#page"
+        className="ws-btn ws-btn--sm fixed start-4 top-3 z-30 not-focus:sr-only print:hidden"
+      >
+        {t.overview.skip}
+      </a>
       <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 lg:-ms-64 print:hidden">
         <Button
           variant="quiet"
@@ -53,6 +78,19 @@ function AuthedLayout() {
           {profile.displayName} (<bdi>{profile.email}</bdi>)
         </span>
         <span className="ms-auto flex flex-none items-center md:ms-2">
+          <Button
+            variant="quiet"
+            size="sm"
+            // On a small screen it is in the menu: the bar has no room for it.
+            className="hidden md:inline-flex"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            title="Ctrl+K"
+            disabled={!hydrated}
+            onClick={openFinder}
+          >
+            {t.overview.finder.open}
+          </Button>
           <LanguageSwitch />
           <Button
             variant="quiet"
@@ -68,7 +106,7 @@ function AuthedLayout() {
         </span>
       </header>
       <aside className="fixed start-0 top-16 bottom-0 z-10 hidden w-64 overflow-y-auto border-e border-border bg-surface lg:block print:hidden">
-        <SideNav profile={profile} />
+        <SideNav profile={profile} work={work} />
       </aside>
       {menuOpen && (
         <Dialog kind="menu" label={t.nav.menu} onClose={() => setMenuOpen(false)}>
@@ -83,11 +121,29 @@ function AuthedLayout() {
               <Icon name="close" />
             </button>
           </div>
-          <SideNav profile={profile} onChoose={() => setMenuOpen(false)} />
+          <div className="px-3 pt-4">
+            <Button
+              variant="soft"
+              className="w-full"
+              onClick={() => {
+                setMenuOpen(false);
+                setFinding(true);
+              }}
+            >
+              {t.overview.finder.open}
+            </Button>
+          </div>
+          <SideNav profile={profile} work={work} onChoose={() => setMenuOpen(false)} />
         </Dialog>
       )}
+      {finding && <PageFinder profile={profile} onClose={() => setFinding(false)} />}
       <StepUpDialog />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        id="page"
+        tabIndex={-1}
+        className="mx-auto max-w-6xl scroll-mt-16 px-4 py-6 outline-none sm:px-6 sm:py-8"
+      >
+        <ConnectionBanner />
         <Outlet />
       </main>
     </div>

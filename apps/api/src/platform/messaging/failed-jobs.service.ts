@@ -1,4 +1,4 @@
-import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
@@ -6,6 +6,7 @@ import { AuditLogService } from '../audit/audit-log.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { ApiError } from '../http/api-error.js';
 import { redisOptionsFromUrl } from '../redis/redis-options.js';
+import { StaffWorkRegistry } from '../staff-work/staff-work.registry.js';
 import { INTEGRATION_EVENTS_QUEUE, type IntegrationEventJob } from './outbox.types.js';
 
 /** Only known, fixed failure summaries may leave the API. */
@@ -18,7 +19,7 @@ export function safeFailureSummary(error: string | null): string | null {
 
 /** Only metadata is returned. Provider errors and job payloads can contain private data. */
 @Injectable()
-export class FailedJobsService implements OnApplicationShutdown {
+export class FailedJobsService implements OnModuleInit, OnApplicationShutdown {
   private queue: Queue<IntegrationEventJob> | undefined;
   private shuttingDown = false;
 
@@ -26,7 +27,18 @@ export class FailedJobsService implements OnApplicationShutdown {
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
     @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly staffWork: StaffWorkRegistry,
   ) {}
+
+  onModuleInit(): void {
+    this.staffWork.register({
+      key: 'FAILED_JOBS',
+      permission: 'operations.failed_jobs',
+      count: async () => ({
+        count: await this.prisma.outboxMessage.count({ where: { status: 'FAILED' } }),
+      }),
+    });
+  }
 
   /** Listing and inspecting failures need PostgreSQL only; connect to Redis on retry. */
   private retryQueue(): Queue<IntegrationEventJob> {

@@ -3,6 +3,7 @@
  * every key (the compiler and `tests/unit/i18n.test.ts` check it). Functions take the values a
  * text includes.
  */
+import { overviewEn } from './overview.en';
 import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
@@ -436,12 +437,11 @@ export const en = {
     menu: 'Menu',
     closeMenu: 'Close the menu',
     groups: {
-      operations: 'Operations',
+      operations: 'Daily work',
       people: 'People and stores',
       money: 'Money',
       offers: 'Offers',
-      rules: 'Prices and rules',
-      platform: 'Platform',
+      setup: 'Setup',
       administration: 'Administration',
     },
   },
@@ -2019,19 +2019,7 @@ export const en = {
     system: 'System',
   },
 
-  overview: {
-    welcome: (name: string) => `Welcome, ${name}`,
-    account: 'Your account',
-    roles: 'Roles',
-    twoFactor: 'Two-factor',
-    enabled: 'Enabled',
-    notEnabled: 'Not enabled',
-    attention: 'Needs attention',
-    waitingCourier: 'Waiting for a courier',
-    waitingCode: 'Waiting for a code',
-    toResolve: 'Failed, to resolve',
-    seeAll: 'Work on these',
-  },
+  overview: overviewEn,
 };
 
 /** Every text, with the same keys in every language. */

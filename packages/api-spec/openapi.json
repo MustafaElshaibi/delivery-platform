@@ -52772,6 +52772,67 @@
         ]
       }
     },
+    "/api/v1/admin/overview": {
+      "get": {
+        "operationId": "StaffOverview_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffOverviewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Work waiting for the caller, and the orders of the last seven days",
+        "tags": [
+          "admin-overview"
+        ]
+      }
+    },
     "/api/v1/me/favourite-stores": {
       "get": {
         "operationId": "FavouriteStores_list",
@@ -78307,6 +78368,147 @@
           "items",
           "nextCursor",
           "from"
+        ]
+      },
+      "StaffWorkDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "ORDERS_UNANSWERED",
+              "DELIVERIES_NO_COURIER",
+              "DELIVERIES_CODE_LOCKED",
+              "DELIVERIES_FAILED",
+              "TICKETS_UNASSIGNED",
+              "TICKETS_MINE",
+              "STORE_APPLICATIONS",
+              "COURIER_APPLICATIONS",
+              "REFUND_REQUESTS",
+              "CASH_REFUNDS",
+              "PAYMENT_CASES",
+              "CASH_DIFFERENCES",
+              "COMPENSATION",
+              "COURIER_ADDITIONS",
+              "STATEMENTS",
+              "PAYOUTS_TO_APPROVE",
+              "PAYOUTS_TO_SEND",
+              "PAYOUT_CASES",
+              "PAYOUT_DESTINATIONS",
+              "COLLECTIONS",
+              "ADJUSTMENTS",
+              "FAILED_JOBS"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "description": "Waiting, without what the caller proposed and may not decide"
+          },
+          "urgent": {
+            "type": "number",
+            "description": "How many of them are late, blocked or marked urgent"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ]
+      },
+      "OrderDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "A calendar day on the market’s clock"
+          },
+          "placed": {
+            "type": "number",
+            "description": "Orders placed that day, whatever became of them"
+          },
+          "completed": {
+            "type": "number"
+          },
+          "unsuccessful": {
+            "type": "number",
+            "description": "Rejected, expired, cancelled or not delivered"
+          }
+        },
+        "required": [
+          "date",
+          "placed",
+          "completed",
+          "unsuccessful"
+        ]
+      },
+      "MarketOverviewDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Aden"
+          },
+          "open": {
+            "type": "number",
+            "description": "Orders placed and not finished yet, whatever the day"
+          },
+          "couriersOnline": {
+            "type": "number",
+            "description": "Approved couriers who are available now"
+          },
+          "days": {
+            "description": "Seven days, oldest first; the last is today",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderDayDto"
+            }
+          }
+        },
+        "required": [
+          "marketId",
+          "code",
+          "name",
+          "timezone",
+          "open",
+          "couriersOnline",
+          "days"
+        ]
+      },
+      "StaffOverviewDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "work": {
+            "description": "Only the work the caller may do",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffWorkDto"
+            }
+          },
+          "markets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketOverviewDto"
+            }
+          }
+        },
+        "required": [
+          "generatedAt",
+          "work",
+          "markets"
         ]
       },
       "FavouriteStoreIdsDto": {

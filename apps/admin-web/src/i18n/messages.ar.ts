@@ -1,3 +1,4 @@
+import { overviewAr } from './overview.ar';
 import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
@@ -423,12 +424,11 @@ export const ar: Messages = {
     menu: 'القائمة',
     closeMenu: 'إغلاق القائمة',
     groups: {
-      operations: 'العمليات',
+      operations: 'العمل اليومي',
       people: 'الأشخاص والمتاجر',
       money: 'المال',
       offers: 'العروض',
-      rules: 'الأسعار والقواعد',
-      platform: 'المنصة',
+      setup: 'الإعدادات',
       administration: 'الإدارة',
     },
   },
@@ -1998,17 +1998,5 @@ export const ar: Messages = {
     system: 'النظام',
   },
 
-  overview: {
-    welcome: (name: string) => `مرحبًا، ${name}`,
-    account: 'حسابك',
-    roles: 'الأدوار',
-    twoFactor: 'التحقق بخطوتين',
-    enabled: 'مفعّل',
-    notEnabled: 'غير مفعّل',
-    attention: 'يحتاج إلى متابعة',
-    waitingCourier: 'بانتظار مندوب',
-    waitingCode: 'بانتظار الرمز',
-    toResolve: 'فاشلة بانتظار المعالجة',
-    seeAll: 'متابعتها الآن',
-  },
+  overview: overviewAr,
 };

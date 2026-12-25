@@ -1,8 +1,14 @@
 import { createFileRoute, Link, Outlet, redirect, useLocation } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useCurrencyExponents } from '../../components/finance';
+import { Icon } from '../../components/icon';
+import { Button } from '../../components/ui';
+import { useOverview } from '../../components/use-overview';
+import { WaitingCount } from '../../components/waiting-count';
 import { useT } from '../../i18n/i18n';
+import { FINANCE_TABS, groupsFor, pageName } from '../../lib/menu';
 import { hasPermission } from '../../lib/permissions';
+import { waitingAt } from '../../lib/staff-work';
 
 /**
  * Finance (R10): the tabs of the settlement pages, and of refunds and payment cases (T-WEB-016,
@@ -26,100 +32,57 @@ function FinanceLayout() {
   const t = useT();
   useCurrencyExponents(); // loads the currency digits once for every tab
   const { profile } = Route.useRouteContext();
-  const settle = hasPermission(profile, 'settlements.read');
-  const account = hasPermission(profile, 'accounting.read');
-  const payments = hasPermission(profile, 'payments.read');
-  const tabs = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
-  // On a phone the tabs are one row that scrolls: keep the open one in sight.
-  useEffect(() => {
-    tabs.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  }, [pathname]);
+  const overview = useOverview(hasPermission(profile, 'orders.read'));
+  const work = overview.data?.ok ? overview.data.value.work : [];
+  const groups = groupsFor(FINANCE_TABS, profile);
+  const current = pageName(t, pathname);
+  // On a phone the tabs are folded under the name of the open one.
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
   return (
     <div className="space-y-5">
       <h1 className="ws-title-lg">{t.finance.title}</h1>
       <p className="max-w-3xl ws-body-sm text-text-muted">{t.finance.intro}</p>
+      <Button
+        variant="ghost"
+        className="w-full justify-between sm:hidden"
+        aria-expanded={open}
+        aria-controls="finance-tabs"
+        onClick={() => setOpen(!open)}
+      >
+        {current ?? t.overview.financeSections}
+        <Icon name={open ? 'close' : 'plus'} small />
+      </Button>
       <nav
-        ref={tabs}
-        className="-mx-1 flex gap-1 overflow-x-auto sm:flex-wrap"
+        id="finance-tabs"
+        className={`${open ? 'grid' : 'hidden'} gap-x-6 gap-y-3 sm:flex sm:flex-wrap`}
         aria-label={t.finance.nav}
         data-testid="finance-tabs"
       >
-        {(settle || account) && (
-          <Link to="/finance/overview" className="tab">
-            {t.finance.tabs.overview}
-          </Link>
-        )}
-        {(settle || account) && (
-          <Link to="/finance/reports" className="tab">
-            {t.finance.tabs.reports}
-          </Link>
-        )}
-        {payments && (
-          <Link to="/finance/refunds" className="tab">
-            {t.refunds.tabs.refunds}
-          </Link>
-        )}
-        {payments && (
-          <Link to="/finance/payment-cases" className="tab">
-            {t.refunds.tabs.cases}
-          </Link>
-        )}
-        {settle && (
-          <Link to="/finance/statements" className="tab">
-            {t.finance.tabs.statements}
-          </Link>
-        )}
-        {settle && (
-          <Link to="/finance/payouts" className="tab">
-            {t.finance.tabs.payouts}
-          </Link>
-        )}
-        {settle && (
-          <Link to="/finance/destinations" className="tab">
-            {t.finance.tabs.destinations}
-          </Link>
-        )}
-        {settle && (
-          <Link to="/finance/store-debts" className="tab">
-            {t.finance.tabs.storeDebts}
-          </Link>
-        )}
-        {settle && (
-          <Link to="/finance/collections" className="tab">
-            {t.finance.tabs.collections}
-          </Link>
-        )}
-        {hasPermission(profile, 'payments.outgoing.hold') && (
-          <Link to="/finance/outgoing-money" className="tab">
-            {t.outgoing.tab}
-          </Link>
-        )}
-        {account && (
-          <Link to="/finance/adjustments" className="tab">
-            {t.finance.tabs.adjustments}
-          </Link>
-        )}
-        {settle && (
-          <Link to="/finance/cases" className="tab">
-            {t.finance.tabs.cases}
-          </Link>
-        )}
-        {account && (
-          <Link to="/finance/posting-rules" className="tab">
-            {t.finance.tabs.postingRules}
-          </Link>
-        )}
-        {account && (
-          <Link to="/accounting" className="tab">
-            {t.finance.tabs.accounting}
-          </Link>
-        )}
-        {account && (
-          <Link to="/ledger-reports" className="tab">
-            {t.finance.tabs.ledger}
-          </Link>
-        )}
+        {groups.map(({ title, pages }) => (
+          <div key={title} role="group" aria-labelledby={`finance-${title}`}>
+            <p id={`finance-${title}`} className="ws-caption ws-muted px-4">
+              {t.overview.financeTabs[title]}
+            </p>
+            <ul className="flex flex-wrap gap-1">
+              {pages.map((page) => {
+                const count = waitingAt(work, page.to);
+                return (
+                  <li key={page.to} className="relative">
+                    <Link to={page.to} className={`tab ${count ? 'pe-12' : ''}`}>
+                      {page.label(t)}
+                    </Link>
+                    <WaitingCount
+                      count={count}
+                      className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2"
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
       <Outlet />
     </div>

@@ -580,6 +580,7 @@ export const ROUTES: Record<string, string[]> = {
     PUT /admin/store-types/:storeTypeId/markets/:marketId/later-orders
   `),
   'orders.read': [
+    'GET /admin/overview',
     'GET /admin/orders',
     'GET /admin/orders/awaiting-answer',
     'GET /admin/orders/later-attention',
