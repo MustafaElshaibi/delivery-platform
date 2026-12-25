@@ -76,7 +76,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 | Search and filters                                                            | Customer app: stores and products at the address, a store's own menu, open now and 4 stars and more (T-CATALOG-006, T-DESIGN-006, T-MOBILE-010) | Cuisine tags |
 | Bottom bar                                                                    | Home, Search, Orders, Account (T-DESIGN-002) | Built |
 | Store logo and cover                                                          | Both, set by the merchant (T-MERCHANT-008) | Built |
-| Reorder, favourites                                                           | Heart on the store, row on the home, "Order again" (T-MOBILE-011)      | Built                                                     |
+| Reorder, favourites                                                           | None                                                                   | Reorder re-checks price and stock                         |
 | Merchant sign-up                                                              | Application in the customer app, reviewed by staff (T-MERCHANT-009) | Built |
 | Merchant sales summary                                                        | Orders and statements                                                  | Daily sales, top items, rejections                        |
 | Offers, subscription, promoted stores, tips, more services, wallet and points | None                                                                   | Owner decision first (D-073): each changes money or scope |

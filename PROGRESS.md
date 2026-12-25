@@ -1,12 +1,11 @@
 # Progress
 
-_Last updated: 2026-12-24, session 57. Latest handover: [`docs/sessions/2026-12-24-session-57.md`](docs/sessions/2026-12-24-session-57.md)._
+_Last updated: 2026-12-23, session 56. Latest handover: [`docs/sessions/2026-12-23-session-56.md`](docs/sessions/2026-12-23-session-56.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
-- **57** (2026-12-24): favourite stores and "order again"; the sample photos left the design system. [Note](docs/sessions/2026-12-24-session-57.md)
 - **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
 - **55** (2026-12-22, on pull request 47): design system, warm look and bag logo chosen by the owner; customer and courier apps, merchant portal and admin console redesigned; `main` with session 56 merged into it. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
@@ -15,7 +14,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-179 of 211 tasks are done, 24 in progress, 6 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+178 of 211 tasks are done, 24 in progress, 7 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -33,11 +32,9 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 10/14 | Store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order, picture removal by Operations, favourites and ordering again done; order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 9/14 | Store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
-
-T-MOBILE-011, 2026-12-24: API unit 788, e2e 18, integration 1,699 passed with 2 skipped, Flutter core 77, customer 302, courier 151. The browser suites and mobile journeys were not run. Details are in the session 57 note.
 
 Pull request 47 with `main` merged, 2026-12-23: API unit 788, e2e 18, integration 1,683 passed with 2 storage tests that need the real storage server, web unit 140 admin and 69 merchant, Playwright 41 admin and 14 merchant on the production builds, Flutter core 77, customer 289, courier 151, all four mobile journey sets. Details are in the session 55 note.
 
@@ -54,7 +51,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 
 ## Not done or not verified
 
-- A staging server runs on the owner's VPS (reported by the owner on 2026-12-24; not checked from here). There is no production server. Backups and restore were tried locally only (T-OPS-005), and no recovery time is claimed.
+- No server exists yet. Deployment, HTTPS with a local certificate, backups and restore were tried locally only; Let's Encrypt and the firewall rules were not tried (T-OPS-005), and no recovery time is claimed.
 - Early versions of both apps ran on one Android phone (last in session 29). Screens built since were not seen on a device, iOS was never tried, and push with the app closed needs a Firebase project.
 - The map was built and served on a development machine only; it needs the first server, and its licence points need confirming ([`docs/maps.md`](docs/maps.md)).
 - No real SMS, WhatsApp or email message was sent, so production sign-in codes and invitation emails do not work yet (D-019).
@@ -82,7 +79,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 ## Next recommended tasks
 
 1. Get CI running again (decision 1), then run the full pipeline on `main`.
-2. T-CATALOG-007: catalogue import from a spreadsheet file. Before the pilot, also find why the owner's CI server failed for a short time on 2026-12-23 (session 56 note).
+2. T-MOBILE-011: favourite stores and ordering again. Before the pilot, also find why the owner's CI server failed for a short time on 2026-12-23 (session 56 note).
 3. Choose the VPS and the off-site store. That unblocks the staging rehearsal, backup drill, alerts and load run (T-OPS-002 to 005, T-OPS-007).
 4. Open the provider accounts, then run the real delivery and payment tests (T-NOTIFY-007, T-PAYMENT-007, T-MOBILE-004).
 5. Book the accountant's review (T-REQ-005, T-SETTLEMENT-002).

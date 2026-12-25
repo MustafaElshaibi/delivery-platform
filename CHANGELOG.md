@@ -4,12 +4,6 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Added (2026-12-24): favourite stores and "order again" (T-MOBILE-011)
-
-- Customer app: a heart on the store page keeps a store; those that deliver to the chosen address appear on the home, and all of them in the account screen. An ended order has "Order again": it fills the cart at today's prices, asks before emptying a cart in use, and names what can no longer be bought.
-- API: `GET /me/favourite-stores`, `PUT` and `DELETE /me/favourite-stores/:storeId`, `POST /orders/:orderId/order-again`.
-- Migration `20270203100000_favourite_stores` (new table only). Deploy the server before the app.
-
 ### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
 
 - `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.
