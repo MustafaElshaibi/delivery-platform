@@ -15,6 +15,8 @@ dependencies:
   dio: 5.11.1
   flutter_secure_storage: 11.2.0
   socket_io_client: 3.1.6
+  flutter_map: 8.4.0
+  latlong2: 0.10.1
   dp_api_client:
     path: ../api-client-dart
 

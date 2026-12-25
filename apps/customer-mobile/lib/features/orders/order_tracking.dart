@@ -320,20 +320,6 @@ class _TrackingMapState extends State<_TrackingMap> {
     super.dispose();
   }
 
-  Marker _marker(Key key, LatLng point, IconData icon, Color color) => Marker(
-    point: point,
-    width: 40,
-    height: 40,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 3),
-      ),
-      child: Icon(icon, key: key, size: 20, color: Colors.white),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -358,17 +344,17 @@ class _TrackingMapState extends State<_TrackingMap> {
             initialFit: _fit,
             // It sits in a scrolling page and follows the courier by itself.
             markers: [
-              _marker(
-                const Key('map-destination'),
-                widget.destination,
-                Icons.home,
-                WasselPalette.of(WasselColors.light).deep,
+              roundMarker(
+                key: const Key('map-destination'),
+                point: widget.destination,
+                icon: Icons.home,
+                color: WasselPalette.of(WasselColors.light).deep,
               ),
-              _marker(
-                const Key('map-courier'),
-                widget.courier,
-                Icons.two_wheeler,
-                widget.old
+              roundMarker(
+                key: const Key('map-courier'),
+                point: widget.courier,
+                icon: Icons.two_wheeler,
+                color: widget.old
                     ? Colors.grey.shade600
                     : WasselPalette.of(WasselColors.light).header,
               ),

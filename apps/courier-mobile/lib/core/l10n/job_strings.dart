@@ -85,6 +85,8 @@ class JobStrings {
   String get onDutyText => _t(_J.onDutyText);
   String get onDutyChannel => _t(_J.onDutyChannel);
 
+  String get routeMapLabel => _t(_J.routeMapLabel);
+
   /// What the customer sees (T-MOBILE-004); wording awaits the owner (D-062).
   String get customerSeesPosition => _t(_J.customerSeesPosition);
   String get notificationsOff => _t(_J.notificationsOff);
@@ -236,6 +238,7 @@ enum _J {
   onDutyTitle,
   onDutyText,
   onDutyChannel,
+  routeMapLabel,
   customerSeesPosition,
   notificationsOff,
   offerAlertBodyTpl,
@@ -359,6 +362,7 @@ const _ar = <_J, String>{
   _J.onDutyTitle: 'أنت متصل لاستقبال الطلبات',
   _J.onDutyText: 'تتم مشاركة موقعك لتصلك طلبات التوصيل القريبة.',
   _J.onDutyChannel: 'أثناء العمل',
+  _J.routeMapLabel: 'خريطة موقع المتجر وموقع العميل',
   _J.customerSeesPosition: 'يرى العميل موقعك أثناء توصيل الطلب إليه.',
   _J.notificationsOff: 'الإشعارات متوقفة: لن تسمع الطلبات الجديدة والتطبيق في الخلفية. فعّلها من إعدادات الجهاز.',
   _J.offerAlertBodyTpl: '{store} · تحصيل {cash}. افتح التطبيق للقبول.',
@@ -473,6 +477,7 @@ const _en = <_J, String>{
   _J.onDutyTitle: 'You are on duty',
   _J.onDutyText: 'Sharing your location so nearby delivery offers reach you.',
   _J.onDutyChannel: 'On duty',
+  _J.routeMapLabel: 'Map of the store and the customer',
   _J.customerSeesPosition:
       'The customer sees your position while the order is on the way to them.',
   _J.notificationsOff: 'Notifications are off: you will not hear new offers while the app is in the background. Turn them on in the device settings.',

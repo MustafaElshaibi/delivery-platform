@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-25): map improvements in the apps (T-MOBILE-012)
+
+- Customer app: choosing an address says when nothing delivers there and no longer saves it; checkout shows the address on a map and lets the customer change it; an address more than 2 km from the customer is hinted (D-122), only when they already allowed their location.
+- Courier app: a small map of the store and the customer in the active delivery.
+- The map code moved to `packages/mobile-core` (`map.dart`). No API change. Without a tile source the apps show no map, as before.
+
 ### Added (2026-12-25): reminder for unanswered orders (T-ORDER-016)
 
 - A store that has not answered an order by its reminder time is reminded once. The merchant portal shows an alert with sound on every page, and the order board puts waiting orders first. Staff see unanswered orders on the admin Orders page; Operations and Support also see the store phone (D-121).
