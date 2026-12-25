@@ -29,6 +29,8 @@ export const NotificationType = {
   cashToConfirm: 'CASH_HAND_IN_TO_CONFIRM',
   /** To the branch's members: an order has not been answered (T-ORDER-016). */
   orderAwaitingAnswer: 'ORDER_AWAITING_ANSWER',
+  /** To the branch's members: the customer cancelled an accepted later order (D-134). */
+  orderCancelledByCustomer: 'ORDER_CANCELLED_BY_CUSTOMER',
   deliveryCancelled: 'DELIVERY_CANCELLED',
   supportReplied: 'SUPPORT_TICKET_REPLIED',
   supportResolved: 'SUPPORT_TICKET_RESOLVED',
@@ -162,11 +164,27 @@ const NOTIFICATION_APPS: readonly NotificationApp[] = [
 /** Reasons that need no notification: the customer did it themself. */
 const SELF_INFLICTED = new Set(['CUSTOMER_REQUEST']);
 
+/** A customer's own cancellation of an order for a later time that the store had accepted. */
+export function cancelledAcceptedLaterOrder(
+  { eventType, payload }: NotificationSource,
+  parties: NotificationParties | null,
+): boolean {
+  return (
+    eventType === 'order.cancelled' &&
+    parties?.later === true &&
+    payload['from'] === 'ACCEPTED' &&
+    payload['reasonCode'] === 'CUSTOMER_REQUEST'
+  );
+}
+
 export function plan(
   source: NotificationSource,
   parties: NotificationParties | null,
   requester: NotificationTicketRequester | null = null,
-  /** For the store reminder: who may answer, empty once the order no longer waits. */
+  /**
+   * Who handles the branch's orders, for the events told to the store: the reminder (empty once
+   * the order no longer waits) and a customer's cancellation of an accepted later order.
+   */
   storeHandlers: readonly string[] = [],
 ): PlannedNotification[] {
   const { eventType, payload } = source;
@@ -222,6 +240,19 @@ export function plan(
       userId,
       app: 'MERCHANT_WEB' as const,
       type: NotificationType.orderAwaitingAnswer,
+      data: { orderId, storeId },
+    }));
+  }
+
+  // D-134: the store accepted a later order and may already plan to cook it. The customer did
+  // this themself, so only the store is told.
+  if (cancelledAcceptedLaterOrder(source, parties)) {
+    const storeId = text(payload, 'storeId');
+    if (!orderId || !storeId) return [];
+    return storeHandlers.map((userId) => ({
+      userId,
+      app: 'MERCHANT_WEB' as const,
+      type: NotificationType.orderCancelledByCustomer,
       data: { orderId, storeId },
     }));
   }

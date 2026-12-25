@@ -6,7 +6,11 @@ import type { IntegrationEventJob } from '../../../platform/messaging/outbox.typ
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { OrderParties } from '../../ordering/ordering.public.js';
 import { TicketParties } from '../../support/support.public.js';
-import { NOTIFICATION_SOURCE_EVENTS, plan } from '../domain/notification-policy.js';
+import {
+  cancelledAcceptedLaterOrder,
+  NOTIFICATION_SOURCE_EVENTS,
+  plan,
+} from '../domain/notification-policy.js';
 
 /** Outbox event announcing a new in-app notification (realtime turns it into a socket event). */
 export const NOTIFICATION_CREATED = 'notification.created';
@@ -53,7 +57,9 @@ export class NotificationRecorder implements OnModuleInit {
     const storeId =
       event.eventType === 'order.acceptance_reminder_due' && orderId
         ? await this.parties.waitingForStore(orderId, tx)
-        : null;
+        : cancelledAcceptedLaterOrder(event, parties)
+          ? (parties?.storeId ?? null)
+          : null;
     const handlers = storeId ? await this.merchants.orderHandlers(storeId, tx) : [];
     const planned = plan(event, parties, requester, handlers);
     if (!planned.length) return [];
