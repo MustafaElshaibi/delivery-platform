@@ -1,5 +1,5 @@
 import { appName, WASSEL_BRANDING } from '@dp/api-client';
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
+import { createFileRoute, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useState } from 'react';
 import { BrandMark } from '../components/brand-mark';
@@ -10,12 +10,12 @@ import { PageFinder, useFinderKey } from '../components/page-finder';
 import { SideNav } from '../components/side-nav';
 import { StepUpDialog } from '../components/step-up-dialog';
 import { Button } from '../components/ui';
+import { useAttended } from '../components/use-attended';
 import { useOverview } from '../components/use-overview';
 import { LanguageSwitch, messagesFor, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
 import { APP } from '../lib/branding';
 import { pageName } from '../lib/menu';
-import { hasPermission } from '../lib/permissions';
 import { useHydrated } from '../lib/use-hydrated';
 import { getAuthState, logout } from '../server/auth.functions';
 
@@ -34,8 +34,10 @@ export const Route = createFileRoute('/_authed')({
   head: ({ matches, match }) => {
     const locale = match.context.locale;
     const name = appName(matches[0]?.loaderData ?? WASSEL_BRANDING, APP, locale);
-    const page = pageName(messagesFor(locale), matches.at(-1)?.pathname ?? '/');
-    return { meta: [{ title: page ? `${page} · ${name}` : name }] };
+    const t = messagesFor(locale);
+    const path = matches.at(-1)?.pathname ?? '/';
+    const parts = [pageName(t, path), path.startsWith('/finance/') && t.finance.nav, name];
+    return { meta: [{ title: parts.filter(Boolean).join(' · ') }] };
   },
   component: AuthedLayout,
 });
@@ -49,7 +51,10 @@ function AuthedLayout() {
   const [finding, setFinding] = useState(false);
   const openFinder = useCallback(() => setFinding(true), []);
   useFinderKey(openFinder);
-  const overview = useOverview(hasPermission(profile, 'orders.read'));
+  // The overview itself keeps its numbers fresh, as it always did; the menu only while in use.
+  const attended = useAttended();
+  const onOverview = useLocation({ select: (l) => l.pathname === '/' });
+  const overview = useOverview(profile, attended || onOverview);
   const work = overview.data?.ok ? overview.data.value.work : [];
   return (
     <div className="min-h-dvh lg:ps-64 print:ps-0">

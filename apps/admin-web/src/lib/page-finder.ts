@@ -12,20 +12,34 @@ export const plain = (text: string) =>
     .replace(/ى/g, 'ي')
     .trim();
 
-/** The pages this person may open whose name holds every word typed; names that start so first. */
+export interface FoundPage {
+  to: MenuPage['to'];
+  name: string;
+}
+
+/**
+ * The pages this person may open whose name holds every word typed; names that start so first.
+ * A page of finance carries the word, as "Overview" and "Reports" say little alone.
+ */
 export function findPages(
   t: Messages,
   profile: { permissions: string[] },
   text: string,
-): MenuPage[] {
+): FoundPage[] {
   const words = plain(text).split(/\s+/).filter(Boolean);
-  const seen = new Set<string>();
-  const pages = [...groupsFor(MENU, profile), ...groupsFor(FINANCE_TABS, profile)]
-    .flatMap((group) => group.pages)
-    .filter((page) => !seen.has(page.to) && seen.add(page.to));
-  const starts = (page: MenuPage) => plain(page.label(t)).startsWith(words[0] ?? '');
-  return pages
-    .filter((page) => words.every((word) => plain(page.label(t)).includes(word)))
+  const pages = new Map<string, FoundPage>();
+  for (const { pages: group } of [
+    ...groupsFor<{ pages: MenuPage[] }>(MENU, profile),
+    ...groupsFor<{ pages: MenuPage[] }>(FINANCE_TABS, profile),
+  ]) {
+    for (const { to, label } of group) {
+      const name = to.startsWith('/finance/') ? `${t.finance.nav}: ${label(t)}` : label(t);
+      if (!pages.has(to)) pages.set(to, { to, name });
+    }
+  }
+  const starts = ({ name }: FoundPage) => plain(name).startsWith(words[0] ?? '');
+  return [...pages.values()]
+    .filter(({ name }) => words.every((word) => plain(name).includes(word)))
     .sort((a, b) => Number(starts(b)) - Number(starts(a)));
 }
 

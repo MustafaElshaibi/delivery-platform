@@ -94,7 +94,7 @@ export function PageFinder({
     ...findPages(t, profile, typed).map((page) => ({
       id: page.to,
       icon: 'chevron' as const,
-      label: page.label(t),
+      label: page.name,
       open: () => {
         onClose();
         void navigate({ to: page.to });

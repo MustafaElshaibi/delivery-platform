@@ -33,7 +33,7 @@ function FinanceLayout() {
   useCurrencyExponents(); // loads the currency digits once for every tab
   const { profile } = Route.useRouteContext();
   const { pathname } = useLocation();
-  const overview = useOverview(hasPermission(profile, 'orders.read'));
+  const overview = useOverview(profile);
   const work = overview.data?.ok ? overview.data.value.work : [];
   const groups = groupsFor(FINANCE_TABS, profile);
   const current = pageName(t, pathname);

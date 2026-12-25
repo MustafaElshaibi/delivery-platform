@@ -17,7 +17,8 @@ import {
   type SupportTicketRow,
 } from '../../server/support.functions';
 
-const TICKET_NUMBER = /^[1-9][0-9]{0,15}$/;
+/** Fifteen digits: exact as a number, as the address holds it. */
+const TICKET_NUMBER = /^[1-9][0-9]{0,14}$/;
 
 /** The support queue (T-WEB-009): filters, "assigned to me" and two documented sort orders. */
 export const Route = createFileRoute('/_authed/support/')({
@@ -28,7 +29,7 @@ export const Route = createFileRoute('/_authed/support/')({
     category: z.enum(TICKET_CATEGORIES).optional().catch(undefined),
     priority: z.enum(TICKET_PRIORITIES).optional().catch(undefined),
     assignee: z.enum(['me', 'none']).optional().catch(undefined),
-    number: z.coerce.string().regex(TICKET_NUMBER).optional().catch(undefined),
+    number: z.coerce.number().int().positive().optional().catch(undefined),
     sort: z.enum(['newest', 'queue']).optional().catch(undefined),
   }),
   // Navigation UX only: the API refuses every call without support.read.
@@ -46,7 +47,7 @@ function SupportPage() {
   const listFn = useServerFn(listTickets);
   const filters = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const [draft, setDraft] = useState(filters.number ?? '');
+  const [draft, setDraft] = useState(filters.number?.toString() ?? '');
   /** Lists report '' for "any"; the address then leaves the filter out. */
   const set = (patch: Partial<Record<keyof typeof filters, string>>) =>
     void navigate({
@@ -63,6 +64,7 @@ function SupportPage() {
       listFn({
         data: {
           ...filters,
+          number: filters.number?.toString(),
           sort: filters.sort ?? 'newest',
           ...(pageParam ? { cursor: pageParam } : {}),
         },

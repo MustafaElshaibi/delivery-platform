@@ -21,7 +21,7 @@ function Overview() {
   const describe = useDescribeError();
   const { profile } = Route.useRouteContext();
   const mayRead = hasPermission(profile, 'orders.read');
-  const overview = useOverview(mayRead);
+  const overview = useOverview(profile);
   const data = overview.data?.ok ? overview.data.value : null;
   const time = new Intl.DateTimeFormat(intlLocale(locale), { timeStyle: 'short' });
   return (

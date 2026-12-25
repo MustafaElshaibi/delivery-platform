@@ -185,16 +185,20 @@ describe('the menu', () => {
 
 describe('the quick finder', () => {
   it('finds pages by the start or a part of the name, in both languages', () => {
-    expect(findPages(en, allPermissions, 'cour')[0]!.label(en)).toMatch(/^Courier/);
+    expect(findPages(en, allPermissions, 'cour')[0]!.name).toMatch(/^Courier/);
     expect(findPages(en, allPermissions, 'fee').map((p) => p.to)).toEqual(['/delivery-fees']);
     expect(findPages(ar, allPermissions, 'الطلبات').map((p) => p.to)).toContain('/orders');
     expect(findPages(en, { permissions: [] }, 'orders')).toEqual([]);
     expect(findPages(en, allPermissions, 'zzz')).toEqual([]);
+    expect(findPages(en, allPermissions, 'finance overview').map((p) => p.to)).toEqual([
+      '/finance/overview',
+    ]);
   });
 
-  it('lists each page once', () => {
-    const all = findPages(en, allPermissions, '').map((p) => p.to);
-    expect(new Set(all).size).toBe(all.length);
+  it('lists each page once, and no two by the same name', () => {
+    const all = findPages(en, allPermissions, '');
+    expect(new Set(all.map((p) => p.to)).size).toBe(all.length);
+    expect(new Set(all.map((p) => p.name)).size).toBe(all.length);
   });
 
   it('reads Arabic as people type it', () => {
