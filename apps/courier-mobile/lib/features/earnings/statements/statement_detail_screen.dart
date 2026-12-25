@@ -1,5 +1,6 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/design.dart';
+import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -291,7 +292,7 @@ class _LineTile extends StatelessWidget {
     final m = MaterialLocalizations.of(context);
     final at = line.occurredAt?.toLocal();
     final broughtForward = line.lineType.toJson() == 'BROUGHT_FORWARD';
-    final order = line.orderId;
+    final number = line.orderNumber;
     return AmountTile(
       key: Key('line-${line.lineNo}'),
       title: broughtForward
@@ -301,8 +302,7 @@ class _LineTile extends StatelessWidget {
         if (at != null)
           '${m.formatShortDate(at)} '
               '${m.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
-        if (order != null)
-          '${s.order}: \u2066${order.substring(0, order.length < 8 ? order.length : 8)}\u2069',
+        if (number != null) '${s.order}: ${orderRef(number)}',
       ].join(' · '),
       amount: _money(statement, line.effectMinor, s),
     );

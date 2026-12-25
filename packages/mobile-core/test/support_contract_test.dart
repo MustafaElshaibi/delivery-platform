@@ -26,6 +26,7 @@ void main() {
     'status',
     'subject',
     'orderId',
+    'orderNumber',
     'createdAt',
     'lastMessageAt',
   };
