@@ -34,6 +34,8 @@
 | 500 | `INTERNAL_ERROR` | Unexpected error; no details exposed |
 | 503 | `SERVICE_UNAVAILABLE` | A dependency is down (readiness) |
 
+**Per-account limits** (all 429 with a stable code; only the per-minute limit sends `Retry-After`): signed-in changes, `ACCOUNT_WRITES_PER_MINUTE` (`RATE_LIMITED`); new orders, `ORDER_HOURLY_LIMIT`; new support tickets and messages, `SUPPORT_HOURLY_LIMIT`; new uploads, `UPLOAD_HOURLY_LIMIT`. A retry with the same `Idempotency-Key` does not count as a new order.
+
 Common module codes (each section below lists more):
 
 - **Ordering:** `ORDER_STATE_CONFLICT`, `QUOTE_CHANGED` (an expired quote is `QUOTE_CHANGED` with reason `expired`), `STORE_CLOSED`, `OUTSIDE_SERVICE_AREA`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `CART_STORE_MISMATCH`
