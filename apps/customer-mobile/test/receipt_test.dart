@@ -146,7 +146,7 @@ void main() {
       await show(tester, find.byKey(const Key('open-receipt')));
       await tapKey(tester, 'open-receipt');
 
-      expect(find.text('#6789AB'), findsOneWidget);
+      expect(find.text('\u2066#6789AB\u2069'), findsOneWidget);
       expect(find.text(strings.storeCourier), findsOneWidget);
       expect(find.text(strings.notTaxInvoice), findsOneWidget);
       expect(find.textContaining('2,800.00 YER'), findsOneWidget);
@@ -155,7 +155,7 @@ void main() {
 
       await show(tester, find.byKey(const Key('receipt-copy')));
       await tapKey(tester, 'receipt-copy');
-      expect(copied, contains('${strings.number}: #6789AB'));
+      expect(copied, contains('${strings.number}: \u2066#6789AB\u2069'));
       expect(copied, contains(strings.notTaxInvoice));
       expect(copied, contains('${strings.total}: \u20662,800.00 YER\u2069'));
       expect(copied, contains(language == 'ar' ? 'زربيان' : 'Zurbian'));

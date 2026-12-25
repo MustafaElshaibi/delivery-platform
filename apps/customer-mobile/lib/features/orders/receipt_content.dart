@@ -11,6 +11,8 @@ typedef ReceiptRow = ({String label, String? value, bool strong});
 List<List<ReceiptRow>> receiptBlocks(ReceiptDto r, ReceiptStrings t) {
   String money(String minor) =>
       formatMoney(minor, exponent: r.currencyExponent, currency: r.currency);
+  // Kept left to right inside Arabic text: a date, a number or a phone would otherwise reorder.
+  String ltr(String value) => '\u2066$value\u2069';
   String named(String name, String? nameAr) =>
       t.languageCode == 'ar' ? (nameAr ?? name) : name;
   ReceiptRow row(String label, String value, {bool strong = false}) =>
@@ -23,9 +25,9 @@ List<List<ReceiptRow>> receiptBlocks(ReceiptDto r, ReceiptStrings t) {
 
   return [
     [
-      row(t.number, r.number),
-      row(t.ordered, r.orderedAtLocal),
-      row(t.delivered, r.deliveredAtLocal),
+      row(t.number, ltr(r.number)),
+      row(t.ordered, ltr(r.orderedAtLocal)),
+      row(t.delivered, ltr(r.deliveredAtLocal)),
       row(t.soldBy, named(r.seller.storeName, r.seller.storeNameAr)),
       row(t.merchant, named(r.seller.merchantName, r.seller.merchantNameAr)),
       row(
@@ -40,7 +42,8 @@ List<List<ReceiptRow>> receiptBlocks(ReceiptDto r, ReceiptStrings t) {
       for (final item in r.items) ...[
         row(
           [
-            '${item.quantity} × ${named(item.productName, item.productNameAr)}',
+            '${item.quantity} × '
+                '\u2068${named(item.productName, item.productNameAr)}\u2069',
             if (item.variantName != null) item.variantName!,
           ].join(' · '),
           money(item.lineTotalMinor),
@@ -76,11 +79,20 @@ List<List<ReceiptRow>> receiptBlocks(ReceiptDto r, ReceiptStrings t) {
       if (r.payment.paidMinor case final paid?)
         row(cash ? t.cashRecorded : t.onlinePaid, money(paid)),
       for (final refund in r.refunds)
-        row('${t.refund} ${refund.refundedAtLocal}', money(refund.amountMinor)),
+        row(
+          '${t.refund} ${ltr(refund.refundedAtLocal)}',
+          money(refund.amountMinor),
+        ),
     ],
     [
       if (support != null)
-        row(t.support, [?support.phone, ?support.email].join(' · ')),
+        row(
+          t.support,
+          [
+            if (support.phone case final phone?) ltr(phone),
+            if (support.email case final email?) ltr(email),
+          ].join(' · '),
+        ),
       text(t.notTaxInvoice, strong: true),
     ],
   ];

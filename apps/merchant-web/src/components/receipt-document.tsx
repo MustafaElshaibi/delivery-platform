@@ -62,7 +62,7 @@ export function ReceiptDocument({ receipt, lang }: { receipt: Receipt; lang: Loc
             <li key={i} className="py-2">
               <div className="flex justify-between gap-4">
                 <span>
-                  <bdi dir="ltr">{item.quantity} ×</bdi>{' '}
+                  {item.quantity} ×{' '}
                   <bdi>{named(item.productName, item.productNameAr)}</bdi>
                   {item.variantName && (
                     <>
@@ -74,8 +74,9 @@ export function ReceiptDocument({ receipt, lang }: { receipt: Receipt; lang: Loc
                 {money(item.lineTotalMinor)}
               </div>
               <div className="ws-muted">
+                {/* Isolated, or right-to-left text puts the currency before the amount. */}
                 {t.each(
-                  signedMoney(item.unitPriceMinor, receipt.currency, receipt.currencyExponent),
+                  `\u2066${signedMoney(item.unitPriceMinor, receipt.currency, receipt.currencyExponent)}\u2069`,
                 )}
                 {item.options.map((o, j) => (
                   <div key={j}>
