@@ -29,6 +29,7 @@ import {
   PromotionPricing,
   type PromoNotice,
 } from '../../promotions/promotions.public.js';
+import { StoreDebts } from '../../store-debt/store-debt.public.js';
 import { computeQuote, type QuoteComponents } from '../domain/quote.js';
 import { PricingRulesService } from './pricing-rules.service.js';
 
@@ -151,6 +152,7 @@ export class QuoteService {
     private readonly storeCouriers: StoreCourierRegistry,
     private readonly storeTypes: StoreTypeQueries,
     private readonly promotions: PromotionPricing,
+    private readonly storeDebts: StoreDebts,
   ) {}
 
   async price(
@@ -171,6 +173,11 @@ export class QuoteService {
     }
     // D-068: the type is still offered in the market; a regulated one still has its documents.
     const storeType = await this.storeTypes.assertOrderable(store, db);
+    // D-074: a store at its debt limit takes no order its own couriers would collect. The text
+    // is neutral: the customer learns nothing about the store's account.
+    if ((await this.storeDebts.effectFor(store, db)) === 'REFUSE') {
+      throw rule('STORE_NOT_TAKING_ORDERS', 'This store cannot take orders right now.');
+    }
     // D-014: a branch that only uses its own couriers needs an approved one; never switch to
     // platform couriers silently (payments §4.4). STORE_FIRST falls back on the record.
     if (store.deliveryMode === 'STORE_ONLY') {

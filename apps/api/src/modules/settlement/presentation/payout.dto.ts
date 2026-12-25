@@ -365,7 +365,13 @@ export class FeeOwnershipChangeDto {
   @ApiProperty() deliveryFeeMinor!: string;
   @ApiProperty() currency!: string;
   @ApiProperty({
-    enum: ['STORE_LEG_TIMEOUT', 'STORE_LEG_DECLINED', 'NO_STORE_COURIER', 'STAFF'],
+    enum: [
+      'STORE_LEG_TIMEOUT',
+      'STORE_LEG_DECLINED',
+      'NO_STORE_COURIER',
+      'STORE_DEBT_LIMIT',
+      'STAFF',
+    ],
   })
   reason!: string;
   @ApiProperty({ format: 'date-time' }) changedAt!: string;

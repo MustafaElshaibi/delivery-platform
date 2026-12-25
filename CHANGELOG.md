@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-25): three money rules (T-PROMO-002, T-SETTLEMENT-007, T-SETTLEMENT-009 part 2)
+
+- Platform promo codes are refused at stores that use their own couriers (`PROMO_CODE_STORE_COURIER`, D-074b). Orders already placed keep their discount.
+- Settlement schedules take `payoutWaitDays`; payouts before the date are refused (`PAYOUT_WAITING_PERIOD`). `settlement:aden-schedule` sets 3 days for stores only, and reports when an existing setting lacks it (D-074l).
+- New policy `merchant.debt_limit`, no default (D-074): at the limit, store-couriers-only branches take no orders (`STORE_NOT_TAKING_ORDERS`) and store-first branches are delivered by platform couriers. New `…/account` routes for admin and merchant.
+- Migration `20270206100000_store_debt_limit` (adds the leg change reason `STORE_DEBT_LIMIT`).
+
 ### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
 
 - `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.

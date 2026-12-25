@@ -1909,6 +1909,7 @@ enum LegChangeReason {
   STORE_LEG_DECLINED
   NO_STORE_COURIER
   STAFF
+  STORE_DEBT_LIMIT
 }
 
 /// Owner: delivery. A courier's profile: a platform courier, or a merchant's own courier (D-014,

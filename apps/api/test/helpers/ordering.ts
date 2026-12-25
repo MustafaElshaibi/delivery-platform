@@ -15,7 +15,7 @@ export function ordering(world: World) {
   async function setPolicy(
     auth: Auth,
     key: string,
-    scope: 'PLATFORM' | 'MARKET' | 'CITY' | 'STORE' | 'COURIER',
+    scope: 'PLATFORM' | 'MARKET' | 'CITY' | 'STORE' | 'COURIER' | 'MERCHANT',
     subjectId: string | null,
     value: object | null,
   ) {

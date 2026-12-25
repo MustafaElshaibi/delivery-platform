@@ -467,6 +467,9 @@ const paymentReconciliation = z
 const customerNoShows = z.object({ noShows: int(1, 20), windowDays: int(1, 365) }).strict();
 const orderMinimum = z.object({ amount: money }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
+const merchantDebtLimit = z
+  .object({ limit: money, warnAtPercent: int(1, 100).default(80) })
+  .strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 
 // ── Platform identity: Wassel branding (session 28, T-BRAND-001) ─────────────
@@ -1444,6 +1447,31 @@ export const POLICIES = {
     fields: [{ name: 'limit', label: 'Limit', unit: 'minor_units', kind: 'money' }],
     defaultValue: null,
     appliesTo: 'The next offer acceptance or assignment. Cash already held is never erased.',
+  }),
+  'merchant.debt_limit': define({
+    key: 'merchant.debt_limit',
+    family: 'merchants',
+    title: 'Store debt limit',
+    description:
+      'Most a store may owe the platform (commission on cash its own couriers collected). At or above it, orders for its own couriers stop: platform couriers deliver a store-first branch, a store-couriers-only branch takes no new orders. Without a limit nothing is refused (D-074).',
+    scopes: ['MARKET', 'MERCHANT'],
+    permission: 'policies.finance.manage',
+    schedulable: true,
+    schema: merchantDebtLimit,
+    fields: [
+      { name: 'limit', label: 'Limit', unit: 'minor_units', kind: 'money' },
+      {
+        name: 'warnAtPercent',
+        label: 'Warn the store from (% of the limit)',
+        unit: 'none',
+        kind: 'int',
+        min: 1,
+        max: 100,
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo: 'New quotes and orders, and dispatch. Orders already placed are never changed.',
   }),
   'courier.cash_remittance': define({
     key: 'courier.cash_remittance',

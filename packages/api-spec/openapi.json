@@ -28690,6 +28690,186 @@
         ]
       }
     },
+    "/api/v1/admin/merchants/{merchantId}/account": {
+      "get": {
+        "operationId": "AdminStoreAccount_account",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminStoreAccountDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What a merchant owes against its debt limit (D-074)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/merchant/merchants/{merchantId}/account": {
+      "get": {
+        "operationId": "MerchantStoreAccount_account",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MerchantStoreAccountDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My merchant’s debt to the platform and its limit (D-074)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
     "/api/v1/admin/outgoing-money": {
       "get": {
         "operationId": "AdminOutgoingMoney_view",
@@ -60215,6 +60395,7 @@
               "STORE_LEG_TIMEOUT",
               "STORE_LEG_DECLINED",
               "NO_STORE_COURIER",
+              "STORE_DEBT_LIMIT",
               "STAFF"
             ]
           },
@@ -60296,6 +60477,132 @@
           "nextAfterLine",
           "statement",
           "payouts"
+        ]
+      },
+      "AdminStoreAccountDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "number"
+          },
+          "debtMinor": {
+            "type": "string",
+            "description": "What the store owes the platform, minor units; never negative."
+          },
+          "limitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: no limit is set."
+          },
+          "warnAtPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NO_LIMIT",
+              "OK",
+              "WARNING",
+              "OVER"
+            ]
+          },
+          "limitScope": {
+            "type": "string",
+            "enum": [
+              "MARKET",
+              "MERCHANT",
+              null
+            ],
+            "nullable": true,
+            "description": "Source of the limit."
+          },
+          "usesOwnCouriers": {
+            "type": "boolean",
+            "description": "Whether a branch delivers with the store’s own couriers."
+          }
+        },
+        "required": [
+          "currency",
+          "exponent",
+          "debtMinor",
+          "limitMinor",
+          "warnAtPercent",
+          "state",
+          "limitScope",
+          "usesOwnCouriers"
+        ]
+      },
+      "StoreAccountDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "number"
+          },
+          "debtMinor": {
+            "type": "string",
+            "description": "What the store owes the platform, minor units; never negative."
+          },
+          "limitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: no limit is set."
+          },
+          "warnAtPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NO_LIMIT",
+              "OK",
+              "WARNING",
+              "OVER"
+            ]
+          }
+        },
+        "required": [
+          "currency",
+          "exponent",
+          "debtMinor",
+          "limitMinor",
+          "warnAtPercent",
+          "state"
+        ]
+      },
+      "MerchantStoreAccountDto": {
+        "type": "object",
+        "properties": {
+          "orderingLimited": {
+            "type": "boolean",
+            "description": "At the limit with a branch using its own couriers: orders with them are limited."
+          },
+          "usesOwnCouriers": {
+            "type": "boolean",
+            "description": "Whether a branch delivers with the store’s own couriers."
+          },
+          "account": {
+            "nullable": true,
+            "description": "Amounts; only for members who may see statements, otherwise null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreAccountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderingLimited",
+          "usesOwnCouriers",
+          "account"
         ]
       },
       "OutgoingHoldDto": {

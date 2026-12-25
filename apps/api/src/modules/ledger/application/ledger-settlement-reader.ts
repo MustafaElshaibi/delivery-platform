@@ -171,6 +171,16 @@ export class LedgerSettlementReader {
     return rows.map(postingOf);
   }
 
+  /** One owner's signed position over the whole books (credit minus debit; 0 with no entry). */
+  async positionOf(
+    db: TransactionClient,
+    scope: SettlementScope,
+    ownerId: string,
+  ): Promise<bigint> {
+    const rows = await this.sum(db, scope, Prisma.sql`a.owner_id = ${ownerId}::uuid`);
+    return rows[0]?.amountMinor ?? 0n;
+  }
+
   /** Signed position per owner over the whole books. */
   positions(db: TransactionClient, scope: SettlementScope): Promise<OwnerAmount[]> {
     return this.sum(db, scope, Prisma.sql`TRUE`);

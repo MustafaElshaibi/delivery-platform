@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { DocumentsCard } from '../../components/documents-card';
+import { StoreAccountCard } from '../../components/store-account-card';
 import { ProductsCard } from '../../components/products-card';
 import { StorePictures } from '../../components/store-pictures';
 import {
@@ -160,6 +161,8 @@ function MerchantPage() {
           </div>
         )}
       </Card>
+
+      <StoreAccountCard merchantId={merchantId} />
 
       <DocumentsCard
         merchantId={merchantId}
