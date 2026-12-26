@@ -2125,17 +2125,19 @@ test('a super admin designs the reports and sees them before saving', async ({ p
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await openPage(page, 'Report design');
+  // Another name than an earlier run on the same database saved.
+  const company = `E2E Company ${randomInt(1e6)}`;
   const paper = page.getByTestId('report-sheet');
   await expect(paper).toBeVisible();
-  await page.getByTestId('design-companyNameEn').fill('E2E Company Ltd');
-  await expect(paper).toContainText('E2E Company Ltd');
+  await page.getByTestId('design-companyNameEn').fill(company);
+  await expect(paper).toContainText(company);
   // Nothing is saved without a reason.
   await expect(page.getByTestId('design-save')).toBeDisabled();
   await page.getByTestId('design-reason').fill('E2E design');
   await page.getByTestId('design-save').click();
   await expect(page.getByTestId('design-saved')).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('design-companyNameEn')).toHaveValue('E2E Company Ltd');
+  await expect(page.getByTestId('design-companyNameEn')).toHaveValue(company);
 });
 
 /**
@@ -2146,8 +2148,17 @@ test('a super admin designs the reports and sees them before saving', async ({ p
 test('a super admin drafts, previews, publishes and rolls back a notification template', async ({
   page,
 }) => {
-  // A country no other test writes to.
-  const country = 'KW';
+  // A country of its own: versions of a template are never deleted, so a run on the same database
+  // would find those of the last one.
+  const letters = () => String.fromCharCode(65 + randomInt(26));
+  const country = `${letters()}${letters()}`;
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO countries (code, name_en, name_ar, dial_code, default_language, updated_at)
+       VALUES ($1, $2, $2, '999', 'ar', now()) ON CONFLICT (code) DO NOTHING`,
+      [country, `E2E ${country}`],
+    ),
+  );
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
