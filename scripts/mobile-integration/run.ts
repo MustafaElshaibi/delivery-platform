@@ -46,6 +46,9 @@ const seed = await import('../../apps/admin-web/tests/e2e/delivery-seed.ts');
 const { Redis } = createRequire(join(apiRoot, 'package.json'))('ioredis') as {
   Redis: new (url: string) => { get(key: string): Promise<string | null>; disconnect(): void };
 };
+const { Client: PgClient } = createRequire(join(apiRoot, 'package.json'))('pg') as {
+  Client: typeof pg.Client;
+};
 
 const children = new Set<ChildProcess>();
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -211,6 +214,7 @@ function operations(data: Seed): Record<string, (args: Args) => Promise<unknown>
   const redis = new Redis(apiEnv.REDIS_URL!);
   cleanups.push(() => redis.disconnect());
   let grocery: Seed['branch'] | undefined;
+  let laterShop: Seed['branch'] | undefined;
   return {
     seed: async () => ({
       storeName: data.branch.storeName,
@@ -340,6 +344,120 @@ function operations(data: Seed): Record<string, (args: Args) => Promise<unknown>
         undefined,
         grocery!.ownerToken,
       ) as Promise<{ status: string; payableMinor: string; confirmedPayableMinor: string }>;
+    },
+    /**
+     * A restaurant in a market of its own that takes orders for later, and a customer with the
+     * completed order a cash order for later asks for (D-111).
+     */
+    laterStore: async () => {
+      const token = await adminToken();
+      seed.setSeedToken(token);
+      laterShop = await seed.seedDeliveryBranch();
+      const { marketId, storeId, ownerToken } = laterShop;
+      await seed.api(
+        'PUT',
+        `/admin/policies/order.scheduled/scopes/MARKET?subjectId=${marketId}`,
+        {
+          value: {
+            enabled: true,
+            daysAhead: 3,
+            windowMinutes: 60,
+            minNoticeMinutes: 120,
+            answerMinutes: 30,
+            minAnswerMinutes: 10,
+            travelAllowanceMinutes: 30,
+            cancelDeadlineMinutes: 120,
+            completedOrdersForCash: 1,
+            newOpenOrders: 1,
+            establishedOpenOrders: 2,
+            defaultOrdersPerWindow: 5,
+          },
+          reason: 'Mobile integration: orders for later',
+          expectedRevision: 0,
+        },
+        token,
+      );
+      const types = await seed.api<{ id: string; code: string }[]>(
+        'GET',
+        '/admin/store-types',
+        undefined,
+        token,
+      );
+      const restaurant = types.find((type) => type.code === 'RESTAURANT')!;
+      await seed.api(
+        'PUT',
+        `/admin/store-types/${restaurant.id}/markets/${marketId}/later-orders`,
+        { allowed: true },
+        token,
+      );
+      await seed.api(
+        'PUT',
+        `/merchant/stores/${storeId}/later-orders`,
+        { enabled: true },
+        ownerToken,
+      );
+      const account = await seed.verifiedAccount('Mobile Customer');
+      const address = await seed.api<{ id: string }>(
+        'POST',
+        '/me/addresses',
+        {
+          label: 'Home',
+          region: 'Aden',
+          city: 'Aden',
+          district: 'Crater',
+          details: 'Near the old market, blue door',
+          location: { lat: 12.7824, lng: 45.0367 },
+          marketId,
+        },
+        account.token,
+      );
+      await seed.api(
+        'POST',
+        '/cart/items',
+        { storeId, productId: laterShop.productId, quantity: 1 },
+        account.token,
+      );
+      const quote = await seed.api<{ quoteId: string }>(
+        'POST',
+        '/checkout/quote',
+        { addressId: address.id, paymentMethod: 'CASH' },
+        account.token,
+      );
+      const earlier = await seed.api<{ id: string }>(
+        'POST',
+        '/orders',
+        { quoteId: quote.quoteId, addressId: address.id, paymentMethod: 'CASH' },
+        account.token,
+        { 'Idempotency-Key': randomUUID() },
+      );
+      // Delivered in the past, as the API's own tests arrange it: the database owner, in this
+      // test database only.
+      const owner = new PgClient({ connectionString: apiEnv.MIGRATION_DATABASE_URL });
+      await owner.connect();
+      try {
+        await owner.query("SET session_replication_role = 'replica'");
+        await owner.query(
+          `UPDATE orders SET status = 'COMPLETED', closed_at = now() WHERE id = $1`,
+          [earlier.id],
+        );
+      } finally {
+        await owner.end();
+      }
+      const found = await seed.withDb((db: pg.Client) =>
+        db.query<{ name: string }>('SELECT name FROM products WHERE id = $1', [
+          laterShop!.productId,
+        ]),
+      );
+      return {
+        phone: account.phone,
+        password: account.password,
+        storeName: laterShop.storeName,
+        productName: found.rows[0]!.name,
+      };
+    },
+    laterAccepts: async ({ orderId }) => {
+      await seed.merchantAction(laterShop!, orderId!, 'accept', 'PLACED');
+      return {};
     },
     /** The SMS inbox: the code the development sender holds for this phone. */
     otp: async ({ phone }) => {

@@ -10,6 +10,7 @@ import '../support/support_pages.dart';
 import 'action_sheets.dart';
 import 'change_line.dart';
 import 'delivery_steps.dart';
+import 'delivery_time.dart';
 import 'external_apps.dart';
 import 'job_controller.dart';
 
@@ -114,6 +115,15 @@ class DeliveryCard extends ConsumerWidget {
             ],
           ),
         ),
+        if (d.deliveryWindow case final window?) ...[
+          gap,
+          DeliveryTime(
+            key: const Key('delivery-window'),
+            localDate: window.localDate,
+            localStart: window.localStart,
+            localEnd: window.localEnd,
+          ),
+        ],
         gap,
         // Where to go now comes first.
         if (step.beforePickup) pickup else dropoff,

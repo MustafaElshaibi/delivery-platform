@@ -7,7 +7,7 @@ import '../../core/l10n/app_strings.dart';
 /// a step of it: ended early, waiting for money or for the customer. The server decides the
 /// status; this only places it on the line.
 int? orderStep(String customerStatus) => switch (customerStatus) {
-  'WAITING_FOR_STORE' => 0,
+  'WAITING_FOR_STORE' || 'SCHEDULED' => 0,
   'BEING_PREPARED' || 'READY_FINDING_COURIER' || 'READY_COURIER_ASSIGNED' => 1,
   'ON_THE_WAY' => 2,
   'DELIVERED' => 3,
@@ -25,6 +25,7 @@ Tone orderTone(String customerStatus) => switch (customerStatus) {
   'ACTION_REQUIRED' ||
   'COMPLETING_PAYMENT' ||
   'WAITING_FOR_STORE' ||
+  'SCHEDULED' ||
   'BEING_PREPARED' ||
   'READY_FINDING_COURIER' ||
   'READY_COURIER_ASSIGNED' ||
@@ -36,9 +37,12 @@ Tone orderTone(String customerStatus) => switch (customerStatus) {
 /// Where the order stands: the status in words and, while it goes its normal way, the line of
 /// four steps.
 class OrderProgress extends StatelessWidget {
-  const OrderProgress({super.key, required this.customerStatus});
+  const OrderProgress({super.key, required this.customerStatus, this.label});
 
   final String customerStatus;
+
+  /// The status in other words than the usual ones, as for a scheduled order with its time.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +66,7 @@ class OrderProgress extends StatelessWidget {
             const SizedBox(width: WasselSpace.s4),
             Expanded(
               child: Text(
-                s.orderStatus(customerStatus),
+                label ?? s.orderStatus(customerStatus),
                 style: theme.textTheme.titleLarge,
               ),
             ),
@@ -83,7 +87,7 @@ class OrderProgress extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            s.orderStatus(customerStatus),
+            label ?? s.orderStatus(customerStatus),
             style: theme.textTheme.titleLarge,
           ),
           const SizedBox(height: WasselSpace.s4),
