@@ -1,6 +1,7 @@
 import type { Messages } from './messages.en';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
 import { importErrorsAr, importAr } from './import.ar';
+import { laterAr } from './later.ar';
 import { offerErrorsAr, offersAr } from './offers.ar';
 import { receiptAr } from './receipt.ar';
 import { settlementsAr } from './settlements.ar';
@@ -35,6 +36,7 @@ export const ar: Messages = {
   couriers: couriersAr,
   offers: offersAr,
   receipt: receiptAr,
+  later: laterAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -139,6 +141,9 @@ export const ar: Messages = {
   errors: {
     RECEIPT_NOT_AVAILABLE: 'لا يوجد إيصال إلا للطلب الذي تم تسليمه.',
     ...courierErrorsAr,
+    PREPARATION_TOO_EARLY:
+      'ما زال الوقت مبكرًا: يستطيع العميل إلغاء هذا الطلب. وقت البدء ظاهر على الطلب.',
+    LATER_ORDERS_NOT_ALLOWED: 'الطلب لوقت لاحق غير متاح لهذا الفرع.',
     ...offerErrorsAr,
     ...importErrorsAr,
     ...supportErrorsAr,

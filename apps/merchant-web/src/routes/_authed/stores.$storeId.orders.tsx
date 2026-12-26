@@ -19,7 +19,23 @@ import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import type { Messages } from '../../i18n/messages.en';
 import { useAppName } from '../../lib/branding';
-import { orderKey, ordersKey, type StoreView, useBranch, waitingKey } from '../../lib/branch';
+import {
+  orderKey,
+  ordersKey,
+  type StoreView,
+  toStartKey,
+  useBranch,
+  waitingKey,
+} from '../../lib/branch';
+import {
+  byWindow,
+  type DeliveryWindow,
+  isUpcoming,
+  mayStart,
+  onStoreClock,
+  timeLeft,
+  windowText,
+} from '../../lib/later';
 import { formatMoney } from '../../lib/money';
 import { playChime, setSoundEnabled, soundEnabled, useSoundEnabled } from '../../lib/chime';
 import { type LiveStatus, useLive } from '../../lib/live';
@@ -45,7 +61,12 @@ import {
  * Once accepted, each card shows where the platform courier is (T-WEB-014); after a failed delivery
  * the branch confirms here when the goods are back (D-009).
  */
-export const Route = createFileRoute('/_authed/stores/$storeId/orders')({ component: OrdersPage });
+export const Route = createFileRoute('/_authed/stores/$storeId/orders')({
+  // `order` opens that order's panel: the way in from an alert.
+  validateSearch: (search: Record<string, unknown>): { order?: string } =>
+    typeof search.order === 'string' ? { order: search.order } : {},
+  component: OrdersPage,
+});
 
 type Order = components['schemas']['MerchantOrderDto'];
 type OrderDetail = components['schemas']['MerchantOrderDetailDto'];
@@ -87,6 +108,8 @@ function DeliveryBadge({ order }: { order: Order }) {
   const status = order.deliveryStatus;
   const text = status ? t.orders.delivery[status] : undefined;
   if (!status || !text) return null;
+  // A later order's courier search starts near its window: "soon" would mislead.
+  if (status === 'PENDING' && order.deliveryWindow) return null;
   return (
     <Badge tone={DELIVERY_TONE[status] ?? 'slate'}>
       <span data-testid="delivery-status" data-status={status}>
@@ -144,9 +167,19 @@ function OrdersPage() {
     refetchInterval: live === 'live' ? LIVE_REFRESH_MS : REFRESH_MS,
   });
   const [selected, setSelected] = useState<string | null>(null);
+  const linked = Route.useSearch().order;
+  const navigate = Route.useNavigate();
+  useEffect(() => {
+    if (!linked) return;
+    setSelected(linked);
+    void navigate({ search: {}, replace: true });
+  }, [linked, navigate]);
   const now = useNow();
 
   const list = orders.data?.ok ? orders.data.value : [];
+  // By the web server's clock, not this device's.
+  const serverNow = now + (orders.data ? orders.data.serverNow - orders.dataUpdatedAt : 0);
+  const upcoming = list.filter((o) => isUpcoming(o, serverNow)).sort(byWindow);
   const newCount = list.filter((o) => o.status === 'PLACED').length;
   useEffect(() => {
     const base = appTitle;
@@ -165,6 +198,7 @@ function OrdersPage() {
   const s = store.data.value;
   const fetchedAt = orders.dataUpdatedAt;
   const finished = list.filter((o) => !COLUMNS.some((c) => c.holds(o))).slice(0, 10);
+  const onBoard = list.filter((o) => !isUpcoming(o, serverNow));
 
   return (
     <div className="space-y-5" data-wide>
@@ -201,9 +235,12 @@ function OrdersPage() {
           onClose={() => setSelected(null)}
         />
       )}
+      {upcoming.length > 0 && (
+        <UpcomingOrders orders={upcoming} currency={s.currency} onOpen={setSelected} />
+      )}
       <div className="grid gap-3 md:auto-cols-[minmax(13.25rem,1fr)] md:grid-flow-col md:overflow-x-auto md:pb-2">
         {COLUMNS.map((col) => {
-          const items = list.filter(col.holds);
+          const items = onBoard.filter(col.holds);
           const title = t.orders.columns[col.key] ?? col.key;
           return (
             <section
@@ -236,6 +273,7 @@ function OrdersPage() {
                     currency={s.currency}
                     now={now}
                     fetchedAt={fetchedAt}
+                    serverNow={serverNow}
                     onOpen={() => setSelected(o.id)}
                   />
                 ))}
@@ -262,6 +300,7 @@ function OrdersPage() {
                   {orderRef(o.orderNumber)}
                 </button>
                 <span>{statusText(t, o.status)}</span>
+                {o.deliveryWindow && <WindowLine window={o.deliveryWindow} />}
                 <span className="ms-auto">
                   <Money minor={o.payableMinor} currency={s.currency} />
                 </span>
@@ -279,16 +318,114 @@ function secondsLeft(order: Order, now: number, fetchedAt: number): number | nul
   return Math.max(0, order.secondsToAccept - Math.floor((now - fetchedAt) / 1000));
 }
 
+/** "For later", with the day, date and window on the store's clock. */
+function WindowLine({ window }: { window: DeliveryWindow }) {
+  const t = useT();
+  const locale = intlLocale(useLocale());
+  return (
+    <span className="ws-body-sm flex items-start gap-1" data-testid="delivery-window">
+      <Icon name="clock" small className="mt-0.5 flex-none" />
+      <span>
+        <span className="font-semibold">{t.later.badge}</span>
+        {' · '}
+        {windowText(t.later, window, locale)}
+      </span>
+    </span>
+  );
+}
+
+/** When to start, and why it cannot be started yet. */
+function StartLine({
+  order,
+  serverNow,
+}: {
+  order: Pick<Order, 'status' | 'deliveryWindow' | 'startBy' | 'cancellationDeadline'>;
+  serverNow: number;
+}) {
+  const t = useT();
+  const locale = intlLocale(useLocale());
+  const window = order.deliveryWindow;
+  if (!window || !['PLACED', 'ACCEPTED'].includes(order.status)) return null;
+  return (
+    <div className="ws-body-sm space-y-1">
+      {order.startBy && (
+        <p className="font-semibold" data-testid="start-by">
+          {t.later.startBy(onStoreClock(order.startBy, window, locale))}
+        </p>
+      )}
+      {order.status === 'ACCEPTED' && order.cancellationDeadline && !mayStart(order, serverNow) && (
+        <p className="ws-muted" data-testid="start-not-yet">
+          {t.later.startNotYet(onStoreClock(order.cancellationDeadline, window, locale))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The step the store may take now; "Start preparing" waits for the cancellation deadline. */
+function nextAction(
+  order: Pick<Order, 'status' | 'cancellationDeadline'>,
+  serverNow: number,
+): Action | undefined {
+  const next = NEXT[order.status];
+  return next === 'start-preparing' && !mayStart(order, serverNow) ? undefined : next;
+}
+
+/** Accepted later orders that cannot be started yet: off the board, the earliest first. */
+function UpcomingOrders({
+  orders,
+  currency,
+  onOpen,
+}: {
+  orders: Order[];
+  currency: Currency;
+  onOpen: (orderId: string) => void;
+}) {
+  const t = useT();
+  const locale = intlLocale(useLocale());
+  return (
+    <Card title={t.later.upcomingTitle(orders.length)} data-testid="upcoming-orders">
+      <p className="ws-body-sm ws-muted mb-2">{t.later.upcomingIntro}</p>
+      <ul className="divide-y divide-border">
+        {orders.map((o) => (
+          <li
+            key={o.id}
+            data-testid={`upcoming-${o.id}`}
+            className="flex flex-wrap items-center gap-x-5 gap-y-1 py-3"
+          >
+            <button
+              type="button"
+              dir="ltr"
+              className="link font-semibold tabular-nums"
+              onClick={() => onOpen(o.id)}
+            >
+              {orderRef(o.orderNumber)}
+            </button>
+            {o.deliveryWindow && <WindowLine window={o.deliveryWindow} />}
+            {o.startBy && o.deliveryWindow && (
+              <span className="ws-body-sm" data-testid="start-by">
+                {t.later.startBy(onStoreClock(o.startBy, o.deliveryWindow, locale))}
+              </span>
+            )}
+            <DeliveryBadge order={o} />
+            <span className="ws-body-sm ws-muted ms-auto">
+              {t.orders.items(o.itemCount)} · <Money minor={o.payableMinor} currency={currency} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function Countdown({ seconds }: { seconds: number }) {
   const t = useT();
-  const mm = Math.floor(seconds / 60);
-  const ss = String(seconds % 60).padStart(2, '0');
   const urgent = seconds <= 60;
   return (
     <Badge tone={urgent ? 'red' : 'amber'}>
       <Icon name="clock" small className="size-4" />
       <span data-testid="countdown" className="font-semibold tabular-nums">
-        {seconds === 0 ? t.orders.timeUp : t.orders.leftToAccept(`${mm}:${ss}`)}
+        {seconds === 0 ? t.orders.timeUp : t.orders.leftToAccept(timeLeft(seconds))}
       </span>
     </Badge>
   );
@@ -319,6 +456,7 @@ function useOrderAction(storeId: string) {
       await queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
       await queryClient.invalidateQueries({ queryKey: orderKey(input.orderId) });
       await queryClient.invalidateQueries({ queryKey: waitingKey });
+      await queryClient.invalidateQueries({ queryKey: toStartKey });
     },
   });
 }
@@ -329,6 +467,7 @@ function OrderCard({
   currency,
   now,
   fetchedAt,
+  serverNow,
   onOpen,
 }: {
   storeId: string;
@@ -336,13 +475,14 @@ function OrderCard({
   currency: Currency;
   now: number;
   fetchedAt: number;
+  serverNow: number;
   onOpen: () => void;
 }) {
   const t = useT();
   const describe = useDescribeError();
   const hydrated = useHydrated();
   const act = useOrderAction(storeId);
-  const next = NEXT[order.status];
+  const next = nextAction(order, serverNow);
   const left = secondsLeft(order, now, fetchedAt);
   return (
     <article
@@ -361,6 +501,8 @@ function OrderCard({
           </span>
         </p>
       </div>
+      {order.deliveryWindow && <WindowLine window={order.deliveryWindow} />}
+      <StartLine order={order} serverNow={serverNow} />
       {(left !== null || order.deliveryStatus) && (
         <div className="flex flex-wrap gap-2">
           {left !== null && <Countdown seconds={left} />}
@@ -470,7 +612,8 @@ function OrderPanel({
   if (!detail.data.ok) return message(<Alert>{describe(detail.data.error)}</Alert>);
   const o: OrderDetail = detail.data.value;
   const left = secondsLeft(o, now, detail.dataUpdatedAt);
-  const next = NEXT[o.status];
+  const serverNow = now + (detail.data.serverNow - detail.dataUpdatedAt);
+  const next = nextAction(o, serverNow);
 
   return drawer(
     <>
@@ -492,6 +635,12 @@ function OrderPanel({
             {t.support.askAboutOrder}
           </Link>
         </div>
+        {o.deliveryWindow && (
+          <div className="space-y-1">
+            <WindowLine window={o.deliveryWindow} />
+            <StartLine order={o} serverNow={serverNow} />
+          </div>
+        )}
         {o.deliveryIncident && <ReturnBox storeId={storeId} order={o} />}
         <div>
           <ul className="divide-y divide-border" data-testid="panel-items">

@@ -2,6 +2,8 @@ import { useMutation } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { AffectedOrdersDialog, useAffectedCheck } from '../../components/affected-orders';
+import { LaterOrdersCard } from '../../components/later-orders-card';
 import { StorePicturesCard } from '../../components/store-pictures-card';
 import {
   Alert,
@@ -76,6 +78,7 @@ function BranchPage() {
       </div>
       {/* Forms keep what the member typed; they start from the branch as loaded. */}
       <SettingsCard store={s} canEdit={can('store.settings')} />
+      <LaterOrdersCard storeId={s.id} canEdit={can('store.settings')} />
       {(can('store.settings') || s.logoUrl || s.coverUrl) && (
         <StorePicturesCard
           store={s}
@@ -104,6 +107,8 @@ function StatusCard({
   const status = useStoreMutation(store.id, (to: 'ACTIVE' | 'PAUSED') =>
     fn({ data: { storeId: store.id, status: to } }),
   );
+  // D-108: before a pause, the later orders it would leave open are shown.
+  const pause = useAffectedCheck(store.id, () => status.mutate('PAUSED'));
   const managedByPlatform = store.status === 'SUSPENDED' || store.status === 'CLOSED';
   const label = t.storeStatus[store.status] ?? store.status;
   return (
@@ -135,14 +140,15 @@ function StatusCard({
           ) : (
             <Button
               variant="ghost"
-              disabled={!hydrated || status.isPending}
-              onClick={() => status.mutate('PAUSED')}
+              disabled={!hydrated || status.isPending || pause.checking}
+              onClick={() => void pause.run()}
             >
               {t.settings.pauseBranch}
             </Button>
           )}
         </div>
       )}
+      <AffectedOrdersDialog check={pause} confirm="pause" />
     </Card>
   );
 }
@@ -445,6 +451,8 @@ function ClosuresCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
   const remove = useStoreMutation(store.id, (closureId: string) =>
     removeFn({ data: { storeId: store.id, closureId } }),
   );
+  // D-108: before the closure is saved, the later orders it affects are shown.
+  const check = useAffectedCheck(store.id, () => add.mutate(undefined));
 
   return (
     <Card title={t.settings.closuresTitle}>
@@ -480,7 +488,7 @@ function ClosuresCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
           className="grid gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            add.mutate(undefined);
+            if (start && end) void check.run({ startsAt: start, endsAt: end });
           }}
         >
           <TextField
@@ -507,13 +515,21 @@ function ClosuresCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
             <Failure result={add.data} />
             <Button
               type="submit"
-              disabled={!hydrated || add.isPending || !start || !end || reason.trim().length === 0}
+              disabled={
+                !hydrated ||
+                add.isPending ||
+                check.checking ||
+                !start ||
+                !end ||
+                reason.trim().length === 0
+              }
             >
               {t.settings.addClosure}
             </Button>
           </div>
         </form>
       )}
+      <AffectedOrdersDialog check={check} confirm="closure" />
     </Card>
   );
 }

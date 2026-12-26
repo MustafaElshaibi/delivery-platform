@@ -1,3 +1,4 @@
+import { laterAr } from './later.ar';
 import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
@@ -533,6 +534,7 @@ export const ar: Messages = {
     OUTSIDE_HOURS: 'خارج أوقات العمل',
   },
 
+  later: laterAr,
   storeTypes: {
     title: 'أنواع المتاجر',
     intro: 'أنواع المحلات في المنصة. لا يُعرض النوع إلا في الأسواق المفعّل فيها.',

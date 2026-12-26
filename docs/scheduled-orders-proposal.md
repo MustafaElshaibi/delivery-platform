@@ -1,6 +1,6 @@
 # Orders for a later time: rules proposal (T-ORDER-011)
 
-> **Status: APPROVED by the owner on 2026-12-25 (every recommendation, D-100 to D-116, [decisions](open-decisions.md)). Step 1 (T-ORDER-016) and step 2, the server (T-ORDER-011), are built; it is off everywhere until switched on, The customer and courier app screens (step 4) are built; the web screens are step 3. Questions raised by the apps: D-150 and D-151.** The other options stay here as a record. All numbers are starting values and will be settings. The questions for the accountant and the lawyer are still open. Statements under "Today" were checked against the code on 2026-12-25; file paths are relative to `apps/api/src/`.
+> **Status: APPROVED by the owner on 2026-12-25 (every recommendation, D-100 to D-116, [decisions](open-decisions.md)). Step 1 (T-ORDER-016) and step 2, the server (T-ORDER-011), are built; it is off everywhere until switched on. The merchant portal and admin console screens (step 3) and the customer and courier app screens (step 4) are built. Questions raised while building them: D-140, D-150 and D-151.** The other options stay here as a record. All numbers are starting values and will be settings. The questions for the accountant and the lawyer are still open. Statements under "Today" were checked against the code on 2026-12-25; file paths are relative to `apps/api/src/`.
 
 ## In short
 
