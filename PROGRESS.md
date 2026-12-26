@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-26, session 60 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-26, session 62 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **62, security** (2026-12-26): the application's storage and Redis logins can do only what the application needs, a document says who sees each personal field, pnpm updated for a critical advisory (T-SEC-004). An existing server needs new settings once: [deploy-vps.md](docs/runbooks/deploy-vps.md), "Storage buckets". D-061d to D-061f are open. [Note](docs/sessions/2026-12-26-session-62-security-least-privilege.md)
 - **61, delivery instructions and fee on cards** (2026-12-25): two buttons at checkout tell the courier to call or not to ring (T-ORDER-017); store cards show the delivery fee (T-PRICING-006). Deploy the migration and the API before the apps and the console. [Note](docs/sessions/2026-12-25-session-61-delivery-choices.md)
 - **59, orders for a later time, screens** (2026-12-26): T-ORDER-011 steps 3 and 4: merchant portal, admin console, customer and courier apps. Still off by default: switch it on only after the apps are released and tried on a phone. Release the API and worker first, then the consoles, then the apps. D-150 and D-151 are approved, D-140 is open. Notes: [consoles](docs/sessions/2026-12-25-session-59-scheduled-orders-consoles.md), [apps](docs/sessions/2026-12-25-session-59-scheduled-orders-apps.md)
 - **60, map improvements** (2026-12-25): the address map refuses a pin outside the delivery area, both apps show more on the map, and an address far from the customer is hinted (T-MOBILE-012). No API change or migration. D-122 is open. Maps stay hidden until tiles are switched on ([maps.md](docs/maps.md)). [Note](docs/sessions/2026-12-25-session-60-map-improvements.md)
