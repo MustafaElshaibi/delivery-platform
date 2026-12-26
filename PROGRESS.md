@@ -50,6 +50,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
+Local gate of 2026-12-26 with the store alert for support cancellations (D-140) and `main` with delivery instructions (session 61): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 919 passed, 3 skipped; API e2e 18; integration 1,891 passed, 2 skipped; web unit 157 admin and 82 merchant; Flutter core 82, customer 410, courier 186; Playwright 45/45 admin and 18/18 merchant. The mobile journeys were not run.
+
 Local gate of 2026-12-26 with delivery instructions and the fee on store cards added (session 61): lint, format, types, schema drift and OpenAPI checks pass. API unit 916 passed, 3 skipped; API e2e 18; integration 1,885 passed, 2 skipped, 1 failed because of a race in the telemetry probe, fixed and re-run; web unit 155 admin and 77 merchant; Flutter core 78, customer 370, courier 176; Playwright 17/17 merchant; admin 44/44 before the merge of later orders, the order journey after it. The mobile journeys were not run.
 
 Local gate of 2026-12-26 with the screens of orders for a later time added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 917 passed, 3 skipped; API e2e 18; integration 1,886 passed, 2 skipped; web unit 157 admin and 82 merchant; Flutter core 82, customer 379, courier 176; Playwright 45/45 admin and 18/18 merchant. After the map improvements (T-MOBILE-012) were merged in, which change only the apps, every app check ran again: core 82, customer 399, courier 182. The mobile journeys passed on the apps branch only, not again on the merged code.
