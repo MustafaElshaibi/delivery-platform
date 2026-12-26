@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../later/order_window_card.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../shop_providers.dart';
@@ -57,7 +58,7 @@ class ActiveOrderCard extends ConsumerWidget {
             style: theme.textTheme.titleMedium?.copyWith(color: palette.onDeep),
           ),
           subtitle: Text(
-            '${order.storeName} · ${s.orderStatus(order.customerStatus)}',
+            '${order.storeName} · ${orderStatusText(s, order.customerStatus, localDate: order.deliveryWindow?.localDate, localStart: order.deliveryWindow?.localStart, localEnd: order.deliveryWindow?.localEnd)}',
             style: waits ? const TextStyle(fontWeight: FontWeight.bold) : null,
           ),
           trailing: const Icon(Icons.chevron_right),

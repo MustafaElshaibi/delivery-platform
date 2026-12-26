@@ -302,6 +302,19 @@ class CourierApi {
   /// When set, the next action never reaches the server (no connection).
   bool offlineNext = false;
 
+  /// The time an order for later was placed for; null: an order for now.
+  Map<String, Object?>? window;
+
+  /// Wednesday 30 December, 1:00–2:00 pm in Aden (UTC+3).
+  static const oneOClock = <String, Object?>{
+    'startsAt': '2026-12-30T10:00:00.000Z',
+    'endsAt': '2026-12-30T11:00:00.000Z',
+    'timeZone': 'Asia/Aden',
+    'localDate': '2026-12-30',
+    'localStart': '13:00',
+    'localEnd': '14:00',
+  };
+
   Map<String, Object?> offer() => {
     'offerId': offerId,
     'deliveryId': deliveryId,
@@ -320,7 +333,7 @@ class CourierApi {
     'employerName': leg == 'STORE' ? employerName : null,
     'expiresAt': '2026-11-27T10:00:45.000Z',
     'secondsLeft': offerSecondsLeft,
-    'deliveryWindow': null,
+    'deliveryWindow': window,
   };
 
   Map<String, Object?> delivery() => {
@@ -353,7 +366,7 @@ class CourierApi {
     'leg': leg,
     'employerName': leg == 'STORE' ? employerName : null,
     'pinRequired': pinRequired,
-    'deliveryWindow': null,
+    'deliveryWindow': window,
     'handover': pinRequired
         ? {'state': handoverState, 'attemptsLeft': pinAttemptsLeft}
         : null,

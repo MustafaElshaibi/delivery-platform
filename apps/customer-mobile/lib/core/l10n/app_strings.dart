@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/later/later_strings.dart';
 import '../location/location_source.dart';
 
 /// User-facing text of the customer app. Arabic is the default language (NFR-13); English is
@@ -25,6 +26,8 @@ class AppStrings {
       : const AppStrings._(_ar, Locale('ar'));
 
   String _t(_K key) => _values[key]!;
+
+  LaterStrings get _later => LaterStrings.of(locale.languageCode);
 
   String get phone => _t(_K.phone);
   String get phoneHint => _t(_K.phoneHint);
@@ -148,6 +151,8 @@ class AppStrings {
   /// which the list then skips.
   String? notificationText(String type) => switch (type) {
     'ORDER_ACCEPTED' => _t(_K.ntOrderAccepted),
+    'ORDER_SCHEDULED_ACCEPTED' => _later.scheduledAccepted,
+    'ORDER_MAY_BE_LATE' => _later.mayBeLate,
     'ORDER_REJECTED' => _t(_K.ntOrderRejected),
     'ORDER_EXPIRED' => _t(_K.ntOrderExpired),
     'ORDER_CANCELLED' => _t(_K.ntOrderCancelled),
@@ -531,7 +536,7 @@ class AppStrings {
     'REVIEW_ORDER_NOT_COMPLETED' ||
     'REVIEW_ORDER_NOT_DELIVERED' ||
     'REVIEW_NO_COURIER' => _t(_K.errReviewNotPossible),
-    _ => null,
+    _ => _later.error(code),
   };
 
   String prepTime(int minutes) =>
@@ -577,6 +582,7 @@ class AppStrings {
     'CANCELLED_REFUND_PENDING' => _t(_K.stRefundPending),
     'CANCELLED_REFUND_SUCCEEDED' => _t(_K.stRefundDone),
     'CANCELLED_REFUND_FAILED' => _t(_K.stRefundFailed),
+    'SCHEDULED' => _later.scheduled,
     _ => customerStatus,
   };
 

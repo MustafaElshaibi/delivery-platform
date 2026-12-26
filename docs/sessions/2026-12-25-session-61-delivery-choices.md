@@ -19,6 +19,15 @@ Run locally on 2026-12-25 and 26, after merging the server part of later orders 
 - Web: unit 155 admin and 77 merchant; Playwright 17 merchant, and the admin order journey with its sign-in. All 44 admin journeys passed before that merge.
 - Mobile: core 78 (before the merge), customer 370, courier 176.
 
+Again on 2026-12-26, after merging the later-order screens, with the PostgreSQL 18, Redis and storage images and the settings of the `integration` pipeline:
+
+- Integration 1,891 passed, 2 skipped (123 files, split over two databases); unit 918 passed, 3 skipped; web unit 157 admin and 82 merchant; customer 410, courier 186.
+- At checkout the door instructions stand below the choice of time.
+
+## The failing `integration` check
+
+It failed on every finished run of `main` since the account limits (T-SEC-004): the pipelines never got the `ACCOUNT_*` values of `.env.test.example`, so the tests met the production limits and were answered 429. Reproduced with the pipeline's settings, then fixed in the three Woodpecker files that run the API or its tests and in `ci.yml`.
+
 ## Not verified
 
 - Not seen on a phone: widget tests and rendered screenshots only.

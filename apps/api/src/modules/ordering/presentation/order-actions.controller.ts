@@ -146,6 +146,34 @@ export class MerchantWaitingOrderDto {
   @ApiProperty({ type: Date, nullable: true }) startBy!: Date | null;
 }
 
+export class MerchantOrderToStartDto {
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ type: DeliveryWindowDto }) deliveryWindow!: DeliveryWindowDto;
+  @ApiProperty() startBy!: Date;
+  @ApiProperty({
+    type: 'integer',
+    description: 'Seconds until the store has to start, by the database clock; 0 once it should',
+  })
+  secondsToStart!: number;
+}
+
+export class MerchantCancelledOrderDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Dismiss with POST /me/notifications/{notificationId}/read',
+  })
+  notificationId!: string;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ type: DeliveryWindowDto }) deliveryWindow!: DeliveryWindowDto;
+  @ApiProperty() cancelledAt!: Date;
+}
+
 export class MerchantDeliveryIncidentDto {
   @ApiProperty({ description: 'D-009 cause reported by the courier' }) cause!: string;
   @ApiProperty({ description: 'false once support resolved it' }) open!: boolean;
@@ -361,6 +389,28 @@ export class MerchantOrdersController {
   @ApiEnvelopedResponse(MerchantWaitingOrderDto, { isArray: true })
   waiting(@CurrentPrincipal() p: Principal) {
     return this.actions.waitingForMember(p);
+  }
+
+  @Get('to-start')
+  @ApiOperation({
+    summary:
+      'Accepted later orders in my branches that are due to start within 15 minutes or already ' +
+      '(at most 50, D-116)',
+  })
+  @ApiEnvelopedResponse(MerchantOrderToStartDto, { isArray: true })
+  toStart(@CurrentPrincipal() p: Principal) {
+    return this.actions.toStartForMember(p);
+  }
+
+  @Get('cancelled-alerts')
+  @ApiOperation({
+    summary:
+      'Later orders a customer cancelled after my branch accepted them, not yet dismissed by me ' +
+      '(at most 50, newest first, D-134)',
+  })
+  @ApiEnvelopedResponse(MerchantCancelledOrderDto, { isArray: true })
+  cancelledAlerts(@CurrentPrincipal() p: Principal) {
+    return this.actions.cancelledForMember(p);
   }
 
   @Get()

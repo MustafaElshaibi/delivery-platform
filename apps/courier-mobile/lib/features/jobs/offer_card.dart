@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/ui.dart';
 import 'change_line.dart';
+import 'delivery_time.dart';
 import 'job_controller.dart';
 
 /// The pending offer: the courier's pay (D-011) first, then the way in straight lines, the cash
@@ -128,6 +129,15 @@ class _OfferCardState extends ConsumerState<OfferCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (offer.deliveryWindow case final window?) ...[
+                  DeliveryTime(
+                    key: const Key('offer-window'),
+                    localDate: window.localDate,
+                    localStart: window.localStart,
+                    localEnd: window.localEnd,
+                  ),
+                  const SizedBox(height: WasselSpace.s4),
+                ],
                 if (employer != null)
                   Text(
                     nominations.paidBy(employer),

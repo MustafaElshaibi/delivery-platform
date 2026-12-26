@@ -192,6 +192,24 @@ export const setStoreSuspension = createServerFn({ method: 'POST' })
 
 export type StoreCoverage = components['schemas']['StoreCoverageDto'];
 
+/** A branch's settings for orders for a later time; staff only read them (D-102). */
+export const getStoreLaterOrders = createServerFn({ method: 'GET' })
+  .validator(z.object({ storeId: z.uuid() }))
+  .handler(async ({ data }) =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.GET('/api/v1/admin/stores/{storeId}/later-orders', {
+          params: { path: { storeId: data.storeId } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false as const, error: failureFrom(res.error) };
+        }
+        return { ok: true as const, value: res.data.data };
+      }),
+    ),
+  );
+
 /** A branch's delivery coverage (T-GEO-008). */
 export const getStoreCoverage = createServerFn({ method: 'GET' })
   .validator(z.object({ storeId: z.uuid() }))
