@@ -2,6 +2,7 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -13,6 +14,7 @@ import 'delivery_steps.dart';
 import 'delivery_time.dart';
 import 'external_apps.dart';
 import 'job_controller.dart';
+import 'route_map.dart';
 
 /// The active delivery: how far it is, where to go now (large, with the map and the phone), the
 /// cash to collect and what to hand over. The one next step is in the bar below
@@ -128,6 +130,10 @@ class DeliveryCard extends ConsumerWidget {
         // Where to go now comes first.
         if (step.beforePickup) pickup else dropoff,
         gap,
+        RouteMap(
+          pickup: LatLng(d.pickup.lat.toDouble(), d.pickup.lng.toDouble()),
+          dropoff: LatLng(d.dropoff.lat.toDouble(), d.dropoff.lng.toDouble()),
+        ),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

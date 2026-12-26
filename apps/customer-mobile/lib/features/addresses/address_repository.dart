@@ -12,12 +12,24 @@ class AddressRepository {
   Future<List<AddressDto>> list() async =>
       (await callApi(() => _mobile.api.me.addressesList())).data;
 
-  /// The typed fields of the address form at [point] (T-GEO-009). Empty where nothing delivers
-  /// yet, or where the markets at the pin are in different countries.
-  Future<List<AddressFieldRuleDto>> fieldRules(GeoPoint point) async {
-    final coverage = (await callApi(
-      () => _mobile.api.stores.publicCoverageAt(lat: point.lat, lng: point.lng),
-    )).data;
+  Future<CoverageDto> _coverage(GeoPoint point) async => (await callApi(
+    () => _mobile.api.stores.publicCoverageAt(lat: point.lat, lng: point.lng),
+  )).data;
+
+  /// Whether the platform delivers to [point] at all. The server decides again on every order.
+  Future<bool> covers(GeoPoint point) async => (await _coverage(point)).covered;
+
+  /// Whether the platform delivers to [point], and the typed fields of the address form there
+  /// (T-GEO-009): empty where nothing delivers yet, or where the markets at the pin are in
+  /// different countries.
+  Future<({bool covered, List<AddressFieldRuleDto> rules})> formAt(
+    GeoPoint point,
+  ) async {
+    final coverage = await _coverage(point);
+    return (covered: coverage.covered, rules: await _rules(coverage));
+  }
+
+  Future<List<AddressFieldRuleDto>> _rules(CoverageDto coverage) async {
     final countries = {for (final m in coverage.markets) m.countryCode};
     final country = countries.length == 1 ? countries.single : null;
     if (country == null) return const [];

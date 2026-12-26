@@ -31,6 +31,10 @@ class LocationUnavailable implements Exception {
 /// needs no location permission; public OSM tiles stay forbidden (D-020).
 abstract interface class LocationSource {
   Future<GeoPoint> current();
+
+  /// Roughly where the device is, only if the customer already allowed it: never asks, and is
+  /// null when it cannot tell. For hints, not for a delivery point.
+  Future<GeoPoint?> currentIfAllowed();
 }
 
 class DeviceLocationSource implements LocationSource {
@@ -61,6 +65,27 @@ class DeviceLocationSource implements LocationSource {
       return GeoPoint(p.latitude, p.longitude);
     } on Exception {
       throw const LocationUnavailable(LocationProblem.unavailable);
+    }
+  }
+
+  @override
+  Future<GeoPoint?> currentIfAllowed() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always &&
+              permission != LocationPermission.whileInUse ||
+          !await Geolocator.isLocationServiceEnabled()) {
+        return null;
+      }
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      return GeoPoint(p.latitude, p.longitude);
+    } on Exception {
+      return null;
     }
   }
 }

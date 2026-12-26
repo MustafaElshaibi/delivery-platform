@@ -19,6 +19,7 @@ import '../later/window_picker.dart';
 import '../orders/order_tracking.dart';
 import '../orders/seller_line.dart';
 import '../shop_providers.dart';
+import 'checkout_address.dart';
 import 'pays_with.dart';
 
 /// Review the server's quote for the cart and place a cash order.
@@ -367,6 +368,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
+  /// Another address is another price, and maybe a store that does not deliver there: the quote
+  /// is asked for again. The address list has already dealt with a cart that does not fit.
+  Future<void> _changeAddress() async {
+    await context.push(Routes.addresses);
+    if (!mounted) return;
+    final chosen = ref.read(deliveryAddressProvider).value?.id;
+    if (chosen != _addressId) await _requote();
+  }
+
   /// A line can be marked after it was put in the cart: the cart then shows which one.
   void _reloadCartIfRefused(Object error) {
     if (error is ServerRejection && error.code == 'PRESCRIPTION_REQUIRED') {
@@ -579,33 +589,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               if (address != null) ...[
-                Panel(
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.place_rounded,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: WasselSpace.s3),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${s.deliverTo}: ${address.label}',
-                              style: theme.textTheme.titleSmall,
-                            ),
-                            Text(
-                              address.details,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                CheckoutAddress(
+                  address: address,
+                  onChange: _busy || _applying ? null : _changeAddress,
                 ),
                 gap,
               ],

@@ -12,6 +12,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Admin console: permission per store type and market, a filter, the window on orders, and a list of later orders that need attention.
 - API: `GET /merchant/orders/to-start`, `GET /merchant/orders/cancelled-alerts`, notification type `ORDER_CANCELLED_BY_CUSTOMER` for store members (D-134).
 
+### Added (2026-12-25): map improvements in the apps (T-MOBILE-012)
+
+- Customer app: choosing an address says when nothing delivers there and no longer saves it; checkout shows the address on a map and lets the customer change it; an address more than 2 km from the customer is hinted (D-122), only when they already allowed their location.
+- Courier app: a small map of the store and the customer in the active delivery.
+- The map code moved to `packages/mobile-core` (`map.dart`). No API change. Without a tile source the apps show no map, as before.
+
 ### Added (2026-12-25): orders for a later time, server (T-ORDER-011)
 
 - Off by default (policy `order.scheduled`, permission per store type and market, store switch). Customers can choose a one-hour window up to 3 days ahead; cash only. No screens yet: keep it off.

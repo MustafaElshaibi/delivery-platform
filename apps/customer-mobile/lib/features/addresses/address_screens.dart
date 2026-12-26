@@ -1,3 +1,4 @@
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,6 +91,9 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
   final _notes = TextEditingController();
   final _fields = <String, TextEditingController>{};
   List<AddressFieldRuleDto> _rules = const [];
+
+  /// Whether the platform delivers to [_point].
+  bool _covered = true;
   GeoPoint? _point;
   bool _locating = false;
   bool _busy = false;
@@ -174,6 +178,7 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
             tiles: tiles,
             start: start.point,
             startIsChoice: start.isChoice,
+            forDelivery: true,
           ),
         ),
       );
@@ -189,11 +194,12 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
 
   /// The pin counts only once its country's form is known, so required fields are never hidden.
   Future<void> _setPoint(GeoPoint point) async {
-    final rules = await ref.read(addressRepositoryProvider).fieldRules(point);
+    final form = await ref.read(addressRepositoryProvider).formAt(point);
     if (!mounted) return;
     setState(() {
       _point = point;
-      _rules = rules;
+      _rules = form.rules;
+      _covered = form.covered;
       _error = null;
     });
   }
@@ -216,6 +222,11 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
     if (!_form.currentState!.validate()) return;
     if (point == null) {
       setState(() => _error = s.locationNeeded);
+      return;
+    }
+    // Said above already; an address nothing delivers to is of no use.
+    if (!_covered) {
+      setState(() => _error = s.outsideDelivery);
       return;
     }
     setState(() {
@@ -335,6 +346,16 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
           ),
         if (point != null && tiles != null)
           PointPreview(tiles: tiles, point: point),
+        if (point != null && !_covered)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Notice(
+              key: const Key('outside-delivery'),
+              message: s.outsideDelivery,
+              icon: Icons.wrong_location_outlined,
+              tone: Tone.bad,
+            ),
+          ),
         const SizedBox(height: 8),
         Form(
           key: _form,

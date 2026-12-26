@@ -491,6 +491,30 @@ void main() {
     expect(place(en.placeOrder), findsNothing);
   });
 
+  testWidgets('another address keeps the chosen time, when it is still free', (
+    tester,
+  ) async {
+    await checkout(tester);
+    api.addresses.add(ShopApi.address('addr-2', 'Work'));
+    providers(tester).invalidate(addressesProvider);
+    await settle(tester);
+    await chooseLater(tester, one);
+
+    // Choosing the time scrolled the address out of the list.
+    await tester.drag(
+      find.byKey(const Key('when-panel')),
+      const Offset(0, 600),
+    );
+    await settle(tester);
+    await key(tester, 'checkout-change-address');
+    await press(tester, find.text('Work'));
+    final last = body(sent(backend, quotePath).last);
+    expect(last['addressId'], 'addr-2');
+    expect(last['windowStartsAt'], one['startsAt']);
+    expect(find.text(t.forTime(oneEn)), findsOneWidget);
+    expect(place(en.placeOrder), findsOneWidget);
+  });
+
   /// An order for later as the server reports it.
   Map<String, Object?> later({
     String status = 'ACCEPTED',
