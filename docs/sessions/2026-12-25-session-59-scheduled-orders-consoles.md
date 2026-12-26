@@ -25,17 +25,36 @@ Branch `claude/t-order-011-scheduled-consoles`. `TASKS.md`, `PROGRESS.md` and `C
 
 ## Choices
 
+- Dismissing is per member. "View order" also dismisses that member's alert.
 - Times come from the window's local fields, or are formatted in the window's time zone. "May the store start" uses the web server's clock; the API still decides.
 - The "Courier search starts soon" badge is not shown on a later order: it would mislead days ahead.
 - Only a customer's cancellation alerts the store (D-140, open).
 
 ## Checks
 
-CHECKS_PLACEHOLDER
+| Check | Result |
+|---|---|
+| `lint`, `format:check`, `rules:check` (against `origin/main`) | pass |
+| Typecheck of the API, API client and both consoles (inner `tsc` commands) | pass |
+| API unit | 117 suites passed, 1 skipped; 917 tests passed, 3 skipped |
+| API e2e | 18 passed |
+| API integration, full run | 120 suites passed, 1 skipped; 1886 tests passed, 2 skipped |
+| `db:drift` | schema matches the migrations |
+| `openapi:export` | no diff |
+| `openapi:lint` | valid, 6 warnings; docs coverage check passed |
+| merchant-web / admin-web unit | 82 / 157 passed |
+| merchant-web Playwright, whole suite | 18 passed |
+| admin-web Playwright, whole suite | 45 passed |
+| Builds of the API and both consoles | pass |
+
+Screenshots of the new screens were looked at in Arabic and English at 1280 and 390 px. Fixed from them: the store phone was pushed off the attention table; an admin checkbox inside the market row broke two older journeys and is now its own group.
 
 ## Not verified
 
-NOT_VERIFIED_PLACEHOLDER
+- `mobile:generate`, `mobile:analyze` and `mobile:test`: not run, there is no Flutter or Dart in this container. The API contract changed (two merchant routes), so the generated Dart client was not rebuilt.
+- The portal's browser journey runs no worker: it writes the cancellation notification itself. The real path (outbox, worker, notification, read, dismiss) is covered by the integration tests.
+- No screen reader was used, the alert sound was checked only through the existing stand-in audio object, and no real phone was used.
+- No load test of the two new reads on a large `orders` table.
 
 ## Deploy
 
