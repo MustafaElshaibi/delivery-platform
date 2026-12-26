@@ -25,6 +25,9 @@ apps/api/src/generated/
 deploy/env/*.env
 # Pre-rendered map tiles (deploy/maps/build.sh, docs/maps.md).
 deploy/map-tiles/
+# Road network and place search data of our own map services (deploy/maps/routing.sh).
+deploy/map-routing/
+deploy/map-search/
 # Working folder of the restore drill (deploy/backup/drill.sh).
 .drill/
 *.pem
