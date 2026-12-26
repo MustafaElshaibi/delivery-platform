@@ -45,6 +45,7 @@ import {
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
 import { CartService } from './cart.service.js';
 import { orderNumberText } from '../domain/order-number.js';
+import type { DeliveryInstruction } from '../domain/delivery-instructions.js';
 import { checkPaysWith } from '../domain/pays-with.js';
 import { revisionLines } from '../domain/order-revision.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
@@ -58,6 +59,7 @@ export interface PlaceOrderInput {
   missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER' | null;
   /** Cash only: which note the customer will pay with (null or absent: not said). */
   customerPaysWithMinor?: string | null;
+  deliveryInstructions?: DeliveryInstruction[];
 }
 
 export interface OrderView {
@@ -122,6 +124,7 @@ export interface OrderView {
     label: string;
     details: string;
     courierNotes: string | null;
+    deliveryInstructions: DeliveryInstruction[];
     contactName: string | null;
     contactPhone: string;
     location: { lat: number; lng: number };
@@ -412,6 +415,7 @@ export class OrderService {
         addressLabel: address.label,
         addressDetails: address.details,
         courierNotes: address.courierNotes,
+        deliveryInstructions: input.deliveryInstructions ?? [],
         contactName: address.contactName,
         contactPhone: address.contactPhone ?? contact.phone,
         deliveryLat: address.location.lat,
@@ -761,6 +765,7 @@ export class OrderService {
         label: o.addressLabel,
         details: o.addressDetails,
         courierNotes: o.courierNotes,
+        deliveryInstructions: o.deliveryInstructions,
         contactName: o.contactName,
         contactPhone: o.contactPhone,
         location: { lat: o.deliveryLat, lng: o.deliveryLng },

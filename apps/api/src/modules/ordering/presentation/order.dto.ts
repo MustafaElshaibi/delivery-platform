@@ -1,7 +1,21 @@
 import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import {
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+} from 'class-validator';
+import {
+  DELIVERY_INSTRUCTIONS,
+  type DeliveryInstruction,
+} from '../domain/delivery-instructions.js';
 import { CartDto } from './cart.dto.js';
 
 export class PlaceOrderDto {
@@ -37,6 +51,16 @@ export class PlaceOrderDto {
   @IsOptional()
   @Matches(/^(0|[1-9][0-9]{0,15})$/)
   customerPaysWithMinor?: string | null;
+  @ApiPropertyOptional({
+    enum: DELIVERY_INSTRUCTIONS,
+    isArray: true,
+    description: 'What the courier should do at the door; each at most once',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(DELIVERY_INSTRUCTIONS, { each: true })
+  deliveryInstructions?: DeliveryInstruction[];
 }
 
 class OrderItemOptionDto {
@@ -86,6 +110,8 @@ class OrderAddressDto {
   @ApiProperty() label!: string;
   @ApiProperty() details!: string;
   @ApiProperty({ type: String, nullable: true }) courierNotes!: string | null;
+  @ApiProperty({ enum: DELIVERY_INSTRUCTIONS, isArray: true })
+  deliveryInstructions!: DeliveryInstruction[];
   @ApiProperty({ type: String, nullable: true }) contactName!: string | null;
   @ApiProperty() contactPhone!: string;
   @ApiProperty({ type: OrderLocationDto }) location!: OrderLocationDto;

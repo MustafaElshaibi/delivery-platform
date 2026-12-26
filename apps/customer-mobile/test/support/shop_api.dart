@@ -471,6 +471,7 @@ class ShopApi {
       'label': 'Home',
       'details': 'Crater, near the old market',
       'courierNotes': null,
+      'deliveryInstructions': <Object?>[],
       'contactName': null,
       'contactPhone': '+967771234567',
       'location': {'lat': 12.7797, 'lng': 45.0367},

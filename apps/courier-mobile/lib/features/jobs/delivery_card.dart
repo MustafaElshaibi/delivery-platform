@@ -68,6 +68,15 @@ class DeliveryCard extends ConsumerWidget {
       heading: s.deliverTo,
       name: customer.name ?? s.customerNoName,
       details: [customer.addressLabel, customer.addressDetails],
+      instructions: [
+        // Codes this app does not know yet are left out.
+        for (final i in customer.deliveryInstructions)
+          ...switch (i.toJson()) {
+            'CALL_ON_ARRIVAL' => [(Icons.call_outlined, s.callOnArrival)],
+            'DO_NOT_RING' => [(Icons.notifications_off_outlined, s.doNotRing)],
+            _ => const <(IconData, String)>[],
+          },
+      ],
       note: notes == null ? null : '${s.notesForCourier}: $notes',
       current: !step.beforePickup,
       map: _StopButton(
@@ -252,6 +261,7 @@ class _Stop extends StatelessWidget {
     required this.map,
     this.call,
     this.details = const [],
+    this.instructions = const [],
     this.note,
   });
 
@@ -262,6 +272,9 @@ class _Stop extends StatelessWidget {
   final Widget map;
   final Widget? call;
   final List<String> details;
+
+  /// What the customer asked for at the door.
+  final List<(IconData, String)> instructions;
   final String? note;
 
   @override
@@ -303,6 +316,10 @@ class _Stop extends StatelessWidget {
               ),
             ],
           ),
+          for (final (icon, text) in instructions) ...[
+            const SizedBox(height: WasselSpace.s2),
+            Notice(message: text, icon: icon),
+          ],
           if (note case final text?) ...[
             const SizedBox(height: WasselSpace.s3),
             Notice(

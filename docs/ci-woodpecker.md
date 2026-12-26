@@ -12,6 +12,8 @@ GitHub Actions has refused to start jobs since 2026-12-06 (billing). The same ch
 
 The Android build is not ported: it is too heavy for the server. The workflow that publishes images (`release-images.yml`) still needs GitHub Actions.
 
+The pipelines do not read `.env.test.example`. A setting added there for the tests (such as the account limits of T-SEC-004) must also be added to `.woodpecker/*.yaml` and `ci.yml`; otherwise the tests run with the production default.
+
 A pull request is checked with the pipeline files of its own branch: a branch made before these files reached `main` must merge `main` first.
 
 ## On the server

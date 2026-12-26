@@ -1,5 +1,5 @@
 import type { DomainError } from '../../../common/errors/domain-error.js';
-import { type CandidateRule, type PricingContext, selectRule } from './rule-selection.js';
+import { type CandidateRule, type PricingContext, findRule, selectRule } from './rule-selection.js';
 
 const ctx: PricingContext = {
   storeId: 'store-1',
@@ -77,6 +77,14 @@ describe('Pricing rule selection (D-011 precedence)', () => {
       allowFixtures: true,
     }).id;
     expect(id).toBe(city.id);
+  });
+
+  it('finds nothing, without an error, when no rule applies (store cards)', () => {
+    const elsewhere = rule({ scope: 'CITY', scopeId: 'city-2' });
+    const city = rule({ scope: 'CITY', scopeId: 'city-1' });
+    const options = { allowFixtures: true };
+    expect(findRule([elsewhere], ctx, now, options)).toBeNull();
+    expect(findRule([elsewhere, city], ctx, now, options)?.id).toBe(city.id);
   });
 
   it('never uses development fixtures when fixtures are not allowed (production)', () => {

@@ -20,6 +20,7 @@ import '../orders/order_tracking.dart';
 import '../orders/seller_line.dart';
 import '../shop_providers.dart';
 import 'checkout_address.dart';
+import 'delivery_instructions.dart';
 import 'pays_with.dart';
 
 /// Review the server's quote for the cart and place a cash order.
@@ -61,7 +62,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _paysWithError = false;
 
   /// What was last sent with the current key.
-  (String?,)? _sentPaysWith;
+  ({String? paysWith, String instructions})? _sent;
+
+  Set<PlaceOrderDtoDeliveryInstructionsItemValue> _instructions = const {};
 
   /// The code the shown quote was asked with.
   String? _code;
@@ -287,7 +290,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   void _adopt(QuoteDto quote, {required bool changed}) {
     _quote = quote;
     _idempotencyKey = newRequestId();
-    _sentPaysWith = null;
+    _sent = null;
     _changed = changed;
   }
 
@@ -418,11 +421,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       });
       return;
     }
-    // Another amount is another request. The quote can still only be used once.
-    if (_sentPaysWith != null && _sentPaysWith != (paysWith.minor,)) {
+    // In a fixed order, so that the same choice is the same request.
+    final instructions = [
+      for (final v in PlaceOrderDtoDeliveryInstructionsItemValue.values)
+        if (_instructions.contains(v)) v,
+    ];
+    // Another amount or instruction is another request. The quote can still only be used once.
+    final sending = (
+      paysWith: paysWith.minor,
+      instructions: instructions.map((v) => v.value).join(','),
+    );
+    if (_sent != null && _sent != sending) {
       key = _idempotencyKey = newRequestId();
     }
-    _sentPaysWith = (paysWith.minor,);
+    _sent = sending;
 
     setState(() {
       _busy = true;
@@ -441,6 +453,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ? _missingItems
                 : null,
             customerPaysWithMinor: paysWith.minor,
+            deliveryInstructions: instructions,
           );
       providers.invalidate(cartProvider);
       providers.read(laterChoiceProvider.notifier).clear();
@@ -597,6 +610,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ],
               if ((_offer?.offered ?? false) || _windowStart != null) ...[
                 _whenPanel(t, store, windowText),
+                gap,
+              ],
+              if (address != null) ...[
+                DeliveryInstructionsSection(
+                  chosen: _instructions,
+                  enabled: !_busy,
+                  onChanged: (v) => setState(() => _instructions = v),
+                ),
                 gap,
               ],
               Panel(

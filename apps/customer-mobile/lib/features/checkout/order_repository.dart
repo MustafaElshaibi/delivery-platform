@@ -44,6 +44,8 @@ class OrderRepository {
     required String idempotencyKey,
     PlaceOrderDtoMissingItemsPolicy? missingItemsPolicy,
     String? customerPaysWithMinor,
+    List<PlaceOrderDtoDeliveryInstructionsItemValue> deliveryInstructions =
+        const [],
   }) async => (await callApi(
     () => _mobile.api.orders.ordersPlace(
       idempotencyKey: idempotencyKey,
@@ -53,6 +55,12 @@ class OrderRepository {
         paymentMethod: PlaceOrderDtoPaymentMethod.cash,
         missingItemsPolicy: missingItemsPolicy,
         customerPaysWithMinor: customerPaysWithMinor,
+        deliveryInstructions: deliveryInstructions.isEmpty
+            ? null
+            : [
+                for (final v in deliveryInstructions)
+                  PlaceOrderDtoDeliveryInstructionsItemKnown(v),
+              ],
       ),
     ),
   )).data;

@@ -11,6 +11,8 @@ export interface HandoverDetails {
   addressLabel: string;
   addressDetails: string;
   courierNotes: string | null;
+  /** Instruction codes of the order (T-ORDER-017). */
+  deliveryInstructions: string[];
   items: { name: string; quantity: number }[];
   /** Which note the customer said they will pay with; null: not said. */
   customerPaysWithMinor: bigint | null;

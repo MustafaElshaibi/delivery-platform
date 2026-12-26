@@ -6,6 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
+- **61, delivery instructions and fee on cards** (2026-12-25): two buttons at checkout tell the courier to call or not to ring (T-ORDER-017); store cards show the delivery fee (T-PRICING-006). Deploy the migration and the API before the apps and the console. [Note](docs/sessions/2026-12-25-session-61-delivery-choices.md)
 - **59, orders for a later time, screens** (2026-12-26): T-ORDER-011 steps 3 and 4: merchant portal, admin console, customer and courier apps. Still off by default: switch it on only after the apps are released and tried on a phone. Release the API and worker first, then the consoles, then the apps. D-140, D-150 and D-151 are approved; the store is also alerted when support cancels (D-140). Notes: [consoles](docs/sessions/2026-12-25-session-59-scheduled-orders-consoles.md), [apps](docs/sessions/2026-12-25-session-59-scheduled-orders-apps.md)
 - **60, map improvements** (2026-12-25): the address map refuses a pin outside the delivery area, both apps show more on the map, and an address far from the customer is hinted (T-MOBILE-012). No API change or migration. D-122 is approved (2 km). Maps stay hidden until tiles are switched on ([maps.md](docs/maps.md)). [Note](docs/sessions/2026-12-25-session-60-map-improvements.md)
 - **59** (2026-12-25): draft accounting review step 6, tax and documents; D-075 to D-077 are open, D-078 is approved. No code changed. [Note](docs/sessions/2026-12-25-session-59-tax-review.md)
@@ -27,7 +28,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-186 of 220 tasks are done, 27 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+188 of 222 tasks are done, 27 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -38,16 +39,18 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 24/25 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
 | P3 Geography, merchants, catalog | 22/22 | – |
-| P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
+| P4 Cart, pricing, orders | 16/17 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
 | P7 Notifications and maps | 8/9 | Real delivery tests (T-NOTIFY-007) |
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 15/19 | Map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 16/20 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
+
+Local gate of 2026-12-26 with delivery instructions and the fee on store cards added (session 61): lint, format, types, schema drift and OpenAPI checks pass. API unit 916 passed, 3 skipped; API e2e 18; integration 1,885 passed, 2 skipped, 1 failed because of a race in the telemetry probe, fixed and re-run; web unit 155 admin and 77 merchant; Flutter core 78, customer 370, courier 176; Playwright 17/17 merchant; admin 44/44 before the merge of later orders, the order journey after it. The mobile journeys were not run.
 
 Local gate of 2026-12-26 with the screens of orders for a later time added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 917 passed, 3 skipped; API e2e 18; integration 1,886 passed, 2 skipped; web unit 157 admin and 82 merchant; Flutter core 82, customer 379, courier 176; Playwright 45/45 admin and 18/18 merchant. After the map improvements (T-MOBILE-012) were merged in, which change only the apps, every app check ran again: core 82, customer 399, courier 182. The mobile journeys passed on the apps branch only, not again on the merged code.
 
