@@ -4,6 +4,13 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 
+export interface CourierFacts {
+  userId: string;
+  marketId: string;
+  status: 'APPLIED' | 'APPROVED' | 'SUSPENDED' | 'REJECTED';
+  city: { nameAr: string; nameEn: string };
+}
+
 /** Read-only facts about who carried what, for other modules. */
 @Injectable()
 export class CourierAssignmentQueries {
@@ -46,6 +53,41 @@ export class CourierAssignmentQueries {
     return db.delivery.findFirst({
       where: { orderId, status: 'DELIVERED' },
       select: { courierId: true },
+    });
+  }
+
+  /** City and state of these couriers; an account that never applied is absent. */
+  async profiles(ids: readonly string[]): Promise<Map<string, CourierFacts>> {
+    const rows = await this.prisma.courierProfile.findMany({
+      where: { userId: { in: [...ids] } },
+      select: {
+        userId: true,
+        marketId: true,
+        status: true,
+        city: { select: { nameAr: true, nameEn: true } },
+      },
+    });
+    return new Map(rows.map((r) => [r.userId, r]));
+  }
+
+  /** What a courier carried, newest first: one page below `after`. */
+  async carried(filter: { courierId?: string; marketId?: string; after?: string }, take: number) {
+    return this.prisma.delivery.findMany({
+      where: {
+        courierId: filter.courierId ?? { not: null },
+        ...(filter.marketId ? { marketId: filter.marketId } : {}),
+        ...(filter.after ? { id: { lt: filter.after } } : {}),
+      },
+      orderBy: { id: 'desc' },
+      take,
+      select: {
+        id: true,
+        orderId: true,
+        storeId: true,
+        courierId: true,
+        status: true,
+        createdAt: true,
+      },
     });
   }
 }

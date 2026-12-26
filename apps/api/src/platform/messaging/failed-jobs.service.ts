@@ -78,6 +78,17 @@ export class FailedJobsService implements OnModuleInit, OnApplicationShutdown {
     return { items: rows, total, limit, offset };
   }
 
+  /** The event types that have failed jobs now, with how many. */
+  async eventTypes(): Promise<{ eventType: string; count: number }[]> {
+    const rows = await this.prisma.outboxMessage.groupBy({
+      by: ['eventType'],
+      where: { status: 'FAILED' },
+      _count: { _all: true },
+      orderBy: { eventType: 'asc' },
+    });
+    return rows.map((r) => ({ eventType: r.eventType, count: r._count._all }));
+  }
+
   async detail(id: string) {
     const row = await this.prisma.outboxMessage.findFirst({
       where: { id, status: 'FAILED' },

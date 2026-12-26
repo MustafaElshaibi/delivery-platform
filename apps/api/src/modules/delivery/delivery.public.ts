@@ -24,4 +24,4 @@ export type { DeliveryStatus } from './domain/delivery-state.js';
 /** Read-only queries for other modules; importing it pulls in no delivery use cases. */
 @Module({ providers: [CourierAssignmentQueries], exports: [CourierAssignmentQueries] })
 export class DeliveryQueriesModule {}
-export { CourierAssignmentQueries } from './application/courier-assignment-queries.js';
+export { CourierAssignmentQueries, type CourierFacts } from './application/courier-assignment-queries.js';

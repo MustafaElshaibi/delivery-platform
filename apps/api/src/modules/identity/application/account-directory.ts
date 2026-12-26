@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { escapeLike, parseDirectorySearch } from '../domain/directory-search.js';
+import { PLATFORM_ROLES } from '../domain/permissions.js';
 import { maskEmail, maskPhone } from '../domain/identifiers.js';
 
 export interface AccountFilter {
   /** Only accounts holding this role. */
-  role?: 'CUSTOMER';
+  role?: 'CUSTOMER' | 'COURIER' | 'STAFF';
   /** Name, the end of a phone number, or (with `matchEmail`) an email. */
   q?: string;
   matchEmail?: boolean;
@@ -45,6 +46,22 @@ export class AccountDirectory {
       where: { AND: [this.where(filter), after ? { id: { lt: after } } : {}] },
       orderBy: { id: 'desc' },
       take,
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
+  /** The next matching accounts after `after`, by name, for a staff picker. */
+  async choices(
+    filter: AccountFilter & { only?: readonly string[] },
+    after: string | undefined,
+    take: number,
+  ): Promise<string[]> {
+    const rows = await this.prisma.user.findMany({
+      where: { AND: [this.where(filter), filter.only ? { id: { in: [...filter.only] } } : {}] },
+      orderBy: [{ displayName: 'asc' }, { id: 'asc' }],
+      take,
+      ...(after ? { cursor: { id: after }, skip: 1 } : {}),
       select: { id: true },
     });
     return rows.map((r) => r.id);
@@ -100,7 +117,10 @@ export class AccountDirectory {
   private where(filter: AccountFilter): NonNullable<UserWhere> {
     const search = parseDirectorySearch(filter.q);
     const and: NonNullable<UserWhere>[] = [];
-    if (filter.role) and.push({ roles: { some: { role: filter.role } } });
+    if (filter.role) {
+      const role = filter.role === 'STAFF' ? { in: [...PLATFORM_ROLES] } : filter.role;
+      and.push({ roles: { some: { role } } });
+    }
     if (filter.suspended !== undefined) {
       and.push({ status: filter.suspended ? 'SUSPENDED' : { not: 'SUSPENDED' } });
     }

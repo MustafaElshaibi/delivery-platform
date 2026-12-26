@@ -6,6 +6,7 @@ import { GeoModule } from '../geo/geo.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { ReportingModule } from '../reporting/reporting.module.js';
 import { CourierDirectory } from './application/party-directory.js';
+import { LedgerParties } from './application/ledger-parties.js';
 import { PartyNames } from './application/party-names.js';
 import { AdjustmentService } from './application/adjustment.service.js';
 import { AdminAdjustmentsController } from './presentation/admin-adjustments.controller.js';
@@ -49,6 +50,7 @@ import { LedgerStaffWork } from './application/staff-work.js';
     AdjustmentService,
     CourierDirectory,
     PartyNames,
+    LedgerParties,
     LedgerSettlementReader,
     AccountingReportsService,
     LedgerReportsService,
@@ -62,6 +64,7 @@ import { LedgerStaffWork } from './application/staff-work.js';
     AdjustmentService,
     CourierDirectory,
     PartyNames,
+    LedgerParties,
     LedgerSettlementReader,
   ],
 })

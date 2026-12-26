@@ -22,6 +22,7 @@ import { OutgoingMoneyApiModule } from './modules/outgoing-money/outgoing-money-
 import { SupportModule } from './modules/support/support.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { ReportingModule } from './modules/reporting/reporting.module.js';
+import { StaffChoicesModule } from './modules/staff-choices/staff-choices.module.js';
 import { StaffOverviewModule } from './modules/staff-overview/staff-overview.module.js';
 import { StoreDebtModule } from './modules/store-debt/store-debt.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
@@ -79,6 +80,7 @@ import { FilesModule } from './modules/files/files.module.js';
     ReviewsModule,
     AuditLogModule,
     ReportingModule,
+    StaffChoicesModule,
     StaffOverviewModule,
     FavouriteStoresModule,
   ],

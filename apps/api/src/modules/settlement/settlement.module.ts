@@ -10,6 +10,7 @@ import { MerchantSettlementsController } from './presentation/merchant-settlemen
 import { PayoutWebhooksController } from './presentation/payout-webhooks.controller.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { ReportingModule } from '../reporting/reporting.module.js';
+import { LedgerModule } from '../ledger/ledger.module.js';
 import { SettlementDocuments } from './application/settlement-documents.service.js';
 import { SettlementStaffWork } from './application/staff-work.js';
 import { SettlementCoreModule } from './settlement-core.module.js';
@@ -22,6 +23,7 @@ import { SettlementCoreModule } from './settlement-core.module.js';
  */
 @Module({
   imports: [
+    LedgerModule,
     SettlementCoreModule,
     MerchantsModule,
     DeliveryCoreModule,

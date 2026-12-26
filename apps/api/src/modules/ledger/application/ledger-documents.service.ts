@@ -118,9 +118,10 @@ export class LedgerDocuments {
     }
   }
 
-  private async namesOf(parties: readonly Party[]) {
+  private async namesOf(parties: readonly Party[], language: DocumentLanguage) {
     const names = await this.names.lookup(
       parties.map((p) => ({ partyType: p.ownerType, partyId: p.ownerId })),
+      language,
     );
     return (p: Party) =>
       PartyNames.nameOf(names, { partyType: p.ownerType, partyId: p.ownerId }) ?? p.ownerId;
@@ -135,7 +136,7 @@ export class LedgerDocuments {
       return { items: found.entries, nextCursor: found.nextCursor };
     });
     const { say } = page;
-    const nameOf = await this.namesOf([account!]);
+    const nameOf = await this.namesOf([account!], page.language);
     const facts = [page.named('account', page.accountName(account!))];
     if (account!.ownerId) facts.push(page.named('party', nameOf(account!) ?? ''));
     return page.ledgerDocument(
@@ -189,7 +190,7 @@ export class LedgerDocuments {
     if (!input.partyId) throw missing('partyId');
     const range = rangeOf(input);
     const found = await this.ledger.partyStatement(type, input.partyId, { ...input, ...range });
-    const nameOf = await this.namesOf([found]);
+    const nameOf = await this.namesOf([found], page.language);
     const net = BigInt(found.netPositionMinor);
     const owes = net > 0n ? 'owesPlatform' : 'owedByPlatform';
     const facts = [page.fact(page.owner(type), nameOf(found) ?? '')];
@@ -216,7 +217,7 @@ export class LedgerDocuments {
       totals = found;
       return found;
     });
-    const nameOf = await this.namesOf(rows);
+    const nameOf = await this.namesOf(rows, page.language);
     const { say } = page;
     const table: DocumentTable = {
       title: null,
@@ -294,7 +295,7 @@ export class LedgerDocuments {
     const asOf = instantOf(input);
     const found = await this.accounting.trialBalance(input.marketId, input.currency, asOf);
     const { rows, more } = lines.take(found.accounts);
-    const nameOf = await this.namesOf(rows);
+    const nameOf = await this.namesOf(rows, page.language);
     return page.ledgerDocument(
       [page.asOf(asOf)],
       [
@@ -352,7 +353,7 @@ export class LedgerDocuments {
       const items = found.slice(0, take);
       return { items, nextCursor: found.length > take ? items.at(-1)!.id : null };
     });
-    const nameOf = await this.namesOf(rows.map((r) => r.account));
+    const nameOf = await this.namesOf(rows.map((r) => r.account), page.language);
     return page.ledgerDocument(
       [page.period(range)],
       [

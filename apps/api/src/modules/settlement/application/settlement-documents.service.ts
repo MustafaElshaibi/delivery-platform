@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { MarketQueries } from '../../geo/geo.public.js';
-import { catalogueAccount, formatMinor, ledgerKindName } from '../../ledger/ledger.public.js';
+import { catalogueAccount, formatMinor, ledgerKindName, PartyNames } from '../../ledger/ledger.public.js';
 import {
   type DocumentColumn,
   type DocumentContent,
@@ -24,6 +24,7 @@ export class SettlementDocuments {
     private readonly reports: SettlementReportsService,
     private readonly reads: SettlementReadService,
     private readonly markets: MarketQueries,
+    private readonly names: PartyNames,
   ) {}
 
   private async page(
@@ -187,6 +188,7 @@ export class SettlementDocuments {
     const s = await this.reads.statement(statementId);
     const page = await this.page('settlement-statement', language, s);
     const { say, name, money } = page;
+    const names = await this.names.lookup([s], language);
     const { rows, more } = await lines.gather(async (cursor, limit) => {
       const found = await this.reads.lines(statementId, {
         afterLine: cursor === undefined ? undefined : Number(cursor),
@@ -200,7 +202,7 @@ export class SettlementDocuments {
     const total = (label: Word, minor: string) => page.line([say(label), money(minor)]);
     return page.document(
       [
-        page.fact(name('party', s.partyType), s.partyName ?? s.partyId),
+        page.fact(name('party', s.partyType), PartyNames.nameOf(names, s) ?? s.partyId),
         page.fact(say('stream'), name('stream', s.stream)),
         page.fact(say('period'), `${start} ${say('to')} ${page.ordered(at(s.periodEnd))}`),
         page.fact(say('status'), name('statement', s.status)),
