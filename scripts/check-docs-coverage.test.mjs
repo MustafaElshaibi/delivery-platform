@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   duplicateApiClassNames,
   expandPath,
+  missingFieldRules,
   missingRoutes,
   missingTables,
 } from './check-docs-coverage.mjs';
@@ -91,4 +92,19 @@ test('classes that are not part of the API may share a name', () => {
     ]),
     [],
   );
+});
+
+test('a personal field is found only on a line that names its schema too', () => {
+  const api = {
+    components: {
+      schemas: {
+        MeDto: { properties: { phone: {}, displayName: {} } },
+        PinDto: { properties: { pin: {} } },
+      },
+    },
+  };
+  assert.deepEqual(missingFieldRules(api, '| `MeDto` | `phone` | the account itself |\n`pin`'), [
+    'PinDto.pin',
+  ]);
+  assert.deepEqual(missingFieldRules(api, '`MeDto` `phone`\n`PinDto` `pin`'), []);
 });
