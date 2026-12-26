@@ -136,6 +136,7 @@ class JobController extends AsyncNotifier<JobState> {
     );
     try {
       await _alerts.showOffer(
+        offerId: offer.offerId,
         title: s.offerAlertTitle,
         body: s.offerAlertBody(offer.storeName, cash),
       );

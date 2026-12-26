@@ -18,7 +18,7 @@
 |---|---|---|
 | SMS / OTP | Twilio, Vonage, httpSMS, development adapter | Provider chains, health and test send in the admin console. Not tested on Yemeni networks (D-019). No WhatsApp adapter |
 | Email | SMTP through Nodemailer (Mailpit locally) | Account and invitation email. The production SMTP service is not chosen |
-| Push | Firebase Cloud Messaging | Inert without credentials; the mobile apps do not register device tokens yet |
+| Push | Firebase Cloud Messaging | Inert without credentials. The Android apps register tokens when built with Firebase settings ([ADR-0051](adr/0051-mobile-push.md)). Not tried with a real project |
 | Online payment | `fake-sandbox`, Stripe (test mode) | Test environment only (D-018a) |
 | Payout | `fake-sandbox-payout` | Refused in production; no real adapter |
 | Maps | Test adapter only; provider registry and ports | No real adapter or account (D-020) |

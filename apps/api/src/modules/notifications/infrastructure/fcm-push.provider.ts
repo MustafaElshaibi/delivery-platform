@@ -7,10 +7,13 @@ import { PushProvider } from '../application/push-provider.js';
 export interface FcmMessagingClient {
   send(message: {
     token: string;
-    notification: { title: string; body: string };
+    notification?: { title: string; body: string };
     data: Record<string, string>;
-    android: { priority: 'high' };
-    apns: { headers: Record<string, string>; payload: { aps: { sound: string } } };
+    android: { priority: 'high'; ttl?: number; collapseKey?: string };
+    apns: {
+      headers: Record<string, string>;
+      payload: { aps: { sound: string; alert?: { title: string; body: string } } };
+    };
   }): Promise<string>;
 }
 
@@ -31,10 +34,72 @@ const defaultFactory: FcmClientFactory = async (serviceAccountJson) => {
 };
 
 /**
+ * The FCM shape of one push. Without the short-lived options it is what every notification push
+ * has always sent. `android.ttl` is in milliseconds in firebase-admin; `apns-expiration` is a
+ * Unix time in seconds.
+ */
+export function fcmMessage(
+  message: PushMessage,
+  now: number = Date.now(),
+): Parameters<FcmMessagingClient['send']>[0] {
+  const { title, body, ttlSeconds, collapseKey, androidDataOnly } = message;
+  return {
+    token: message.token,
+    ...(androidDataOnly ? {} : { notification: { title, body } }),
+    data: { ...message.data },
+    android: {
+      priority: 'high',
+      ...(ttlSeconds === undefined ? {} : { ttl: ttlSeconds * 1000 }),
+      ...(collapseKey === undefined ? {} : { collapseKey }),
+    },
+    apns: {
+      headers: {
+        'apns-priority': '10',
+        ...(ttlSeconds === undefined
+          ? {}
+          : { 'apns-expiration': String(Math.floor(now / 1000) + ttlSeconds) }),
+        ...(collapseKey === undefined ? {} : { 'apns-collapse-id': collapseKey }),
+      },
+      payload: {
+        aps: { sound: 'default', ...(androidDataOnly ? { alert: { title, body } } : {}) },
+      },
+    },
+  };
+}
+
+/** What FCM says in words when the registration token itself cannot be read. */
+const BAD_TOKEN_MESSAGE = 'The registration token is not a valid FCM registration token';
+
+/**
+ * `invalid-argument` covers a bad token and a bad payload alike, and revoking on a payload bug
+ * would cost every device its registration. True only when FCM's answer names the token: a
+ * `google.rpc.BadRequest` violation of `message.token`, or its sentence about the token.
+ * firebase-admin keeps the response body in `httpResponse.data` and its message in `message`.
+ */
+function blamesTheToken(error: unknown): boolean {
+  const { message, httpResponse } = error as {
+    message?: unknown;
+    httpResponse?: {
+      data?: { error?: { details?: { fieldViolations?: { field?: unknown }[] }[] } };
+    };
+  };
+  if (message === BAD_TOKEN_MESSAGE) return true;
+  const details = httpResponse?.data?.error?.details;
+  return (
+    Array.isArray(details) &&
+    details.some(
+      (d) =>
+        Array.isArray(d?.fieldViolations) &&
+        d.fieldViolations.some((v) => v?.field === 'message.token'),
+    )
+  );
+}
+
+/**
  * FCM through the official `firebase-admin` SDK. The service account comes from
  * `FIREBASE_SERVICE_ACCOUNT_JSON` (a secret: never logged). Without it the provider reports
- * "not configured" and is inert. No Firebase project exists yet (owner production gate), so
- * this adapter has been checked against the SDK's types and docs only, not against live FCM.
+ * "not configured" and is inert. On staging, live FCM accepted a service account and answered
+ * a made-up token with `invalid-argument`; a real delivery has not been observed.
  */
 @Injectable()
 export class FcmPushProvider extends PushProvider {
@@ -56,13 +121,7 @@ export class FcmPushProvider extends PushProvider {
     try {
       this.client ??= this.factory(this.serviceAccountJson);
       const client = await this.client;
-      const id = await client.send({
-        token: message.token,
-        notification: { title: message.title, body: message.body },
-        data: { ...message.data },
-        android: { priority: 'high' },
-        apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
-      });
+      const id = await client.send(fcmMessage(message));
       return { status: 'SENT', providerMessageId: id };
     } catch (error) {
       // A broken credential file fails client creation: do not cache the failure forever.
@@ -72,6 +131,9 @@ export class FcmPushProvider extends PushProvider {
       }
       const code = (error as { code?: unknown } | null)?.code;
       if (typeof code === 'string' && code.startsWith('messaging/')) {
+        if (code === 'messaging/invalid-argument' && blamesTheToken(error)) {
+          return { status: 'INVALID_TOKEN', code: 'invalid-argument' };
+        }
         return classifyFcmErrorCode(code);
       }
       this.client = undefined;

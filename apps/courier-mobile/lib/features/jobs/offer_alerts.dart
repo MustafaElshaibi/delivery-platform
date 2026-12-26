@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:dp_mobile_core/push.dart';
+import 'package:flutter/foundation.dart' show PlatformDispatcher;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,31 +11,31 @@ abstract interface class OfferAlerts {
   /// Asks for permission to show notifications (Android 13+, iOS). Returns whether allowed.
   Future<bool> requestPermission();
 
-  Future<void> showOffer({required String title, required String body});
+  /// The app's own alert, with what it knows about the offer. It takes the place of the
+  /// push's notification of the same offer without ringing again.
+  Future<void> showOffer({
+    required String offerId,
+    required String title,
+    required String body,
+  });
+
+  /// The alert of an offer that arrived by push while the app was not in front (T-MOBILE-013):
+  /// Android removes it after [lifetime]. Nothing happens when the offer is already shown.
+  Future<void> showPushedOffer({
+    required String offerId,
+    required String title,
+    required String body,
+    required Duration lifetime,
+  });
 
   /// Removes the offer notification (accepted, declined, expired or taken).
   Future<void> clearOffer();
 }
 
 class DeviceOfferAlerts implements OfferAlerts {
-  final _plugin = FlutterLocalNotificationsPlugin();
-  Future<void>? _ready;
+  FlutterLocalNotificationsPlugin get _plugin => LocalNotices.instance.plugin;
 
-  static const _offerId = 1;
-  static const _channelId = 'delivery_offers';
-
-  Future<void> _init() => _ready ??= _plugin
-      .initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_notification'),
-          iOS: DarwinInitializationSettings(
-            requestAlertPermission: false,
-            requestBadgePermission: false,
-            requestSoundPermission: false,
-          ),
-        ),
-      )
-      .then((_) {});
+  Future<void> _init() => LocalNotices.instance.initialize();
 
   @override
   Future<bool> requestPermission() async {
@@ -54,23 +58,58 @@ class DeviceOfferAlerts implements OfferAlerts {
   }
 
   @override
-  Future<void> showOffer({required String title, required String body}) async {
+  Future<void> showOffer({
+    required String offerId,
+    required String title,
+    required String body,
+  }) => _show(offerId, title, body, const Duration(minutes: 1));
+
+  @override
+  Future<void> showPushedOffer({
+    required String offerId,
+    required String title,
+    required String body,
+    required Duration lifetime,
+  }) async {
     await _init();
+    final id = offerNotificationId(offerId);
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    // The app's own alert says more: leave it.
+    final shown = await android?.getActiveNotifications() ?? const [];
+    if (shown.any((n) => n.id == id)) return;
+    await _show(offerId, title, body, lifetime);
+  }
+
+  Future<void> _show(
+    String offerId,
+    String title,
+    String body,
+    Duration lifetime,
+  ) async {
+    await _init();
+    final names = ChannelNames.of(
+      PlatformDispatcher.instance.locale.languageCode,
+    );
     await _plugin.show(
-      id: _offerId,
+      id: offerNotificationId(offerId),
       title: title,
       body: body,
-      notificationDetails: const NotificationDetails(
+      payload: jsonEncode({'type': offerPushType, 'offerId': offerId}),
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _channelId,
-          'Delivery offers',
-          channelDescription: 'A new delivery offer to accept or decline',
+          offerChannelId,
+          names.offers,
+          channelDescription: names.offersDescription,
           importance: Importance.max,
           priority: Priority.high,
           category: AndroidNotificationCategory.call,
-          timeoutAfter: 60000,
+          onlyAlertOnce: true,
+          timeoutAfter: lifetime.inMilliseconds,
         ),
-        iOS: DarwinNotificationDetails(
+        iOS: const DarwinNotificationDetails(
           presentAlert: true,
           presentSound: true,
           interruptionLevel: InterruptionLevel.timeSensitive,
@@ -82,7 +121,18 @@ class DeviceOfferAlerts implements OfferAlerts {
   @override
   Future<void> clearOffer() async {
     await _init();
-    await _plugin.cancel(id: _offerId);
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return _plugin.cancelAll();
+    // Also the one a push put there, possibly from another isolate.
+    for (final n in await android.getActiveNotifications()) {
+      final id = n.id;
+      if (id != null && n.channelId == offerChannelId) {
+        await _plugin.cancel(id: id, tag: n.tag);
+      }
+    }
   }
 }
 

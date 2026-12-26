@@ -98,6 +98,7 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | PUT | `/me/device-tokens/:deviceTokenId` | any session | **[Implemented]** Body `{token}`: replaces the token of one of your devices (the provider rotated it), keeping the id. Another account's device or a revoked one: 404 `DEVICE_TOKEN_NOT_FOUND` |
 | DELETE | `/me/device-tokens/:deviceTokenId` | any session | **[Implemented]** Stops push on that device; revoking again is a no-op. Another account's device: 404 `DEVICE_TOKEN_NOT_FOUND` |
 | POST | `/me/notifications/read-all` | any session | **[Implemented]** `{updated}` |
+| push | delivery offer | the offered courier's courier-app devices | **[Implemented, T-MOBILE-013]** Not an HTTP route: the FCM message sent for `delivery.offered`. Data `{type: "DELIVERY_OFFER", deliveryId, offerId, expiresAt (ISO 8601)}`; data-only on Android (time to live until `expiresAt`, collapse key `offer-<offerId>`), with a generic title and body on iOS. No in-app record ([ADR-0051](adr/0051-mobile-push.md)) |
 
 ### Store types **[Implemented]** (T-MERCHANT-007, D-068, [ADR-0046](adr/0046-store-types-as-data.md))
 

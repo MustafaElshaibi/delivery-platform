@@ -20,6 +20,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Filters survive Back. Market pages open by themselves when there is one market. A lost connection says so instead of showing an empty list. Browser tabs carry the name of their page.
 - API: `GET /admin/overview` (`orders.read`). No migration.
 
+### Added (2026-12-26): push notifications in the apps, and for new delivery offers (T-MOBILE-013)
+
+- Customer and courier Android apps, when built with the Firebase settings: they register the device, open the right screen on a tap and remove the device at sign-out. Without the settings nothing changes.
+- A courier gets a push for each new offer, with no personal data, that ends with the offer.
+- A device token that FCM names as invalid in an `invalid-argument` answer is now revoked; other such answers keep it, as before.
+- No migration and no new server setting: `FIREBASE_SERVICE_ACCOUNT_JSON` on the worker turns sending on. Build settings: [the phone runbook](docs/runbooks/mobile-apps-on-phone.md). Both apps build for Android; not tried with real Firebase delivery or on a phone.
+
 ### Security (2026-12-26): least privilege for storage and Redis, and more (T-SEC-004)
 
 - **Operators:** the application's storage login is limited to its two buckets, and its Redis login has no administration commands. The bucket command has its own login (`env/storage-setup.env`, `STORAGE_SETUP_*` in `env/data.env`) and is now `docker compose … --profile storage-setup run --rm storage-setup`. Steps for an existing server: [deploy-vps.md](docs/runbooks/deploy-vps.md).

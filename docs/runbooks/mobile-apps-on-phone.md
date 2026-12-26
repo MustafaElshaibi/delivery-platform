@@ -181,6 +181,52 @@ commands still apply:
 cd apps\customer-mobile; flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3000
 ```
 
+## Push notifications (optional)
+
+Without these settings the apps build and run as before: no push and no new permission question.
+
+### Build settings
+
+Each app takes four values from the Firebase console (Project settings → General → your Android app). Never put them, or a `google-services.json`, into git. The application id registered there must be the app's: `com.deliveryplatform.placeholder.dp_customer` or `com.deliveryplatform.placeholder.dp_courier`.
+
+| Build setting | Where to find it | Same for both apps? |
+|---|---|---|
+| `FIREBASE_API_KEY` | Web API key (`current_key` in the app's configuration) | usually yes |
+| `FIREBASE_APP_ID` | App ID (`1:…:android:…`) | **no, one per app** |
+| `FIREBASE_SENDER_ID` | Cloud Messaging sender ID (project number) | yes |
+| `FIREBASE_PROJECT_ID` | Project ID | yes |
+
+All four or none: with one missing, push stays off. Set them in the PowerShell window first:
+
+```powershell
+$env:FB_API_KEY='…'; $env:FB_SENDER_ID='…'; $env:FB_PROJECT_ID='…'; $env:FB_CUSTOMER_APP_ID='…'; $env:FB_COURIER_APP_ID='…'
+```
+
+Customer app:
+
+```powershell
+cd apps\customer-mobile; flutter build apk --debug --dart-define=API_BASE_URL=http://127.0.0.1:3000 --dart-define=FIREBASE_API_KEY=$env:FB_API_KEY --dart-define=FIREBASE_APP_ID=$env:FB_CUSTOMER_APP_ID --dart-define=FIREBASE_SENDER_ID=$env:FB_SENDER_ID --dart-define=FIREBASE_PROJECT_ID=$env:FB_PROJECT_ID; cd ..\..
+```
+
+Courier app:
+
+```powershell
+cd apps\courier-mobile; flutter build apk --debug --dart-define=API_BASE_URL=http://127.0.0.1:3000 --dart-define=FIREBASE_API_KEY=$env:FB_API_KEY --dart-define=FIREBASE_APP_ID=$env:FB_COURIER_APP_ID --dart-define=FIREBASE_SENDER_ID=$env:FB_SENDER_ID --dart-define=FIREBASE_PROJECT_ID=$env:FB_PROJECT_ID; cd ..\..
+```
+
+A release build takes the same `--dart-define` values.
+
+### Server setting
+
+`FIREBASE_SERVICE_ACCOUNT_JSON`: the service-account key of the **same** Firebase project, as JSON on one line (Project settings → Service accounts → Generate new private key). The worker sends the pushes. On the PC put it in `.env`; on a server in `deploy/env/api.env`, then restart the API and the worker. It is a secret. Empty: push is "not configured" and nothing is sent.
+
+### What to check on the phone (not yet done)
+
+1. Sign in; in the customer app place an order (or open the notifications) and allow notifications.
+2. Close the app, change the order in the merchant portal: the push arrives, and a tap opens the order.
+3. Courier: go online, close the app, dispatch an order: "New delivery offer" rings and disappears when the offer ends.
+4. Sign out and sign in as someone else: nothing for the first person arrives.
+
 ## Test
 
 ### Customer app
@@ -252,4 +298,4 @@ D:\Android\Sdk\platform-tools\adb.exe logcat -s flutter
   `com.deliveryplatform.placeholder.*`), signing keys, icons and an HTTPS API (T-BRAND-003, owner
   decisions).
 - **iPhone:** building for iOS needs a Mac with Xcode.
-- **Push notifications:** need a Firebase project (P7).
+- **Push notifications:** built (above) but never tried with real Firebase or on a phone. Android only.

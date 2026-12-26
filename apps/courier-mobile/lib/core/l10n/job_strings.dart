@@ -97,6 +97,9 @@ class JobStrings {
   String get customerSeesPosition => _t(_J.customerSeesPosition);
   String get notificationsOff => _t(_J.notificationsOff);
   String get offerAlertTitle => _t(_J.newOffer);
+
+  /// The alert of an offer known only from its push: nothing about the order.
+  String get offerPushBody => _t(_J.offerPushBody);
   String offerAlertBody(String store, String cash) =>
       _t(_J.offerAlertBodyTpl)
           .replaceAll('{store}', store)
@@ -252,6 +255,7 @@ enum _J {
   customerSeesPosition,
   notificationsOff,
   offerAlertBodyTpl,
+  offerPushBody,
   devLocationOn,
   causeUnreachable,
   causeAddress,
@@ -380,6 +384,7 @@ const _ar = <_J, String>{
   _J.customerSeesPosition: 'يرى العميل موقعك أثناء توصيل الطلب إليه.',
   _J.notificationsOff: 'الإشعارات متوقفة: لن تسمع الطلبات الجديدة والتطبيق في الخلفية. فعّلها من إعدادات الجهاز.',
   _J.offerAlertBodyTpl: '{store} · تحصيل {cash}. افتح التطبيق للقبول.',
+  _J.offerPushBody: 'افتح التطبيق للرد على العرض.',
   _J.devLocationOn: 'يُستخدم موقع تطويري ثابت (نسخة التطوير فقط)',
   _J.causeUnreachable: 'تعذّر الوصول إلى العميل',
   _J.causeAddress: 'العنوان غير صحيح',
@@ -500,6 +505,7 @@ const _en = <_J, String>{
       'The customer sees your position while the order is on the way to them.',
   _J.notificationsOff: 'Notifications are off: you will not hear new offers while the app is in the background. Turn them on in the device settings.',
   _J.offerAlertBodyTpl: '{store} · collect {cash}. Open the app to accept.',
+  _J.offerPushBody: 'Open the app to answer the offer.',
   _J.devLocationOn: 'Using a fixed development location (debug builds only)',
   _J.causeUnreachable: 'Customer unreachable',
   _J.causeAddress: 'Wrong address',

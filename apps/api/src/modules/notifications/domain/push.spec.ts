@@ -3,6 +3,9 @@ import {
   builtInPushText,
   classifyFcmErrorCode,
   normalizeLocale,
+  offerCollapseKey,
+  offerPushData,
+  offerPushText,
   pushData,
   tokenHint,
 } from './push.js';
@@ -83,5 +86,38 @@ describe('push rules', () => {
     expect(normalizeLocale('en-GB')).toBe('en');
     expect(normalizeLocale(undefined)).toBe('ar');
     expect(normalizeLocale('fr')).toBe('ar');
+  });
+});
+
+describe('delivery offer push (T-MOBILE-013)', () => {
+  const offer = {
+    offerId: '5f0c3c1e-8a0d-4a55-9b1f-1d0c8f2c9a11',
+    deliveryId: '2b9a7d52-3f2e-4a43-8f0e-6c2a0e4b7d31',
+    courierId: '7a1d2c3b-4e5f-4a6b-8c9d-0e1f2a3b4c5d',
+    expiresAt: '2026-12-26T10:00:45.000Z',
+  };
+
+  it('carries the type, the two ids and the closing time, and nothing else', () => {
+    expect(offerPushData({ ...offer, ...{ storeName: 'x', cashMinor: '1' } })).toEqual({
+      type: 'DELIVERY_OFFER',
+      deliveryId: offer.deliveryId,
+      offerId: offer.offerId,
+      expiresAt: offer.expiresAt,
+    });
+  });
+
+  it('says only that there is an offer: no number, name or amount in the text', () => {
+    for (const locale of ['ar', 'en'] as const) {
+      const { title, body } = offerPushText(locale);
+      expect(`${title} ${body}`).not.toMatch(/[0-9{}]/);
+    }
+    expect(offerPushText('en').title).toBe('New delivery offer');
+    expect(offerPushText('ar').title).toBe('عرض توصيل جديد');
+  });
+
+  it('collapses per offer within the 64 bytes Apple allows', () => {
+    const key = offerCollapseKey(offer.offerId);
+    expect(key).toBe(`offer-${offer.offerId}`);
+    expect(Buffer.byteLength(key)).toBeLessThanOrEqual(64);
   });
 });
