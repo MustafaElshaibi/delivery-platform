@@ -1,11 +1,21 @@
 import type { INestApplication } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { MerchantQueries } from '../../src/modules/merchants/application/merchant-queries.js';
+import { NotificationRecorder } from '../../src/modules/notifications/application/notification-recorder.js';
+import { OrderParties } from '../../src/modules/ordering/application/order-parties.js';
+import { TicketParties } from '../../src/modules/support/support.public.js';
+import { EventHandlerRegistry } from '../../src/platform/messaging/event-handler.registry.js';
+import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
+import type { IntegrationEventJob } from '../../src/platform/messaging/outbox.types.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { OrderLifecycle } from '../../src/modules/ordering/application/order-lifecycle.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { emptyEventBacklog } from '../helpers/integration-module.js';
+import { WorkerModule } from '../../src/worker.module.js';
 import { type Auth, CRATER, marketplace, PASSWORD, rand } from '../helpers/marketplace.js';
 import { secondFactor } from '../helpers/merchant-mfa.js';
 import { ordering } from '../helpers/ordering.js';
@@ -1028,6 +1038,266 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
         expect(list.body.data.storePhoneVisible).toBe(visible);
       }
       await http().get('/api/v1/admin/orders/later-attention').set(s.shop.owner).expect(403);
+    });
+  });
+
+  // ── what the store is told (D-116, D-134) ───────────────────────────────────
+
+  describe('the start and cancellation alerts of the portal', () => {
+    type Alert = {
+      notificationId: string;
+      orderId: string;
+      orderNumber: string;
+      storeId: string;
+      cancelledBy: string;
+      deliveryWindow: { startsAt: string };
+    };
+    const cancelledFor = async (auth: Auth) =>
+      (await http().get('/api/v1/merchant/orders/cancelled-alerts').set(auth).expect(200)).body
+        .data as Alert[];
+    const toStartFor = async (auth: Auth) =>
+      (await http().get('/api/v1/merchant/orders/to-start').set(auth).expect(200)).body.data as {
+        orderId: string;
+        secondsToStart: number;
+        startBy: string;
+      }[];
+    const dismiss = (auth: Auth, id: string) =>
+      http().post(`/api/v1/me/notifications/${id}/read`).set(auth);
+
+    /** A staff member of exactly these branches, invited by the owner. */
+    async function staffOf(s: Shop, storeIds: string[]) {
+      const email = `staff-${rand()}@example.test`;
+      const inv = await http()
+        .post(`/api/v1/merchant/merchants/${s.shop.merchantId}/invitations`)
+        .set(s.shop.owner)
+        .send({ email, role: 'STAFF', allBranches: false, storeIds })
+        .expect(201);
+      await http()
+        .post('/api/v1/merchant-invitations/accept')
+        .send({ token: inv.body.data.token, password: PASSWORD, displayName: 'Staff' })
+        .expect(200);
+      const login = await http()
+        .post('/api/v1/auth/login')
+        .send({ identifier: email, password: PASSWORD, clientType: 'MERCHANT_WEB' })
+        .expect(200);
+      return { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    }
+
+    const secondBranch = async (s: Shop) =>
+      (
+        await http()
+          .post(`/api/v1/admin/merchants/${s.shop.merchantId}/stores`)
+          .set(ops)
+          .send({
+            name: 'Second branch',
+            kind: 'RESTAURANT',
+            cityId: s.geo.cityId,
+            addressText: 'Crater, Queen Arwa Street',
+            location: { lat: 12.78, lng: 45.03 },
+            deliveryMode: 'PLATFORM_ONLY',
+            prepTimeMinutes: 15,
+          })
+          .expect(201)
+      ).body.data.id as string;
+
+    async function workers(count: number): Promise<TestingModule[]> {
+      return Promise.all(
+        Array.from({ length: count }, async () => {
+          const module = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
+          await module.init();
+          return module;
+        }),
+      );
+    }
+
+    async function until(done: () => Promise<boolean>, ms = 30_000): Promise<void> {
+      const end = Date.now() + ms;
+      while (!(await done())) {
+        if (Date.now() > end) throw new Error('Timed out');
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    }
+
+    const cancelledEvent = async (orderId: string) =>
+      prisma.outboxMessage.findFirstOrThrow({
+        where: { aggregateId: orderId, eventType: 'order.cancelled' },
+      });
+    const records = (orderId: string) =>
+      prisma.notification.findMany({
+        where: {
+          type: { in: ['ORDER_CANCELLED_BY_CUSTOMER', 'ORDER_CANCELLED_BY_SUPPORT'] },
+          data: { path: ['orderId'], equals: orderId },
+        },
+      });
+
+    it('tells the members who handle the branch when a customer or support cancels, once, until dismissed', async () => {
+      const s = await shop();
+      const second = await secondBranch(s);
+      const here = await staffOf(s, [s.shop.storeId]);
+      const elsewhere = await staffOf(s, [second]);
+      const other = await shop({ on: false });
+      const placedOnly = await later(s);
+      const bySupport = await later(s);
+      const { orderId, c } = await later(s);
+      await merchant(s, orderId, 'accept').expect(200);
+      await merchant(s, bySupport.orderId, 'accept').expect(200);
+
+      await emptyEventBacklog(prisma);
+      const running = await workers(2);
+      try {
+        // Before acceptance the store is not alerted.
+        await cancel(placedOnly.c, placedOnly.orderId).expect(200);
+        await http()
+          .post(`/api/v1/admin/orders/${bySupport.orderId}/cancel`)
+          .set(ops)
+          .set('Idempotency-Key', key())
+          .send({
+            reasonCode: 'CUSTOMER_ASKED_SUPPORT',
+            note: 'The customer phoned.',
+            inventory: 'RELEASE',
+            expectedStatus: 'ACCEPTED',
+          })
+          .expect(200);
+        await cancel(c, orderId).expect(200);
+
+        // Every event is handled before anything is compared.
+        await until(async () => {
+          const events = await Promise.all(
+            [placedOnly.orderId, bySupport.orderId, orderId].map(cancelledEvent),
+          );
+          const done = await prisma.processedMessage.count({
+            where: {
+              consumer: 'notifications.order.cancelled',
+              messageId: { in: events.map((e) => e.id) },
+            },
+          });
+          return done === 3;
+        });
+      } finally {
+        await Promise.all(running.map((w) => w.close()));
+      }
+
+      const row = await stored(orderId);
+      const alerts = await cancelledFor(here);
+      expect(alerts.map((a) => [a.orderId, a.cancelledBy]).sort()).toEqual(
+        [
+          [bySupport.orderId, 'SUPPORT'],
+          [orderId, 'CUSTOMER'],
+        ].sort(),
+      );
+      const mine = alerts.filter((a) => a.orderId === orderId);
+      expect(mine[0]).toMatchObject({
+        orderId,
+        storeId: s.shop.storeId,
+        orderNumber: String(row.orderNumber),
+        deliveryWindow: { startsAt: row.windowStart!.toISOString() },
+      });
+      expect((await cancelledFor(s.shop.owner)).map((a) => a.orderId).sort()).toEqual(
+        [bySupport.orderId, orderId].sort(),
+      );
+      expect(await cancelledFor(elsewhere)).toEqual([]);
+      expect(await cancelledFor(other.shop.owner)).toEqual([]);
+      expect(await records(placedOnly.orderId)).toEqual([]);
+      expect((await records(bySupport.orderId)).map((n) => [n.app, n.type])).toEqual([
+        ['MERCHANT_WEB', 'ORDER_CANCELLED_BY_SUPPORT'],
+        ['MERCHANT_WEB', 'ORDER_CANCELLED_BY_SUPPORT'],
+      ]);
+      // The owner and the branch's staff member, in the portal; nothing to push to.
+      const written = await records(orderId);
+      expect(written.map((n) => n.app)).toEqual(['MERCHANT_WEB', 'MERCHANT_WEB']);
+      const inApp = await http().get('/api/v1/me/notifications').set(here).expect(200);
+      expect(inApp.body.data.items).toContainEqual(
+        expect.objectContaining({
+          type: 'ORDER_CANCELLED_BY_CUSTOMER',
+          data: expect.objectContaining({ orderId, storeId: s.shop.storeId }),
+        }),
+      );
+
+      // Dismissing is per member, and stays.
+      await dismiss(here, mine[0]!.notificationId).expect(200);
+      expect((await cancelledFor(here)).map((a) => a.orderId)).toEqual([bySupport.orderId]);
+      expect(await cancelledFor(s.shop.owner)).toHaveLength(2);
+      await dismiss(elsewhere, mine[0]!.notificationId).expect(404);
+
+      const customer = await world.customer();
+      await http().get('/api/v1/merchant/orders/cancelled-alerts').set(customer.auth).expect(403);
+      await http().get('/api/v1/merchant/orders/cancelled-alerts').expect(401);
+    }, 90_000);
+
+    it('writes it once however often the event is delivered, and hides it from a removed branch', async () => {
+      const s = await shop();
+      const second = await secondBranch(s);
+      const staff = await staffOf(s, [s.shop.storeId]);
+      const { orderId, c } = await later(s);
+      await merchant(s, orderId, 'accept').expect(200);
+      await cancel(c, orderId).expect(200);
+
+      const m = await cancelledEvent(orderId);
+      const event: IntegrationEventJob = {
+        messageId: m.id,
+        eventType: m.eventType,
+        aggregateType: m.aggregateType,
+        aggregateId: m.aggregateId,
+        aggregateVersion: String(m.aggregateVersion),
+        payload: m.payload as Record<string, unknown>,
+        headers: {},
+        occurredAt: m.createdAt.toISOString(),
+      };
+      const recorder = new NotificationRecorder(
+        new EventHandlerRegistry(),
+        app.get(OrderParties, { strict: false }),
+        new OutboxWriter(),
+        new TicketParties(prisma),
+        app.get(MerchantQueries, { strict: false }),
+      );
+      const record = () => prisma.$transaction((tx) => recorder.record(event, tx));
+      await record();
+      expect(await record()).toEqual([]);
+      expect(await records(orderId)).toHaveLength(2);
+      expect(await cancelledFor(staff)).toHaveLength(1);
+
+      // The staff member is moved to another branch: the old record shows them nothing.
+      await prisma.merchantMemberStore.updateMany({
+        where: { storeId: s.shop.storeId },
+        data: { storeId: second },
+      });
+      expect(await cancelledFor(staff)).toEqual([]);
+    });
+
+    it('lists accepted orders when they are due to start, until started or cancelled', async () => {
+      const s = await shop();
+      const second = await secondBranch(s);
+      const elsewhere = await staffOf(s, [second]);
+      const { orderId } = await later(s);
+      const unaccepted = await later(s);
+      const mine = async () =>
+        (await toStartFor(s.shop.owner)).filter((o) =>
+          [orderId, unaccepted.orderId].includes(o.orderId),
+        );
+      await merchant(s, orderId, 'accept').expect(200);
+      expect(await mine()).toEqual([]); // hours away
+
+      const row = await stored(orderId);
+      const ahead = row.travelAllowanceMinutes! + row.prepTimeMinutes;
+      // Due in ten minutes: listed ahead of time, with the seconds left.
+      await moveWindow(orderId, ahead + 10, -1);
+      await moveWindow(unaccepted.orderId, ahead - 5, -1);
+      const soon = await mine();
+      expect(soon.map((o) => o.orderId)).toEqual([orderId]); // not the unanswered one
+      expect(soon[0]!.secondsToStart).toBeGreaterThan(9 * 60);
+      expect(soon[0]!.secondsToStart).toBeLessThanOrEqual(10 * 60);
+      const moved = await stored(orderId);
+      expect(soon[0]!.startBy).toBe(
+        new Date(moved.windowStart!.getTime() - ahead * 60_000).toISOString(),
+      );
+
+      await moveWindow(orderId, ahead - 1, -5);
+      expect((await mine())[0]!.secondsToStart).toBe(0);
+      expect(await toStartFor(elsewhere)).toEqual([]);
+
+      await merchant(s, orderId, 'start-preparing').expect(200);
+      expect(await mine()).toEqual([]);
+      await http().get('/api/v1/merchant/orders/to-start').expect(401);
     });
   });
 });

@@ -18,6 +18,7 @@ import 'package:dp_courier/features/work/duty_controller.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -285,6 +286,7 @@ class CourierApi {
 
   /// The active delivery's status, or null when there is none.
   String? deliveryStatus;
+  List<String> instructions = const [];
   String orderStatus = 'PREPARING';
 
   /// Idempotency keys the server has seen, per route, and the last body of each action.
@@ -299,6 +301,19 @@ class CourierApi {
 
   /// When set, the next action never reaches the server (no connection).
   bool offlineNext = false;
+
+  /// The time an order for later was placed for; null: an order for now.
+  Map<String, Object?>? window;
+
+  /// Wednesday 30 December, 1:00–2:00 pm in Aden (UTC+3).
+  static const oneOClock = <String, Object?>{
+    'startsAt': '2026-12-30T10:00:00.000Z',
+    'endsAt': '2026-12-30T11:00:00.000Z',
+    'timeZone': 'Asia/Aden',
+    'localDate': '2026-12-30',
+    'localStart': '13:00',
+    'localEnd': '14:00',
+  };
 
   Map<String, Object?> offer() => {
     'offerId': offerId,
@@ -318,7 +333,7 @@ class CourierApi {
     'employerName': leg == 'STORE' ? employerName : null,
     'expiresAt': '2026-11-27T10:00:45.000Z',
     'secondsLeft': offerSecondsLeft,
-    'deliveryWindow': null,
+    'deliveryWindow': window,
   };
 
   Map<String, Object?> delivery() => {
@@ -337,6 +352,7 @@ class CourierApi {
       'addressLabel': 'Home',
       'addressDetails': 'Crater, near the old market, blue door',
       'courierNotes': 'Call on arrival',
+      'deliveryInstructions': instructions,
     },
     'items': [
       {'name': 'Zurbian', 'quantity': 2},
@@ -350,7 +366,7 @@ class CourierApi {
     'leg': leg,
     'employerName': leg == 'STORE' ? employerName : null,
     'pinRequired': pinRequired,
-    'deliveryWindow': null,
+    'deliveryWindow': window,
     'handover': pinRequired
         ? {'state': handoverState, 'attemptsLeft': pinAttemptsLeft}
         : null,
@@ -716,6 +732,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   Duration jobPoll = const Duration(hours: 1),
   void Function(FakePicker picker, MemoryValueStore memo)? photos,
   Branding branding = Branding.wassel,
+  List<Override> extra = const [],
 }) async {
   final backend = FakeBackend(refreshDelay: Duration.zero);
   final api = CourierApi(backend);
@@ -758,6 +775,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
           api.opened.add(uri);
           return true;
         }),
+        ...extra,
       ],
       child: CourierApp(locale: locale),
     ),

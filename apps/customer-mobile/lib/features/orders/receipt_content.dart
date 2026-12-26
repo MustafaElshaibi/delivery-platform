@@ -1,6 +1,7 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/formatting.dart';
 
+import '../later/later_strings.dart';
 import 'receipt_strings.dart';
 
 /// One line of a receipt: a label with its value, or a text on its own.
@@ -27,6 +28,15 @@ List<List<ReceiptRow>> receiptBlocks(ReceiptDto r, ReceiptStrings t) {
     [
       row(t.number, ltr(r.number)),
       row(t.ordered, ltr(r.orderedAtLocal)),
+      if (r.deliveryWindow case final window?)
+        if (storeWindow(
+              localDate: window.localDate,
+              localStart: window.localStart,
+              localEnd: window.localEnd,
+              languageCode: t.languageCode,
+            )
+            case final text?)
+          row(LaterStrings.of(t.languageCode).chosenDeliveryTime, text),
       row(t.delivered, ltr(r.deliveredAtLocal)),
       row(t.soldBy, named(r.seller.storeName, r.seller.storeNameAr)),
       row(t.merchant, named(r.seller.merchantName, r.seller.merchantNameAr)),

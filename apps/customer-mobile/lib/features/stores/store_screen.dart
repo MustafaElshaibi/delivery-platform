@@ -16,6 +16,7 @@ import '../../shared/widgets/search_field.dart';
 import '../../shared/widgets/ui.dart';
 import '../favourites/favourite_button.dart';
 import '../home/home_screen.dart' show CartBar;
+import '../later/later_strings.dart';
 import '../shop_providers.dart';
 import 'store_card.dart';
 import 'store_pictures.dart';
@@ -166,15 +167,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
               SliverToBoxAdapter(child: _StoreHead(store: store)),
               SliverToBoxAdapter(child: _Offers(storeId: widget.storeId)),
               if (!store.openNow.open)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Notice(
-                      icon: Icons.schedule_rounded,
-                      message: s.storeNotTakingOrders,
-                    ),
-                  ),
-                ),
+                SliverToBoxAdapter(child: _ClosedNotice(storeId: store.id)),
               _Categories(
                 storeId: widget.storeId,
                 selected: _categoryId,
@@ -256,6 +249,32 @@ class _StoreHead extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Why the store takes no order for now; when it offers later times, that one can be placed.
+class _ClosedNotice extends ConsumerWidget {
+  const _ClosedNotice({required this.storeId});
+
+  final String storeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    // Unknown (loading, failed, an older server) reads as not offered.
+    final later = ref.watch(laterWindowsProvider(storeId)).value;
+    final takesLater =
+        later != null && later.offered && later.windows.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Notice(
+        key: const Key('store-closed-notice'),
+        icon: Icons.schedule_rounded,
+        message: takesLater
+            ? LaterStrings.of(s.locale.languageCode).closedTakesLater
+            : s.storeNotTakingOrders,
+      ),
     );
   }
 }

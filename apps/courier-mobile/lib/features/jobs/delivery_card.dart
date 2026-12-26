@@ -2,6 +2,7 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -10,8 +11,10 @@ import '../support/support_pages.dart';
 import 'action_sheets.dart';
 import 'change_line.dart';
 import 'delivery_steps.dart';
+import 'delivery_time.dart';
 import 'external_apps.dart';
 import 'job_controller.dart';
+import 'route_map.dart';
 
 /// The active delivery: how far it is, where to go now (large, with the map and the phone), the
 /// cash to collect and what to hand over. The one next step is in the bar below
@@ -65,6 +68,15 @@ class DeliveryCard extends ConsumerWidget {
       heading: s.deliverTo,
       name: customer.name ?? s.customerNoName,
       details: [customer.addressLabel, customer.addressDetails],
+      instructions: [
+        // Codes this app does not know yet are left out.
+        for (final i in customer.deliveryInstructions)
+          ...switch (i.toJson()) {
+            'CALL_ON_ARRIVAL' => [(Icons.call_outlined, s.callOnArrival)],
+            'DO_NOT_RING' => [(Icons.notifications_off_outlined, s.doNotRing)],
+            _ => const <(IconData, String)>[],
+          },
+      ],
       note: notes == null ? null : '${s.notesForCourier}: $notes',
       current: !step.beforePickup,
       map: _StopButton(
@@ -114,10 +126,23 @@ class DeliveryCard extends ConsumerWidget {
             ],
           ),
         ),
+        if (d.deliveryWindow case final window?) ...[
+          gap,
+          DeliveryTime(
+            key: const Key('delivery-window'),
+            localDate: window.localDate,
+            localStart: window.localStart,
+            localEnd: window.localEnd,
+          ),
+        ],
         gap,
         // Where to go now comes first.
         if (step.beforePickup) pickup else dropoff,
         gap,
+        RouteMap(
+          pickup: LatLng(d.pickup.lat.toDouble(), d.pickup.lng.toDouble()),
+          dropoff: LatLng(d.dropoff.lat.toDouble(), d.dropoff.lng.toDouble()),
+        ),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -236,6 +261,7 @@ class _Stop extends StatelessWidget {
     required this.map,
     this.call,
     this.details = const [],
+    this.instructions = const [],
     this.note,
   });
 
@@ -246,6 +272,9 @@ class _Stop extends StatelessWidget {
   final Widget map;
   final Widget? call;
   final List<String> details;
+
+  /// What the customer asked for at the door.
+  final List<(IconData, String)> instructions;
   final String? note;
 
   @override
@@ -287,6 +316,10 @@ class _Stop extends StatelessWidget {
               ),
             ],
           ),
+          for (final (icon, text) in instructions) ...[
+            const SizedBox(height: WasselSpace.s2),
+            Notice(message: text, icon: icon),
+          ],
           if (note case final text?) ...[
             const SizedBox(height: WasselSpace.s3),
             Notice(

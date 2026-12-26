@@ -43,6 +43,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`security.md`](security.md) | `security.md`: implemented controls, threat model, privacy and retention |
 | [`security-review.md`](security-review.md) | OWASP ASVS 5.0 level 2 self-review, open findings and the secret scan (not a certification) |
 | [`logging.md`](logging.md) | Log inventory and security events |
+| [`field-access.md`](field-access.md) | Who reads and writes each personal or secret field (T-SEC-004) |
 | [`cryptography.md`](cryptography.md) | Key management policy and cryptographic inventory |
 | [`data-protection.md`](data-protection.md) | Data classification and what each level requires |
 | [retention.md](retention.md) | Data retention, legal holds and purge runs |

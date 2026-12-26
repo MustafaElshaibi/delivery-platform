@@ -29,11 +29,19 @@ export const REJECT_REASONS = [
   'OTHER',
 ] as const;
 
+/**
+ * The web server's clock with a result, so that "may the store start yet" never depends on the
+ * clock of the device that shows the board.
+ */
+const stamped = <T>(result: T) => ({ ...result, serverNow: Date.now() });
+
 export const listOrders = createServerFn({ method: 'GET' })
   .validator(z.object({ storeId: z.uuid() }))
   .handler(async ({ data }) =>
-    callApi((api) =>
-      api.GET('/api/v1/merchant/orders', { params: { query: { storeId: data.storeId } } }),
+    stamped(
+      await callApi((api) =>
+        api.GET('/api/v1/merchant/orders', { params: { query: { storeId: data.storeId } } }),
+      ),
     ),
   );
 
@@ -42,13 +50,57 @@ export const listWaitingOrders = createServerFn({ method: 'GET' }).handler(async
   callApi((api) => api.GET('/api/v1/merchant/orders/waiting')),
 );
 
+/** Accepted later orders due to start now or soon, in every branch of the member (D-116). */
+export const listOrdersToStart = createServerFn({ method: 'GET' }).handler(async () =>
+  callApi((api) => api.GET('/api/v1/merchant/orders/to-start')),
+);
+
+/** Later orders cancelled after acceptance, not yet dismissed (D-134, D-140). */
+export const listCancelledAlerts = createServerFn({ method: 'GET' }).handler(async () =>
+  callApi((api) => api.GET('/api/v1/merchant/orders/cancelled-alerts')),
+);
+
+/** Dismissing an alert marks its notification read. */
+export const dismissAlert = createServerFn({ method: 'POST' })
+  .validator(z.object({ notificationId: z.uuid() }))
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.POST('/api/v1/me/notifications/{notificationId}/read', {
+        params: { path: { notificationId: data.notificationId } },
+      }),
+    ),
+  );
+
+/** Open later orders a closure of this period would hit; without a period, all of them (D-108). */
+export const listAffectedOrders = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({
+      storeId: z.uuid(),
+      period: z
+        .object({
+          startsAt: z.iso.datetime({ offset: true }),
+          endsAt: z.iso.datetime({ offset: true }),
+        })
+        .optional(),
+    }),
+  )
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.GET('/api/v1/merchant/orders/affected', {
+        params: { query: { storeId: data.storeId, ...data.period } },
+      }),
+    ),
+  );
+
 export const getOrder = createServerFn({ method: 'GET' })
   .validator(z.object({ orderId: z.uuid() }))
   .handler(async ({ data }) =>
-    callApi((api) =>
-      api.GET('/api/v1/merchant/orders/{orderId}', {
-        params: { path: { orderId: data.orderId } },
-      }),
+    stamped(
+      await callApi((api) =>
+        api.GET('/api/v1/merchant/orders/{orderId}', {
+          params: { path: { orderId: data.orderId } },
+        }),
+      ),
     ),
   );
 

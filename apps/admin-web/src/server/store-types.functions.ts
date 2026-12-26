@@ -131,3 +131,23 @@ export const setStoreTypeMarket = createServerFn({ method: 'POST' })
       }),
     ),
   );
+
+/** D-102: whether stores of this kind may offer orders for a later time in this market. */
+export const setStoreTypeLaterOrders = createServerFn({ method: 'POST' })
+  .validator(z.object({ storeTypeId: z.uuid(), marketId: z.uuid(), allowed: z.boolean(), reason }))
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const { storeTypeId, marketId, ...body } = data;
+        const res = await api.PUT(
+          '/api/v1/admin/store-types/{storeTypeId}/markets/{marketId}/later-orders',
+          { params: { path: { storeTypeId, marketId } }, body },
+        );
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );

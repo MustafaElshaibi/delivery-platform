@@ -15,6 +15,7 @@ import {
 } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
+import { onStoreClock, windowText } from '../../lib/later';
 import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
@@ -140,6 +141,31 @@ function OrderDetail({ order }: { order: Order }) {
         </span>
         <bdi className="text-text-muted">{order.storeName}</bdi>
       </div>
+      {order.deliveryWindow && (
+        <dl
+          className="rounded-card bg-surface-sunken px-4 py-3 ws-body-sm"
+          data-testid="later-window"
+        >
+          <div>
+            <dt className="inline font-medium">{t.later.deliveryWindow}: </dt>
+            <dd className="inline">
+              {windowText(t.later, order.deliveryWindow, intlLocale(locale))}
+            </dd>
+          </div>
+          {order.cancellationDeadline && (
+            <div>
+              <dt className="inline font-medium">{t.later.cancelUntil}: </dt>
+              <dd className="inline">
+                {onStoreClock(
+                  String(order.cancellationDeadline),
+                  order.deliveryWindow,
+                  intlLocale(locale),
+                )}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
       <div className="grid gap-6 md:grid-cols-2">
         <Card title={t.orders.customer}>
           <dl className="space-y-1 ws-body-sm">
@@ -165,6 +191,16 @@ function OrderDetail({ order }: { order: Order }) {
                 </bdi>
               </dd>
             </div>
+            {order.address.deliveryInstructions.length > 0 && (
+              <div data-testid="delivery-instructions">
+                <dt className="inline font-medium">{t.orders.deliveryInstructionsLabel}: </dt>
+                <dd className="inline">
+                  {order.address.deliveryInstructions
+                    .map((code) => t.orders.deliveryInstructions[code])
+                    .join(' · ')}
+                </dd>
+              </div>
+            )}
             {order.address.courierNotes && (
               <div>
                 <dt className="inline font-medium">{t.orders.courierNotes}: </dt>

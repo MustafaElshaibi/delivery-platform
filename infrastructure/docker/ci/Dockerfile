@@ -5,7 +5,7 @@
 # After a change, raise the tag here and in .woodpecker/, and rebuild.
 FROM node:24.22.3-trixie@sha256:770709aad57b8fdddbad76e76ce88139b9f8411eff7339bb0d923558498550b4 AS backend
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 COREPACK_HOME=/opt/corepack PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
-RUN corepack enable && corepack prepare pnpm@12.4.2 --activate \
+RUN corepack enable && corepack prepare pnpm@12.30.1 --activate \
   && apt-get update && apt-get install -y --no-install-recommends postgresql-client \
   && npx --yes playwright@1.65.1 install --with-deps chromium \
   && rm -rf /var/lib/apt/lists/* /root/.npm

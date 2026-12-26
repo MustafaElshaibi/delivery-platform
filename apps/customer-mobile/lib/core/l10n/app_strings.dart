@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/later/later_strings.dart';
 import '../location/location_source.dart';
 
 /// User-facing text of the customer app. Arabic is the default language (NFR-13); English is
@@ -25,6 +26,8 @@ class AppStrings {
       : const AppStrings._(_ar, Locale('ar'));
 
   String _t(_K key) => _values[key]!;
+
+  LaterStrings get _later => LaterStrings.of(locale.languageCode);
 
   String get phone => _t(_K.phone);
   String get phoneHint => _t(_K.phoneHint);
@@ -148,6 +151,8 @@ class AppStrings {
   /// which the list then skips.
   String? notificationText(String type) => switch (type) {
     'ORDER_ACCEPTED' => _t(_K.ntOrderAccepted),
+    'ORDER_SCHEDULED_ACCEPTED' => _later.scheduledAccepted,
+    'ORDER_MAY_BE_LATE' => _later.mayBeLate,
     'ORDER_REJECTED' => _t(_K.ntOrderRejected),
     'ORDER_EXPIRED' => _t(_K.ntOrderExpired),
     'ORDER_CANCELLED' => _t(_K.ntOrderCancelled),
@@ -203,6 +208,9 @@ class AppStrings {
   String get mapPickerTitle => _t(_K.mapPickerTitle);
   String get mapPickerLabel => _t(_K.mapPickerLabel);
   String get mapHint => _t(_K.mapHint);
+  String get outsideDelivery => _t(_K.outsideDelivery);
+  String get outsideMovePin => _t(_K.outsideMovePin);
+  String get farAway => _t(_K.farAway);
   String get mapConfirm => _t(_K.mapConfirm);
   String get mapLoadFailed => _t(_K.mapLoadFailed);
   String get mapLocationOutside => _t(_K.mapLocationOutside);
@@ -528,11 +536,24 @@ class AppStrings {
     'REVIEW_ORDER_NOT_COMPLETED' ||
     'REVIEW_ORDER_NOT_DELIVERED' ||
     'REVIEW_NO_COURIER' => _t(_K.errReviewNotPossible),
-    _ => null,
+    _ => _later.error(code),
   };
 
   String prepTime(int minutes) =>
       _t(_K.prepTimeTpl).replaceAll('{n}', '$minutes');
+  String get instructionsTitle => _t(_K.instructionsTitle);
+  String get callOnArrival => _t(_K.callOnArrival);
+  String get doNotRing => _t(_K.doNotRing);
+  String get freeDelivery => _t(_K.freeDelivery);
+  String deliveryCost(String amount) =>
+      _t(_K.deliveryCostTpl).replaceAll('{amount}', amount);
+
+  /// The words for a delivery instruction code; null for one this app does not know yet.
+  String? deliveryInstruction(String code) => switch (code) {
+    'CALL_ON_ARRIVAL' => callOnArrival,
+    'DO_NOT_RING' => doNotRing,
+    _ => null,
+  };
   String minimumOrder(String amount) =>
       _t(_K.minimumOrderTpl).replaceAll('{amount}', amount);
   String viewCart(int count) => _t(_K.viewCartTpl).replaceAll('{n}', '$count');
@@ -561,6 +582,7 @@ class AppStrings {
     'CANCELLED_REFUND_PENDING' => _t(_K.stRefundPending),
     'CANCELLED_REFUND_SUCCEEDED' => _t(_K.stRefundDone),
     'CANCELLED_REFUND_FAILED' => _t(_K.stRefundFailed),
+    'SCHEDULED' => _later.scheduled,
     _ => customerStatus,
   };
 
@@ -572,6 +594,9 @@ class AppStrings {
 }
 
 enum _K {
+  outsideDelivery,
+  outsideMovePin,
+  farAway,
   paysExactLine,
   errCashTipRefunded,
   paysWithTitle,
@@ -723,6 +748,11 @@ enum _K {
   storeTemporarilyClosed,
   storeUnavailableShort,
   prepTimeTpl,
+  instructionsTitle,
+  callOnArrival,
+  doNotRing,
+  freeDelivery,
+  deliveryCostTpl,
   minimumOrderTpl,
   viewCartTpl,
   myOrders,
@@ -1144,6 +1174,11 @@ const _ar = <_K, String>{
   _K.storeTemporarilyClosed: 'مغلق مؤقتًا',
   _K.storeUnavailableShort: 'غير متاح',
   _K.prepTimeTpl: '{n} دقيقة',
+  _K.instructionsTitle: 'تعليمات للمندوب (اختياري)',
+  _K.callOnArrival: 'اتصل عند الوصول',
+  _K.doNotRing: 'لا تقرع الجرس',
+  _K.freeDelivery: 'توصيل مجاني',
+  _K.deliveryCostTpl: 'التوصيل {amount}',
   _K.minimumOrderTpl: 'الحد الأدنى للطلب {amount}',
   _K.viewCartTpl: 'السلة ({n})',
   _K.myOrders: 'طلباتي',
@@ -1191,6 +1226,9 @@ const _ar = <_K, String>{
   _K.adjustOnMap: 'تعديل الموقع على الخريطة',
   _K.mapPickerTitle: 'موقع التوصيل',
   _K.mapPickerLabel: 'خريطة، حرّكها لوضع الدبوس على موقع التوصيل',
+  _K.outsideDelivery: 'هذا الموقع خارج منطقة التوصيل. اختر موقعًا آخر.',
+  _K.outsideMovePin: 'خارج منطقة التوصيل. حرّك الدبوس إلى موقع آخر.',
+  _K.farAway: 'هذا العنوان بعيد عن مكانك الحالي. هل هو العنوان الصحيح؟',
   _K.mapHint: 'حرّك الخريطة حتى يشير الدبوس إلى موقع التوصيل.',
   _K.mapConfirm: 'تأكيد هذا الموقع',
   _K.mapLoadFailed: 'تعذّر تحميل الخريطة. يمكنك الرجوع واستخدام موقعك الحالي.',
@@ -1555,6 +1593,11 @@ const _en = <_K, String>{
   _K.storeTemporarilyClosed: 'Temporarily closed',
   _K.storeUnavailableShort: 'Unavailable',
   _K.prepTimeTpl: '{n} min',
+  _K.instructionsTitle: 'Instructions for the courier (optional)',
+  _K.callOnArrival: 'Call on arrival',
+  _K.doNotRing: "Don't ring the bell",
+  _K.freeDelivery: 'Free delivery',
+  _K.deliveryCostTpl: 'Delivery {amount}',
   _K.minimumOrderTpl: 'Minimum order {amount}',
   _K.viewCartTpl: 'Cart ({n})',
   _K.myOrders: 'My orders',
@@ -1602,6 +1645,12 @@ const _en = <_K, String>{
   _K.adjustOnMap: 'Adjust on the map',
   _K.mapPickerTitle: 'Delivery location',
   _K.mapPickerLabel: 'Map: move it to put the pin on the delivery location',
+  _K.outsideDelivery:
+      'This location is outside our delivery area. Choose another one.',
+  _K.outsideMovePin:
+      'Outside our delivery area. Move the pin to another place.',
+  _K.farAway:
+      'This address is far from where you are now. Is it the right one?',
   _K.mapHint: 'Move the map until the pin is on the delivery location.',
   _K.mapConfirm: 'Confirm this location',
   _K.mapLoadFailed:

@@ -142,3 +142,57 @@ describe('cash hand-in notice (T-SETTLEMENT-009)', () => {
     ]);
   });
 });
+
+describe('an accepted later order is cancelled (D-134, D-140)', () => {
+  const cancelled = (over: Record<string, unknown> = {}) =>
+    ev('order.cancelled', {
+      orderId: 'o1',
+      storeId: 's1',
+      from: 'ACCEPTED',
+      reasonCode: 'CUSTOMER_REQUEST',
+      ...over,
+    });
+  const later = { customerId: 'c1', later: true };
+
+  it('tells the members who handle the store’s orders, in the portal only', () => {
+    expect(plan(cancelled(), later, null, ['owner', 'staff'])).toEqual(
+      ['owner', 'staff'].map((userId) => ({
+        userId,
+        app: 'MERCHANT_WEB',
+        type: 'ORDER_CANCELLED_BY_CUSTOMER',
+        data: { orderId: 'o1', storeId: 's1' },
+      })),
+    );
+  });
+
+  it('support cancels: the store and the customer are told, also once cooking began (D-140)', () => {
+    for (const from of ['ACCEPTED', 'PREPARING', 'READY']) {
+      const reasonCode = 'STORE_CANNOT_FULFIL';
+      expect(plan(cancelled({ from, reasonCode }), later, null, ['owner'])).toEqual([
+        {
+          userId: 'owner',
+          app: 'MERCHANT_WEB',
+          type: 'ORDER_CANCELLED_BY_SUPPORT',
+          data: { orderId: 'o1', storeId: 's1' },
+        },
+        {
+          userId: 'c1',
+          app: 'CUSTOMER_APP',
+          type: 'ORDER_CANCELLED',
+          data: { orderId: 'o1', reasonCode },
+        },
+      ]);
+    }
+  });
+
+  it('tells the store nothing before acceptance, or for an order for now', () => {
+    const now = { customerId: 'c1', later: false };
+    const reasonCode = 'OTHER';
+    const types = (source: ReturnType<typeof cancelled>, parties: typeof later) =>
+      plan(source, parties, null, ['owner']).map((n) => n.type);
+    expect(types(cancelled({ from: 'PLACED' }), later)).toEqual([]);
+    expect(types(cancelled({ from: 'PLACED', reasonCode }), later)).toEqual(['ORDER_CANCELLED']);
+    expect(types(cancelled(), now)).toEqual([]);
+    expect(types(cancelled({ reasonCode }), now)).toEqual(['ORDER_CANCELLED']);
+  });
+});

@@ -67,3 +67,47 @@ export function waitingOrders(
      ORDER BY (o.reminder_at <= now()) DESC NULLS LAST, o.acceptance_deadline, o.id
      LIMIT ${limit}`;
 }
+
+export interface OrderToStartRow {
+  id: string;
+  orderNumber: number;
+  storeId: string;
+  /** Seconds until the store has to start, by the database clock; 0 once it should have. */
+  secondsToStart: number;
+  windowStart: Date;
+  windowEnd: Date;
+  windowTimeZone: string;
+  travelAllowanceMinutes: number;
+  prepTimeMinutes: number;
+}
+
+/**
+ * Accepted later orders of these branches that are not started and are due to start within
+ * [aheadMinutes], the earliest first (D-116). The moment to start by is the one `startBy` gives:
+ * preparation and travel before the window.
+ */
+export function ordersToStart(
+  db: PrismaService | TransactionClient,
+  storeIds: string[],
+  aheadMinutes: number,
+  limit: number,
+): Promise<OrderToStartRow[]> {
+  return db.$queryRaw<OrderToStartRow[]>`
+    WITH due AS (
+      SELECT o.*, o.window_start
+                    - make_interval(mins => o.travel_allowance_minutes + o.prep_time_minutes) AS start_by
+        FROM orders o
+       WHERE o.status = 'ACCEPTED' AND o.window_start IS NOT NULL
+         AND o.store_id = ANY(${storeIds}::uuid[])
+    )
+    SELECT id::text AS id, order_number AS "orderNumber", store_id::text AS "storeId",
+           greatest(0, ceil(extract(epoch FROM start_by - now())))::int AS "secondsToStart",
+           window_start AS "windowStart", window_end AS "windowEnd",
+           window_time_zone AS "windowTimeZone",
+           travel_allowance_minutes AS "travelAllowanceMinutes",
+           prep_time_minutes AS "prepTimeMinutes"
+      FROM due
+     WHERE start_by <= now() + make_interval(mins => ${aheadMinutes}::int)
+     ORDER BY start_by, id
+     LIMIT ${limit}`;
+}

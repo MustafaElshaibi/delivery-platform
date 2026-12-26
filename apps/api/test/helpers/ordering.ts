@@ -86,6 +86,7 @@ export function ordering(world: World) {
       customer?: Awaited<ReturnType<World['customer']>>;
       /** The note the customer says they will pay with. */
       paysWithMinor?: string;
+      deliveryInstructions?: string[];
     } = {},
   ) {
     const c = extra.customer ?? (await world.customer());
@@ -124,6 +125,7 @@ export function ordering(world: World) {
         paymentMethod: 'CASH',
         ...(extra.missingItemsPolicy ? { missingItemsPolicy: extra.missingItemsPolicy } : {}),
         ...(extra.paysWithMinor ? { customerPaysWithMinor: extra.paysWithMinor } : {}),
+        ...(extra.deliveryInstructions ? { deliveryInstructions: extra.deliveryInstructions } : {}),
       })
       .expect(201);
     return {

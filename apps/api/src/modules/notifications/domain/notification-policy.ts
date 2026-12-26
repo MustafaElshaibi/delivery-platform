@@ -29,6 +29,10 @@ export const NotificationType = {
   cashToConfirm: 'CASH_HAND_IN_TO_CONFIRM',
   /** To the branch's members: an order has not been answered (T-ORDER-016). */
   orderAwaitingAnswer: 'ORDER_AWAITING_ANSWER',
+  /** To the branch's members: the customer cancelled an accepted later order (D-134). */
+  orderCancelledByCustomer: 'ORDER_CANCELLED_BY_CUSTOMER',
+  /** To the branch's members: staff cancelled a later order the store had accepted (D-140). */
+  orderCancelledBySupport: 'ORDER_CANCELLED_BY_SUPPORT',
   deliveryCancelled: 'DELIVERY_CANCELLED',
   supportReplied: 'SUPPORT_TICKET_REPLIED',
   supportResolved: 'SUPPORT_TICKET_RESOLVED',
@@ -162,11 +166,37 @@ const NOTIFICATION_APPS: readonly NotificationApp[] = [
 /** Reasons that need no notification: the customer did it themself. */
 const SELF_INFLICTED = new Set(['CUSTOMER_REQUEST']);
 
+/** The states a store's work is in once it accepted; only the customer or staff cancel there. */
+const ACCEPTED_STATES: readonly unknown[] = ['ACCEPTED', 'PREPARING', 'READY'];
+
+/**
+ * What the store is told when an order for a later time that it had accepted is cancelled: by the
+ * customer (D-134) or by staff (D-140). Null for every other event.
+ */
+export function storeCancellationType(
+  { eventType, payload }: NotificationSource,
+  parties: NotificationParties | null,
+): NotificationTypeValue | null {
+  if (
+    eventType !== 'order.cancelled' ||
+    parties?.later !== true ||
+    !ACCEPTED_STATES.includes(payload['from'])
+  ) {
+    return null;
+  }
+  return payload['reasonCode'] === 'CUSTOMER_REQUEST'
+    ? NotificationType.orderCancelledByCustomer
+    : NotificationType.orderCancelledBySupport;
+}
+
 export function plan(
   source: NotificationSource,
   parties: NotificationParties | null,
   requester: NotificationTicketRequester | null = null,
-  /** For the store reminder: who may answer, empty once the order no longer waits. */
+  /**
+   * Who handles the branch's orders, for the events told to the store: the reminder (empty once
+   * the order no longer waits) and the cancellation of an accepted later order.
+   */
   storeHandlers: readonly string[] = [],
 ): PlannedNotification[] {
   const { eventType, payload } = source;
@@ -226,12 +256,26 @@ export function plan(
     }));
   }
 
+  // D-134, D-140: the store accepted a later order and may already plan to cook it.
+  const storeType = storeCancellationType(source, parties);
+  const storeId = text(payload, 'storeId');
+  const toStore: PlannedNotification[] =
+    storeType && orderId && storeId
+      ? storeHandlers.map((userId) => ({
+          userId,
+          app: 'MERCHANT_WEB',
+          type: storeType,
+          data: { orderId, storeId },
+        }))
+      : [];
+
   const orderType = ORDER_EVENTS[eventType];
   if (orderType) {
     if (!orderId || !parties) return [];
     const reasonCode = text(payload, 'reasonCode');
-    if (reasonCode && SELF_INFLICTED.has(reasonCode)) return [];
+    if (reasonCode && SELF_INFLICTED.has(reasonCode)) return toStore;
     return [
+      ...toStore,
       {
         userId: parties.customerId,
         app: 'CUSTOMER_APP',

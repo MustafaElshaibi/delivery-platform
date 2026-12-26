@@ -31,6 +31,12 @@ class FixedLocation implements LocationSource {
     if (p != null) throw LocationUnavailable(p);
     return point;
   }
+
+  /// Null: the customer has not allowed it, so hints about distance stay away.
+  GeoPoint? allowed;
+
+  @override
+  Future<GeoPoint?> currentIfAllowed() async => allowed;
 }
 
 /// The scripted live connection of the last [launch].

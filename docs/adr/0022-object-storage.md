@@ -24,7 +24,7 @@
    - `wassel-public`: anonymous GET of single objects only; no listing, no writing.
    - `wassel-private`: no anonymous access.
    - CORS allows browser uploads from the console origins (`CORS_ORIGINS`) only.
-   - All of this is applied by the idempotent `storage-setup` command (`pnpm --filter @dp/api storage:setup`, or `node dist/cli/storage-setup.js` in the image).
+   - All of this is applied by the idempotent `storage-setup` command (`pnpm --filter @dp/api storage:setup`, or the `storage-setup` service on a server). On a server it has its own login; the application's login can only read, write and list the two buckets (amended 2026-12-26, T-SEC-004).
 4. **Upload in three steps** (module `files`, table `stored_files`):
    1. `POST /files/uploads` records a PENDING file and returns a presigned PUT for `pending/<id>` in the private bucket. The exact size is signed, so the store refuses any other size, and the URL lives 10 minutes.
    2. The client PUTs the bytes directly to the store.

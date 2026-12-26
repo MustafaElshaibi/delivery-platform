@@ -93,7 +93,7 @@ Note the start time. Choose the target time in UTC: just before the damage, or l
 4. Restore files:
 
    ```sh
-   docker compose $F run --rm api node dist/cli/storage-setup.js
+   docker compose $F --profile storage-setup run --rm storage-setup
    docker compose $F run --rm -T --no-deps backup-files storage-restore
    ```
 

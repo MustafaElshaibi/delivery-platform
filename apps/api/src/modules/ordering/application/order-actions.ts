@@ -12,6 +12,7 @@ import {
   MerchantQueries,
   type WindowView,
 } from '../../merchants/merchants.public.js';
+import { NotificationType, UnreadNotifications } from '../../notifications/notifications.public.js';
 import { RefundsService } from '../../payments/payments.public.js';
 import {
   customerStatusOf,
@@ -24,7 +25,7 @@ import { deliveryWindowOf, startByOf } from './delivery-window.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound } from './order.service.js';
 import { OrderRevisions } from './order-revisions.js';
-import { waitingOrders } from './waiting-orders.js';
+import { ordersToStart, waitingOrders } from './waiting-orders.js';
 import { revisionLines } from '../domain/order-revision.js';
 import type { UnavailableLine } from '../domain/order-revision.js';
 
@@ -40,6 +41,11 @@ export type RejectReason = (typeof REJECT_REASONS)[number];
 /** The most waiting orders one alert read returns, and the most a board shows. */
 const WAITING_MAX = 50;
 const WAITING_BOARD_MAX = 500;
+/** How far ahead the start list reads, so the portal can show an alert on time between reads. */
+const START_AHEAD_MINUTES = 15;
+/** Unread cancellations read before the branch check; far more than a member leaves unread. */
+const CANCELLED_READ_MAX = 200;
+const CANCELLED_MAX = 50;
 
 export interface WaitingOrderSummary {
   orderId: string;
@@ -51,6 +57,29 @@ export interface WaitingOrderSummary {
   /** Set for an order for a later time: its window and when to have started by. */
   deliveryWindow: WindowView | null;
   startBy: Date | null;
+}
+
+export interface OrderToStartSummary {
+  orderId: string;
+  orderNumber: string;
+  storeId: string;
+  storeName: string;
+  deliveryWindow: WindowView;
+  startBy: Date;
+  secondsToStart: number;
+}
+
+/** A later order cancelled after the store accepted it, not yet dismissed. */
+export interface CancelledOrderAlert {
+  /** Mark it read to dismiss the alert. */
+  notificationId: string;
+  orderId: string;
+  orderNumber: string;
+  storeId: string;
+  storeName: string;
+  deliveryWindow: WindowView;
+  cancelledBy: 'CUSTOMER' | 'SUPPORT';
+  cancelledAt: Date;
 }
 
 export interface MerchantOrderSummary {
@@ -140,6 +169,7 @@ export class OrderActions {
     private readonly revisions: OrderRevisions,
     private readonly refunds: RefundsService,
     private readonly merchants: MerchantQueries,
+    private readonly notifications: UnreadNotifications,
   ) {}
 
   async unavailableItems(
@@ -285,6 +315,81 @@ export class OrderActions {
       deliveryWindow: deliveryWindowOf(r),
       startBy: startByOf(r),
     }));
+  }
+
+  /**
+   * Accepted later orders in the member's branches that are due to start now or soon (D-116):
+   * what the portal's start alert shows on any page.
+   */
+  async toStartForMember(principal: Principal): Promise<OrderToStartSummary[]> {
+    const storeIds = await this.access.storeIdsWith(principal, 'orders.handle', { write: true });
+    if (!storeIds.length) return [];
+    const rows = await ordersToStart(this.prisma, storeIds, START_AHEAD_MINUTES, WAITING_MAX);
+    const names = await this.merchants.storeNames([...new Set(rows.map((r) => r.storeId))]);
+    return rows.map((r) => ({
+      orderId: r.id,
+      orderNumber: orderNumberText(r.orderNumber),
+      storeId: r.storeId,
+      storeName: names.get(r.storeId) ?? '',
+      deliveryWindow: deliveryWindowOf(r)!,
+      startBy: startByOf(r)!,
+      secondsToStart: r.secondsToStart,
+    }));
+  }
+
+  /**
+   * The member's unread alerts about later orders that the customer (D-134) or staff (D-140)
+   * cancelled after acceptance, newest first. The branch and capability are checked now, not when the alert was written: a
+   * member who no longer handles that branch's orders sees nothing of it.
+   */
+  async cancelledForMember(principal: Principal): Promise<CancelledOrderAlert[]> {
+    const storeIds = new Set(
+      await this.access.storeIdsWith(principal, 'orders.handle', { write: true }),
+    );
+    if (!storeIds.size) return [];
+    const unread = await this.notifications.of(
+      principal.userId,
+      'MERCHANT_WEB',
+      [NotificationType.orderCancelledByCustomer, NotificationType.orderCancelledBySupport],
+      CANCELLED_READ_MAX,
+    );
+    const orders = await this.prisma.order.findMany({
+      where: {
+        id: { in: unread.flatMap((n) => String(n.data['orderId'] ?? '') || []) },
+        storeId: { in: [...storeIds] },
+      },
+      select: {
+        id: true,
+        orderNumber: true,
+        storeId: true,
+        closedAt: true,
+        windowStart: true,
+        windowEnd: true,
+        windowTimeZone: true,
+      },
+    });
+    const byId = new Map(orders.map((o) => [o.id, o]));
+    const names = await this.merchants.storeNames([...new Set(orders.map((o) => o.storeId))]);
+    return unread
+      .flatMap((n) => {
+        const o = byId.get(String(n.data['orderId']));
+        const window = o ? deliveryWindowOf(o) : null;
+        if (!o || !window) return [];
+        return {
+          notificationId: n.id,
+          orderId: o.id,
+          orderNumber: orderNumberText(o.orderNumber),
+          storeId: o.storeId,
+          storeName: names.get(o.storeId) ?? '',
+          deliveryWindow: window,
+          cancelledBy:
+            n.type === NotificationType.orderCancelledBySupport
+              ? ('SUPPORT' as const)
+              : ('CUSTOMER' as const),
+          cancelledAt: o.closedAt ?? n.createdAt,
+        };
+      })
+      .slice(0, CANCELLED_MAX);
   }
 
   /**

@@ -33998,6 +33998,214 @@
         ]
       }
     },
+    "/api/v1/merchant/orders/to-start": {
+      "get": {
+        "operationId": "MerchantOrders_toStart",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MerchantOrderToStartDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accepted later orders in my branches that are due to start within 15 minutes or already (at most 50, D-116)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/orders/cancelled-alerts": {
+      "get": {
+        "operationId": "MerchantOrders_cancelledAlerts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MerchantCancelledOrderDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Later orders the customer or support cancelled after my branch accepted them, not yet dismissed by me (at most 50, newest first, D-134, D-140)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
     "/api/v1/merchant/orders": {
       "get": {
         "operationId": "MerchantOrders_list",
@@ -58911,6 +59119,11 @@
               }
             ]
           },
+          "deliveryFeeMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Minor units, by the rules a quote for the same point applies now; null = no rule. Only on lists for a delivery point. The quote decides"
+          },
           "opensNext": {
             "nullable": true,
             "description": "Only on a filtered or paged list: when a closed branch opens next; null while open or not within a week",
@@ -67744,6 +67957,16 @@
             "type": "string",
             "nullable": true
           },
+          "deliveryInstructions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CALL_ON_ARRIVAL",
+                "DO_NOT_RING"
+              ]
+            }
+          },
           "contactName": {
             "type": "string",
             "nullable": true
@@ -67759,6 +67982,7 @@
           "label",
           "details",
           "courierNotes",
+          "deliveryInstructions",
           "contactName",
           "contactPhone",
           "location"
@@ -68139,6 +68363,17 @@
             "nullable": true,
             "example": "1000000",
             "description": "Cash only: which note you will pay with (minor units). Omit when not known; the total itself means exact. 422 PAYS_WITH_TOO_LOW below the total."
+          },
+          "deliveryInstructions": {
+            "type": "array",
+            "description": "What the courier should do at the door; each at most once",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CALL_ON_ARRIVAL",
+                "DO_NOT_RING"
+              ]
+            }
           }
         },
         "required": [
@@ -68517,6 +68752,96 @@
           "secondsToReminder",
           "deliveryWindow",
           "startBy"
+        ]
+      },
+      "MerchantOrderToStartDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "deliveryWindow": {
+            "$ref": "#/components/schemas/DeliveryWindowDto"
+          },
+          "startBy": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "secondsToStart": {
+            "type": "integer",
+            "description": "Seconds until the store has to start, by the database clock; 0 once it should"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "storeId",
+          "storeName",
+          "deliveryWindow",
+          "startBy",
+          "secondsToStart"
+        ]
+      },
+      "MerchantCancelledOrderDto": {
+        "type": "object",
+        "properties": {
+          "notificationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Dismiss with POST /me/notifications/{notificationId}/read"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "deliveryWindow": {
+            "$ref": "#/components/schemas/DeliveryWindowDto"
+          },
+          "cancelledBy": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "SUPPORT"
+            ],
+            "description": "SUPPORT: platform staff"
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notificationId",
+          "orderId",
+          "orderNumber",
+          "storeId",
+          "storeName",
+          "deliveryWindow",
+          "cancelledBy",
+          "cancelledAt"
         ]
       },
       "MerchantDeliveryIncidentDto": {
@@ -71570,6 +71895,16 @@
           "courierNotes": {
             "type": "string",
             "nullable": true
+          },
+          "deliveryInstructions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CALL_ON_ARRIVAL",
+                "DO_NOT_RING"
+              ]
+            }
           }
         },
         "required": [
@@ -71577,7 +71912,8 @@
           "phone",
           "addressLabel",
           "addressDetails",
-          "courierNotes"
+          "courierNotes",
+          "deliveryInstructions"
         ]
       },
       "HandoverItemDto": {
@@ -75476,7 +75812,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_SCHEDULED_ACCEPTED, ORDER_MAY_BE_LATE, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, CASH_HAND_IN_TO_CONFIRM, ORDER_AWAITING_ANSWER, DELIVERY_CANCELLED, SUPPORT_TICKET_REPLIED, SUPPORT_TICKET_RESOLVED, COURIER_APPLICATION_APPROVED, COURIER_APPLICATION_REJECTED, COURIER_SUSPENDED, COURIER_REINSTATED, MERCHANT_APPLICATION_APPROVED, MERCHANT_APPLICATION_REJECTED, ACCOUNT_CONTACT_CHANGED, ACCOUNT_MFA_RESET, ACCOUNT_MFA_ENABLED, ACCOUNT_MFA_DISABLED, ACCOUNT_RECOVERY_CODES_REPLACED",
+            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_SCHEDULED_ACCEPTED, ORDER_MAY_BE_LATE, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, CASH_HAND_IN_TO_CONFIRM, ORDER_AWAITING_ANSWER, ORDER_CANCELLED_BY_CUSTOMER, ORDER_CANCELLED_BY_SUPPORT, DELIVERY_CANCELLED, SUPPORT_TICKET_REPLIED, SUPPORT_TICKET_RESOLVED, COURIER_APPLICATION_APPROVED, COURIER_APPLICATION_REJECTED, COURIER_SUSPENDED, COURIER_REINSTATED, MERCHANT_APPLICATION_APPROVED, MERCHANT_APPLICATION_REJECTED, ACCOUNT_CONTACT_CHANGED, ACCOUNT_MFA_RESET, ACCOUNT_MFA_ENABLED, ACCOUNT_MFA_DISABLED, ACCOUNT_RECOVERY_CODES_REPLACED",
             "example": "ORDER_ACCEPTED"
           },
           "data": {

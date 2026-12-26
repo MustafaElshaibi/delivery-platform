@@ -124,6 +124,25 @@ export class ServiceAreaQueries {
     return rows[0] ?? null;
   }
 
+  /** {@link coversInCity} for many points in one query; a point in no area is absent. */
+  async zonesOf(
+    points: readonly { id: string; cityId: string; lat: number; lng: number }[],
+  ): Promise<Map<string, string>> {
+    if (points.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<{ id: string; areaId: string }[]>`
+      SELECT DISTINCT ON (p.id) p.id, sa.id AS "areaId"
+        FROM unnest(${points.map((p) => p.id)}::uuid[], ${points.map((p) => p.cityId)}::uuid[],
+                    ${points.map((p) => p.lat)}::float8[], ${points.map((p) => p.lng)}::float8[])
+             AS p(id, city_id, lat, lng)
+        JOIN cities c ON c.id = p.city_id AND c.status = 'ACTIVE'
+        JOIN service_areas sa ON sa.city_id = c.id AND sa.status = 'ACTIVE'
+         AND extensions.ST_Covers(
+               sa.boundary,
+               extensions.ST_SetSRID(extensions.ST_MakePoint(p.lng, p.lat), 4326)::extensions.geography)
+       ORDER BY p.id, extensions.ST_Area(sa.boundary) ASC, sa.id`;
+    return new Map(rows.map((r) => [r.id, r.areaId]));
+  }
+
   /**
    * Every active area (in an active city) covering the point, most specific (smallest) first,
    * optionally only in some cities. Branch coverage (T-GEO-008) picks among them.

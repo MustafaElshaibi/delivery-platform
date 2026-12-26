@@ -13,7 +13,7 @@ Plan §3.1 asks for pinned, stable and mutually compatible versions. The version
 | Component | Pinned version | Reason |
 |---|---|---|
 | Node.js | 24 LTS, 24.22.3 in CI/Docker (`.node-version`), engines `>=24.13 <25` | Current LTS line |
-| pnpm | 12.4.2 (`packageManager`) | Current version. Dependency build scripts must be allow-listed in `pnpm-workspace.yaml` (`allowBuilds`). |
+| pnpm | 12.30.1 (`packageManager`; 12.4.2 until 2026-12-26) | Dependency build scripts must be allow-listed in `pnpm-workspace.yaml` (`allowBuilds`). |
 | TypeScript | **6.0.3** | TS 7.0 (the native compiler) is outside the supported range of `ts-jest` (`<7`) and `typescript-eslint` (`<6.1`). |
 | NestJS | **12.6.0**, ESM-only | Current major. A spike (Nest 12, Jest 30, ts-jest ESM, Supertest) passed. |
 | Jest / ts-jest | 30.5.2 / 29.4.15, run with `node --experimental-vm-modules` | Required for ESM. The plan mandates Jest. |
@@ -137,3 +137,11 @@ The SDK is used only inside `payments/infrastructure/stripe/stripe-gateway.ts`, 
 | `cron-parser` | 4.9.0, **unchanged** | Accepted | GHSA-r9w7-75q6-r884 (heap exhaustion from a crafted cron expression). Not reachable by users: the only expression parsed is `RETENTION_SCHEDULE_CRON`, a code default that the operator may override; no request or stored data reaches it. No BullMQ 5.x declares a fixed version; BullMQ 6.4.0 is the first that does (`cron-parser` 5.10.2). Forcing 5.x under BullMQ 5.81 is not done. Revisit with the BullMQ 6 upgrade. |
 
 No release-age exception was added. `pnpm audit --prod` reports only `cron-parser`.
+
+## Addendum: T-SEC-004 (2026-12-26), pnpm
+
+| Package | From → to | Finding |
+|---|---|---|
+| `pnpm` | 12.4.2 → 12.30.1 | GHSA-jg5c-8mvg-5wph, rated critical, fixed in 12.10.0: with the global virtual store, a crafted dependency version can write files outside the store. The project does not switch that store on, so exposure was low, but pnpm runs on every developer machine and in CI. 12.31.0 was a day old, so the release before it was taken. The lockfile changed only in pnpm's own entries. |
+
+No release-age exception was added. `pnpm audit --prod` again reports only `cron-parser`.

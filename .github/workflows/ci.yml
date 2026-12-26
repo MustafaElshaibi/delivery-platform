@@ -59,6 +59,12 @@ jobs:
       PAYOUT_DETAILS_KEY: Y2ktb25seS1wYXlvdXQtZGV0YWlscy1rZXktMzJieXQ=
       RATE_LIMIT_PER_MINUTE: '100000'
       AUTH_RATE_LIMIT_PER_MINUTE: '100000'
+      # Limits per account (T-SEC-004): the suites do in seconds what a person does in hours.
+      ACCOUNT_WRITES_PER_MINUTE: '100000'
+      ACCOUNT_ORDERS_PER_HOUR: '100000'
+      ACCOUNT_SUPPORT_TICKETS_PER_HOUR: '100000'
+      ACCOUNT_SUPPORT_MESSAGES_PER_HOUR: '100000'
+      ACCOUNT_UPLOADS_PER_HOUR: '100000'
       # Object storage (T-STORAGE-001): SeaweedFS started below, CI-only keys and buckets.
       STORAGE_ENDPOINT: http://127.0.0.1:8333
       STORAGE_ACCESS_KEY: ci-only-storage-key
@@ -206,6 +212,8 @@ jobs:
           DATA_BIND_IP=10.0.0.2 docker compose -f compose.data.yaml -f compose.data.expose.yaml config --quiet
           docker compose -f compose.yaml -f compose.data.yaml -f compose.backup.yaml -f compose.backup-files.yaml --profile backup config --quiet
           docker compose -f compose.yaml -f compose.backup-files.yaml --profile backup config --quiet
+      - name: Rights of the Redis and storage logins
+        run: sh deploy/check-data-services.sh
       - name: Backup database image builds
         run: docker build -t wassel-postgres-backup:ci infrastructure/docker/backup
 

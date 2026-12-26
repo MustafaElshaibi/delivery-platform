@@ -81,7 +81,7 @@ http://{$FILES_DOMAIN} {
 	}
 	# Stored files are shown, never run or framed (ASVS 3.4.3, 3.4.6). Browsers show an image or
 	# PDF opened directly with their own inline styles; <img> elsewhere is not affected.
-	header Content-Security-Policy "default-src 'none'; img-src 'self' data:; object-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	header Content-Security-Policy "default-src 'none'; img-src 'self' data:; object-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	# Our own map tiles (docs/maps.md, ADR-0045): pre-rendered PNG files from a read-only mount.
 	# A tile address says where someone is looking, so it is never written to the access log.
 	log_skip /map-tiles/*

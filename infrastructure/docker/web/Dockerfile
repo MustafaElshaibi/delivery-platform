@@ -12,7 +12,7 @@ FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     CI=true
-RUN npm install --global pnpm@12.4.2 && npm cache clean --force
+RUN npm install --global pnpm@12.30.1 && npm cache clean --force
 WORKDIR /repo
 
 # ── Dependencies (cached unless manifests/lockfile change) ──────────────────

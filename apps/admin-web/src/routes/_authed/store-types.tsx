@@ -23,6 +23,7 @@ import {
   createStoreType,
   listStoreTypes,
   REQUIRABLE_DOCUMENTS,
+  setStoreTypeLaterOrders,
   setStoreTypeMarket,
   STORE_TYPE_ICONS,
   type StoreType,
@@ -115,6 +116,22 @@ function TypeCard({
       await refresh();
     },
   });
+  const laterFn = useServerFn(setStoreTypeLaterOrders);
+  const later = useMutation({
+    mutationFn: (input: { marketId: string; allowed: boolean }) =>
+      laterFn({
+        data: {
+          storeTypeId: type.id,
+          ...input,
+          ...(reason.trim().length >= 3 ? { reason: reason.trim() } : {}),
+        },
+      }),
+    onSuccess: async (result) => {
+      askStepUp(result);
+      if (result.ok) setReason('');
+      await refresh();
+    },
+  });
   const flags = [
     type.asksMissingItems && t.storeTypes.asksMissingItems,
     type.hidesAddress && t.storeTypes.hidesAddress,
@@ -185,6 +202,29 @@ function TypeCard({
               </li>
             ))}
           </ul>
+          {/* D-102: a second permission, only where the type is offered (or still allows it). */}
+          {type.markets.some((m) => m.enabled || m.laterOrdersAllowed) && (
+            <fieldset className="mt-3" data-testid="type-later-orders">
+              <legend className="mb-1 font-medium">{t.later.allowType}</legend>
+              <ul className="flex flex-wrap gap-x-6 gap-y-1">
+                {type.markets
+                  .filter((m) => m.enabled || m.laterOrdersAllowed)
+                  .map((m) => (
+                    <li key={m.marketId} data-testid={`type-later-${m.code}`}>
+                      <CheckField
+                        label={<bdi>{m.name}</bdi>}
+                        aria-label={t.later.allowTypeIn(m.name)}
+                        checked={m.laterOrdersAllowed}
+                        disabled={!hydrated || later.isPending}
+                        onChange={(e) =>
+                          later.mutate({ marketId: m.marketId, allowed: e.target.checked })
+                        }
+                      />
+                    </li>
+                  ))}
+              </ul>
+            </fieldset>
+          )}
           {type.regulated && (
             <div className="mt-2 max-w-md">
               <TextField
@@ -197,6 +237,7 @@ function TypeCard({
         </fieldset>
       )}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
+      {later.data && !later.data.ok && <Alert>{describe(later.data.error)}</Alert>}
       {editing && (
         <div className="mt-4 border-t border-border pt-4">
           <TypeForm key={type.version} type={type} />

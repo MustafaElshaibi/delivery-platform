@@ -30,6 +30,8 @@ class JobStrings {
   String get pickupFrom => _t(_J.pickupFrom);
   String get deliverTo => _t(_J.deliverTo);
   String get items => _t(_J.items);
+  String get callOnArrival => _t(_J.callOnArrival);
+  String get doNotRing => _t(_J.doNotRing);
   String get notesForCourier => _t(_J.notesForCourier);
   String get call => _t(_J.call);
   String get navigate => _t(_J.navigate);
@@ -47,6 +49,10 @@ class JobStrings {
   String get failureReported => _t(_J.failureReported);
   String get released => _t(_J.released);
   String get customerNoName => _t(_J.customerNoName);
+
+  /// An order the customer chose a time for (T-ORDER-011).
+  String get scheduledFor => _t(_J.scheduledFor);
+  String get scheduledHint => _t(_J.scheduledHint);
 
   String get cashTitle => _t(_J.cashTitle);
   String get amountDue => _t(_J.amountDue);
@@ -84,6 +90,8 @@ class JobStrings {
   String get onDutyTitle => _t(_J.onDutyTitle);
   String get onDutyText => _t(_J.onDutyText);
   String get onDutyChannel => _t(_J.onDutyChannel);
+
+  String get routeMapLabel => _t(_J.routeMapLabel);
 
   /// What the customer sees (T-MOBILE-004); wording awaits the owner (D-062).
   String get customerSeesPosition => _t(_J.customerSeesPosition);
@@ -194,6 +202,8 @@ enum _J {
   pickupFrom,
   deliverTo,
   items,
+  callOnArrival,
+  doNotRing,
   notesForCourier,
   call,
   navigate,
@@ -211,6 +221,8 @@ enum _J {
   failureReported,
   released,
   customerNoName,
+  scheduledFor,
+  scheduledHint,
   cashTitle,
   amountDue,
   cashKept,
@@ -236,6 +248,7 @@ enum _J {
   onDutyTitle,
   onDutyText,
   onDutyChannel,
+  routeMapLabel,
   customerSeesPosition,
   notificationsOff,
   offerAlertBodyTpl,
@@ -316,6 +329,8 @@ const _ar = <_J, String>{
   _J.pickupFrom: 'الاستلام من',
   _J.deliverTo: 'التوصيل إلى',
   _J.items: 'الأصناف',
+  _J.callOnArrival: 'اتصل بالعميل عند الوصول',
+  _J.doNotRing: 'لا تقرع الجرس',
   _J.notesForCourier: 'ملاحظات للمندوب',
   _J.call: 'اتصال',
   _J.navigate: 'الخريطة',
@@ -334,6 +349,8 @@ const _ar = <_J, String>{
       'تم الإبلاغ عن المشكلة. احتفظ بالطلب حتى يتواصل معك الدعم.',
   _J.released: 'تخليت عن التوصيل وسيُعرض على مندوب آخر.',
   _J.customerNoName: 'العميل',
+  _J.scheduledFor: 'طلب مجدول، وقت التوصيل:',
+  _J.scheduledHint: 'لا داعي للوصول قبل الموعد بساعات. بتوقيت مدينة المتجر.',
   _J.cashTitle: 'تحصيل النقد',
   _J.amountDue: 'المبلغ المستحق',
   _J.cashKept: 'المبلغ المحصّل',
@@ -359,6 +376,7 @@ const _ar = <_J, String>{
   _J.onDutyTitle: 'أنت متصل لاستقبال الطلبات',
   _J.onDutyText: 'تتم مشاركة موقعك لتصلك طلبات التوصيل القريبة.',
   _J.onDutyChannel: 'أثناء العمل',
+  _J.routeMapLabel: 'خريطة موقع المتجر وموقع العميل',
   _J.customerSeesPosition: 'يرى العميل موقعك أثناء توصيل الطلب إليه.',
   _J.notificationsOff: 'الإشعارات متوقفة: لن تسمع الطلبات الجديدة والتطبيق في الخلفية. فعّلها من إعدادات الجهاز.',
   _J.offerAlertBodyTpl: '{store} · تحصيل {cash}. افتح التطبيق للقبول.',
@@ -426,6 +444,8 @@ const _en = <_J, String>{
   _J.pickupFrom: 'Pick up from',
   _J.deliverTo: 'Deliver to',
   _J.items: 'Items',
+  _J.callOnArrival: 'Call the customer on arrival',
+  _J.doNotRing: "Don't ring the bell",
   _J.notesForCourier: 'Notes for the courier',
   _J.call: 'Call',
   _J.navigate: 'Map',
@@ -446,6 +466,8 @@ const _en = <_J, String>{
   _J.released:
       'You gave the delivery back; another courier will be offered it.',
   _J.customerNoName: 'Customer',
+  _J.scheduledFor: 'Scheduled order. Deliver:',
+  _J.scheduledHint: "Do not arrive hours early. Store city's time.",
   _J.cashTitle: 'Cash collection',
   _J.amountDue: 'Amount due',
   _J.cashKept: 'Cash collected',
@@ -473,6 +495,7 @@ const _en = <_J, String>{
   _J.onDutyTitle: 'You are on duty',
   _J.onDutyText: 'Sharing your location so nearby delivery offers reach you.',
   _J.onDutyChannel: 'On duty',
+  _J.routeMapLabel: 'Map of the store and the customer',
   _J.customerSeesPosition:
       'The customer sees your position while the order is on the way to them.',
   _J.notificationsOff: 'Notifications are off: you will not hear new offers while the app is in the background. Turn them on in the device settings.',

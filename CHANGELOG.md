@@ -12,6 +12,34 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Filters survive Back. Market pages open by themselves when there is one market. A lost connection says so instead of showing an empty list. Browser tabs carry the name of their page.
 - API: `GET /admin/overview` (`orders.read`). No migration.
 
+### Security (2026-12-26): least privilege for storage and Redis, and more (T-SEC-004)
+
+- **Operators:** the application's storage login is limited to its two buckets, and its Redis login has no administration commands. The bucket command has its own login (`env/storage-setup.env`, `STORAGE_SETUP_*` in `env/data.env`) and is now `docker compose … --profile storage-setup run --rm storage-setup`. Steps for an existing server: [deploy-vps.md](docs/runbooks/deploy-vps.md).
+- pnpm 12.30.1, for a critical advisory in 12.4.2 (GHSA-jg5c-8mvg-5wph).
+- Admin console: the text staff search for no longer appears in a URL in the browser.
+- The files domain sends `object-src 'none'`.
+- [`field-access.md`](docs/field-access.md) says who reads and writes each personal field; `pnpm openapi:lint` checks that new ones are added.
+
+### Added (2026-12-25): delivery instructions and the delivery fee on store cards (T-ORDER-017, T-PRICING-006)
+
+- Checkout has two optional buttons, "Call on arrival" and "Don't ring the bell". The assigned courier, the customer's order page and the admin order page show the choice.
+- Store cards show the delivery fee, or "Free delivery", in the store list, search and favourites.
+- API: `deliveryInstructions` on `POST /orders`, in the order's `address` and in the courier's current delivery; `deliveryFeeMinor` on store cards. Migration `20270219100000_delivery_instructions`. Deploy the migration and the API before the apps and the console: the new courier app and console expect the field.
+
+### Added (2026-12-26): orders for a later time, screens (T-ORDER-011)
+
+- Off by default. Release the API and worker first, then the web consoles, then the apps.
+- Customer app: choose a day and a one-hour window at checkout where the store offers it (also while the store is closed), see the window on orders and the receipt, and cancel an accepted later order until its deadline. Courier app: the window on the offer and the current delivery.
+- Merchant portal: settings, an Upcoming list, alerts to start cooking and about accepted orders that the customer or support cancelled (D-140), and a warning before a closure or pause that affects later orders.
+- Admin console: permission per store type and market, a filter, the window on orders, and a list of later orders that need attention.
+- API: `GET /merchant/orders/to-start`, `GET /merchant/orders/cancelled-alerts`, notification types `ORDER_CANCELLED_BY_CUSTOMER` (D-134) and `ORDER_CANCELLED_BY_SUPPORT` (D-140) for store members.
+
+### Added (2026-12-25): map improvements in the apps (T-MOBILE-012)
+
+- Customer app: choosing an address says when nothing delivers there and no longer saves it; checkout shows the address on a map and lets the customer change it; an address more than 2 km from the customer is hinted (D-122), only when they already allowed their location.
+- Courier app: a small map of the store and the customer in the active delivery.
+- The map code moved to `packages/mobile-core` (`map.dart`). No API change. Without a tile source the apps show no map, as before.
+
 ### Added (2026-12-25): orders for a later time, server (T-ORDER-011)
 
 - Off by default (policy `order.scheduled`, permission per store type and market, store switch). Customers can choose a one-hour window up to 3 days ahead; cash only. No screens yet: keep it off.

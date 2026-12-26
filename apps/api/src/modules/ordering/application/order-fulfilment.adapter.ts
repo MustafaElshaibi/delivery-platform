@@ -96,6 +96,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       addressLabel: o.addressLabel,
       addressDetails: o.addressDetails,
       courierNotes: o.courierNotes,
+      deliveryInstructions: o.deliveryInstructions,
       items: o.items.map((i) => ({
         name: i.variantName ? `${i.productName} · ${i.variantName}` : i.productName,
         quantity: i.quantity,

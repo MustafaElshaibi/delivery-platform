@@ -4,6 +4,7 @@
  * text includes.
  */
 import { overviewEn } from './overview.en';
+import { laterEn } from './later.en';
 import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
@@ -547,6 +548,7 @@ export const en = {
     OUTSIDE_HOURS: 'Outside opening hours',
   } as Record<string, string>,
 
+  later: laterEn,
   storeTypes: {
     title: 'Store types',
     intro:
@@ -1309,6 +1311,11 @@ export const en = {
     contact: 'Contact',
     address: 'Address',
     courierNotes: 'Notes for the courier',
+    deliveryInstructionsLabel: 'Delivery instructions',
+    deliveryInstructions: {
+      CALL_ON_ARRIVAL: 'Call on arrival',
+      DO_NOT_RING: "Don't ring the bell",
+    },
     items: 'Items',
     payment: 'Payment',
     history: 'History',

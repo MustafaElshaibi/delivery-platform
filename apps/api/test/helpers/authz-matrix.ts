@@ -247,6 +247,8 @@ export const ROUTES: Record<string, string[]> = {
     POST /merchant/merchants/:merchantId/couriers/:courierId/end
     GET /merchant/orders
     GET /merchant/orders/waiting
+    GET /merchant/orders/to-start
+    GET /merchant/orders/cancelled-alerts
     GET /merchant/orders/upcoming
     GET /merchant/orders/affected
     GET /merchant/stores/:storeId/later-orders

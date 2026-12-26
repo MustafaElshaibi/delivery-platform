@@ -498,6 +498,160 @@ void main() {
     });
   }
 
+  /// Aden is served, everything south of 12.75 is not.
+  void southIsOutside(FakeBackend backend) {
+    final served = backend.overrides['/api/v1/coverage']!;
+    backend.overrides['/api/v1/coverage'] = (r) =>
+        double.parse('${r.queryParameters['lat']}') < 12.75
+        ? reply(200, ok({'covered': false, 'ambiguous': false, 'markets': []}))
+        : served(r);
+  }
+
+  Future<void> rest(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+  }
+
+  FilledButton confirm(WidgetTester tester) =>
+      tester.widget(find.byKey(const Key('map-confirm')));
+
+  testWidgets('a pin outside the delivery area is said and not taken', (
+    tester,
+  ) async {
+    final backend = await open(
+      tester,
+      addressAt: {'lat': 12.74, 'lng': 45.0},
+      before: southIsOutside,
+    );
+    await tap(tester, 'choose-on-map');
+    await rest(tester);
+    expect(find.text(ar.outsideMovePin), findsOneWidget);
+    expect(confirm(tester).onPressed, isNull);
+    // Moved back inside: the warning goes and the point can be taken.
+    for (var i = 0; i < 12; i++) {
+      await pan(tester, const Offset(0, 200));
+    }
+    expect(shown(tester).lat, greaterThan(12.75));
+    await rest(tester);
+    expect(find.text(ar.outsideMovePin), findsNothing);
+    expect(confirm(tester).onPressed, isNotNull);
+    await tap(tester, 'map-confirm');
+    expect(find.byKey(const Key('preview-pin')), findsOneWidget);
+    expect(find.byKey(const Key('outside-delivery')), findsNothing);
+    expect(sent(backend, '/api/v1/me/addresses', method: 'POST'), isEmpty);
+  });
+
+  testWidgets('the server is asked once the pin rests, not on every move', (
+    tester,
+  ) async {
+    final backend = await open(tester);
+    await tap(tester, 'choose-on-map');
+    await rest(tester);
+    int asked() => sent(backend, '/api/v1/coverage').length;
+    final before = asked();
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(FlutterMap)),
+    );
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await gesture.up();
+    await rest(tester);
+    expect(asked(), before + 1);
+  });
+
+  testWidgets('an unanswered coverage question stops nothing', (tester) async {
+    await open(
+      tester,
+      before: (backend) =>
+          backend.overrides['/api/v1/coverage'] = (_) =>
+              reply(500, failure('INTERNAL_ERROR')),
+    );
+    await tap(tester, 'choose-on-map');
+    await rest(tester);
+    expect(find.byKey(const Key('map-outside')), findsNothing);
+    expect(confirm(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('without a map, a location outside is said and not saved', (
+    tester,
+  ) async {
+    final backend = await open(
+      tester,
+      tiles: false,
+      location: FixedLocation(const GeoPoint(12.5, 45)),
+      before: southIsOutside,
+    );
+    await tap(tester, 'locate');
+    expect(find.byKey(const Key('outside-delivery')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('label')), 'Work');
+    await tester.enterText(find.byKey(const Key('details')), 'By the mosque');
+    await tester.ensureVisible(find.text(ar.saveAddress));
+    await tapText(tester, ar.saveAddress);
+    expect(sent(backend, '/api/v1/me/addresses', method: 'POST'), isEmpty);
+  });
+
+  testWidgets('a pin far from the customer is hinted, and still taken', (
+    tester,
+  ) async {
+    final location = FixedLocation(gps)..allowed = const GeoPoint(12.95, 45.1);
+    await open(tester, location: location);
+    await tap(tester, 'choose-on-map');
+    await rest(tester);
+    expect(find.text(ar.farAway), findsOneWidget);
+    expect(confirm(tester).onPressed, isNotNull);
+    expect(location.calls, 0, reason: 'nobody was asked for permission');
+  });
+
+  for (final (name, allowed) in [
+    ('near', const GeoPoint(12.78, 45.037)),
+    ('unknown', null),
+  ]) {
+    testWidgets('no hint when the customer is $name', (tester) async {
+      await open(tester, location: FixedLocation(gps)..allowed = allowed);
+      await tap(tester, 'choose-on-map');
+      await rest(tester);
+      expect(find.text(ar.farAway), findsNothing);
+    });
+  }
+
+  for (final (language, outside) in [
+    ('ar', true),
+    ('en', true),
+    ('ar', false),
+    ('en', false),
+  ]) {
+    testWidgets(
+      'warnings fit a small screen with large text ($language, outside $outside)',
+      (tester) async {
+        final s = language == 'ar' ? ar : en;
+        await open(
+          tester,
+          locale: Locale(language),
+          addressAt: outside ? {'lat': 12.74, 'lng': 45.0} : addressPoint,
+          location: FixedLocation(gps)..allowed = const GeoPoint(12.95, 45.1),
+          before: southIsOutside,
+        );
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await settle(tester);
+        await tap(tester, 'choose-on-map');
+        await rest(tester);
+        expect(
+          find.text(outside ? s.outsideMovePin : s.farAway),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.byKey(const Key('map-confirm')));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   test('the tile client carries no session', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);

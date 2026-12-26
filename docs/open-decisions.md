@@ -410,8 +410,8 @@ The approved architecture no longer blocks development. These remain **productio
 | Real SMS and WhatsApp delivery tests on Yemeni operators; provider accounts (D-019) | Production OTP, hence real customer sign-up |
 | Production email provider selection and verification | Production invitation codes, email verification and staff password recovery |
 | Production map provider accounts (D-020) for address search and routing: which provider per capability, and how its API key is held (the registry stores none, ADR-0025). The map picture needs none (D-067) | Address search and road-distance pricing |
-| Final VPS provider, location and budget (D-026) | Deployment |
-| Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
+| Final VPS provider, location and budget (D-026). **Approved (owner, 2026-12-26):** production gets its own server; the present AWS server stays staging and is shared with other projects. Provider, size and budget of the production server are open | Deployment |
+| Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers. **Approved (owner, 2026-12-26):** a private Amazon S3 bucket. The bucket, its account and its key are not created yet | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
 | Policy scopes (DC-001, ADR-0028): confirm that a region beats a market and a merchant beats a delivery area, and that "zone" means the service area (no separate zone entity) | Nothing; built this way until you decide otherwise |
 | No-show definition (D-021), as built: a resolved incident with the customer responsible, cause unreachable, wrong address or refused at the door; lifting the block clears failures resolved before it. Confirm, in particular whether a refusal counts | Nothing; built this way until you decide otherwise |
 | Final application identifiers and publication identity; domain and trademark availability for Wassel | The first store or internal-testing build |
@@ -705,6 +705,12 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-120** Reminder while the customer decides | An order with a pending amendment (D-015 ASK_ME) is `PLACED` but the store cannot accept it. Should the store still be reminded? | No reminder, portal alert or staff list entry while the amendment is pending. If the customer approves and the reminder time has passed, the sweeper reminds then. The order stays on the order board | **Approved** (owner, 2026-12-25) |
 | **D-121** Store phone for Support and Finance | They may see orders but not merchant records, so the staff list shows them no store phone. Should Support see it, to call the store? | Support sees it, Finance does not: the phone is shown with `merchants.manage` or `support.manage` (Operations admin, Support, Super admin). No permission was added or widened | **Approved** (owner, 2026-12-25) |
 
+## Map improvements (T-MOBILE-012): raised while building
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-122** Far-away hint | From what distance should the customer app ask whether an address is the right one? | 2 km in a straight line, a hint only: the order is never refused, and nothing is said when the customer has not allowed their location. Reversible (`farAwayMeters` in the customer app). Kept at 2 km for the pilot | **Approved** (owner, 2026-12-26) |
+
 ## Orders for a later time (T-ORDER-011): raised while building the server
 
 | ID | Question | What is built (cautious choice) | Status |
@@ -713,4 +719,17 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-131** What "3 days ahead" counts | Calendar days of the store's city, or 72 hours? A window after midnight belongs to which day? | Calendar days: today and the next 3, on the store's clock. A window after midnight belongs to the next day | **Approved** (owner, 2026-12-25) |
 | **D-132** Order frequency limit | Does the cash frequency limit (`customer.cash_orders` value and frequency rules) also cover later orders? D-112 separates only the open-order count | Yes: the value and frequency limits apply to later orders too | **Approved** (owner, 2026-12-25) |
 | **D-133** "Told late" message | D-110 says the customer is told if the order may be late. When exactly? | Only when the courier search of a later order is escalated (no courier found, or payout not configured). A store that has not started, or a courier who is slow, sends nothing to the customer; staff see it in the later-orders list. To be looked at again after the pilot | **Approved** (owner, 2026-12-25) |
-| **D-134** Telling the store | Should the store be notified when a customer cancels an accepted later order? | The store is told with an alert in the merchant portal, to be built in step 3. Until then the order only leaves the upcoming list and shows as cancelled on the board | **Approved** (owner, 2026-12-25) |
+| **D-134** Telling the store | Should the store be notified when a customer cancels an accepted later order? | The store is told with an alert in the merchant portal (built in step 3: every page, until dismissed or opened, per member). The order also leaves the upcoming list and shows as cancelled on the board | **Approved** (owner, 2026-12-25) |
+
+## Orders for a later time (T-ORDER-011): raised while building the consoles
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-140** Alert when support cancels | D-134 alerts the store when the **customer** cancels an accepted later order. Should it also when support (staff) cancels one? | Yes: the same portal alert, saying that support cancelled, also when the store has already started. Orders for now are not included | **Approved** (owner, 2026-12-26) |
+
+## Orders for a later time (T-ORDER-011): raised while building the apps
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-150** Handover before the window | May a courier hand a later order to the customer before the chosen hour starts? | Nothing blocks it, on the server or in the app. The courier app shows the window and advises not to arrive hours early. Kept so for the pilot, and watch how early deliveries arrive | **Approved** (owner, 2026-12-26) |
+| **D-151** Closed stores in the store list | A closed store that takes later orders looks closed in the list and on the home page. Should it be marked "order for later"? | Marked only on the store's own page and at checkout. A list mark needs the list to carry it (server). To be added after the pilot, if customers miss it | **Approved** (owner, 2026-12-26) |

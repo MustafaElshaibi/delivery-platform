@@ -31,6 +31,10 @@ class ShopApi {
   int quoteSeq = 0;
   int orderSeq = 0;
 
+  /// What the stores offer for later (T-ORDER-011): nothing until a test says so.
+  bool laterOffered = false;
+  List<Map<String, Object?>> windows = [];
+
   set verified(bool v) => _verified = v;
 
   static const storeId = '11111111-1111-4111-8111-000000000001';
@@ -128,8 +132,27 @@ class ShopApi {
       });
       return reply(201, ok(cart()));
     };
-    o['/api/v1/checkout/quote'] = (_) =>
-        reply(201, ok(quote('q-${++quoteSeq}')));
+    o['/api/v1/checkout/windows'] = (_) =>
+        reply(200, ok({'offered': laterOffered, 'windows': windows}));
+    o['/api/v1/checkout/quote'] = (r) {
+      final asked = body(r)['windowStartsAt'] as String?;
+      final window = windows
+          .where(
+            (w) =>
+                asked != null &&
+                DateTime.parse(w['startsAt']! as String) ==
+                    DateTime.parse(asked),
+          )
+          .firstOrNull;
+      return reply(
+        201,
+        ok({
+          ...quote('q-${++quoteSeq}'),
+          'deliveryWindow': window == null ? null : windowOf(window),
+          'cancellationDeadline': window?['cancellationDeadline'],
+        }),
+      );
+    };
     o['/api/v1/orders'] = (r) {
       if (r.method == 'GET') {
         return reply(
@@ -374,6 +397,32 @@ class ShopApi {
     'payableMinor': payableMinor,
   };
 
+  /// A one-hour window on the clock of Aden (UTC+3), as `GET /checkout/windows` gives it.
+  static Map<String, Object?> window(
+    String localDate,
+    int hour, {
+    String? cancellationDeadline,
+  }) {
+    final local = DateTime.parse('${localDate}T00:00:00Z');
+    final starts = local.add(Duration(hours: hour - 3));
+    String two(int n) => n.toString().padLeft(2, '0');
+    return {
+      'startsAt': starts.toIso8601String(),
+      'endsAt': starts.add(const Duration(hours: 1)).toIso8601String(),
+      'timeZone': 'Asia/Aden',
+      'localDate': localDate,
+      'localStart': '${two(hour)}:00',
+      'localEnd': '${two((hour + 1) % 24)}:00',
+      'cancellationDeadline':
+          cancellationDeadline ??
+          starts.subtract(const Duration(hours: 2)).toIso8601String(),
+    };
+  }
+
+  /// The window as quotes and orders carry it.
+  static Map<String, Object?> windowOf(Map<String, Object?> offered) =>
+      {...offered}..remove('cancellationDeadline');
+
   static Map<String, Object?> order(String id) => {
     'id': id,
     'orderNumber': '48213907',
@@ -422,6 +471,7 @@ class ShopApi {
       'label': 'Home',
       'details': 'Crater, near the old market',
       'courierNotes': null,
+      'deliveryInstructions': <Object?>[],
       'contactName': null,
       'contactPhone': '+967771234567',
       'location': {'lat': 12.7797, 'lng': 45.0367},
@@ -432,7 +482,7 @@ class ShopApi {
     'customerPaysExact': false,
     'deliveryWindow': null,
     'cancellationDeadline': null,
-    'customerCanCancel': false,
+    'customerCanCancel': true,
     'cashCheck': null,
     'payment': {
       'method': 'CASH',

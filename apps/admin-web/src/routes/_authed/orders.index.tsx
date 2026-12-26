@@ -3,12 +3,22 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useKeptState } from '../../components/kept-state';
-import { Alert, Button, Card, Loading, StatusTag, TextField } from '../../components/ui';
+import { LaterAttention } from '../../components/later-attention';
+import {
+  Alert,
+  Button,
+  Card,
+  CheckField,
+  Loading,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { WaitingOrders } from '../../components/waiting-orders';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
+import { windowText } from '../../lib/later';
 import { hasPermission } from '../../lib/permissions';
 import { listOrders, ORDER_STATUSES } from '../../server/orders.functions';
 
@@ -38,13 +48,15 @@ function OrdersPage() {
   const [q, setQ] = useKeptState('search', '');
   const [draft, setDraft] = useKeptState('draft', q);
   const [status, setStatus] = useKeptState<Status | ''>('status', '');
+  const [later, setLater] = useKeptState('later', false);
   const orders = useInfiniteQuery({
-    queryKey: ['admin-orders', status, q],
+    queryKey: ['admin-orders', status, q, later],
     queryFn: ({ pageParam }) =>
       listFn({
         data: {
           ...(status ? { status } : {}),
           ...(q ? { q } : {}),
+          ...(later ? { later } : {}),
           ...(pageParam ? { cursor: pageParam } : {}),
         },
       }),
@@ -68,6 +80,7 @@ function OrdersPage() {
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.orders.title}</h1>
       <WaitingOrders />
+      <LaterAttention />
       <Card>
         <p className="mb-4 ws-body-sm text-text-muted">{t.orders.intro}</p>
         <form
@@ -102,6 +115,12 @@ function OrdersPage() {
               ))}
             </select>
           </label>
+          <CheckField
+            label={t.later.onlyLater}
+            checked={later}
+            onChange={(e) => setLater(e.target.checked)}
+            data-testid="orders-later"
+          />
           <Button type="submit">{t.orders.find}</Button>
           {q && (
             <Button
@@ -157,6 +176,13 @@ function OrdersPage() {
                       <StatusTag status={o.status}>
                         {t.orders.status[o.status] ?? o.status}
                       </StatusTag>
+                      {o.deliveryWindow && (
+                        <p className="ws-body-sm whitespace-nowrap" data-testid="delivery-window">
+                          <span className="font-semibold">{t.later.badge}</span>
+                          {' · '}
+                          {windowText(t.later, o.deliveryWindow, intlLocale(locale))}
+                        </p>
+                      )}
                     </td>
                     <td className="text-text-muted">
                       {o.deliveryStatus

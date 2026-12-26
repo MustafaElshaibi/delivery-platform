@@ -64,12 +64,14 @@ export const STAFF_CANCEL_REASONS = [
   'OTHER',
 ] as const;
 
-export const listOrders = createServerFn({ method: 'GET' })
+/** POST, so that the phone number or name staff search for never enters a URL (ASVS 14.2.1). */
+export const listOrders = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       status: z.enum(ORDER_STATUSES).optional(),
       q: z.string().trim().max(64).optional(),
       cursor: z.uuid().optional(),
+      later: z.boolean().optional(),
     }),
   )
   .handler(async ({ data }) =>
@@ -80,6 +82,7 @@ export const listOrders = createServerFn({ method: 'GET' })
             ...(data.status ? { status: data.status } : {}),
             ...(data.q ? { q: data.q } : {}),
             ...(data.cursor ? { cursor: data.cursor } : {}),
+            ...(data.later ? { later: 'true' as const } : {}),
           },
         },
       }),
@@ -89,6 +92,11 @@ export const listOrders = createServerFn({ method: 'GET' })
 /** Orders whose store has not answered, overdue reminders first (T-ORDER-016). */
 export const listWaitingOrders = createServerFn({ method: 'GET' }).handler(async () =>
   call((api) => api.GET('/api/v1/admin/orders/awaiting-answer')),
+);
+
+/** Open later orders that are going wrong (D-108, D-116). */
+export const listLaterAttention = createServerFn({ method: 'GET' }).handler(async () =>
+  call((api) => api.GET('/api/v1/admin/orders/later-attention')),
 );
 
 export const getOrder = createServerFn({ method: 'GET' })

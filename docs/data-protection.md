@@ -33,7 +33,7 @@ A requirement says what must hold. "Gap" in the last table says where it does no
 | Requirement | Gap |
 |---|---|
 | Retention of L3 and L2 | Periods exist for location pings, webhook payloads, notification data, message addresses and some audit rows ([`retention.md`](retention.md)). None is decided for documents, evidence, addresses, support tickets or reviews (D-023), and production purges wait for legal review |
-| URLs (L3, L2) | Staff searches put names and phone numbers in `?q=`, and so in browser history; logs drop them |
+| URLs (L3, L2) | Staff searches reach the API as `?q=` from the console server, inside the deployment; browsers send them in the body, and logs drop them |
 | At rest (L3) | No disk or database encryption is set up; only the fields listed in [`cryptography.md`](cryptography.md) are encrypted |
 | Files (L3) | PDF documents are not scanned or rewritten |
 

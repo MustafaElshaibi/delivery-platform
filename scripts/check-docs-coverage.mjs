@@ -1,5 +1,6 @@
 // Fails when a route of openapi.json is missing from docs/api-contracts.md, a table of
-// schema.prisma from docs/database-erd.md, or two API DTO, query or controller classes share a name. Run by
+// schema.prisma from docs/database-erd.md, a personal or secret field of openapi.json from
+// docs/field-access.md, or two API DTO, query or controller classes share a name. Run by
 // `pnpm openapi:lint`.
 //
 // api-contracts.md lists a route in one of two ways, always with the full path after /api/v1:
@@ -80,6 +81,21 @@ export function missingTables(schema, markdown) {
   return tableNames(schema).filter((table) => !named.has(table));
 }
 
+/** Field names that hold personal data or a secret (levels L3 and L4 of data-protection.md). */
+const PERSONAL_FIELD =
+  /^(phone|phoneMasked|email|emailMasked|signInEmail|contact(Name|Phone|Email)|applicantPhone|storePhone|customer(Id|Name|Phone)|courierNotes|address(Label|Details)|location|lat|pin|secret|recoveryCodes|credentials|maskedD\w+|accountNumber|iban|accessToken|refreshToken|(currentP|newP|p)assword)$/;
+
+/** Each personal field needs a line of field-access.md that names its schema and the field. */
+export function missingFieldRules(openapi, markdown) {
+  const lines = markdown.split('\n').map((line) => new Set(spansOf(line)));
+  return Object.entries(openapi.components?.schemas ?? {}).flatMap(([schema, body]) =>
+    Object.keys(body.properties ?? {})
+      .filter((field) => PERSONAL_FIELD.test(field))
+      .filter((field) => !lines.some((names) => names.has(schema) && names.has(field)))
+      .map((field) => `${schema}.${field}`),
+  );
+}
+
 /**
  * openapi.json names a schema after its class, so of two DTO classes with one name only one is
  * written and every route of the other is documented wrongly. Two controllers of one name share
@@ -120,6 +136,7 @@ function main() {
   const failures = [
     ['docs/api-contracts.md', missingRoutes(openapi, read('docs/api-contracts.md'))],
     ['docs/database-erd.md', missingTables(schema, read('docs/database-erd.md'))],
+    ['docs/field-access.md', missingFieldRules(openapi, read('docs/field-access.md'))],
   ].filter(([, missing]) => missing.length > 0);
   for (const [doc, missing] of failures) {
     console.error(`${doc} does not list ${missing.length}:\n  ${missing.join('\n  ')}`);
@@ -130,7 +147,7 @@ function main() {
   }
   if (failures.length > 0 || duplicates.length > 0) process.exit(1);
   process.stdout.write(
-    'Docs list every API route and database table; API class names are unique.\n',
+    'Docs list every API route, database table and personal field; API class names are unique.\n',
   );
 }
 

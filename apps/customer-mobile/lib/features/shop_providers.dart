@@ -210,9 +210,11 @@ final activeOrderProvider = FutureProvider.autoDispose<OrderSummaryDto?>((
     OrderSummaryDtoStatus.ready,
   };
   final onTheWay = orders.where((o) => active.contains(o.status));
+  // An order scheduled for later does not hide one that is on its way now.
   return onTheWay
           .where((o) => o.customerStatus == actionRequired)
           .firstOrNull ??
+      onTheWay.where((o) => o.customerStatus != 'SCHEDULED').firstOrNull ??
       onTheWay.firstOrNull;
 }, retry: noRetry);
 
@@ -224,6 +226,34 @@ final storeProvider = FutureProvider.family<PublicStoreDto, String>(
 final storeOffersProvider =
     FutureProvider.family<List<PublicStoreOfferDto>, String>(
       (ref, storeId) => ref.watch(storeRepositoryProvider).offers(storeId),
+      retry: noRetry,
+    );
+
+/// The delivery time chosen at checkout for the cart of one store, kept while the app runs so
+/// that leaving checkout (to confirm a phone, say) does not lose it. Checkout asks the server
+/// again whether it is still offered before using it.
+class LaterChoice extends Notifier<({String storeId, DateTime startsAt})?> {
+  @override
+  ({String storeId, DateTime startsAt})? build() {
+    _sessionKey(ref);
+    return null;
+  }
+
+  void choose(String storeId, DateTime startsAt) =>
+      state = (storeId: storeId, startsAt: startsAt);
+
+  void clear() => state = null;
+}
+
+final laterChoiceProvider =
+    NotifierProvider<LaterChoice, ({String storeId, DateTime startsAt})?>(
+      LaterChoice.new,
+    );
+
+/// What a store offers for later, asked only for the page of a store that is closed now.
+final laterWindowsProvider = FutureProvider.autoDispose
+    .family<CheckoutWindowsDto, String>(
+      (ref, storeId) => ref.watch(orderRepositoryProvider).windows(storeId),
       retry: noRetry,
     );
 

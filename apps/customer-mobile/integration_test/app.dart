@@ -18,6 +18,9 @@ import '../../../packages/mobile-core/integration_support/harness.dart';
 class _FixedLocation implements LocationSource {
   @override
   Future<GeoPoint> current() async => const GeoPoint(12.7824, 45.0367);
+
+  @override
+  Future<GeoPoint?> currentIfAllowed() => current();
 }
 
 class _MemoryBrandingStore implements BrandingStore {
@@ -34,6 +37,9 @@ class _MemoryBrandingStore implements BrandingStore {
 class Shop {
   Shop._(this.storeName, this.productName, this.optionName);
 
+  /// A store another journey seeded, whose product has no options.
+  Shop.plain(this.storeName, this.productName) : optionName = null;
+
   static Future<Shop> load(Control control) async {
     final seed = await control.call('seed');
     return Shop._(
@@ -45,7 +51,7 @@ class Shop {
 
   final String storeName;
   final String productName;
-  final String optionName;
+  final String? optionName;
 }
 
 class Customer {
@@ -144,7 +150,8 @@ class Customer {
     );
     await tap(tester, store);
     await tap(tester, find.text(shop.productName));
-    await tap(tester, find.text(shop.optionName));
+    final option = shop.optionName;
+    if (option != null) await tap(tester, find.text(option));
     await tapKey(tester, 'add-to-cart');
     await waitFor(tester, find.text(s.viewCart(1)));
   }

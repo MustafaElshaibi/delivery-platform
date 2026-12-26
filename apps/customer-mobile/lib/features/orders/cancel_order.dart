@@ -8,15 +8,19 @@ import '../../core/l10n/app_strings.dart';
 import '../shop_providers.dart';
 import 'order_screens.dart';
 
-/// The statuses the server lets a customer cancel (D-007). The order says nothing about allowed
-/// actions, so this only decides whether to offer the button; the server decides the rest.
-OrderActionDtoExpectedStatus? _cancellable(OrderDtoStatus status) =>
-    switch (status) {
-      OrderDtoStatus.awaitingPayment =>
-        OrderActionDtoExpectedStatus.awaitingPayment,
-      OrderDtoStatus.placed => OrderActionDtoExpectedStatus.placed,
-      _ => null,
-    };
+/// The status the app says it saw when cancelling, when the server says the customer can
+/// (`customerCanCancel`: before acceptance, D-007, and until the deadline of an accepted later
+/// order, D-109). A status this version does not know offers nothing.
+OrderActionDtoExpectedStatus? _cancellable(OrderDto order) =>
+    !order.customerCanCancel
+    ? null
+    : switch (order.status) {
+        OrderDtoStatus.awaitingPayment =>
+          OrderActionDtoExpectedStatus.awaitingPayment,
+        OrderDtoStatus.placed => OrderActionDtoExpectedStatus.placed,
+        OrderDtoStatus.accepted => OrderActionDtoExpectedStatus.accepted,
+        _ => null,
+      };
 
 /// One Idempotency-Key per order and shown status (the whole request), kept while the app runs:
 /// trying again after a lost answer, even from a reopened sheet, replays the first result.
@@ -24,16 +28,16 @@ final _cancelKeysProvider = Provider<Map<(String, Object), String>>(
   (ref) => {},
 );
 
-/// Orders whose cancellation the server refused because they had moved on.
-class RefusedCancellations extends Notifier<Set<String>> {
+/// Orders whose cancellation the server refused because they had moved on, with its code.
+class RefusedCancellations extends Notifier<Map<String, String>> {
   @override
-  Set<String> build() => const {};
+  Map<String, String> build() => const {};
 
-  void add(String orderId) => state = {...state, orderId};
+  void add(String orderId, String code) => state = {...state, orderId: code};
 }
 
 final refusedCancellationsProvider =
-    NotifierProvider<RefusedCancellations, Set<String>>(
+    NotifierProvider<RefusedCancellations, Map<String, String>>(
       RefusedCancellations.new,
     );
 
@@ -49,10 +53,14 @@ class OrderCancelSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
-    final expected = _cancellable(order.status);
-    final refused = ref.watch(refusedCancellationsProvider).contains(order.id);
-    final String? notice = !refused
+    final expected = _cancellable(order);
+    final refused = ref.watch(refusedCancellationsProvider)[order.id];
+    final String? notice = refused == null
         ? null
+        // These say what to do themselves, whatever the order is now.
+        : refused == 'CANCELLATION_DEADLINE_PASSED' ||
+              refused == 'DELIVERY_ALREADY_PICKED_UP'
+        ? s.forCode(refused)
         : switch (order.status) {
             OrderDtoStatus.accepted ||
             OrderDtoStatus.preparing ||
@@ -137,9 +145,15 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       // The order moved on (the store accepted it, or it ended). Anything else can be retried.
       final moved =
           failure is ServerRejection &&
-          (failure.code == 'ORDER_STATE_CONFLICT' ||
-              failure.code == 'ORDER_ACTION_NOT_ALLOWED');
-      if (!moved) {
+              const {
+                'ORDER_STATE_CONFLICT',
+                'ORDER_ACTION_NOT_ALLOWED',
+                'CANCELLATION_DEADLINE_PASSED',
+                'DELIVERY_ALREADY_PICKED_UP',
+              }.contains(failure.code)
+          ? failure.code
+          : null;
+      if (moved == null) {
         if (!mounted) return;
         setState(() {
           _busy = false;
@@ -147,7 +161,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
         });
         return;
       }
-      refused.add(orderId);
+      refused.add(orderId, moved);
     }
     // What the order is now comes from the server, after success and after a refusal alike.
     providers

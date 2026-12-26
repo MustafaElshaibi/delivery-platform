@@ -9,17 +9,27 @@ class OrderRepository {
   final MobileApi _mobile;
 
   /// A fresh, server-computed price for the current cart delivered to [addressId].
-  Future<QuoteDto> quote(String addressId, {String? promoCode}) async =>
-      (await callApi(
-        () => _mobile.api.orders.cartQuote(
-          body: QuoteRequestDto(
-            addressId: addressId,
-            // D-018a: cash only until online payments exist.
-            paymentMethod: QuoteRequestDtoPaymentMethod.cash,
-            promoCode: promoCode,
-          ),
-        ),
-      )).data;
+  Future<QuoteDto> quote(
+    String addressId, {
+    String? promoCode,
+    DateTime? windowStartsAt,
+  }) async => (await callApi(
+    () => _mobile.api.orders.cartQuote(
+      body: QuoteRequestDto(
+        addressId: addressId,
+        // D-018a: cash only until online payments exist.
+        paymentMethod: QuoteRequestDtoPaymentMethod.cash,
+        promoCode: promoCode,
+        // Null: an order for now, and the field is not sent.
+        windowStartsAt: windowStartsAt,
+      ),
+    ),
+  )).data;
+
+  /// The delivery times a store offers for later (T-ORDER-011).
+  Future<CheckoutWindowsDto> windows(String storeId) async =>
+      (await callApi(() => _mobile.api.orders.cartWindows(storeId: storeId)))
+          .data;
 
   /// A stored quote, for example the fresh one a `QUOTE_CHANGED` refusal names.
   Future<QuoteDto> storedQuote(String quoteId) async =>
@@ -34,6 +44,8 @@ class OrderRepository {
     required String idempotencyKey,
     PlaceOrderDtoMissingItemsPolicy? missingItemsPolicy,
     String? customerPaysWithMinor,
+    List<PlaceOrderDtoDeliveryInstructionsItemValue> deliveryInstructions =
+        const [],
   }) async => (await callApi(
     () => _mobile.api.orders.ordersPlace(
       idempotencyKey: idempotencyKey,
@@ -43,6 +55,12 @@ class OrderRepository {
         paymentMethod: PlaceOrderDtoPaymentMethod.cash,
         missingItemsPolicy: missingItemsPolicy,
         customerPaysWithMinor: customerPaysWithMinor,
+        deliveryInstructions: deliveryInstructions.isEmpty
+            ? null
+            : [
+                for (final v in deliveryInstructions)
+                  PlaceOrderDtoDeliveryInstructionsItemKnown(v),
+              ],
       ),
     ),
   )).data;
