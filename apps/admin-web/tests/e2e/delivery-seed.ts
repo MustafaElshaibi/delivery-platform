@@ -547,3 +547,69 @@ export async function verifiedAccount(displayName: string) {
   );
   return { userId: reg.userId, token: reg.accessToken, phone, password, displayName };
 }
+
+/**
+ * A cash order for a later window (T-ORDER-011): its customer has a completed order behind them
+ * (D-111; completed directly in the test database, which needs the database owner).
+ */
+export async function placeLaterOrder(branch: DeliveryBranch): Promise<string> {
+  const earlier = await placeOrder(branch);
+  await asDatabaseOwner("UPDATE orders SET status = 'COMPLETED', closed_at = now() WHERE id = $1", [
+    earlier,
+  ]);
+  const token = customerTokens.get(earlier)!;
+  const [address] = await api<{ id: string }[]>('GET', '/me/addresses', undefined, token);
+  const { windows } = await api<{ windows: { startsAt: string }[] }>(
+    'GET',
+    `/checkout/windows?storeId=${branch.storeId}`,
+    undefined,
+    token,
+  );
+  await api(
+    'POST',
+    '/cart/items',
+    { storeId: branch.storeId, productId: branch.productId, quantity: 1 },
+    token,
+  );
+  const quote = await api<{ quoteId: string }>(
+    'POST',
+    '/checkout/quote',
+    { addressId: address!.id, paymentMethod: 'CASH', windowStartsAt: windows.at(-1)!.startsAt },
+    token,
+  );
+  const order = await api<{ id: string }>(
+    'POST',
+    '/orders',
+    { quoteId: quote.quoteId, addressId: address!.id, paymentMethod: 'CASH' },
+    token,
+    { 'Idempotency-Key': `e2e-${randomUUID()}` },
+  );
+  customerTokens.set(order.id, token);
+  return order.id;
+}
+
+/** The clock moves on a later order: it should have been started already (test database only). */
+export async function passStartTime(orderId: string): Promise<void> {
+  await asDatabaseOwner(
+    `UPDATE orders
+        SET window_start = now() + make_interval(mins => travel_allowance_minutes + prep_time_minutes - 5),
+            window_end = now() + make_interval(mins => travel_allowance_minutes + prep_time_minutes + 55),
+            cancellation_deadline = now() - interval '10 minutes'
+      WHERE id = $1`,
+    [orderId],
+  );
+}
+
+/** Work the application's database role may not do (moving an order's immutable times). */
+async function asDatabaseOwner(sql: string, values: unknown[]): Promise<void> {
+  const db = new pg.Client({ connectionString: apiTestEnv().MIGRATION_DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query("SET LOCAL session_replication_role = 'replica'");
+    await db.query(sql, values);
+    await db.query('COMMIT');
+  } finally {
+    await db.end();
+  }
+}

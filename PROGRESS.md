@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-25, session 60 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-26, session 60 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **59, orders for a later time, screens** (2026-12-26): T-ORDER-011 steps 3 and 4: merchant portal, admin console, customer and courier apps. Still off by default: switch it on only after the apps are released and tried on a phone. Release the API and worker first, then the consoles, then the apps. D-150 and D-151 are approved, D-140 is open. Notes: [consoles](docs/sessions/2026-12-25-session-59-scheduled-orders-consoles.md), [apps](docs/sessions/2026-12-25-session-59-scheduled-orders-apps.md)
 - **60, map improvements** (2026-12-25): the address map refuses a pin outside the delivery area, both apps show more on the map, and an address far from the customer is hinted (T-MOBILE-012). No API change or migration. D-122 is open. Maps stay hidden until tiles are switched on ([maps.md](docs/maps.md)). [Note](docs/sessions/2026-12-25-session-60-map-improvements.md)
 - **59** (2026-12-25): draft accounting review step 6, tax and documents; D-075 to D-077 are open, D-078 is approved. No code changed. [Note](docs/sessions/2026-12-25-session-59-tax-review.md)
 - **59, catalogue import** (2026-12-25): a merchant downloads the menu as CSV, edits it, sees every change and error, and saves all of it at once (T-CATALOG-007). No migration. D-080 and D-081 are open. [Note](docs/sessions/2026-12-25-session-59-catalogue-import.md)
@@ -47,6 +48,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P11 Growth | 15/19 | Map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
+
+Local gate of 2026-12-26 with the screens of orders for a later time added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 917 passed, 3 skipped; API e2e 18; integration 1,886 passed, 2 skipped; web unit 157 admin and 82 merchant; Flutter core 82, customer 379, courier 176; Playwright 45/45 admin and 18/18 merchant. After the map improvements (T-MOBILE-012) were merged in, which change only the apps, every app check ran again: core 82, customer 399, courier 182. The mobile journeys passed on the apps branch only, not again on the merged code.
 
 Local gate of 2026-12-25 with the server part of orders for a later time added (session 59): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 915 passed, 3 skipped; API e2e 18; integration 1,881 passed, 2 skipped (two later-order tests failed first because of old overdue orders in the reused test database; the tests were fixed and their suite run again, 25 of 25); web unit 155 admin and 77 merchant; Flutter core 78, customer 340, courier 166; Playwright 44/44 admin and 17/17 merchant. The mobile journeys were not run.
 

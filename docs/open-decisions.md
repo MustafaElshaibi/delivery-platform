@@ -719,4 +719,17 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-131** What "3 days ahead" counts | Calendar days of the store's city, or 72 hours? A window after midnight belongs to which day? | Calendar days: today and the next 3, on the store's clock. A window after midnight belongs to the next day | **Approved** (owner, 2026-12-25) |
 | **D-132** Order frequency limit | Does the cash frequency limit (`customer.cash_orders` value and frequency rules) also cover later orders? D-112 separates only the open-order count | Yes: the value and frequency limits apply to later orders too | **Approved** (owner, 2026-12-25) |
 | **D-133** "Told late" message | D-110 says the customer is told if the order may be late. When exactly? | Only when the courier search of a later order is escalated (no courier found, or payout not configured). A store that has not started, or a courier who is slow, sends nothing to the customer; staff see it in the later-orders list. To be looked at again after the pilot | **Approved** (owner, 2026-12-25) |
-| **D-134** Telling the store | Should the store be notified when a customer cancels an accepted later order? | The store is told with an alert in the merchant portal, to be built in step 3. Until then the order only leaves the upcoming list and shows as cancelled on the board | **Approved** (owner, 2026-12-25) |
+| **D-134** Telling the store | Should the store be notified when a customer cancels an accepted later order? | The store is told with an alert in the merchant portal (built in step 3: every page, until dismissed or opened, per member). The order also leaves the upcoming list and shows as cancelled on the board | **Approved** (owner, 2026-12-25) |
+
+## Orders for a later time (T-ORDER-011): raised while building the consoles
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-140** Alert when support cancels | D-134 alerts the store when the **customer** cancels an accepted later order. Should it also when support (staff) cancels one? | Only the customer's cancellation alerts. Recommended: also alert for a support cancellation, so that the store does not cook when support did not call first | **Open** |
+
+## Orders for a later time (T-ORDER-011): raised while building the apps
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-150** Handover before the window | May a courier hand a later order to the customer before the chosen hour starts? | Nothing blocks it, on the server or in the app. The courier app shows the window and advises not to arrive hours early. Kept so for the pilot, and watch how early deliveries arrive | **Approved** (owner, 2026-12-26) |
+| **D-151** Closed stores in the store list | A closed store that takes later orders looks closed in the list and on the home page. Should it be marked "order for later"? | Marked only on the store's own page and at checkout. A list mark needs the list to carry it (server). To be added after the pilot, if customers miss it | **Approved** (owner, 2026-12-26) |

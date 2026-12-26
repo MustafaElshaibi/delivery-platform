@@ -56,6 +56,8 @@ void main() {
         ...ShopApi.order(orderId),
         'status': status,
         'customerStatus': customerStatus,
+        // As the server says it for an order for now (D-007).
+        'customerCanCancel': status == 'PLACED' || status == 'AWAITING_PAYMENT',
       }),
     );
     backend.overrides['$path/cancel'] = (o) {

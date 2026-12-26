@@ -223,4 +223,62 @@ void main() {
     expect(digits, seen['payableMinor']);
     await waitFor(tester, find.text(s.orderStatus('BEING_PREPARED')));
   });
+
+  journey('a customer orders for later, and cancels after the store accepts', (
+    tester,
+  ) async {
+    final made = await control.call('laterStore');
+    final shop = Shop.plain(
+      made['storeName']! as String,
+      made['productName']! as String,
+    );
+    final customer = Customer(tester);
+    final s = customer.s;
+    await customer.launch();
+    await customer.signIn(
+      made['phone']! as String,
+      made['password']! as String,
+    );
+    await waitFor(tester, find.text('${s.deliverTo}: Home'));
+    await customer.fillCart(shop);
+    await customer.openCheckout();
+
+    await tapKey(tester, 'when-later');
+    Finder keyed(String prefix) => find.byWidgetPredicate(
+      (w) => switch (w.key) {
+        ValueKey<String>(:final value) => value.startsWith(prefix),
+        _ => false,
+      },
+    );
+    // The second day: its windows are far enough ahead to still be cancellable.
+    await waitFor(tester, keyed('day-'));
+    await tap(tester, keyed('day-').at(1));
+    await tap(tester, keyed('window-'));
+    await waitFor(tester, find.byKey(const Key('later-summary')));
+    await customer.placeOrder();
+    await waitFor(tester, find.text(s.orderPlacedTitle));
+    expect(find.byKey(const Key('order-window')), findsOneWidget);
+
+    final placed = await control.call('orders', {
+      'phone': made['phone']! as String,
+    });
+    final order =
+        (placed['orders']! as List<Object?>).last! as Map<String, Object?>;
+    expect(order['status'], 'PLACED');
+    // Accepted while on screen: the live connection shows it as scheduled.
+    await control.call('laterAccepts', {'orderId': order['id']! as String});
+    await waitFor(tester, find.textContaining('Scheduled for'));
+
+    await tapKey(tester, 'cancel-order');
+    await tapKey(tester, 'cancel-confirm');
+    await waitFor(tester, find.text(s.orderStatus('CANCELLED')));
+    final after = await control.call('orders', {
+      'phone': made['phone']! as String,
+    });
+    expect(
+      ((after['orders']! as List<Object?>).last!
+          as Map<String, Object?>)['status'],
+      'CANCELLED',
+    );
+  });
 }

@@ -48,6 +48,10 @@ class JobStrings {
   String get released => _t(_J.released);
   String get customerNoName => _t(_J.customerNoName);
 
+  /// An order the customer chose a time for (T-ORDER-011).
+  String get scheduledFor => _t(_J.scheduledFor);
+  String get scheduledHint => _t(_J.scheduledHint);
+
   String get cashTitle => _t(_J.cashTitle);
   String get amountDue => _t(_J.amountDue);
   String get cashKept => _t(_J.cashKept);
@@ -213,6 +217,8 @@ enum _J {
   failureReported,
   released,
   customerNoName,
+  scheduledFor,
+  scheduledHint,
   cashTitle,
   amountDue,
   cashKept,
@@ -337,6 +343,8 @@ const _ar = <_J, String>{
       'تم الإبلاغ عن المشكلة. احتفظ بالطلب حتى يتواصل معك الدعم.',
   _J.released: 'تخليت عن التوصيل وسيُعرض على مندوب آخر.',
   _J.customerNoName: 'العميل',
+  _J.scheduledFor: 'طلب مجدول، وقت التوصيل:',
+  _J.scheduledHint: 'لا داعي للوصول قبل الموعد بساعات. بتوقيت مدينة المتجر.',
   _J.cashTitle: 'تحصيل النقد',
   _J.amountDue: 'المبلغ المستحق',
   _J.cashKept: 'المبلغ المحصّل',
@@ -450,6 +458,8 @@ const _en = <_J, String>{
   _J.released:
       'You gave the delivery back; another courier will be offered it.',
   _J.customerNoName: 'Customer',
+  _J.scheduledFor: 'Scheduled order. Deliver:',
+  _J.scheduledHint: "Do not arrive hours early. Store city's time.",
   _J.cashTitle: 'Cash collection',
   _J.amountDue: 'Amount due',
   _J.cashKept: 'Cash collected',

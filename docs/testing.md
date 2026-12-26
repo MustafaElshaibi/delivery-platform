@@ -90,6 +90,10 @@ Both suites start their own API, worker and web server against `.env.test`. The 
 
 Needs Flutter, `xvfb`, `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `libsecret-1-dev`, PostgreSQL, Redis and object storage.
 
+On a machine with no desktop session the apps also need a keyring for their secure storage: install `gnome-keyring` and run the command inside `dbus-run-session`, after `echo -n x | gnome-keyring-daemon --unlock --components=secrets`.
+
+The customer journeys include ordering for later: a market that offers it, the second day's first window, the store's acceptance seen live, then cancelling. The courier's window is covered by widget tests only.
+
 **CI.** Neither pipeline runs it. The Woodpecker `mobile` image (`infrastructure/docker/ci`) has no Node.js, pnpm, `xvfb` or the build packages above, and the `mobile` jobs of both pipelines have no PostgreSQL, Redis or object storage.
 
 ## Disk-full drill

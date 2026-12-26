@@ -9,6 +9,7 @@ import { DeliveryCoreModule } from '../delivery/delivery.public.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
+import { UnreadNotificationsModule } from '../notifications/notifications.public.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { PromotionsCoreModule } from '../promotions/promotions.public.js';
@@ -58,6 +59,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     DeliveryCoreModule,
     GeoModule,
     OrderReviewModule,
+    UnreadNotificationsModule,
   ],
   controllers: [
     CartController,

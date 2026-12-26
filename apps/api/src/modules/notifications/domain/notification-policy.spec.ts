@@ -142,3 +142,44 @@ describe('cash hand-in notice (T-SETTLEMENT-009)', () => {
     ]);
   });
 });
+
+describe('a customer cancels an accepted later order (D-134)', () => {
+  const cancelled = (over: Record<string, unknown> = {}) =>
+    ev('order.cancelled', {
+      orderId: 'o1',
+      storeId: 's1',
+      from: 'ACCEPTED',
+      reasonCode: 'CUSTOMER_REQUEST',
+      ...over,
+    });
+  const later = { customerId: 'c1', later: true };
+
+  it('tells the members who handle the store’s orders, in the portal only', () => {
+    expect(plan(cancelled(), later, null, ['owner', 'staff'])).toEqual(
+      ['owner', 'staff'].map((userId) => ({
+        userId,
+        app: 'MERCHANT_WEB',
+        type: 'ORDER_CANCELLED_BY_CUSTOMER',
+        data: { orderId: 'o1', storeId: 's1' },
+      })),
+    );
+  });
+
+  it('tells the store nothing for any other cancellation', () => {
+    const store = ['owner'];
+    // Before acceptance the store has agreed to nothing.
+    expect(plan(cancelled({ from: 'PLACED' }), later, null, store)).toEqual([]);
+    // Support cancels: the customer is told, as before.
+    for (const reasonCode of ['CUSTOMER_ASKED_SUPPORT', 'STORE_CANNOT_FULFIL']) {
+      expect(plan(cancelled({ reasonCode }), later, null, store)).toEqual([
+        {
+          userId: 'c1',
+          app: 'CUSTOMER_APP',
+          type: 'ORDER_CANCELLED',
+          data: { orderId: 'o1', reasonCode },
+        },
+      ]);
+    }
+    expect(plan(cancelled(), { customerId: 'c1', later: false }, null, store)).toEqual([]);
+  });
+});
