@@ -14,9 +14,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Off by default. Release the API and worker first, then the web consoles, then the apps.
 - Customer app: choose a day and a one-hour window at checkout where the store offers it (also while the store is closed), see the window on orders and the receipt, and cancel an accepted later order until its deadline. Courier app: the window on the offer and the current delivery.
-- Merchant portal: settings, an Upcoming list, alerts to start cooking and about orders customers cancelled, and a warning before a closure or pause that affects later orders.
+- Merchant portal: settings, an Upcoming list, alerts to start cooking and about accepted orders that the customer or support cancelled (D-140), and a warning before a closure or pause that affects later orders.
 - Admin console: permission per store type and market, a filter, the window on orders, and a list of later orders that need attention.
-- API: `GET /merchant/orders/to-start`, `GET /merchant/orders/cancelled-alerts`, notification type `ORDER_CANCELLED_BY_CUSTOMER` for store members (D-134).
+- API: `GET /merchant/orders/to-start`, `GET /merchant/orders/cancelled-alerts`, notification types `ORDER_CANCELLED_BY_CUSTOMER` (D-134) and `ORDER_CANCELLED_BY_SUPPORT` (D-140) for store members.
 
 ### Added (2026-12-25): map improvements in the apps (T-MOBILE-012)
 

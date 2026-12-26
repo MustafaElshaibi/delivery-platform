@@ -133,6 +133,11 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'A customer cancelled a later order',
     'Do not prepare it.',
   ),
+  ORDER_CANCELLED_BY_SUPPORT: pair(
+    'ألغى الدعم طلبًا لوقت لاحق',
+    'Support cancelled a later order',
+    'Do not prepare it.',
+  ),
   DELIVERY_CANCELLED: pair('أُلغي التوصيل', 'Delivery cancelled', 'Delivery cancelled.'),
   SUPPORT_TICKET_REPLIED: pair('رد من الدعم', 'Support replied', 'Open the app to read it.'),
   SUPPORT_TICKET_RESOLVED: pair(

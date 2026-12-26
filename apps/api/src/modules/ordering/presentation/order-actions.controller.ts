@@ -171,6 +171,8 @@ export class MerchantCancelledOrderDto {
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty({ type: DeliveryWindowDto }) deliveryWindow!: DeliveryWindowDto;
+  @ApiProperty({ enum: ['CUSTOMER', 'SUPPORT'], description: 'SUPPORT: platform staff' })
+  cancelledBy!: 'CUSTOMER' | 'SUPPORT';
   @ApiProperty() cancelledAt!: Date;
 }
 
@@ -405,8 +407,8 @@ export class MerchantOrdersController {
   @Get('cancelled-alerts')
   @ApiOperation({
     summary:
-      'Later orders a customer cancelled after my branch accepted them, not yet dismissed by me ' +
-      '(at most 50, newest first, D-134)',
+      'Later orders the customer or support cancelled after my branch accepted them, not yet ' +
+      'dismissed by me (at most 50, newest first, D-134, D-140)',
   })
   @ApiEnvelopedResponse(MerchantCancelledOrderDto, { isArray: true })
   cancelledAlerts(@CurrentPrincipal() p: Principal) {

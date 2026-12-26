@@ -284,7 +284,7 @@ All merchant routes are scoped by membership. Branch routes carry the branch in 
 | GET | `/merchant/orders/upcoming?storeId` | **[T-ORDER-011]** `orders.handle`. Open orders for later, by start time (at most 200) |
 | GET | `/merchant/orders/affected?storeId&startsAt&endsAt` | **[T-ORDER-011]** `store.hours`. Open later orders a closure of that period would hit (both times or neither; without them, every known closure). Closes and cancels nothing |
 | GET | `/merchant/orders/to-start` | **[T-ORDER-011, D-116]** `orders.handle`, across the member's branches. Accepted later orders whose `startBy` is at most 15 minutes away or past (at most 50): `{orderId, orderNumber, storeId, storeName, deliveryWindow, startBy, secondsToStart}` |
-| GET | `/merchant/orders/cancelled-alerts` | **[D-134]** `orders.handle`, checked at read time. The member's unread alerts about accepted later orders the customer cancelled (at most 50): `{notificationId, orderId, orderNumber, storeId, storeName, deliveryWindow, cancelledAt}`. Dismiss with `POST /me/notifications/:notificationId/read` |
+| GET | `/merchant/orders/cancelled-alerts` | **[D-134]** `orders.handle`, checked at read time. The member's unread alerts about accepted later orders the customer or support cancelled (D-140; at most 50): `{notificationId, orderId, orderNumber, storeId, storeName, deliveryWindow, cancelledBy, cancelledAt}`, `cancelledBy` is `CUSTOMER` or `SUPPORT`. Dismiss with `POST /me/notifications/:notificationId/read` |
 | GET, POST | `/merchant/orders/:orderId` and its actions | Another merchant's order answers like an unknown one: 404 `ORDER_NOT_FOUND` (confirm return: `INCIDENT_NOT_FOUND`) (T-SEC-001) |
 | GET | `/merchant/orders/:orderId` | **[Implemented]** Items with options, notes, missing-items choice, totals (incl. the cash rounding line), payment, history. No customer address or phone (D-023): whoever delivers sees them in the courier app |
 | GET | `/merchant/orders/:orderId/receipt` | **[Implemented]** The customer's receipt, the same body and nothing more; `orders.handle` in the order's branch (404 outside it); 409 `RECEIPT_NOT_AVAILABLE` |
@@ -563,7 +563,7 @@ Rules: [proposal](scheduled-orders-proposal.md), D-100 to D-116. **Off by defaul
 
 **Notifications (customer).** `ORDER_SCHEDULED_ACCEPTED` replaces `ORDER_ACCEPTED` for a later order; `ORDER_MAY_BE_LATE` when the courier search of a later order is escalated.
 
-**Notifications (store).** `ORDER_CANCELLED_BY_CUSTOMER` (app `MERCHANT_WEB`, `data: {orderId, storeId}`) to each member who handles the branch's orders, when a customer cancels an accepted later order (D-134). Written by the worker from `order.cancelled`; no push, SMS or email.
+**Notifications (store).** `ORDER_CANCELLED_BY_CUSTOMER` (app `MERCHANT_WEB`, `data: {orderId, storeId}`) to each member who handles the branch's orders, when a customer cancels an accepted later order (D-134), and `ORDER_CANCELLED_BY_SUPPORT` when staff cancel one before pickup, also while it is being prepared (D-140). Written by the worker from `order.cancelled`; no push, SMS or email.
 
 ## Store debt limit (D-074)
 

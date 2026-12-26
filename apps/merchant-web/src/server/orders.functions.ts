@@ -55,7 +55,7 @@ export const listOrdersToStart = createServerFn({ method: 'GET' }).handler(async
   callApi((api) => api.GET('/api/v1/merchant/orders/to-start')),
 );
 
-/** Later orders a customer cancelled after acceptance, not yet dismissed (D-134). */
+/** Later orders cancelled after acceptance, not yet dismissed (D-134, D-140). */
 export const listCancelledAlerts = createServerFn({ method: 'GET' }).handler(async () =>
   callApi((api) => api.GET('/api/v1/merchant/orders/cancelled-alerts')),
 );

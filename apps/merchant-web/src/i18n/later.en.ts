@@ -15,8 +15,11 @@ export const laterEn = {
   },
   cancelled: {
     title: (n: number) =>
-      n === 1 ? 'A customer cancelled a later order' : `Customers cancelled ${n} later orders`,
-    doNotPrepare: 'Do not prepare it.',
+      n === 1 ? 'A later order was cancelled' : `${n} later orders were cancelled`,
+    by: {
+      CUSTOMER: 'The customer cancelled it. Do not prepare it.',
+      SUPPORT: 'Support cancelled it. Do not prepare it, or stop if you have started.',
+    },
     view: 'View order',
     dismiss: 'Dismiss',
     dismissLabel: (ref: string) => `Dismiss the alert about order ${ref}`,
