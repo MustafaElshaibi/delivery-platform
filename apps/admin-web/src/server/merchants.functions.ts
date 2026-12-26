@@ -266,7 +266,7 @@ export const setStoreCoverage = createServerFn({ method: 'POST' })
 export type StoreProduct = components['schemas']['AdminProductDto'];
 
 /** One page of a branch's products, also before the branch opens (D-069). */
-export const listStoreProducts = createServerFn({ method: 'GET' })
+export const listStoreProducts = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       storeId: z.uuid(),
