@@ -21,3 +21,4 @@ export type {
   PolicyScope,
   PolicyValue,
 } from './domain/policy-registry.js';
+export { checkedValue, POLICIES } from './domain/policy-registry.js';

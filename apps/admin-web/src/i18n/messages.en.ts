@@ -3,6 +3,8 @@
  * every key (the compiler and `tests/unit/i18n.test.ts` check it). Functions take the values a
  * text includes.
  */
+import { choicesEn } from './choices.en';
+import { reportDesignEn, reportErrorsEn, reportsEn } from './reports.en';
 import { overviewEn } from './overview.en';
 import { laterEn } from './later.en';
 import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
@@ -165,6 +167,7 @@ export const en = {
       'Accept the documents this kind of store needs before opening the branch.',
     DOCUMENT_NOT_ACCEPTED: 'This document is not accepted.',
     ...financeErrorsEn,
+    ...reportErrorsEn,
     ...outgoingErrorsEn,
     ...refundErrorsEn,
     REVIEW_NOT_FOUND: 'This review does not exist.',
@@ -2031,6 +2034,9 @@ export const en = {
     system: 'System',
   },
 
+  choices: choicesEn,
+  reportFiles: reportsEn,
+  reportDesign: reportDesignEn,
   overview: overviewEn,
 };
 

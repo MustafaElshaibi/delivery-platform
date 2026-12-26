@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DomainError } from '../../../common/errors/domain-error.js';
 import { REPORT_NAMES } from '../../../platform/documents/report-names.js';
 import { mapProvidersSchema, NO_MAP_PROVIDERS } from './map-providers.js';
 
@@ -2214,6 +2215,18 @@ export const POLICY_KEYS = Object.keys(POLICIES) as PolicyKey[];
 
 export function isPolicyKey(key: string): key is PolicyKey {
   return Object.hasOwn(POLICIES, key);
+}
+
+/** The value as this policy's schema reads it, or a refusal that names each wrong field. */
+export function checkedValue<T>(def: Pick<PolicyDefinition<T>, 'schema'>, value: unknown): T {
+  const parsed = def.schema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  throw new DomainError(
+    'INVALID_INPUT',
+    'POLICY_VALUE_INVALID',
+    'Some values are not valid.',
+    parsed.error.issues.map((i) => ({ field: i.path.join('.') || 'value', issue: i.message })),
+  );
 }
 
 /** The context a decision knows; parents must be filled by the caller (market of a store, …). */

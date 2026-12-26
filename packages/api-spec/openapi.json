@@ -15426,6 +15426,16 @@
               }
             }
           },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Error",
             "content": {
@@ -15448,6 +15458,162 @@
           }
         },
         "summary": "The reports a design covers, and what each can leave out",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/report-design/sample": {
+      "post": {
+        "operationId": "ReportDesign_sample",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSampleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReportPreviewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A report with made-up figures in a design that need not be saved",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/report-design/sample/file": {
+      "post": {
+        "operationId": "ReportDesign_sampleFile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSampleFileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The report as an Excel, Word or PDF file",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The same as an Excel, Word or PDF file",
         "tags": [
           "admin"
         ]
@@ -54717,6 +54883,16 @@
             }
           },
           {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "Only this one: the name behind an id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "marketId",
             "required": false,
             "in": "query",
@@ -54811,6 +54987,16 @@
             "required": false,
             "in": "query",
             "description": "The previous page’s `nextCursor`",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "Only this one: the name behind an id",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -54926,6 +55112,16 @@
             }
           },
           {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "Only this one: the name behind an id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "marketId",
             "required": false,
             "in": "query",
@@ -55020,6 +55216,16 @@
             "required": false,
             "in": "query",
             "description": "The previous page’s `nextCursor`",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "Only this one: the name behind an id",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -55130,6 +55336,15 @@
           },
           {
             "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
             "required": false,
             "in": "query",
             "schema": {
@@ -55307,6 +55522,16 @@
             "required": false,
             "in": "query",
             "description": "The previous page’s `nextCursor`",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "Only this one: the name behind an id",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -62361,6 +62586,105 @@
           "optional",
           "details",
           "wide"
+        ]
+      },
+      "ReportSampleDto": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ],
+            "description": "Language of the report (default ar)"
+          },
+          "report": {
+            "type": "string",
+            "enum": [
+              "account-statement",
+              "merchant-statement",
+              "courier-statement",
+              "custody",
+              "receivables",
+              "payables",
+              "suspense",
+              "trial-balance",
+              "general-ledger",
+              "movements",
+              "income-summary",
+              "financial-position",
+              "payouts",
+              "in-flight",
+              "settlement-statement",
+              "cash-reconciliation"
+            ]
+          },
+          "design": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The value of the policy `platform.report_design`, saved or not"
+          }
+        },
+        "required": [
+          "report",
+          "design"
+        ]
+      },
+      "ReportSampleFileDto": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ],
+            "description": "Language of the report (default ar)"
+          },
+          "report": {
+            "type": "string",
+            "enum": [
+              "account-statement",
+              "merchant-statement",
+              "courier-statement",
+              "custody",
+              "receivables",
+              "payables",
+              "suspense",
+              "trial-balance",
+              "general-ledger",
+              "movements",
+              "income-summary",
+              "financial-position",
+              "payouts",
+              "in-flight",
+              "settlement-statement",
+              "cash-reconciliation"
+            ]
+          },
+          "design": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The value of the policy `platform.report_design`, saved or not"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "xlsx",
+              "docx",
+              "pdf"
+            ]
+          },
+          "inline": {
+            "type": "boolean",
+            "description": "Open in the browser, to print, instead of saving"
+          }
+        },
+        "required": [
+          "report",
+          "design",
+          "format"
         ]
       },
       "VariantDto": {

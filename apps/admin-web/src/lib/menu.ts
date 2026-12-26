@@ -86,6 +86,7 @@ export const MENU: MenuGroup[] = [
       { to: '/geo', label: (t) => t.nav.geography, all: ['geo.manage'] },
       { to: '/maps', label: (t) => t.nav.maps, all: ['maps.manage'] },
       { to: '/branding', label: (t) => t.nav.branding, all: ['branding.manage'] },
+      { to: '/report-design', label: (t) => t.reportDesign.nav, all: ['branding.manage'] },
       { to: '/communications', label: (t) => t.nav.communications, all: ['communications.manage'] },
       {
         to: '/notification-templates',

@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { nameSpellings } from '../../../common/search/name-spellings.js';
+import { escapeLike } from '../../../common/search/search-terms.js';
 import {
   PrismaService,
   type TransactionClient,
@@ -53,11 +55,14 @@ const inMarket = (f: ChoiceFilter) => ({
 });
 
 const namedLike = (q: string | undefined) => {
-  // LIKE wildcards typed by staff are ordinary characters.
-  const contains = (q?.trim() ?? '').replace(/[\\%_]/g, '\\$&');
-  if (!contains) return {};
-  const like = { contains, mode: 'insensitive' as const };
-  return { OR: [{ name: like }, { nameAr: like }] };
+  const typed = q?.trim();
+  if (!typed) return {};
+  return {
+    OR: nameSpellings(typed).flatMap((spelling) => {
+      const like = { contains: escapeLike(spelling), mode: 'insensitive' as const };
+      return [{ name: like }, { nameAr: like }];
+    }),
+  };
 };
 
 const pageAfter = (after: string | undefined, take: number) => ({
@@ -304,6 +309,7 @@ export class MerchantQueries {
       where: {
         merchant: { ...inMarket(filter) },
         ...(filter.merchantId ? { merchantId: filter.merchantId } : {}),
+        ...(filter.only ? { id: { in: [...filter.only] } } : {}),
         ...(named.OR ? { OR: [...named.OR, { merchant: { OR: named.OR } }] } : {}),
       },
       ...pageAfter(filter.after, take),

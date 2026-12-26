@@ -17,7 +17,7 @@ import {
   type Principal,
   type RequestContext,
 } from '../../identity/identity.public.js';
-import { applyReportOptions, designFor } from '../domain/report-design.js';
+import { applyReportOptions, type DesignSettings, designFor } from '../domain/report-design.js';
 import { LineBudget } from './line-budget.js';
 
 /** Builds what a report shows, reading no more lines than the budget allows. */
@@ -28,14 +28,16 @@ export interface ReportRequest {
   language: DocumentLanguage;
   build: ReportBuilder;
   principal: Principal;
+  /** Settings that are not saved yet: the design page shows what they would do. */
+  draft?: DesignSettings;
 }
 export interface ReportFileRequest extends ReportRequest {
   format: DocumentFormat;
   /** Shown in the browser (to print) instead of saved. */
   inline: boolean;
   context: RequestContext;
-  /** What the audit trail says about this export. */
-  audit: {
+  /** What the audit trail says about this export. A sample holds no data and needs none. */
+  audit: null | {
     action: string;
     resourceType: string;
     resourceId?: string;
@@ -86,15 +88,17 @@ export class ReportDocuments {
       design,
       printedAt,
     );
-    await this.audit.record({
-      actorType: 'USER',
-      actorId: request.principal.userId,
-      action: audit.action,
-      resourceType: audit.resourceType,
-      resourceId: audit.resourceId,
-      requestId: context.requestId ?? undefined,
-      metadata: { report, format, language, ...audit.metadata },
-    });
+    if (audit) {
+      await this.audit.record({
+        actorType: 'USER',
+        actorId: request.principal.userId,
+        action: audit.action,
+        resourceType: audit.resourceType,
+        resourceId: audit.resourceId,
+        requestId: context.requestId ?? undefined,
+        metadata: { report, format, language, ...audit.metadata },
+      });
+    }
     const name = `wassel-${report}-${printedAt.toISOString().slice(0, 10)}.${format}`;
     return new StreamableFile(bytes, {
       type: FORMAT_TYPES[format],
@@ -102,8 +106,8 @@ export class ReportDocuments {
     });
   }
 
-  private async design({ report, language, principal }: ReportRequest) {
-    const settings = await this.policies.require('platform.report_design', {});
+  private async design({ report, language, principal, draft }: ReportRequest) {
+    const settings = draft ?? (await this.policies.require('platform.report_design', {}));
     const brand = await this.policies.require('platform.branding', {});
     const names = await this.accounts.displayNames([principal.userId]);
     const logoFileId = {

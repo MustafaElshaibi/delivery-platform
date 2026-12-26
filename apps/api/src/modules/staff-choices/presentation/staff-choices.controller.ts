@@ -21,6 +21,10 @@ class ChoicesQuery {
   @IsOptional()
   @IsUUID()
   cursor?: string;
+  @ApiPropertyOptional({ format: 'uuid', description: 'Only this one: the name behind an id' })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
 }
 class MarketChoicesQuery extends ChoicesQuery {
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() marketId?: string;
@@ -38,6 +42,7 @@ class DeliveryChoicesQuery {
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() marketId?: string;
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() courierId?: string;
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() cursor?: string;
+  @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() id?: string;
 }
 class LedgerPartyChoicesQuery extends ChoicesQuery {
   @ApiProperty({ format: 'uuid' }) @IsUUID() marketId!: string;

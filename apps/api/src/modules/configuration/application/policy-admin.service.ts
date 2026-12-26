@@ -16,6 +16,7 @@ import {
 import { FileQueries } from '../../files/files.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import {
+  checkedValue,
   countrySubjectId,
   isPolicyKey,
   pickEffective,
@@ -539,18 +540,10 @@ export class PolicyAdminService {
   }
 
   private validate(def: PolicyDefinition<unknown>, value: unknown, subject: Subject): unknown {
-    const parsed = def.schema.safeParse(value);
-    if (!parsed.success) {
-      throw new DomainError(
-        'INVALID_INPUT',
-        'POLICY_VALUE_INVALID',
-        'Some values are not valid.',
-        parsed.error.issues.map((i) => ({ field: i.path.join('.') || 'value', issue: i.message })),
-      );
-    }
+    const parsed = checkedValue(def, value);
     // Money must be in the currency of the subject's market (D-004: no mixing of currencies).
     for (const field of def.fields.filter((f) => f.kind === 'money')) {
-      const money = (parsed.data as Record<string, { currency: string }>)[field.name];
+      const money = (parsed as Record<string, { currency: string }>)[field.name];
       if (money && money.currency !== subject.currency) {
         throw new DomainError(
           'INVALID_INPUT',
@@ -565,7 +558,7 @@ export class PolicyAdminService {
         );
       }
     }
-    return parsed.data;
+    return parsed;
   }
 
   /** The scope's subject, its parents (for inheritance) and its market currency. */

@@ -28,6 +28,8 @@ export interface ChoiceQuery {
   q?: string;
   cursor?: string;
   marketId?: string;
+  /** Only this one. */
+  id?: string;
 }
 
 export const CHOICES_PAGE = 50;
@@ -35,6 +37,8 @@ export const CHOICES_PAGE = 50;
 const FEW_PARTIES = 5_000;
 
 type PartyType = 'MERCHANT' | 'COURIER' | 'CUSTOMER';
+
+const onlyThis = (id: string | undefined) => (id ? [id] : undefined);
 
 const choice = (c: Pick<Choice, 'id' | 'name'> & Partial<Choice>): Choice => ({
   nameAr: null,
@@ -62,7 +66,7 @@ export class StaffChoices {
 
   async merchantPage(query: ChoiceQuery): Promise<ChoicePage> {
     const rows = await this.merchants.merchantChoices(
-      { ...query, after: query.cursor },
+      { ...query, after: query.cursor, only: onlyThis(query.id) },
       CHOICES_PAGE + 1,
     );
     return page(rows, await this.merchantItems(rows));
@@ -70,7 +74,7 @@ export class StaffChoices {
 
   async storePage(query: ChoiceQuery & { merchantId?: string }): Promise<ChoicePage> {
     const rows = await this.merchants.storeChoices(
-      { ...query, after: query.cursor },
+      { ...query, after: query.cursor, only: onlyThis(query.id) },
       CHOICES_PAGE + 1,
     );
     return page(
@@ -94,7 +98,12 @@ export class StaffChoices {
     const found = await keysetScan({
       after: query.cursor,
       limit: CHOICES_PAGE,
-      next: (after, take) => this.accounts.choices({ role: 'COURIER', q: query.q }, after, take),
+      next: (after, take) =>
+        this.accounts.choices(
+          { role: 'COURIER', q: query.q, only: onlyThis(query.id) },
+          after,
+          take,
+        ),
       keep: async (ids) => {
         const known = await this.couriers.profiles(ids);
         return new Set(
@@ -112,7 +121,7 @@ export class StaffChoices {
   async accountPage(query: ChoiceQuery & { role?: 'CUSTOMER' | 'STAFF' }): Promise<ChoicePage> {
     this.accounts.assertSearch(query.q);
     const ids = await this.accounts.choices(
-      { role: query.role, q: query.q, matchEmail: true },
+      { role: query.role, q: query.q, matchEmail: true, only: onlyThis(query.id) },
       query.cursor,
       CHOICES_PAGE + 1,
     );
@@ -130,7 +139,7 @@ export class StaffChoices {
   ): Promise<ChoicePage> {
     if (query.ownerType !== 'MERCHANT') this.accounts.assertSearch(query.q);
     const where = { marketId: query.marketId, ownerType: query.ownerType, code: query.code };
-    const only = (await this.ledger.few(where, FEW_PARTIES)) ?? undefined;
+    const only = onlyThis(query.id) ?? (await this.ledger.few(where, FEW_PARTIES)) ?? undefined;
     const found: ScanPage = await keysetScan({
       after: query.cursor,
       limit: CHOICES_PAGE,
@@ -157,7 +166,7 @@ export class StaffChoices {
   /** What was delivered, newest first: the order's number, the store and the courier. */
   async deliveryPage(query: ChoiceQuery & { courierId?: string }): Promise<ChoicePage> {
     const rows = await this.couriers.carried(
-      { courierId: query.courierId, marketId: query.marketId, after: query.cursor },
+      { courierId: query.courierId, marketId: query.marketId, after: query.cursor, id: query.id },
       CHOICES_PAGE + 1,
     );
     const [numbers, stores, names] = await Promise.all([

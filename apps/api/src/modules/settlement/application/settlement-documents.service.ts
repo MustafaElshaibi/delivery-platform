@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { MarketQueries } from '../../geo/geo.public.js';
-import { catalogueAccount, formatMinor, ledgerKindName, PartyNames } from '../../ledger/ledger.public.js';
+import {
+  catalogueAccount,
+  formatMinor,
+  ledgerKindName,
+  PartyNames,
+} from '../../ledger/ledger.public.js';
 import {
   type DocumentColumn,
   type DocumentContent,

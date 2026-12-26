@@ -1,3 +1,5 @@
+import { choicesAr } from './choices.ar';
+import { reportDesignAr, reportErrorsAr, reportsAr } from './reports.ar';
 import { overviewAr } from './overview.ar';
 import { laterAr } from './later.ar';
 import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
@@ -168,6 +170,7 @@ export const ar: Messages = {
     STORE_DOCUMENTS_REQUIRED: 'اقبل المستندات المطلوبة لهذا النوع قبل فتح الفرع.',
     DOCUMENT_NOT_ACCEPTED: 'هذا المستند غير مقبول.',
     ...financeErrorsAr,
+    ...reportErrorsAr,
     ...outgoingErrorsAr,
     ...refundErrorsAr,
     REVIEW_NOT_FOUND: 'هذا التقييم غير موجود.',
@@ -2009,5 +2012,8 @@ export const ar: Messages = {
     system: 'النظام',
   },
 
+  choices: choicesAr,
+  reportFiles: reportsAr,
+  reportDesign: reportDesignAr,
   overview: overviewAr,
 };

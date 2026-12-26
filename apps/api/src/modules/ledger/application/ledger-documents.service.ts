@@ -353,7 +353,10 @@ export class LedgerDocuments {
       const items = found.slice(0, take);
       return { items, nextCursor: found.length > take ? items.at(-1)!.id : null };
     });
-    const nameOf = await this.namesOf(rows.map((r) => r.account), page.language);
+    const nameOf = await this.namesOf(
+      rows.map((r) => r.account),
+      page.language,
+    );
     return page.ledgerDocument(
       [page.period(range)],
       [

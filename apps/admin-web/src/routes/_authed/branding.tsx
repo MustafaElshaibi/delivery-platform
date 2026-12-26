@@ -3,13 +3,13 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Loading, Notice, TextField } from '../../components/ui';
+import { LogoField, useFileUrl } from '../../components/logo-field';
 import { useFormatTime } from '../../components/support';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { policyTexts } from '../../i18n/policy-texts';
 import { ownColours } from '../../lib/brand-colours';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
-import { completeUpload, fileView, startBrandingUpload } from '../../server/files.functions';
 import {
   changePolicy,
   type JsonObject,
@@ -313,102 +313,6 @@ function Preview({ values }: { values: Values }) {
       >
         {t.branding.sampleButton}
       </span>
-    </div>
-  );
-}
-
-function useFileUrl(fileId: string): string | null {
-  const viewFn = useServerFn(fileView);
-  const q = useQuery({
-    queryKey: ['file', fileId],
-    queryFn: () => viewFn({ data: { fileId } }),
-    enabled: /^[0-9a-f-]{36}$/.test(fileId),
-  });
-  return fileId && q.data?.ok ? (q.data.value.url ?? null) : null;
-}
-
-/** Upload: ask the API for a URL, PUT the image to storage, then have the API check it. */
-function LogoField({
-  name,
-  label,
-  fileId,
-  onChange,
-}: {
-  name: string;
-  label: string;
-  fileId: string;
-  onChange: (fileId: string) => void;
-}) {
-  const t = useT();
-  const describe = useDescribeError();
-  const hydrated = useHydrated();
-  const startFn = useServerFn(startBrandingUpload);
-  const completeFn = useServerFn(completeUpload);
-  const url = useFileUrl(fileId);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function upload(file: File) {
-    setError(null);
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      return setError(t.branding.wrongType);
-    }
-    if (file.size > 2 * 1024 * 1024) return setError(t.branding.tooLarge);
-    setBusy(true);
-    try {
-      const ticket = await startFn({
-        data: {
-          contentType: file.type as 'image/png' | 'image/jpeg' | 'image/webp',
-          sizeBytes: file.size,
-          fileName: file.name,
-        },
-      });
-      if (!ticket.ok) return setError(describe(ticket.error));
-      const put = await fetch(ticket.value.uploadUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': ticket.value.headers['Content-Type'] },
-      });
-      if (!put.ok) return setError(t.branding.uploadFailed);
-      const done = await completeFn({ data: { fileId: ticket.value.fileId } });
-      if (!done.ok) return setError(describe(done.error));
-      onChange(done.value.id);
-    } catch {
-      setError(t.branding.uploadFailed);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="space-y-2 ws-body-sm" data-testid={`logo-${name}`}>
-      <span className="block font-medium text-text">{label}</span>
-      <div className="flex h-20 items-center justify-center rounded-sm border border-dashed border-border bg-surface-sunken">
-        {url ? (
-          <img src={url} alt={label} className="max-h-16 max-w-full" />
-        ) : (
-          <span className="text-text-muted">{t.branding.noLogo}</span>
-        )}
-      </div>
-      <input
-        type="file"
-        className="file-input"
-        aria-label={`${t.branding.upload}: ${label}`}
-        accept="image/png,image/jpeg,image/webp"
-        disabled={!hydrated || busy}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void upload(file);
-          e.target.value = '';
-        }}
-      />
-      {busy && <p className="text-text-muted">{t.branding.uploading}</p>}
-      {fileId && (
-        <Button type="button" variant="ghost" onClick={() => onChange('')}>
-          {t.branding.removeLogo}
-        </Button>
-      )}
-      {error && <Alert>{error}</Alert>}
     </div>
   );
 }

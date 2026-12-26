@@ -1,7 +1,8 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
 /**
- * A modal window: the menu at the start of the line or a small box in the middle. The browser's own <dialog> keeps the keyboard inside, closes on Escape and gives the
+ * A modal window: the menu at the start of the line, a small box in the middle or
+ * a page over the page. The browser's own <dialog> keeps the keyboard inside, closes on Escape and gives the
  * focus back. Clicking beside it closes it too.
  */
 export function Dialog({
@@ -12,7 +13,7 @@ export function Dialog({
   ...rest
 }: {
   label: string;
-  kind: 'menu' | 'box';
+  kind: 'menu' | 'box' | 'page';
   onClose: () => void;
   children: ReactNode;
   'data-testid'?: string;
@@ -37,7 +38,7 @@ export function Dialog({
       className={`drawer bg-surface text-text shadow-sheet ${
         kind === 'menu'
           ? 'ms-0 me-auto h-dvh max-h-none w-[min(20rem,calc(100%-3rem))] max-w-none rounded-e-sheet'
-          : 'm-auto w-[min(26rem,calc(100%-2rem))] rounded-card'
+          : `m-auto rounded-card ${kind === 'page' ? 'w-[min(64rem,calc(100%-1rem))]' : 'w-[min(26rem,calc(100%-2rem))]'}`
       }`}
       {...rest}
     >

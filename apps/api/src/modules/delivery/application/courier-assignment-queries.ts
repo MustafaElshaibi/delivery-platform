@@ -71,12 +71,18 @@ export class CourierAssignmentQueries {
   }
 
   /** What a courier carried, newest first: one page below `after`. */
-  async carried(filter: { courierId?: string; marketId?: string; after?: string }, take: number) {
+  async carried(
+    filter: { courierId?: string; marketId?: string; after?: string; id?: string },
+    take: number,
+  ) {
     return this.prisma.delivery.findMany({
       where: {
         courierId: filter.courierId ?? { not: null },
         ...(filter.marketId ? { marketId: filter.marketId } : {}),
-        ...(filter.after ? { id: { lt: filter.after } } : {}),
+        id: {
+          ...(filter.id ? { equals: filter.id } : {}),
+          ...(filter.after ? { lt: filter.after } : {}),
+        },
       },
       orderBy: { id: 'desc' },
       take,
