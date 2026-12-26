@@ -34200,7 +34200,7 @@
             }
           }
         },
-        "summary": "Later orders a customer cancelled after my branch accepted them, not yet dismissed by me (at most 50, newest first, D-134)",
+        "summary": "Later orders the customer or support cancelled after my branch accepted them, not yet dismissed by me (at most 50, newest first, D-134, D-140)",
         "tags": [
           "merchant"
         ]
@@ -68732,6 +68732,14 @@
           "deliveryWindow": {
             "$ref": "#/components/schemas/DeliveryWindowDto"
           },
+          "cancelledBy": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "SUPPORT"
+            ],
+            "description": "SUPPORT: platform staff"
+          },
           "cancelledAt": {
             "format": "date-time",
             "type": "string"
@@ -68744,6 +68752,7 @@
           "storeId",
           "storeName",
           "deliveryWindow",
+          "cancelledBy",
           "cancelledAt"
         ]
       },
@@ -75704,7 +75713,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_SCHEDULED_ACCEPTED, ORDER_MAY_BE_LATE, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, CASH_HAND_IN_TO_CONFIRM, ORDER_AWAITING_ANSWER, ORDER_CANCELLED_BY_CUSTOMER, DELIVERY_CANCELLED, SUPPORT_TICKET_REPLIED, SUPPORT_TICKET_RESOLVED, COURIER_APPLICATION_APPROVED, COURIER_APPLICATION_REJECTED, COURIER_SUSPENDED, COURIER_REINSTATED, MERCHANT_APPLICATION_APPROVED, MERCHANT_APPLICATION_REJECTED, ACCOUNT_CONTACT_CHANGED, ACCOUNT_MFA_RESET, ACCOUNT_MFA_ENABLED, ACCOUNT_MFA_DISABLED, ACCOUNT_RECOVERY_CODES_REPLACED",
+            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_SCHEDULED_ACCEPTED, ORDER_MAY_BE_LATE, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, CASH_HAND_IN_TO_CONFIRM, ORDER_AWAITING_ANSWER, ORDER_CANCELLED_BY_CUSTOMER, ORDER_CANCELLED_BY_SUPPORT, DELIVERY_CANCELLED, SUPPORT_TICKET_REPLIED, SUPPORT_TICKET_RESOLVED, COURIER_APPLICATION_APPROVED, COURIER_APPLICATION_REJECTED, COURIER_SUSPENDED, COURIER_REINSTATED, MERCHANT_APPLICATION_APPROVED, MERCHANT_APPLICATION_REJECTED, ACCOUNT_CONTACT_CHANGED, ACCOUNT_MFA_RESET, ACCOUNT_MFA_ENABLED, ACCOUNT_MFA_DISABLED, ACCOUNT_RECOVERY_CODES_REPLACED",
             "example": "ORDER_ACCEPTED"
           },
           "data": {

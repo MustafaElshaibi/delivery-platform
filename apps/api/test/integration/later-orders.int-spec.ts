@@ -1049,6 +1049,7 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
       orderId: string;
       orderNumber: string;
       storeId: string;
+      cancelledBy: string;
       deliveryWindow: { startsAt: string };
     };
     const cancelledFor = async (auth: Auth) =>
@@ -1124,12 +1125,12 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
     const records = (orderId: string) =>
       prisma.notification.findMany({
         where: {
-          type: 'ORDER_CANCELLED_BY_CUSTOMER',
+          type: { in: ['ORDER_CANCELLED_BY_CUSTOMER', 'ORDER_CANCELLED_BY_SUPPORT'] },
           data: { path: ['orderId'], equals: orderId },
         },
       });
 
-    it('tells the members who handle the branch when a customer cancels, once, until dismissed', async () => {
+    it('tells the members who handle the branch when a customer or support cancels, once, until dismissed', async () => {
       const s = await shop();
       const second = await secondBranch(s);
       const here = await staffOf(s, [s.shop.storeId]);
@@ -1144,7 +1145,7 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
       await emptyEventBacklog(prisma);
       const running = await workers(2);
       try {
-        // Before acceptance, and by support: the store is not alerted.
+        // Before acceptance the store is not alerted.
         await cancel(placedOnly.c, placedOnly.orderId).expect(200);
         await http()
           .post(`/api/v1/admin/orders/${bySupport.orderId}/cancel`)
@@ -1159,8 +1160,7 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
           .expect(200);
         await cancel(c, orderId).expect(200);
 
-        await until(async () => (await cancelledFor(here)).length > 0);
-        // The other two events are handled too before anything is compared.
+        // Every event is handled before anything is compared.
         await until(async () => {
           const events = await Promise.all(
             [placedOnly.orderId, bySupport.orderId, orderId].map(cancelledEvent),
@@ -1178,32 +1178,45 @@ describe('Orders for a later time (real API + PostgreSQL + Redis)', () => {
       }
 
       const row = await stored(orderId);
-      const mine = await cancelledFor(here);
-      expect(mine).toHaveLength(1);
+      const alerts = await cancelledFor(here);
+      expect(alerts.map((a) => [a.orderId, a.cancelledBy]).sort()).toEqual(
+        [
+          [bySupport.orderId, 'SUPPORT'],
+          [orderId, 'CUSTOMER'],
+        ].sort(),
+      );
+      const mine = alerts.filter((a) => a.orderId === orderId);
       expect(mine[0]).toMatchObject({
         orderId,
         storeId: s.shop.storeId,
         orderNumber: String(row.orderNumber),
         deliveryWindow: { startsAt: row.windowStart!.toISOString() },
       });
-      expect((await cancelledFor(s.shop.owner)).map((a) => a.orderId)).toEqual([orderId]);
+      expect((await cancelledFor(s.shop.owner)).map((a) => a.orderId).sort()).toEqual(
+        [bySupport.orderId, orderId].sort(),
+      );
       expect(await cancelledFor(elsewhere)).toEqual([]);
       expect(await cancelledFor(other.shop.owner)).toEqual([]);
       expect(await records(placedOnly.orderId)).toEqual([]);
-      expect(await records(bySupport.orderId)).toEqual([]);
+      expect((await records(bySupport.orderId)).map((n) => [n.app, n.type])).toEqual([
+        ['MERCHANT_WEB', 'ORDER_CANCELLED_BY_SUPPORT'],
+        ['MERCHANT_WEB', 'ORDER_CANCELLED_BY_SUPPORT'],
+      ]);
       // The owner and the branch's staff member, in the portal; nothing to push to.
       const written = await records(orderId);
       expect(written.map((n) => n.app)).toEqual(['MERCHANT_WEB', 'MERCHANT_WEB']);
       const inApp = await http().get('/api/v1/me/notifications').set(here).expect(200);
-      expect(inApp.body.data.items[0]).toMatchObject({
-        type: 'ORDER_CANCELLED_BY_CUSTOMER',
-        data: { orderId, storeId: s.shop.storeId },
-      });
+      expect(inApp.body.data.items).toContainEqual(
+        expect.objectContaining({
+          type: 'ORDER_CANCELLED_BY_CUSTOMER',
+          data: expect.objectContaining({ orderId, storeId: s.shop.storeId }),
+        }),
+      );
 
       // Dismissing is per member, and stays.
       await dismiss(here, mine[0]!.notificationId).expect(200);
-      expect(await cancelledFor(here)).toEqual([]);
-      expect(await cancelledFor(s.shop.owner)).toHaveLength(1);
+      expect((await cancelledFor(here)).map((a) => a.orderId)).toEqual([bySupport.orderId]);
+      expect(await cancelledFor(s.shop.owner)).toHaveLength(2);
       await dismiss(elsewhere, mine[0]!.notificationId).expect(404);
 
       const customer = await world.customer();

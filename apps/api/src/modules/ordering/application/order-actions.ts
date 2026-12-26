@@ -69,7 +69,7 @@ export interface OrderToStartSummary {
   secondsToStart: number;
 }
 
-/** A later order the customer cancelled after the store accepted it, not yet dismissed. */
+/** A later order cancelled after the store accepted it, not yet dismissed. */
 export interface CancelledOrderAlert {
   /** Mark it read to dismiss the alert. */
   notificationId: string;
@@ -78,6 +78,7 @@ export interface CancelledOrderAlert {
   storeId: string;
   storeName: string;
   deliveryWindow: WindowView;
+  cancelledBy: 'CUSTOMER' | 'SUPPORT';
   cancelledAt: Date;
 }
 
@@ -337,8 +338,8 @@ export class OrderActions {
   }
 
   /**
-   * The member's unread alerts about later orders a customer cancelled after acceptance (D-134),
-   * newest first. The branch and capability are checked now, not when the alert was written: a
+   * The member's unread alerts about later orders that the customer (D-134) or staff (D-140)
+   * cancelled after acceptance, newest first. The branch and capability are checked now, not when the alert was written: a
    * member who no longer handles that branch's orders sees nothing of it.
    */
   async cancelledForMember(principal: Principal): Promise<CancelledOrderAlert[]> {
@@ -349,7 +350,7 @@ export class OrderActions {
     const unread = await this.notifications.of(
       principal.userId,
       'MERCHANT_WEB',
-      NotificationType.orderCancelledByCustomer,
+      [NotificationType.orderCancelledByCustomer, NotificationType.orderCancelledBySupport],
       CANCELLED_READ_MAX,
     );
     const orders = await this.prisma.order.findMany({
@@ -381,6 +382,10 @@ export class OrderActions {
           storeId: o.storeId,
           storeName: names.get(o.storeId) ?? '',
           deliveryWindow: window,
+          cancelledBy:
+            n.type === NotificationType.orderCancelledBySupport
+              ? ('SUPPORT' as const)
+              : ('CUSTOMER' as const),
           cancelledAt: o.closedAt ?? n.createdAt,
         };
       })

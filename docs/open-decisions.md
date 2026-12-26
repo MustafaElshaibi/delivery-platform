@@ -709,7 +709,7 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 
 | ID | Question | What is built (cautious choice) | Status |
 |---|---|---|---|
-| **D-122** Far-away hint | From what distance should the customer app ask whether an address is the right one? | 2 km in a straight line, a hint only: the order is never refused, and nothing is said when the customer has not allowed their location. Reversible (`farAwayMeters` in the customer app) | **OPEN** |
+| **D-122** Far-away hint | From what distance should the customer app ask whether an address is the right one? | 2 km in a straight line, a hint only: the order is never refused, and nothing is said when the customer has not allowed their location. Reversible (`farAwayMeters` in the customer app). Kept at 2 km for the pilot | **Approved** (owner, 2026-12-26) |
 
 ## Orders for a later time (T-ORDER-011): raised while building the server
 
@@ -725,7 +725,7 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 
 | ID | Question | What is built (cautious choice) | Status |
 |---|---|---|---|
-| **D-140** Alert when support cancels | D-134 alerts the store when the **customer** cancels an accepted later order. Should it also when support (staff) cancels one? | Only the customer's cancellation alerts. Recommended: also alert for a support cancellation, so that the store does not cook when support did not call first | **Open** |
+| **D-140** Alert when support cancels | D-134 alerts the store when the **customer** cancels an accepted later order. Should it also when support (staff) cancels one? | Yes: the same portal alert, saying that support cancelled, also when the store has already started. Orders for now are not included | **Approved** (owner, 2026-12-26) |
 
 ## Orders for a later time (T-ORDER-011): raised while building the apps
 

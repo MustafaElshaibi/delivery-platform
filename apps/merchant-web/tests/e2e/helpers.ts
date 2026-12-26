@@ -732,13 +732,23 @@ export async function customerCancels(
   await api('POST', `/orders/${orderId}/cancel`, {}, t, {
     'Idempotency-Key': `e2e-${randomUUID()}`,
   });
+  await cancellationAlert(orderId, storeId, email, 'ORDER_CANCELLED_BY_CUSTOMER');
+}
+
+/** The portal's notification of a cancelled later order, as the worker writes it. */
+export async function cancellationAlert(
+  orderId: string,
+  storeId: string,
+  email: string,
+  type: 'ORDER_CANCELLED_BY_CUSTOMER' | 'ORDER_CANCELLED_BY_SUPPORT',
+): Promise<void> {
   await withDb((db) =>
     db.query(
       `INSERT INTO notifications (id, user_id, app, type, data, source_message_id)
-       SELECT gen_random_uuid(), id, 'MERCHANT_WEB', 'ORDER_CANCELLED_BY_CUSTOMER', $1,
+       SELECT gen_random_uuid(), id, 'MERCHANT_WEB', $3, $1,
               gen_random_uuid()
          FROM users WHERE email = $2`,
-      [JSON.stringify({ orderId, storeId }), email],
+      [JSON.stringify({ orderId, storeId }), email, type],
     ),
   );
 }

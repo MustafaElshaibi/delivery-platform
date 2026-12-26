@@ -4,12 +4,13 @@ import type { NotificationApp, NotificationTypeValue } from '../domain/notificat
 
 export interface UnreadNotification {
   id: string;
+  type: string;
   data: Record<string, unknown>;
   createdAt: Date;
 }
 
 /**
- * The unread records of one type that one account has in one application, newest first: for a
+ * The unread records of these types that one account has in one application, newest first: for a
  * screen that shows them until they are dismissed (D-134). Dismissing is marking read.
  */
 @Injectable()
@@ -19,17 +20,18 @@ export class UnreadNotifications {
   async of(
     userId: string,
     app: NotificationApp,
-    type: NotificationTypeValue,
+    types: readonly NotificationTypeValue[],
     limit: number,
   ): Promise<UnreadNotification[]> {
     const rows = await this.prisma.notification.findMany({
-      where: { userId, app, type, readAt: null, erasedAt: null },
+      where: { userId, app, type: { in: [...types] }, readAt: null, erasedAt: null },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
-      select: { id: true, data: true, createdAt: true },
+      select: { id: true, type: true, data: true, createdAt: true },
     });
     return rows.map((r) => ({
       id: r.id,
+      type: r.type,
       data: (r.data ?? {}) as Record<string, unknown>,
       createdAt: r.createdAt,
     }));

@@ -32,7 +32,7 @@ export const ordersKey = (storeId: string) => ['orders', storeId] as const;
 export const orderKey = (orderId: string) => ['order', orderId] as const;
 /** Orders waiting for an answer, across the member's branches. */
 export const waitingKey = ['waiting-orders'] as const;
-/** Accepted later orders due to start, and later orders customers cancelled, likewise. */
+/** Accepted later orders due to start, and cancelled later orders, likewise. */
 export const toStartKey = ['orders-to-start'] as const;
 export const cancelledKey = ['cancelled-orders'] as const;
 
