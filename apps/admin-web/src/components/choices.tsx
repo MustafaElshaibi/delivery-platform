@@ -15,6 +15,7 @@ import {
   storeChoices,
 } from '../server/choices.functions';
 import { listOrders } from '../server/orders.functions';
+import { policySubjects } from '../server/policies.functions';
 import { ChoiceField, type ChoiceSource } from './choice-field';
 
 /** The pickers of the console by what they choose (T-WEB-019). */
@@ -101,6 +102,18 @@ export function AccountField({ role, ...props }: FieldProps & { role?: 'CUSTOMER
   return <ChoiceField label={label} {...props} source={source} />;
 }
 
+/** The name behind an account's id; the id itself while it is not known. */
+export function AccountName({ id }: { id: string }) {
+  const fetchFn = useServerFn(accountChoices);
+  const lines = useLines();
+  const named = useQuery({
+    queryKey: ['account-name', id, useLocale()],
+    queryFn: () => lines(fetchFn({ data: { id } })),
+    staleTime: 60_000,
+  });
+  return <bdi>{(named.data?.ok && named.data.value.items[0]?.name) || id}</bdi>;
+}
+
 /** The deliveries of a courier, newest first. They are listed, not searched. */
 export function DeliveryField({
   courierId,
@@ -142,6 +155,51 @@ export function DeliveryField({
     },
   };
   return <ChoiceField label={t.choices.delivery} {...props} source={source} />;
+}
+
+/** Merchants, then couriers: whoever a market settles with. `only` keeps to one of the two. */
+export function PartyField({
+  marketId,
+  only,
+  ...props
+}: FieldProps & { marketId?: string; only?: 'MERCHANT' | 'COURIER' }) {
+  const t = useT().choices;
+  const merchantsFn = useServerFn(merchantChoices);
+  const couriersFn = useServerFn(courierChoices);
+  const lines = useLines();
+  const market = marketId ? { marketId } : {};
+  const COURIERS = 'couriers:';
+  const source: ChoiceSource = {
+    key: ['parties', marketId ?? '', only ?? '', useLocale()],
+    load: async ({ q, cursor, id }) => {
+      const merchants = (ask: Ask) => lines(merchantsFn({ data: { ...ask, ...market } }));
+      const couriers = async (ask: Ask) => {
+        const page = await lines(couriersFn({ data: { ...ask, ...market } }));
+        if (!page.ok) return page;
+        const items = page.value.items.map((o) => ({
+          ...o,
+          detail: [t.courier, o.detail].filter(Boolean).join(' · '),
+        }));
+        const next = page.value.nextCursor;
+        return { ok: true as const, value: { items, nextCursor: next && COURIERS + next } };
+      };
+      if (id) {
+        const page = only === 'COURIER' ? null : await merchants({ id });
+        if (page && (!page.ok || page.value.items.length > 0 || only)) return page;
+        return couriers({ id });
+      }
+      const search = q ? { q } : {};
+      if (only === 'COURIER' || cursor?.startsWith(COURIERS)) {
+        const from = cursor?.slice(COURIERS.length);
+        return couriers({ ...search, ...(from ? { cursor: from } : {}) });
+      }
+      const page = await merchants({ ...search, ...(cursor ? { cursor } : {}) });
+      if (!page.ok || page.value.nextCursor || only || (q && !askForPeople(q))) return page;
+      return { ok: true, value: { ...page.value, nextCursor: COURIERS } };
+    },
+  };
+  const label = only === 'MERCHANT' ? t.merchant : only === 'COURIER' ? t.courier : t.party;
+  return <ChoiceField label={label} {...props} source={source} />;
 }
 
 /** An order by its number, newest first. A number or a phone typed whole is asked of the server. */
@@ -238,6 +296,24 @@ export function LedgerPartyField({
   };
   const labels = { MERCHANT: t.merchant, COURIER: t.courier, CUSTOMER: t.customer };
   return <ChoiceField label={labels[ownerType]} {...props} source={source} />;
+}
+
+/** The countries of the platform, chosen by their two-letter code. */
+export function CountryField(props: FieldProps) {
+  const t = useT().choices;
+  const locale = useLocale();
+  const fetchFn = useServerFn(policySubjects);
+  const query = useQuery({
+    queryKey: ['admin-policy-subjects', 'COUNTRY'],
+    queryFn: () => fetchFn({ data: { scope: 'COUNTRY' } }),
+  });
+  const names = new Intl.DisplayNames(intlLocale(locale), { type: 'region' });
+  // The server names a country "Yemen (YE)".
+  const options = (query.data?.ok ? query.data.value : []).flatMap((c) => {
+    const code = /\(([A-Z]{2})\)$/.exec(c.label)?.[1];
+    return code ? [{ id: code, name: names.of(code) ?? c.label, detail: code }] : [];
+  });
+  return <ChoiceField label={t.country} {...props} source={{ key: ['countries'], options }} />;
 }
 
 /** A list that is on the page already: countries, currencies, words of the audit log. */

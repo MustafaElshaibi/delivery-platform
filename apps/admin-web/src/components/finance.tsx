@@ -50,7 +50,7 @@ export function useMarketMoney(marketId: string | undefined) {
 }
 
 /** The market list every market picker loads; one cache entry for the pickers and the digits. */
-function useMarketSubjects<T = Awaited<ReturnType<typeof policySubjects>>>(
+export function useMarketSubjects<T = Awaited<ReturnType<typeof policySubjects>>>(
   select?: (result: Awaited<ReturnType<typeof policySubjects>>) => T,
 ) {
   const subjects = useServerFn(policySubjects);

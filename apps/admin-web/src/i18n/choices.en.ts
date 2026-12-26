@@ -13,6 +13,7 @@ export const choicesEn = {
   noMatch: 'Nothing matches what you typed.',
   failed: 'The list could not be loaded. Try again.',
   gone: 'Not found any more',
+  country: 'Country',
   market: 'Market',
   merchant: 'Merchant',
   store: 'Store',

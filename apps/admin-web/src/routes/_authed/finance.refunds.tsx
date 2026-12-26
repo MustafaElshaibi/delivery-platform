@@ -1,6 +1,5 @@
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
 import { z } from '../../lib/zod';
 import {
   Actor,
@@ -20,7 +19,8 @@ import {
   RequestStatusBadge,
   When,
 } from '../../components/refunds';
-import { Button, Card, TextField } from '../../components/ui';
+import { OrderField } from '../../components/choices';
+import { Card } from '../../components/ui';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import {
@@ -95,8 +95,9 @@ function RefundsPage() {
               optional={t.refunds.common.allMarkets}
               onChange={(id) => setSearch({ marketId: id })}
             />
-            <OrderFilter
-              key={orderId ?? ''}
+            <OrderField
+              empty={t.choices.all}
+              data-testid="refund-order"
               value={orderId}
               onChange={(id) => setSearch({ orderId: id })}
             />
@@ -280,49 +281,6 @@ function CashRow({
       )}
       <CashRefundActions refund={r} viewer={viewer} retried={retried} />
     </li>
-  );
-}
-
-function OrderFilter({
-  value,
-  onChange,
-}: {
-  value: string | undefined;
-  onChange: (id: string | undefined) => void;
-}) {
-  const t = useT();
-  const [typed, setTyped] = useState(value ?? '');
-  const [invalid, setInvalid] = useState(false);
-  return (
-    <form
-      className="flex flex-wrap items-end gap-2"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        const id = typed.trim().toLowerCase();
-        if (id && !z.uuid().safeParse(id).success) return setInvalid(true);
-        setInvalid(false);
-        onChange(id || undefined);
-      }}
-    >
-      <div className="grow">
-        <TextField
-          label={t.refunds.page.orderFilter}
-          dir="ltr"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          errors={invalid ? [t.refunds.page.orderFilterInvalid] : []}
-        />
-      </div>
-      <Button type="submit" variant="ghost">
-        {t.refunds.page.applyFilter}
-      </Button>
-      {value && (
-        <Button type="button" variant="ghost" onClick={() => onChange(undefined)}>
-          {t.refunds.page.clearFilter}
-        </Button>
-      )}
-    </form>
   );
 }
 

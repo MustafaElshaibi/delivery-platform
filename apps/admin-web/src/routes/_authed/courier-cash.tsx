@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
@@ -32,35 +32,11 @@ function CourierCashPage() {
   const t = useT();
   const { id } = Route.useSearch();
   const { profile } = Route.useRouteContext();
-  const navigate = useNavigate({ from: Route.fullPath });
-  const [courierId, setCourierId] = useState(id ?? '');
   return (
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.cash.title}</h1>
       <Card title={t.cash.find}>
         <CourierCashPicker current={id} />
-        <form
-          className="mt-5 border-t border-border pt-5 flex flex-wrap items-end gap-3"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (z.uuid().safeParse(courierId.trim()).success) {
-              void navigate({ search: { id: courierId.trim() } });
-            }
-          }}
-        >
-          <div className="w-96">
-            <TextField
-              label={t.cash.courierId}
-              dir="ltr"
-              value={courierId}
-              onChange={(e) => setCourierId(e.target.value)}
-            />
-          </div>
-          <Button type="submit" variant="ghost">
-            {t.cash.lookUp}
-          </Button>
-        </form>
       </Card>
       {id && (
         <CourierCashCard

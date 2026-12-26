@@ -19,6 +19,7 @@ import {
   useMarketChoice,
   useFinList,
 } from '../../components/finance';
+import { PartyField } from '../../components/choices';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { finRuns, finStatements } from '../../server/finance.functions';
@@ -69,7 +70,10 @@ function StatementsPage() {
             <select
               value={search.stream ?? ''}
               onChange={(e) =>
-                set({ stream: (e.target.value || undefined) as (typeof STREAMS)[number] })
+                set({
+                  stream: (e.target.value || undefined) as (typeof STREAMS)[number],
+                  partyId: undefined,
+                })
               }
               className="ws-input"
             >
@@ -98,7 +102,16 @@ function StatementsPage() {
               ))}
             </select>
           </label>
-          <PartyFilter value={search.partyId} onApply={(id) => set({ partyId: id })} />
+          <PartyField
+            marketId={search.marketId}
+            only={
+              search.stream && (search.stream === 'MERCHANT' ? 'MERCHANT' : 'COURIER')
+            }
+            empty={t.choices.all}
+            data-testid="statement-party"
+            value={search.partyId}
+            onChange={(id) => set({ partyId: id })}
+          />
         </div>
       </Card>
       {!search.marketId ? (
@@ -183,41 +196,6 @@ function useFinServer(search: {
         },
       }),
     Boolean(search.marketId),
-  );
-}
-
-function PartyFilter({
-  value,
-  onApply,
-}: {
-  value: string | undefined;
-  onApply: (id: string | undefined) => void;
-}) {
-  const t = useT();
-  const [text, setText] = useState(value ?? '');
-  const valid = /^[0-9a-f-]{36}$/i.test(text.trim());
-  return (
-    <div className="ws-body-sm">
-      <label htmlFor="fin-party" className="ws-field__label">
-        {t.finance.common.partyId}
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <input
-          id="fin-party"
-          value={text}
-          dir="ltr"
-          onChange={(e) => setText(e.target.value)}
-          className="ws-input"
-        />
-        <Button
-          variant="ghost"
-          onClick={() => onApply(text.trim() === '' ? undefined : valid ? text.trim() : value)}
-        >
-          {t.finance.common.apply}
-        </Button>
-      </div>
-      <p className="mt-1 ws-caption text-text-muted">{t.finance.common.partyHint}</p>
-    </div>
   );
 }
 

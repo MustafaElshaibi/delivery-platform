@@ -6,6 +6,7 @@ import { useKeptState } from '../../components/kept-state';
 import { Filter, LoadMore, useYesNo } from '../../components/directory';
 import { useFormatTime } from '../../components/support';
 import { Alert, Badge, Button, Card, Loading, TextField } from '../../components/ui';
+import { StoreField } from '../../components/choices';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -97,18 +98,14 @@ function ReviewsPage() {
               options={markets.data.markets.map((m) => ({ value: m.id, label: m.name }))}
             />
           )}
-        </div>
-        {filters.store && (
-          <p
-            className="mt-3 flex flex-wrap items-center gap-2 ws-body-sm"
+          <StoreField
+            marketId={filters.marketId || undefined}
+            empty={r.allStores}
             data-testid="store-filter"
-          >
-            {r.oneStore} <bdi className="font-medium">{filters.store.name}</bdi>
-            <Button type="button" variant="ghost" onClick={() => set({ store: null })}>
-              {r.allStores}
-            </Button>
-          </p>
-        )}
+            value={filters.store?.id}
+            onChange={(id, option) => set({ store: id ? { id, name: option?.name ?? id } : null })}
+          />
+        </div>
       </Card>
       <Card>
         {reviews.isPending && <Loading>{t.common.loading}</Loading>}

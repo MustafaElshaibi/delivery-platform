@@ -3,7 +3,10 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Badge, Button, Card, TextField } from '../../components/ui';
+import { MarketSelect, useMarketSubjects } from '../../components/finance';
+import { CountryField, ListField } from '../../components/choices';
 import { useDescribeError, useLocale } from '../../i18n/i18n';
+import { intlLocale } from '../../i18n/locale';
 import { hasPermission } from '../../lib/permissions';
 import {
   createPaymentProvider,
@@ -20,6 +23,11 @@ export const Route = createFileRoute('/_authed/payment-providers')({
   component: PaymentProvidersPage,
 });
 const selectStyle = 'ws-input';
+/** Customers can pay by card today; a method an adapter adds later can be typed. */
+const ownMethod = (typed: string) => {
+  const id = typed.toUpperCase();
+  return /^[A-Z][A-Z_]{1,31}$/.test(id) ? { id, name: id } : null;
+};
 function PaymentProvidersPage() {
   const ar = useLocale() === 'ar';
   const label = (en: string, arabic: string) => (ar ? arabic : en);
@@ -45,7 +53,14 @@ function PaymentProvidersPage() {
   const [currency, setCurrency] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [secret, setSecret] = useState('');
+  const subjects = useMarketSubjects().data;
+  const markets = subjects?.ok ? subjects.value : [];
+  const all = label('All', 'الكل');
+  const methodName = (id: string) => (id === 'CARD' ? label('Card', 'بطاقة') : id);
+  const currencyNames = new Intl.DisplayNames(intlLocale(ar ? 'ar' : 'en'), { type: 'currency' });
+  const currencies = [...new Set(markets.flatMap((m) => (m.currency ? [m.currency] : [])))].sort();
   const data = overview.data?.ok ? overview.data.value : undefined;
+  const methods = [...new Set(['CARD', ...(data?.routes ?? []).map((r) => r.method)])];
   const failure = overview.data && !overview.data.ok ? overview.data.error : undefined;
   const mutationFailure = mutation.data && !mutation.data.ok ? mutation.data.error : undefined;
   return (
@@ -175,8 +190,15 @@ function PaymentProvidersPage() {
             <ul>
               {data.routes.map((r, i) => (
                 <li key={i}>
-                  {r.method} {r.country ?? '*'} {r.marketId ?? '*'} {r.currency ?? '*'}:{' '}
-                  {r.priority} {data.providers.find((p) => p.id === r.providerId)?.providerKey}
+                  {[
+                    methodName(r.method),
+                    r.country,
+                    r.marketId && (markets.find((m) => m.id === r.marketId)?.label ?? r.marketId),
+                    r.currency,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  : {r.priority}. {data.providers.find((p) => p.id === r.providerId)?.providerKey}
                 </li>
               ))}
             </ul>
@@ -197,25 +219,32 @@ function PaymentProvidersPage() {
                 );
               }}
             >
-              <TextField
+              <ListField
                 label={label('Method', 'الطريقة')}
-                value={method}
-                onChange={(e) => setMethod(e.target.value.toUpperCase())}
+                options={methods.map((id) => ({ id, name: methodName(id), detail: id }))}
+                own={ownMethod}
+                data-testid="route-method"
+                value={method || undefined}
+                onChange={(id) => setMethod(id ?? '')}
               />
-              <TextField
-                label={label('Country code', 'رمز البلد')}
-                value={country}
-                onChange={(e) => setCountry(e.target.value.toUpperCase())}
+              <CountryField
+                empty={all}
+                data-testid="route-country"
+                value={country || undefined}
+                onChange={(id) => setCountry(id ?? '')}
               />
-              <TextField
-                label={label('Market ID', 'معرّف السوق')}
-                value={marketId}
-                onChange={(e) => setMarketId(e.target.value)}
+              <MarketSelect
+                optional={all}
+                value={marketId || undefined}
+                onChange={(id) => setMarketId(id ?? '')}
               />
-              <TextField
+              <ListField
                 label={label('Currency', 'العملة')}
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                options={currencies.map((id) => ({ id, name: id, detail: currencyNames.of(id) }))}
+                empty={all}
+                data-testid="route-currency"
+                value={currency || undefined}
+                onChange={(id) => setCurrency(id ?? '')}
               />
               <label className="ws-field">
                 <span className="ws-field__label">

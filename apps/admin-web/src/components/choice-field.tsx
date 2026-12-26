@@ -79,6 +79,7 @@ export function ChoiceField({
   empty,
   hint,
   errors,
+  own,
   disabled = false,
   'data-testid': testId,
 }: {
@@ -91,6 +92,8 @@ export function ChoiceField({
   empty?: string;
   hint?: string;
   errors?: string[];
+  /** Offers what was typed as a choice of its own, where the list may not hold every item. */
+  own?: (typed: string) => Option | null;
   disabled?: boolean;
   'data-testid'?: string;
 }) {
@@ -112,7 +115,9 @@ export function ChoiceField({
   const found = usePages(source, wanted, asking);
 
   const loaded = source.options ?? linesOf(all);
-  const lines = shown(loaded, asking ? linesOf(found) : NONE, typed);
+  const listed = shown(loaded, asking ? linesOf(found) : NONE, typed);
+  const written = own && typed.trim() ? own(typed.trim()) : null;
+  const lines = written && !listed.some((o) => o.id === written.id) ? [...listed, written] : listed;
   const busy = all.isFetching || (asking && found.isFetching);
   const error = (typed.trim() && asking ? found.error : null) ?? all.error;
   const next = typed.trim() ? (asking ? found : null) : all;
@@ -136,7 +141,8 @@ export function ChoiceField({
     retry: false,
     queryFn: () => load!({ id: value! }),
   });
-  const chosen = known ?? (named.data?.ok ? (named.data.value.items[0] ?? null) : null);
+  const answered = named.data?.ok ? named.data.value.items[0] : undefined;
+  const chosen = known ?? answered ?? (value && own ? own(value) : null);
   const lost = Boolean(value) && !chosen && (named.data !== undefined || Boolean(source.options));
 
   const lineId = (i: number) => `${id}-${i}`;

@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
+import { CountryField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -170,11 +171,10 @@ function TemplatesPage() {
             </select>
           </label>
           {scope === 'COUNTRY' && (
-            <TextField
-              label={t.countryCode}
-              value={country}
-              maxLength={2}
-              onChange={(e) => setCountry(e.target.value.toUpperCase())}
+            <CountryField
+              data-testid="template-country"
+              value={country || undefined}
+              onChange={(id) => setCountry(id ?? '')}
             />
           )}
           {scope === 'MARKET' && (

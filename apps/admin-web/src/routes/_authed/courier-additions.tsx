@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { z } from '../../lib/zod';
 import { useMarketChoice } from '../../components/finance';
 import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
+import { CourierField, DeliveryField } from '../../components/choices';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { orderRef } from '../../lib/delivery-labels';
@@ -374,7 +375,7 @@ function AddRate({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          const [scope, scopeId] = personal ? ['COURIER', courierId.trim()] : target.split(':');
+          const [scope, scopeId] = personal ? ['COURIER', courierId] : target.split(':');
           if (!scope || !scopeId || !kind) return setProblem(t.pay.chooseScope);
           if (personal && why.trim().length < 3) return setProblem(t.additions.enterReason);
           const where = {
@@ -463,15 +464,13 @@ function AddRate({
         </div>
         {personal && (
           <>
-            <div>
-              <TextField
-                label={t.additions.courierId}
-                dir="ltr"
-                value={courierId}
-                onChange={(e) => setCourierId(e.target.value)}
-              />
-              <p className="mt-1 ws-caption text-text-muted">{t.additions.courierHint}</p>
-            </div>
+            <CourierField
+              marketId={options.marketId}
+              hint={t.additions.courierHint}
+              data-testid="rate-courier"
+              value={courierId || undefined}
+              onChange={(id) => setCourierId(id ?? '')}
+            />
             <TextField
               label={t.additions.courierReason}
               value={why}
@@ -546,6 +545,7 @@ function ProposeCard({ options }: { options: PayoutScopeOptions }) {
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const proposeFn = useServerFn(proposeAddition);
+  const [courierId, setCourierId] = useState<string>();
   const [deliveryId, setDeliveryId] = useState('');
   const [kind, setKind] = useState<'BONUS' | 'ADJUSTMENT'>('BONUS');
   const [amount, setAmount] = useState('');
@@ -572,7 +572,7 @@ function ProposeCard({ options }: { options: PayoutScopeOptions }) {
           if (!amountMinor || amountMinor === '0') return setProblem(t.additions.enterPositive);
           setProblem(null);
           propose.mutate({
-            deliveryId: deliveryId.trim(),
+            deliveryId,
             marketId: options.marketId,
             kind,
             amountMinor,
@@ -580,15 +580,24 @@ function ProposeCard({ options }: { options: PayoutScopeOptions }) {
           });
         }}
       >
-        <div>
-          <TextField
-            label={t.additions.deliveryId}
-            dir="ltr"
-            value={deliveryId}
-            onChange={(e) => setDeliveryId(e.target.value)}
-          />
-          <p className="mt-1 ws-caption text-text-muted">{t.additions.deliveryHint}</p>
-        </div>
+        <CourierField
+          marketId={options.marketId}
+          data-testid="addition-courier"
+          value={courierId}
+          onChange={(id) => {
+            setCourierId(id);
+            setDeliveryId('');
+          }}
+        />
+        <DeliveryField
+          marketId={options.marketId}
+          courierId={courierId}
+          disabled={!courierId}
+          hint={courierId ? undefined : t.choices.courierFirst}
+          data-testid="addition-delivery"
+          value={deliveryId || undefined}
+          onChange={(id) => setDeliveryId(id ?? '')}
+        />
         <label className="ws-field">
           <span className="ws-field__label">{t.additions.kind}</span>
           <select
@@ -615,9 +624,7 @@ function ProposeCard({ options }: { options: PayoutScopeOptions }) {
         <div>
           <Button
             type="submit"
-            disabled={
-              !hydrated || propose.isPending || reason.trim().length < 3 || !deliveryId.trim()
-            }
+            disabled={!hydrated || propose.isPending || reason.trim().length < 3 || !deliveryId}
           >
             {t.additions.submit}
           </Button>

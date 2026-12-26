@@ -14,6 +14,7 @@ export const choicesAr: typeof choicesEn = {
   noMatch: 'لا شيء يطابق ما كتبته.',
   failed: 'تعذّر تحميل القائمة. حاول مرة أخرى.',
   gone: 'لم يعد موجودًا',
+  country: 'الدولة',
   market: 'السوق',
   merchant: 'التاجر',
   store: 'المتجر',

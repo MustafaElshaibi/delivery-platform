@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
@@ -7,9 +7,10 @@ import { LoadMore } from '../../components/directory';
 import { IdRef } from '../../components/party-ref';
 import { useFormatTime } from '../../components/support';
 import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
+import { AccountField, ListField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
-import { type AuditEntry, listAuditLog } from '../../server/audit.functions';
+import { type AuditEntry, auditTerms, listAuditLog } from '../../server/audit.functions';
 
 /**
  * The audit trail (T-WEB-009): read-only. Nothing on this page, and nothing in the API, edits or
@@ -26,8 +27,7 @@ export const Route = createFileRoute('/_authed/audit-log')({
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-const FIELDS = ['actorId', 'action', 'resourceType', 'resourceId', 'requestId'] as const;
-type Field = (typeof FIELDS)[number] | 'from' | 'to';
+type Field = 'actorId' | 'action' | 'resourceType' | 'resourceId' | 'requestId' | 'from' | 'to';
 type Draft = Record<Field, string>;
 
 const EMPTY: Draft = {
@@ -39,6 +39,9 @@ const EMPTY: Draft = {
   from: '',
   to: '',
 };
+
+/** The lists hold what the latest entries use; an older word can still be typed. */
+const ownWords = (typed: string) => ({ id: typed, name: typed });
 
 /** The filters as the API takes them: empty ones left out, local times as instants. */
 function filtersOf(draft: Draft): Partial<Draft> {
@@ -56,6 +59,7 @@ function AuditLogPage() {
   const describe = useDescribeError();
   const formatTime = useFormatTime();
   const listFn = useServerFn(listAuditLog);
+  const termsFn = useServerFn(auditTerms);
   const [draft, setDraft] = useKeptState<Draft>('draft', EMPTY);
   const [filters, setFilters] = useKeptState<Partial<Draft>>('filters', {});
   const [problem, setProblem] = useState<string | null>(null);
@@ -73,20 +77,22 @@ function AuditLogPage() {
   const first = log.data?.pages[0];
   const since = first?.ok ? first.value.from : null;
 
-  const labels: Record<(typeof FIELDS)[number], string> = {
-    actorId: a.actor,
-    action: a.action,
-    resourceType: a.resourceType,
-    resourceId: a.resourceId,
-    requestId: a.requestId,
-  };
+  const terms = useQuery({ queryKey: ['admin-audit-terms'], queryFn: () => termsFn() });
+  const words = terms.data?.ok ? terms.data.value : null;
+  const groups = [...new Set((words?.actions ?? []).map((x) => x.slice(0, x.indexOf('.') + 1)))];
+  const actions = [
+    ...groups.filter(Boolean).map((id) => ({ id, name: `${id}*`, detail: a.wholeGroup })),
+    ...(words?.actions ?? []).map((id) => ({ id, name: id })),
+  ].sort((x, y) => (x.id < y.id ? -1 : 1));
+  const set = (name: Field, value: string | undefined) =>
+    setDraft((d) => ({ ...d, [name]: value ?? '' }));
   const field = (name: Field, label: string, type = 'text') => (
     <TextField
       label={label}
       type={type}
       dir="ltr"
       value={draft[name]}
-      onChange={(e) => setDraft((d) => ({ ...d, [name]: e.target.value }))}
+      onChange={(e) => set(name, e.target.value)}
       data-testid={`audit-${name}`}
     />
   );
@@ -101,18 +107,40 @@ function AuditLogPage() {
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            const actor = draft.actorId.trim();
             const action = draft.action.trim();
-            if (actor && !UUID.test(actor)) return setProblem(a.badActor);
             if (action && !/^[A-Za-z0-9_.-]{1,100}$/.test(action)) return setProblem(a.badAction);
             setProblem(null);
             setFilters(filtersOf(draft));
           }}
         >
           <div className="grid gap-3 sm:grid-cols-3">
-            {FIELDS.map((name) => (
-              <div key={name}>{field(name, labels[name])}</div>
-            ))}
+            <AccountField
+              label={a.actor}
+              empty={t.choices.all}
+              data-testid="audit-actorId"
+              value={draft.actorId || undefined}
+              onChange={(id) => set('actorId', id)}
+            />
+            <ListField
+              label={a.action}
+              options={actions}
+              own={ownWords}
+              empty={t.choices.all}
+              data-testid="audit-action"
+              value={draft.action || undefined}
+              onChange={(id) => set('action', id)}
+            />
+            <ListField
+              label={a.resourceType}
+              options={(words?.resourceTypes ?? []).map((id) => ({ id, name: id }))}
+              own={ownWords}
+              empty={t.choices.all}
+              data-testid="audit-resourceType"
+              value={draft.resourceType || undefined}
+              onChange={(id) => set('resourceType', id)}
+            />
+            {field('resourceId', a.resourceId)}
+            {field('requestId', a.requestId)}
             <div />
             {field('from', a.from, 'datetime-local')}
             {field('to', a.to, 'datetime-local')}

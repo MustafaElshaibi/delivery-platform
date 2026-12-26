@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { z } from '../../lib/zod';
 import { CsvDownloadLink } from '../../components/csv';
+import { ReportButton } from '../../components/report';
 import {
   MarketSelect,
   Money,
@@ -71,6 +72,7 @@ function OverviewPage() {
     settle && Boolean(marketId),
   );
   const result = income.data;
+  const canDesign = hasPermission(profile, 'branding.manage');
 
   return (
     <div className="space-y-5">
@@ -110,6 +112,10 @@ function OverviewPage() {
           >
             {t.finance.reports.csv}
           </CsvDownloadLink>
+          <ReportButton
+            question={{ report: 'financial-position', marketId, asOf: dayEnd(today) }}
+            canDesign={canDesign}
+          />
           <ReportState report={position} />
           {position.data && (
             <>
@@ -120,7 +126,12 @@ function OverviewPage() {
         </>
       )}
       {marketId && settle && (
-        <Card title={t.finance.overview.inFlight}>
+        <Card
+          title={t.finance.overview.inFlight}
+          actions={
+            <ReportButton question={{ report: 'in-flight', marketId }} canDesign={canDesign} />
+          }
+        >
           <ReportState report={inFlight} />
           {inFlight.data && <InFlight report={inFlight.data} marketId={marketId} />}
         </Card>

@@ -4,9 +4,10 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useFormatTime } from '../../components/support';
+import { ListField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
-import { failedJobDetail, failedJobs, retryFailedJob } from '../../server/failed-jobs.functions';
+import { failedJobDetail, failedJobs, failedJobTypes, retryFailedJob } from '../../server/failed-jobs.functions';
 
 export const Route = createFileRoute('/_authed/failed-jobs')({
   beforeLoad: ({ context }) => {
@@ -21,6 +22,7 @@ function FailedJobsPage() {
   const t = texts.failedJobs;
   const describe = useDescribeError();
   const listFn = useServerFn(failedJobs);
+  const typesFn = useServerFn(failedJobTypes);
   const retryFn = useServerFn(retryFailedJob);
   const detailFn = useServerFn(failedJobDetail);
   const client = useQueryClient();
@@ -37,6 +39,7 @@ function FailedJobsPage() {
     queryKey: ['failed-jobs', offset, eventType],
     queryFn: () => listFn({ data: { offset, eventType: eventType || undefined } }),
   });
+  const types = useQuery({ queryKey: ['failed-jobs', 'types'], queryFn: () => typesFn() });
   const retry = useMutation({
     mutationFn: (jobId: string) => retryFn({ data: { jobId, reason } }),
     onSuccess: (result) => {
@@ -50,11 +53,18 @@ function FailedJobsPage() {
       <p className="ws-body-sm text-text-muted">{t.intro}</p>
       <Card>
         <div className="grid items-start gap-3 sm:grid-cols-2">
-          <TextField
+          <ListField
             label={t.eventType}
-            value={eventType}
-            onChange={(e) => {
-              setEventType(e.target.value);
+            empty={texts.choices.all}
+            data-testid="failed-event-type"
+            options={(types.data?.ok ? types.data.value : []).map((x) => ({
+              id: x.eventType,
+              name: x.eventType,
+              detail: String(x.count),
+            }))}
+            value={eventType || undefined}
+            onChange={(id) => {
+              setEventType(id ?? '');
               setOffset(0);
             }}
           />

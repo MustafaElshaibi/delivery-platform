@@ -16,6 +16,7 @@ import {
   IncomeWarning,
   useAccountName,
 } from '../../components/finance-reports';
+import { ReportButton } from '../../components/report';
 import { Alert, Card, TextField } from '../../components/ui';
 import { useT } from '../../i18n/i18n';
 import {
@@ -101,6 +102,13 @@ function ReportsPage() {
       {t.finance.reports.csv}
     </CsvDownloadLink>
   );
+  const document = (report: 'income-summary' | 'movements' | 'payouts') => (
+    <ReportButton
+      question={{ report, ...data }}
+      csvHref={financeCsvHref(report, data)}
+      canDesign={hasPermission(profile, 'branding.manage')}
+    />
+  );
   const set = (change: Partial<Period>) =>
     void navigate({ search: { ...search, ...change }, replace: true });
 
@@ -131,12 +139,12 @@ function ReportsPage() {
       )}
       {marketId && account && (
         <>
-          <Card title={t.finance.reports.incomeSummary}>
+          <Card title={t.finance.reports.incomeSummary} actions={document('income-summary')}>
             {csv('income-summary')}
             <ReportState report={income} />
             {income.data && <Income report={income.data} period={period} />}
           </Card>
-          <Card title={t.finance.reports.movements}>
+          <Card title={t.finance.reports.movements} actions={document('movements')}>
             {csv('movements')}
             <ReportState report={movements} />
             {movements.data && <MovementTable report={movements.data} period={period} />}
@@ -144,7 +152,7 @@ function ReportsPage() {
         </>
       )}
       {marketId && settle && (
-        <Card title={t.finance.reports.payoutReport}>
+        <Card title={t.finance.reports.payoutReport} actions={document('payouts')}>
           {csv('payouts')}
           <ReportState report={payouts} />
           {payouts.data && <Payouts report={payouts.data} />}

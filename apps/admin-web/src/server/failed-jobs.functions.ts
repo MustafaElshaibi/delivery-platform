@@ -67,3 +67,8 @@ export const failedJobDetail = createServerFn({ method: 'GET' })
       }),
     ),
   );
+
+/** The kinds of the jobs that failed, with how many of each there are. */
+export const failedJobTypes = createServerFn({ method: 'GET' }).handler(async () =>
+  call((api) => api.GET('/api/v1/admin/failed-jobs/event-types')),
+);
