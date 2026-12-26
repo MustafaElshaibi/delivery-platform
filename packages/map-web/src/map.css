@@ -1,0 +1,87 @@
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
+.ws-map {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  block-size: 24rem;
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius-card);
+  background: #f8f3eb;
+}
+.ws-map--editor {
+  block-size: min(70vh, 34rem);
+}
+.ws-map__canvas {
+  position: absolute;
+  inset: 0;
+}
+.ws-map .maplibregl-ctrl-attrib {
+  font: var(--ws-type-caption);
+}
+.ws-map__note {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--ws-space-6);
+  color: var(--ws-text-muted);
+  text-align: center;
+  pointer-events: none;
+}
+.ws-map__note--small {
+  inset-block-start: auto;
+  padding: var(--ws-space-2);
+  font: var(--ws-type-caption);
+  color: #665349;
+}
+.ws-map__controls {
+  position: absolute;
+  inset-block-start: var(--ws-space-3);
+  inset-inline-end: var(--ws-space-3);
+  z-index: 2;
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--ws-radius-control);
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow-float);
+}
+.ws-map__button {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  background: none;
+  color: var(--ws-text);
+  cursor: pointer;
+}
+.ws-map__button + .ws-map__button {
+  border-block-start: 1px solid var(--ws-border);
+}
+.ws-map__button:hover {
+  background: var(--ws-primary-soft);
+}
+.ws-map__button:focus-visible {
+  outline: 3px solid var(--ws-primary);
+  outline-offset: -3px;
+}
+.ws-map__button svg {
+  inline-size: 20px;
+  block-size: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ws-map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
+.ws-map-tools__hint {
+  margin-block: var(--ws-space-2);
+}

@@ -1,8 +1,9 @@
 /**
  * tokens/tokens.json -> css/tokens.css, css/tailwind.css and the Dart constants in mobile-core.
+ * assets/map-icons.json -> the same drawings for the maps of the phone apps.
  * The outputs are committed; test/tokens.test.mjs fails when they are stale.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import prettier from 'prettier';
 import { loadTokens, resolve } from './tokens.mjs';
@@ -14,6 +15,7 @@ export const outputs = {
   css: new URL('../css/tokens.css', import.meta.url),
   tailwind: new URL('../css/tailwind.css', import.meta.url),
   dart: new URL('../../mobile-core/lib/src/design/wassel_tokens.dart', import.meta.url),
+  mapIcons: new URL('../../mobile-core/lib/src/map/map_icon_paths.dart', import.meta.url),
 };
 
 const kebabRef = (value) => {
@@ -146,11 +148,36 @@ ${Object.entries(t.motion)
 `;
 }
 
+function mapIconsDart() {
+  const icons = JSON.parse(
+    readFileSync(new URL('../assets/map-icons.json', import.meta.url), 'utf8'),
+  );
+  return `// Generated from packages/design-system/assets/map-icons.json (pnpm generate). Do not edit.
+
+/// Line drawings on a 24 by 24 grid, as SVG path data (M, L, H, V, C, A and Z only).
+enum MapIcon {
+${Object.entries(icons)
+  // As dart format writes it: on one line when that fits into 80 characters.
+  .map(([n, d]) => (n.length + d.length <= 73 ? `  ${n}('${d}')` : `  ${n}(\n    '${d}',\n  )`))
+  .join(',\n')};
+
+  const MapIcon(this.path);
+
+  final String path;
+}
+`;
+}
+
 export async function render() {
   const t = loadTokens();
   const css = (source) =>
     prettier.format(source, { parser: 'css', singleQuote: true, printWidth: 100 });
-  return { css: await css(tokensCss(t)), tailwind: await css(tailwindCss(t)), dart: dart(t) };
+  return {
+    css: await css(tokensCss(t)),
+    tailwind: await css(tailwindCss(t)),
+    dart: dart(t),
+    mapIcons: mapIconsDart(),
+  };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
