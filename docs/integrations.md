@@ -21,7 +21,7 @@
 | Push | Firebase Cloud Messaging | Inert without credentials. The Android apps register tokens when built with Firebase settings ([ADR-0051](adr/0051-mobile-push.md)). Not tried with a real project |
 | Online payment | `fake-sandbox`, Stripe (test mode) | Test environment only (D-018a) |
 | Payout | `fake-sandbox-payout` | Refused in production; no real adapter |
-| Maps | Test adapter only; provider registry and ports | No real adapter or account (D-020) |
+| Maps | Our own tiles, OSRM (routes, travel time), Photon (search, reverse lookup), test adapter | Off by default. OSRM tried with a real container; Photon only against a stand-in ([ADR-0052](adr/0052-own-vector-map-routing-and-live-map.md)) |
 | Object storage | S3 protocol; SeaweedFS in development and the VPS files ([ADR-0022](adr/0022-object-storage.md)) | Built |
 
 ## Provider research status (Yemen)

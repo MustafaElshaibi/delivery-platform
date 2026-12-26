@@ -741,3 +741,11 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-160** Sign-out without a network | Signed out while offline, the server session and device token stay until the phone is online and the app opened; until then the phone can still show that person's notifications. Is that acceptable? | Accepted for now: sign-out is never blocked, the app finishes the removal later. Recommendation: keep it for the pilot. Lock-screen texts carry no names or addresses | **Approved** (owner, 2026-12-26) |
 | **D-161** Courier who refused notifications | The courier app asks when going online, as before. A courier who refused gets no offer push with the app closed. Should the app remind them? | No new prompt; the existing hint stays. Recommendation: in the pilot, turn notifications on when setting up each courier's phone | **Approved** (owner, 2026-12-26) |
 | **D-162** iPhone push | Push works on Android only; the Firebase project has no iOS app. Add iOS with the iPhone build? | Android only. Recommendation: decide with the iOS build (needs an Apple developer account and a Mac) | Open |
+
+## Our own map, routes and live map (T-MAPS-003 to 006): raised while building
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-163** Who changes a branch's coverage | The merchant portal now shows where a branch delivers. May a store also change it? | Read-only for stores; Operations edits it, because coverage decides fees and who can order. Recommendation: keep it; if stores ask often, add a request that Operations approves | Open |
+| **D-164** Road distance for money | When are road routes good enough for delivery fees or courier pay? | Never used for money: every road distance is `UNVERIFIED`. Recommendation: do the check in [maps.md](maps.md) section 9 first, then decide the allowed difference | Open |
+| **D-165** Estimated time shown to customers | With routing on, the customer sees an estimated time by road without traffic, called an estimate. Is that wanted from the first day? | Shown only when the owner switches travel time on. Recommendation: switch routing on for couriers and staff first, and compare with real deliveries for two weeks | Open |

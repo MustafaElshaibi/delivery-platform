@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-26, session 63 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-26, session 64 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **64, our own map, routes and live map** (2026-12-26, on `claude/trusting-cori-knyuni`, not merged): our own map design in light, dark, Arabic and English; a live map and zone drawing for Operations; a coverage map for stores; a route screen for couriers; road line, estimated time and address search for customers (T-MAPS-003 to 006, ADR-0052). No migration; all off until switched on in the Maps page. **Not tried on a phone, with Photon data, or with the real road data of Aden.** D-163 to D-165 are open. [Note](docs/sessions/2026-12-26-session-64-maps.md)
 - **63, push in the mobile apps** (2026-12-26, merged to `main`): both Android apps register for push and open the right screen; a courier gets a push for each new offer (T-MOBILE-013, ADR-0051). No migration. Both apps build for Android with the settings, and the courier app without them (built on the staging server, 2026-12-26). **Not tried with real Firebase delivery or a phone.** D-160 and D-161 are approved; D-162 is open. [Note](docs/sessions/2026-12-26-session-63-mobile-push.md)
 - **62, security** (2026-12-26): the application's storage and Redis logins can do only what the application needs, a document says who sees each personal field, pnpm updated for a critical advisory (T-SEC-004). An existing server needs new settings once: [deploy-vps.md](docs/runbooks/deploy-vps.md), "Storage buckets". D-061d to D-061f are open. [Note](docs/sessions/2026-12-26-session-62-security-least-privilege.md)
 - **61, delivery instructions and fee on cards** (2026-12-25): two buttons at checkout tell the courier to call or not to ring (T-ORDER-017); store cards show the delivery fee (T-PRICING-006). Deploy the migration and the API before the apps and the console. [Note](docs/sessions/2026-12-25-session-61-delivery-choices.md)
@@ -30,7 +31,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-188 of 223 tasks are done, 28 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+190 of 227 tasks are done, 30 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -44,13 +45,15 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P4 Cart, pricing, orders | 16/17 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
-| P7 Notifications and maps | 8/9 | Real delivery tests (T-NOTIFY-007) |
+| P7 Notifications and maps | 10/13 | Real delivery tests (T-NOTIFY-007); Photon data and route check in Aden (T-MAPS-004); the new app maps on a phone (T-MAPS-006) |
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
 | P11 Growth | 16/20 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
+
+Session 64 (2026-12-26, T-MAPS-003 to 006, on its branch): lint, format, types, rules, OpenAPI and docs checks pass. API unit 931 passed, 3 skipped; API e2e 18; integration 1,913 passed, 2 skipped, 1 failed under load and passed alone (`transactional-email`, not touched here); web unit 166 admin, 82 merchant, 9 map; Flutter core 103, customer 431, courier 212; Playwright 47 admin (one live-map journey after a fix to the test) and 8 merchant. Both console images build. Not run: schema drift (no schema change), mobile journeys, app builds.
 
 Local gate of 2026-12-26 with push (session 63) and the security changes of session 62: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 925 passed, 3 skipped; API e2e 18; integration 1,900 passed, 2 skipped; web unit 159 admin and 82 merchant; Flutter core 96, customer 429, courier 204; Playwright 45/45 admin and 18/18 merchant. Release APKs of both apps built on the staging server. The mobile journeys were not run.
 

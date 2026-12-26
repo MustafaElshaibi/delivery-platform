@@ -4,6 +4,17 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-26): our own map design, road routes, live map (T-MAPS-003 to 006, ADR-0052)
+
+- Everything stays off until it is switched on in the admin Maps page. No migration. Release the API first, then the consoles, then the apps.
+- **Map:** our own design in light and dark, Arabic and English. The consoles draw a vector map, the apps show the same map as pictures. `deploy/maps/build.sh` builds both; tile addresses may hold `{style}`, and older addresses keep working.
+- **Admin console:** a live map of couriers, open deliveries, stores and zones, where Operations opens a delivery (audited) and assigns a courier. Delivery zones are drawn on the map.
+- **Merchant portal:** a map of where the branch delivers, read-only (D-163).
+- **Courier app:** a full-screen route with the next turn, time and distance left, and a new route when the courier leaves the way.
+- **Customer app:** the way and an estimated time while the order is coming, and address search on the map.
+- **API:** `GET /maps/search`, `/maps/reverse`, `POST /courier/deliveries/:deliveryId/route`, `GET /admin/dispatch-map` (with `/places` and `/deliveries/:deliveryId`), `GET /merchant/stores/:storeId/coverage-map`, `GET /admin/stores/:storeId/coverage-map`; new fields on `/maps/tiles` and order tracking.
+- **Operators:** optional `compose.maps.yaml` (OSRM, Photon), `MAPS_OSRM_URL`, `MAPS_PHOTON_URL`. Road distances are estimates and are never used for fees or pay.
+
 ### Added (2026-12-26): push notifications in the apps, and for new delivery offers (T-MOBILE-013)
 
 - Customer and courier Android apps, when built with the Firebase settings: they register the device, open the right screen on a tap and remove the device at sign-out. Without the settings nothing changes.
