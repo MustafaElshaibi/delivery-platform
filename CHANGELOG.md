@@ -8,7 +8,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Everything stays off until it is switched on in the admin Maps page. No migration. Release the API first, then the consoles, then the apps.
 - **Map:** our own design in light and dark, Arabic and English. The consoles draw a vector map, the apps show the same map as pictures. `deploy/maps/build.sh` builds both; tile addresses may hold `{style}`, and older addresses keep working.
-- **Four map designs** (Wassel, Streets, Delivery, Mono), chosen by picture on the admin Maps page; changing one needs no release. New policy field `tiles.design` and `{design}` in the addresses.
+- **Four map designs** (Streets, the default, Wassel, Delivery, Mono), chosen by picture on the admin Maps page; changing one needs no release. New policy field `tiles.design` and `{design}` in the addresses.
 - **Admin console:** a live map of couriers, open deliveries, stores and zones, where Operations opens a delivery (audited) and assigns a courier. Delivery zones are drawn on the map.
 - **Merchant portal:** a map of where the branch delivers, read-only (D-163).
 - **Courier app:** a full-screen route with the next turn, time and distance left, and a new route when the courier leaves the way.

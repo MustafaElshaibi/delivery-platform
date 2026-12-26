@@ -7,6 +7,7 @@ Continues session 64 on `claude/trusting-cori-knyuni` (T-MAPS-003). Not merged. 
 - D-163: stores may not change their delivery area. Already so.
 - D-164: the route check in Aden comes first, then the owner sets the limit for using road distances for money.
 - D-165: customers see the estimated time from day one. Already so once routing and travel time are switched on.
+- D-166: Streets is the default design.
 
 ## Built
 
@@ -26,4 +27,3 @@ Continues session 64 on `claude/trusting-cori-knyuni` (T-MAPS-003). Not merged. 
 
 - No phone, and no server deployment, as in session 64.
 - `delivery` was not compared with the map of a particular app.
-- D-166: which design customers see.

@@ -19,7 +19,7 @@ deploy/maps/build.sh            # Aden, zooms 8-16, newest daily build, into dep
 | `--date YYYYMMDD` (`BUILD_DATE`) | newest daily build |
 | `--version NAME` (`VERSION`) | the build date |
 | `--out DIR` (`OUT_DIR`) | `deploy/map-tiles` |
-| `--designs LIST` (`DESIGNS`) | `wassel,streets,delivery,mono`: the designs to draw (section 6) |
+| `--designs LIST` (`DESIGNS`) | `streets,wassel,delivery,mono`: the designs to draw (section 6) |
 
 It extracts the city from a [Protomaps daily build](https://build.protomaps.com) (they stay online for about a week, so an old date cannot be rebuilt), fetches the fonts (checked against `fonts.sha256`), draws every tile with a renderer that has no network, and publishes:
 
@@ -40,7 +40,7 @@ rsync -aH deploy/map-tiles/<version> deploy/map-tiles/<version>-* <user>@<server
 
 The proxy reads `deploy/map-tiles` (or `MAP_TILES_DIR` in `deploy/.env`) read-only. Before the first map exists, Docker creates the directory, owned by root: `sudo chown <user> deploy/map-tiles` before copying into it. A server that ran before this change needs the proxy recreated once: `docker compose -f compose.yaml [-f compose.data.yaml] up -d --force-recreate proxy`.
 
-Check: `curl -sI https://<FILES_DOMAIN>/map-tiles/<version>-wassel-light-ar/12/2560/1901.png` answers `200`, `image/png`, `immutable` (that tile is central Aden), and `…/map-tiles/<version>/wassel-light-ar.json` answers `200`.
+Check: `curl -sI https://<FILES_DOMAIN>/map-tiles/<version>-streets-light-ar/12/2560/1901.png` answers `200`, `image/png`, `immutable` (that tile is central Aden), and `…/map-tiles/<version>/streets-light-ar.json` answers `200`.
 
 ## 3. Switch on (admin, Maps page)
 
@@ -83,8 +83,8 @@ Four designs, each in light and dark, Arabic and English. The operator picks one
 
 | Design | Look |
 |---|---|
-| `wassel` (default) | Warm cream ground and yellow roads, from the [design system](design-system.md) |
-| `streets` | What people know from the big street maps: blue-grey roads, bright water, many places named in colour |
+| `streets` (default) | What people know from the big street maps: blue-grey roads, bright water, many places named in colour |
+| `wassel` | Warm cream ground and yellow roads, from the [design system](design-system.md) |
 | `delivery` | Light and quiet, soft peach main roads, only shops, food and care named: for ordering |
 | `mono` | Greys with strong names: pins and routes stand out most |
 

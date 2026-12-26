@@ -31,7 +31,7 @@ describe('map providers form', () => {
     expect(designWorks({ urlTemplate, vectorStyleUrl: '' })).toBe(true);
     expect(designWorks({ urlTemplate, vectorStyleUrl: value.tiles.vectorStyleUrl })).toBe(false);
     expect(designWorks({ urlTemplate: '', vectorStyleUrl: '' })).toBe(false);
-    expect(toRows({}).tiles.design).toBe('wassel');
+    expect(toRows({}).tiles.design).toBe('streets');
   });
 
   it('empty zoom and bounds fields mean not stated', () => {

@@ -11,7 +11,7 @@ export const CAPABILITIES = [
 export type Capability = (typeof CAPABILITIES)[number];
 
 /** The designs of our own map (deploy/maps/style/designs.mjs); the first is the default. */
-export const DESIGNS = ['wassel', 'streets', 'delivery', 'mono'] as const;
+export const DESIGNS = ['streets', 'wassel', 'delivery', 'mono'] as const;
 export type Design = (typeof DESIGNS)[number];
 /** The chosen design reaches the map only through an address that holds `{design}`. */
 export const designWorks = (r: Pick<Row, 'urlTemplate' | 'vectorStyleUrl'>) =>

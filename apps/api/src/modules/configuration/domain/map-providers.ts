@@ -55,7 +55,7 @@ const CREDENTIAL_PARAMETER = /key|token|secret|signature|password|auth/i;
 export const MAP_STYLES = ['light-ar', 'light-en', 'dark-ar', 'dark-en'] as const;
 export const DEFAULT_MAP_STYLE = MAP_STYLES[0];
 /** The designs a built map holds (deploy/maps/style/designs.mjs); chosen by the operator. */
-export const MAP_DESIGNS = ['wassel', 'streets', 'delivery', 'mono'] as const;
+export const MAP_DESIGNS = ['streets', 'wassel', 'delivery', 'mono'] as const;
 export type MapDesign = (typeof MAP_DESIGNS)[number];
 /** `{design}` in an address stands for the chosen design; clients never see the placeholder. */
 export const DESIGN_PLACEHOLDER = '{design}';
@@ -146,7 +146,7 @@ const tiles = z
     /** The MapLibre style for the web consoles (vector map); null = they draw the images. */
     vectorStyleUrl: z.string().trim().max(500).nullable().default(null),
     /** Fills `{design}` in both addresses; without the placeholder it changes nothing. */
-    design: z.enum(MAP_DESIGNS).default('wassel'),
+    design: z.enum(MAP_DESIGNS).default('streets'),
     // Added by T-MOBILE-009: absent in values stored earlier, which then mean "not stated".
     minZoom: zoom,
     maxZoom: zoom,
@@ -188,7 +188,7 @@ export const NO_MAP_PROVIDERS: MapProvidersValue = {
     ...OFF,
     urlTemplate: null,
     vectorStyleUrl: null,
-    design: 'wassel',
+    design: 'streets',
     minZoom: null,
     maxZoom: null,
     bounds: null,

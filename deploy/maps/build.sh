@@ -23,7 +23,7 @@ maxzoom=${MAXZOOM:-16}
 date=${BUILD_DATE:-}
 version=${VERSION:-}
 out=${OUT_DIR:-$dir/../map-tiles}
-designs=${DESIGNS:-wassel,streets,delivery,mono}
+designs=${DESIGNS:-streets,wassel,delivery,mono}
 
 die() {
   echo "build.sh: $*" >&2

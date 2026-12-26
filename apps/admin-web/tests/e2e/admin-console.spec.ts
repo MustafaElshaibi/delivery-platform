@@ -256,7 +256,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
       .getByLabel(/^Tile address/)
       .fill('https://tiles.example.com/{design}/{z}/{x}/{y}.png');
     await expect(design).not.toContainText('no effect yet');
-    await design.getByRole('radio', { name: /^Streets/ }).check();
+    await design.getByRole('radio', { name: /^Delivery/ }).check();
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status')).toHaveText('Map settings saved.');
     await expect(page.getByTestId('maps-history')).toContainText('E2E map provider');

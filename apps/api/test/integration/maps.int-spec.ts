@@ -124,9 +124,9 @@ describe('Map providers (real API + PostgreSQL)', () => {
     const choose = (design?: string) =>
       set(admin, { ...base, tiles: { ...base.tiles, vectorStyleUrl, ...(design && { design }) } });
     expect((await choose('google')).body.error.code).toBe('POLICY_VALUE_INVALID');
-    for (const design of [undefined, 'streets', 'delivery', 'mono']) {
+    for (const design of [undefined, 'wassel', 'delivery', 'mono']) {
       expect((await choose(design)).status).toBe(200);
-      const name = design ?? 'wassel';
+      const name = design ?? 'streets';
       expect(await tiles()).toMatchObject({
         urlTemplate: `https://files.example.com/v1-${name}-light-ar/{z}/{x}/{y}.png`,
         styledUrlTemplate: `https://files.example.com/v1-${name}-{style}/{z}/{x}/{y}.png`,

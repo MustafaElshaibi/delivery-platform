@@ -96,7 +96,7 @@ describe('map providers (T-GEO-010, D-020)', () => {
     expect(parsed.tiles).toEqual({
       ...TILES,
       vectorStyleUrl: null,
-      design: 'wassel',
+      design: 'streets',
       minZoom: null,
       maxZoom: null,
       bounds: null,
