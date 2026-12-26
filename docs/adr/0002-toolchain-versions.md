@@ -156,4 +156,4 @@ Added to `packages/mobile-core`, with Flutter 3.50.1 (Dart 3.14). `firebase_mess
 | `firebase_messaging` | 17.2.0 | Official FlutterFire; device token, messages, taps |
 | `flutter_local_notifications` | 23.0.3 | Same version the courier app already used: channels, the offer's timeout, showing a message while the app is in front |
 
-See [ADR-0051](0051-mobile-push.md). The Android build with these versions has not been run.
+See [ADR-0051](0051-mobile-push.md). Release APKs of both apps were built with these versions on 2026-12-26.

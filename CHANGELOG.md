@@ -9,7 +9,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Customer and courier Android apps, when built with the Firebase settings: they register the device, open the right screen on a tap and remove the device at sign-out. Without the settings nothing changes.
 - A courier gets a push for each new offer, with no personal data, that ends with the offer.
 - A device token that FCM names as invalid in an `invalid-argument` answer is now revoked; other such answers keep it, as before.
-- No migration and no new server setting: `FIREBASE_SERVICE_ACCOUNT_JSON` on the worker turns sending on. Build settings: [the phone runbook](docs/runbooks/mobile-apps-on-phone.md). Not tried with real Firebase or on a phone; the Android build was not run.
+- No migration and no new server setting: `FIREBASE_SERVICE_ACCOUNT_JSON` on the worker turns sending on. Build settings: [the phone runbook](docs/runbooks/mobile-apps-on-phone.md). Both apps build for Android; not tried with real Firebase delivery or on a phone.
 
 ### Security (2026-12-26): least privilege for storage and Redis, and more (T-SEC-004)
 

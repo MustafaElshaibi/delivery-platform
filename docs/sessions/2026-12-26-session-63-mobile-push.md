@@ -33,3 +33,7 @@ Checked after this change: notification unit 83 passed; `push` and `offer-push` 
 ## Next
 
 Build both apps with the settings, then try the four checks in the [phone runbook](../runbooks/mobile-apps-on-phone.md#push-notifications-optional). D-160 to D-162 are open.
+
+## After the review
+
+The first Android build, on the staging server, failed: `java.util` does not resolve inside a Gradle Kotlin script. Fixed with an import in both apps; both apps build for Android with the settings, and the courier app without them (built on the staging server, 2026-12-26). The owner approved D-160 and D-161.
