@@ -143,7 +143,7 @@ describe('cash hand-in notice (T-SETTLEMENT-009)', () => {
   });
 });
 
-describe('a customer cancels an accepted later order (D-134)', () => {
+describe('an accepted later order is cancelled (D-134, D-140)', () => {
   const cancelled = (over: Record<string, unknown> = {}) =>
     ev('order.cancelled', {
       orderId: 'o1',
@@ -165,13 +165,16 @@ describe('a customer cancels an accepted later order (D-134)', () => {
     );
   });
 
-  it('tells the store nothing for any other cancellation', () => {
-    const store = ['owner'];
-    // Before acceptance the store has agreed to nothing.
-    expect(plan(cancelled({ from: 'PLACED' }), later, null, store)).toEqual([]);
-    // Support cancels: the customer is told, as before.
-    for (const reasonCode of ['CUSTOMER_ASKED_SUPPORT', 'STORE_CANNOT_FULFIL']) {
-      expect(plan(cancelled({ reasonCode }), later, null, store)).toEqual([
+  it('support cancels: the store and the customer are told, also once cooking began (D-140)', () => {
+    for (const from of ['ACCEPTED', 'PREPARING', 'READY']) {
+      const reasonCode = 'STORE_CANNOT_FULFIL';
+      expect(plan(cancelled({ from, reasonCode }), later, null, ['owner'])).toEqual([
+        {
+          userId: 'owner',
+          app: 'MERCHANT_WEB',
+          type: 'ORDER_CANCELLED_BY_SUPPORT',
+          data: { orderId: 'o1', storeId: 's1' },
+        },
         {
           userId: 'c1',
           app: 'CUSTOMER_APP',
@@ -180,6 +183,16 @@ describe('a customer cancels an accepted later order (D-134)', () => {
         },
       ]);
     }
-    expect(plan(cancelled(), { customerId: 'c1', later: false }, null, store)).toEqual([]);
+  });
+
+  it('tells the store nothing before acceptance, or for an order for now', () => {
+    const now = { customerId: 'c1', later: false };
+    const reasonCode = 'OTHER';
+    const types = (source: ReturnType<typeof cancelled>, parties: typeof later) =>
+      plan(source, parties, null, ['owner']).map((n) => n.type);
+    expect(types(cancelled({ from: 'PLACED' }), later)).toEqual([]);
+    expect(types(cancelled({ from: 'PLACED', reasonCode }), later)).toEqual(['ORDER_CANCELLED']);
+    expect(types(cancelled(), now)).toEqual([]);
+    expect(types(cancelled({ reasonCode }), now)).toEqual(['ORDER_CANCELLED']);
   });
 });

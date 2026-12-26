@@ -3,6 +3,7 @@ import {
   addMember,
   adenLocal,
   allowLaterOrders,
+  cancellationAlert,
   customerCancels,
   orderRefOf,
   passCancellationDeadline,
@@ -123,7 +124,7 @@ test('a branch takes orders for later, from the switch to a cancellation', async
     const line = page.getByTestId(`cancelled-alert-${second}`);
     await expect(line).toBeVisible({ timeout: 20_000 });
     await expect(line).toContainText(`Order ${secondRef}`);
-    await expect(line).toContainText('Do not prepare it.');
+    await expect(line).toContainText('The customer cancelled it. Do not prepare it.');
     await expect(page.getByTestId('cancelled-announcement')).toContainText(secondRef);
     await page.reload();
     await expect(line).toBeVisible({ timeout: 20_000 });
@@ -131,6 +132,16 @@ test('a branch takes orders for later, from the switch to a cancellation', async
     await expect(page.getByTestId('cancelled-alert')).toHaveCount(0);
     await page.reload();
     await page.waitForTimeout(6000);
+    await expect(page.getByTestId('cancelled-alert')).toHaveCount(0);
+    // D-140: the same alert says when support cancelled.
+    await cancellationAlert(
+      second,
+      branch.storeId,
+      branch.ownerEmail,
+      'ORDER_CANCELLED_BY_SUPPORT',
+    );
+    await expect(line).toContainText('Support cancelled it.', { timeout: 20_000 });
+    await line.getByRole('button', { name: /Dismiss the alert/ }).click();
     await expect(page.getByTestId('cancelled-alert')).toHaveCount(0);
   });
 

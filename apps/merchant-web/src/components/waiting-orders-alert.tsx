@@ -57,7 +57,8 @@ function useAlertList<T>(
  * - orders whose reminder time has passed, with the time left, until answered or expired
  *   (T-ORDER-016, D-006);
  * - accepted later orders that should be started by now (D-116);
- * - later orders a customer cancelled after acceptance, until dismissed (D-134).
+ * - later orders the customer or support cancelled after acceptance, until dismissed (D-134,
+ *   D-140).
  *
  * One sound serves them all: it repeats while something waits to be answered or started, and
  * sounds once for a new cancellation. It does not depend on the live connection: it polls and
@@ -188,7 +189,7 @@ export function WaitingOrdersAlert() {
                   <span className="ws-body-sm font-semibold">
                     {windowText(words, o.deliveryWindow, locale)}
                   </span>
-                  <span className="ws-body-sm">{words.cancelled.doNotPrepare}</span>
+                  <span className="ws-body-sm">{words.cancelled.by[o.cancelledBy]}</span>
                   <Link
                     to="/stores/$storeId/orders"
                     params={{ storeId: o.storeId }}

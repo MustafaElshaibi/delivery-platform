@@ -7,9 +7,9 @@ import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { OrderParties } from '../../ordering/ordering.public.js';
 import { TicketParties } from '../../support/support.public.js';
 import {
-  cancelledAcceptedLaterOrder,
   NOTIFICATION_SOURCE_EVENTS,
   plan,
+  storeCancellationType,
 } from '../domain/notification-policy.js';
 
 /** Outbox event announcing a new in-app notification (realtime turns it into a socket event). */
@@ -57,7 +57,7 @@ export class NotificationRecorder implements OnModuleInit {
     const storeId =
       event.eventType === 'order.acceptance_reminder_due' && orderId
         ? await this.parties.waitingForStore(orderId, tx)
-        : cancelledAcceptedLaterOrder(event, parties)
+        : storeCancellationType(event, parties)
           ? (parties?.storeId ?? null)
           : null;
     const handlers = storeId ? await this.merchants.orderHandlers(storeId, tx) : [];
