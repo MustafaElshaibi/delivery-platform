@@ -166,12 +166,20 @@ function MapsForm({ marketId }: { marketId: string }) {
                 {t.maps.enabled}
               </label>
               {c === 'tiles' && (
-                <TextField
-                  label={t.maps.urlTemplate}
-                  dir="ltr"
-                  value={rows[c].urlTemplate}
-                  onChange={(e) => set(c, { urlTemplate: e.target.value })}
-                />
+                <>
+                  <TextField
+                    label={t.maps.urlTemplate}
+                    dir="ltr"
+                    value={rows[c].urlTemplate}
+                    onChange={(e) => set(c, { urlTemplate: e.target.value })}
+                  />
+                  <TextField
+                    label={t.maps.vectorStyleUrl}
+                    dir="ltr"
+                    value={rows[c].vectorStyleUrl}
+                    onChange={(e) => set(c, { vectorStyleUrl: e.target.value })}
+                  />
+                </>
               )}
               <TextField
                 label={t.maps.attribution}

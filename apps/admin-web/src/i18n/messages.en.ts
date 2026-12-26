@@ -4,6 +4,7 @@
  * text includes.
  */
 import { laterEn } from './later.en';
+import { liveMapEn } from './live-map.en';
 import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
@@ -548,6 +549,7 @@ export const en = {
   } as Record<string, string>,
 
   later: laterEn,
+  liveMap: liveMapEn,
   storeTypes: {
     title: 'Store types',
     intro:
@@ -1628,7 +1630,10 @@ export const en = {
     provider: 'Provider',
     none: 'None',
     enabled: 'Switched on',
-    urlTemplate: 'Tile address with {z}, {x}, {y} (no key in it)',
+    urlTemplate:
+      'Tile address with {z}, {x}, {y}; add {style} when there is one set per style (no key in it)',
+    vectorStyleUrl:
+      'Vector map for the web consoles: address of its style, may hold {style} (optional)',
     attribution: 'Attribution to show',
     minZoom: 'Lowest zoom the tiles have (0 to 22, empty: not stated)',
     maxZoom: 'Highest zoom the tiles have (0 to 22, empty: not stated)',

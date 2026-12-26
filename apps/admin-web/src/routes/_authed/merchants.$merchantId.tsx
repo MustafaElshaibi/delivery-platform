@@ -1,7 +1,9 @@
+import type { MapArea, MapPin } from '@dp/map-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { ConsoleMap, parseBoundary } from '../../components/console-map';
 import { DocumentsCard } from '../../components/documents-card';
 import { StoreAccountCard } from '../../components/store-account-card';
 import { LaterSettingsCard } from '../../components/later-settings-card';
@@ -25,6 +27,7 @@ import { hasPermission } from '../../lib/permissions';
 import { storeTypeName, typesOfferedIn } from '../../lib/store-types';
 import { useHydrated } from '../../lib/use-hydrated';
 import { listAreas, listCities } from '../../server/geo.functions';
+import { storeCoverageMap } from '../../server/maps.functions';
 import {
   createStore,
   getMerchant,
@@ -639,6 +642,15 @@ function CoverageCard({
   return (
     <Card title={`${t.coverage.title}: ${storeName}`}>
       <div className="space-y-4 ws-body-sm" data-testid="coverage">
+        {value && (
+          <CoverageMap
+            storeId={storeId}
+            storeName={storeName}
+            mode={value.mode}
+            areaIds={value.areaIds}
+            meters={kmInvalid ? null : meters}
+          />
+        )}
         {coverage.data && !coverage.data.ok && <Alert>{describe(coverage.data.error)}</Alert>}
         {current && !current.servesAnyone && <Alert>{t.coverage.servesNobody}</Alert>}
         {saved && <Notice>{t.coverage.saved}</Notice>}
@@ -732,4 +744,48 @@ function CoverageCard({
       </div>
     </Card>
   );
+}
+
+/** The coverage as it is being chosen above the save button, so a mistake is seen before saving. */
+function CoverageMap({
+  storeId,
+  storeName,
+  mode,
+  areaIds,
+  meters,
+}: {
+  storeId: string;
+  storeName: string;
+  mode: 'CITY_WIDE' | 'SELECTED_AREAS';
+  areaIds: string[];
+  meters: number | null;
+}) {
+  const t = useT();
+  const mapFn = useServerFn(storeCoverageMap);
+  const map = useQuery({
+    queryKey: ['store-coverage-map', storeId],
+    queryFn: () => mapFn({ data: { storeId } }),
+  });
+  const saved = map.data?.ok ? map.data.value : null;
+  const chosen = areaIds.join();
+  const content = useMemo(() => {
+    if (!saved) return null;
+    const at: [number, number] = [saved.location.lng, saved.location.lat];
+    const ticked = new Set(chosen.split(','));
+    return {
+      areas: saved.areas.map((a): MapArea => ({
+        id: a.id,
+        name: a.name,
+        // Ticked areas are exclusions when the whole city is served.
+        tone: a.active && ticked.has(a.id) === (mode === 'SELECTED_AREAS') ? 'served' : 'inactive',
+        boundary: parseBoundary(a.boundaryJson),
+      })),
+      pins: [
+        { id: storeId, shape: 'store', icon: 'shop', tone: 'store', at, label: storeName },
+      ] satisfies MapPin[],
+      reach: meters === null ? null : { at, radiusMeters: meters },
+    };
+  }, [saved, chosen, mode, meters, storeId, storeName]);
+  if (!content) return null;
+  return <ConsoleMap label={t.liveMap.coverageMap(storeName)} {...content} />;
 }

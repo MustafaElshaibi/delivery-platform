@@ -19,6 +19,7 @@ export interface Row {
   attribution: string;
   cacheTtlSeconds: string;
   urlTemplate: string;
+  vectorStyleUrl: string;
   minZoom: string;
   maxZoom: string;
   west: string;
@@ -42,6 +43,7 @@ export function toRows(value: JsonObject): Record<Capability, Row> {
           attribution: text(v, 'attribution'),
           cacheTtlSeconds: text(v, 'cacheTtlSeconds'),
           urlTemplate: text(v, 'urlTemplate'),
+          vectorStyleUrl: text(v, 'vectorStyleUrl'),
           minZoom: text(v, 'minZoom'),
           maxZoom: text(v, 'maxZoom'),
           west: text(bounds, 'west'),
@@ -71,6 +73,7 @@ export function toValue(rows: Record<Capability, Row>): JsonObject {
       const r = rows[c];
       const tiles = () => ({
         urlTemplate: orNull(r.urlTemplate),
+        vectorStyleUrl: orNull(r.vectorStyleUrl),
         minZoom: numberOr(WHOLE, r.minZoom),
         maxZoom: numberOr(WHOLE, r.maxZoom),
         // All four empty: not stated. A partly filled box is sent, and refused.

@@ -4,6 +4,7 @@
 @import '@dp/design-system/tailwind.css';
 /* In a layer, so that a Tailwind class on an element wins over the component's own style. */
 @import '@dp/design-system/components.css' layer(components);
+@import '@dp/map-web/map.css' layer(components);
 
 @layer components {
   /* A link inside text or a list: coloured, and underlined where colour alone would not do. */

@@ -1,4 +1,5 @@
 import { laterAr } from './later.ar';
+import { liveMapAr } from './live-map.ar';
 import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
@@ -535,6 +536,7 @@ export const ar: Messages = {
   },
 
   later: laterAr,
+  liveMap: liveMapAr,
   storeTypes: {
     title: 'أنواع المتاجر',
     intro: 'أنواع المحلات في المنصة. لا يُعرض النوع إلا في الأسواق المفعّل فيها.',
@@ -1616,7 +1618,9 @@ export const ar: Messages = {
     provider: 'المزوّد',
     none: 'بدون',
     enabled: 'مفعّل',
-    urlTemplate: 'عنوان البلاطات مع {z} و{x} و{y} (دون مفتاح)',
+    urlTemplate: 'عنوان البلاطات مع {z} و{x} و{y}، وأضف {style} إن وُجدت مجموعة لكل نمط (دون مفتاح)',
+    vectorStyleUrl:
+      'الخريطة المتجهة لمواقع الإدارة: عنوان ملف نمطها، ويمكن أن يحوي {style} (اختياري)',
     attribution: 'نص الإسناد الواجب عرضه',
     minZoom: 'أدنى مستوى تكبير تتوفر له البلاطات (من 0 إلى 22، فارغ: غير محدد)',
     maxZoom: 'أعلى مستوى تكبير تتوفر له البلاطات (من 0 إلى 22، فارغ: غير محدد)',

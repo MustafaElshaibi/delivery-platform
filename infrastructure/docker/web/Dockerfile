@@ -22,6 +22,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/${APP}/package.json apps/${APP}/
 COPY packages/api-client-ts/package.json packages/api-client-ts/
 COPY packages/design-system/package.json packages/design-system/
+COPY packages/map-web/package.json packages/map-web/
 RUN pnpm install --frozen-lockfile --filter "@dp/${APP}..."
 
 # ── Build: typed API client from the committed contract, then the app ────────
@@ -31,6 +32,7 @@ COPY tsconfig.base.json ./
 COPY packages/api-spec/openapi.json packages/api-spec/
 COPY packages/api-client-ts packages/api-client-ts
 COPY packages/design-system packages/design-system
+COPY packages/map-web packages/map-web
 COPY apps/${APP} apps/${APP}
 RUN pnpm --filter @dp/api-client build \
  && pnpm --filter "@dp/${APP}" build \

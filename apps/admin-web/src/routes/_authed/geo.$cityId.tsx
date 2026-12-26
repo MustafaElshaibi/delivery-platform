@@ -1,7 +1,9 @@
+import { editableRings, type MapArea, MapView, pointsOf, ZoneEditor } from '@dp/map-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { ConsoleMap, useMapTiles } from '../../components/console-map';
 import {
   Alert,
   BackLink,
@@ -12,7 +14,7 @@ import {
   StatusTag,
   TextField,
 } from '../../components/ui';
-import { useDescribeError, useT } from '../../i18n/i18n';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import type { Messages } from '../../i18n/messages.en';
 import {
   type BoundaryGeometry,
@@ -20,6 +22,7 @@ import {
   extractBoundary,
   outlineOf,
 } from '../../lib/geojson';
+import { zoneAreas } from '../../lib/live-map';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { createArea, listAreas, listCities, updateArea } from '../../server/geo.functions';
@@ -51,6 +54,12 @@ function CityPage() {
   const areasKey = ['admin-geo-areas', cityId];
   const areas = useQuery({ queryKey: areasKey, queryFn: () => listAreasFn({ data: { cityId } }) });
   const city = cities.data?.ok ? cities.data.cities.find((c) => c.id === cityId) : undefined;
+  const marketId = city?.marketId ?? undefined;
+  const rows = areas.data?.ok ? areas.data.areas : null;
+  const zones = useMemo(
+    () => (rows ? zoneAreas(rows.map((a) => ({ ...a, active: a.status === 'ACTIVE' }))) : []),
+    [rows],
+  );
 
   return (
     <div className="space-y-6">
@@ -77,15 +86,24 @@ function CityPage() {
         {areas.data?.ok && areas.data.areas.length === 0 && (
           <p className="ws-body-sm text-text-muted">{t.city.noAreas}</p>
         )}
+        {zones.length > 0 && (
+          <ConsoleMap marketId={marketId} className="mb-4" label={t.city.areas} areas={zones} />
+        )}
         {areas.data?.ok && (
           <ul className="space-y-4">
             {areas.data.areas.map((area) => (
-              <AreaItem key={area.id} area={area} cityId={cityId} />
+              <AreaItem
+                key={area.id}
+                area={area}
+                cityId={cityId}
+                marketId={marketId}
+                zones={zones}
+              />
             ))}
           </ul>
         )}
       </Card>
-      <CreateAreaCard cityId={cityId} />
+      <CreateAreaCard cityId={cityId} marketId={marketId} zones={zones} />
     </div>
   );
 }
@@ -100,7 +118,17 @@ interface AreaView {
   crossMarketOverlaps: { areaId: string; areaName: string; cityCode: string; marketCode: string }[];
 }
 
-function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
+function AreaItem({
+  area,
+  cityId,
+  marketId,
+  zones,
+}: {
+  area: AreaView;
+  cityId: string;
+  marketId: string | undefined;
+  zones: MapArea[];
+}) {
   const t = useT();
   const describe = useDescribeError();
   const queryClient = useQueryClient();
@@ -117,6 +145,7 @@ function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
     },
   });
   const geometry = extractBoundary(area.boundaryJson);
+  const neighbours = useMemo(() => zones.filter((z) => z.id !== area.id), [zones, area.id]);
 
   return (
     <li className="rounded-control border border-border p-4" data-testid={`area-${area.name}`}>
@@ -165,6 +194,9 @@ function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
       {editing && (
         <BoundaryForm
           submitLabel={t.city.saveBoundary}
+          initial={area.boundaryJson}
+          marketId={marketId}
+          neighbours={neighbours}
           busy={update.isPending}
           onSubmit={(boundary) => update.mutate({ boundary })}
         />
@@ -173,7 +205,15 @@ function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
   );
 }
 
-function CreateAreaCard({ cityId }: { cityId: string }) {
+function CreateAreaCard({
+  cityId,
+  marketId,
+  zones,
+}: {
+  cityId: string;
+  marketId: string | undefined;
+  zones: MapArea[];
+}) {
   const t = useT();
   const describe = useDescribeError();
   const queryClient = useQueryClient();
@@ -210,7 +250,10 @@ function CreateAreaCard({ cityId }: { cityId: string }) {
           {t.city.activateNow}
         </label>
         <BoundaryForm
+          key={created ?? ''}
           submitLabel={t.city.createArea}
+          marketId={marketId}
+          neighbours={zones}
           busy={create.isPending}
           disabled={name.trim().length === 0}
           onSubmit={(boundary) => {
@@ -223,22 +266,52 @@ function CreateAreaCard({ cityId }: { cityId: string }) {
   );
 }
 
-/** GeoJSON paste box with a live outline preview. Positions are [longitude, latitude]. */
+/** Drawing more corners than this by hand helps nobody, and slows the browser down. */
+const MAX_DRAWN_CORNERS = 500;
+
+/**
+ * The boundary, drawn on the map or typed as GeoJSON; both change the same value. The text is the
+ * way in without a pointer, and the only one for a boundary with holes or very many corners.
+ * Positions are [longitude, latitude].
+ */
 function BoundaryForm({
   submitLabel,
   busy,
   disabled = false,
+  initial,
+  marketId,
+  neighbours,
   onSubmit,
 }: {
   submitLabel: string;
   busy: boolean;
   disabled?: boolean;
+  /** The boundary to change; none for a new area. */
+  initial?: string;
+  marketId: string | undefined;
+  /** The other areas of the city. */
+  neighbours: MapArea[];
   onSubmit: (boundary: BoundaryGeometry) => void;
 }) {
   const t = useT();
+  const locale = useLocale();
   const hydrated = useHydrated();
-  const [text, setText] = useState('');
-  const parsed = text.trim() ? extractBoundary(text) : null;
+  const { tiles, loaded } = useMapTiles(marketId);
+  const [text, setText] = useState(initial ?? '');
+  const parsed = useMemo(() => (text.trim() ? extractBoundary(text) : null), [text]);
+  const geometry = parsed?.ok ? parsed.geometry : null;
+  const drawable =
+    geometry === null ||
+    (editableRings(geometry) !== null && pointsOf(geometry).length <= MAX_DRAWN_CORNERS);
+  const shape = useMemo<MapArea[]>(
+    () => [
+      ...neighbours,
+      ...(geometry
+        ? [{ id: 'this', name: '', tone: 'selected' as const, boundary: geometry }]
+        : []),
+    ],
+    [neighbours, geometry],
+  );
 
   return (
     <form
@@ -247,15 +320,32 @@ function BoundaryForm({
       method="post"
       onSubmit={(event) => {
         event.preventDefault();
-        if (parsed?.ok) onSubmit(parsed.geometry);
+        if (geometry) onSubmit(geometry);
       }}
     >
+      {loaded && drawable && (
+        <ZoneEditor
+          tiles={tiles}
+          locale={locale}
+          label={t.liveMap.drawLabel}
+          value={geometry}
+          neighbours={neighbours}
+          onChange={(boundary) => setText(boundary ? JSON.stringify(boundary) : '')}
+        />
+      )}
+      {loaded && !drawable && (
+        <>
+          <MapView tiles={tiles} locale={locale} label={t.boundary.outline} areas={shape} />
+          <p className="ws-body-sm text-text-muted">{t.liveMap.textOnly}</p>
+        </>
+      )}
+      <p className="ws-body-sm text-text-muted">{t.liveMap.orPaste}</p>
       <label className="ws-field">
         <span className="ws-field__label">{t.boundary.label}</span>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          rows={6}
+          rows={4}
           dir="ltr"
           spellCheck={false}
           className="ws-input font-mono"
@@ -272,15 +362,15 @@ function BoundaryForm({
           {boundaryProblem(t, parsed.problem)}
         </p>
       )}
-      {parsed?.ok && <BoundaryPreview geometry={parsed.geometry} />}
-      <Button type="submit" disabled={!hydrated || busy || disabled || !parsed?.ok}>
+      {geometry && <BoundaryPreview geometry={geometry} />}
+      <Button type="submit" disabled={!hydrated || busy || disabled || !geometry}>
         {submitLabel}
       </Button>
     </form>
   );
 }
 
-/** Outline only (no map tiles until D-020): enough to spot a wrong or swapped shape. */
+/** Outline only, without a map: enough to spot a wrong or swapped shape. */
 function BoundaryPreview({ geometry }: { geometry: BoundaryGeometry }) {
   const t = useT();
   const outline = outlineOf(geometry, 120);

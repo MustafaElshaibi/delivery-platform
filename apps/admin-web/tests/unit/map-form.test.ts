@@ -9,6 +9,7 @@ const value = {
     attribution: 'credit',
     cacheTtlSeconds: 3600,
     urlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
+    vectorStyleUrl: 'https://tiles.example.com/v1/{style}.json',
     minZoom: 0,
     maxZoom: 16,
     bounds: { west: 44.75, south: 12.7, east: 45.25, north: 13.05 },
