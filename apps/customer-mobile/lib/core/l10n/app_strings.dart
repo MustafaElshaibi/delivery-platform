@@ -203,6 +203,9 @@ class AppStrings {
   String get mapPickerTitle => _t(_K.mapPickerTitle);
   String get mapPickerLabel => _t(_K.mapPickerLabel);
   String get mapHint => _t(_K.mapHint);
+  String get outsideDelivery => _t(_K.outsideDelivery);
+  String get outsideMovePin => _t(_K.outsideMovePin);
+  String get farAway => _t(_K.farAway);
   String get mapConfirm => _t(_K.mapConfirm);
   String get mapLoadFailed => _t(_K.mapLoadFailed);
   String get mapLocationOutside => _t(_K.mapLocationOutside);
@@ -572,6 +575,9 @@ class AppStrings {
 }
 
 enum _K {
+  outsideDelivery,
+  outsideMovePin,
+  farAway,
   paysExactLine,
   errCashTipRefunded,
   paysWithTitle,
@@ -1191,6 +1197,9 @@ const _ar = <_K, String>{
   _K.adjustOnMap: 'تعديل الموقع على الخريطة',
   _K.mapPickerTitle: 'موقع التوصيل',
   _K.mapPickerLabel: 'خريطة، حرّكها لوضع الدبوس على موقع التوصيل',
+  _K.outsideDelivery: 'هذا الموقع خارج منطقة التوصيل. اختر موقعًا آخر.',
+  _K.outsideMovePin: 'خارج منطقة التوصيل. حرّك الدبوس إلى موقع آخر.',
+  _K.farAway: 'هذا العنوان بعيد عن مكانك الحالي. هل هو العنوان الصحيح؟',
   _K.mapHint: 'حرّك الخريطة حتى يشير الدبوس إلى موقع التوصيل.',
   _K.mapConfirm: 'تأكيد هذا الموقع',
   _K.mapLoadFailed: 'تعذّر تحميل الخريطة. يمكنك الرجوع واستخدام موقعك الحالي.',
@@ -1602,6 +1611,12 @@ const _en = <_K, String>{
   _K.adjustOnMap: 'Adjust on the map',
   _K.mapPickerTitle: 'Delivery location',
   _K.mapPickerLabel: 'Map: move it to put the pin on the delivery location',
+  _K.outsideDelivery:
+      'This location is outside our delivery area. Choose another one.',
+  _K.outsideMovePin:
+      'Outside our delivery area. Move the pin to another place.',
+  _K.farAway:
+      'This address is far from where you are now. Is it the right one?',
   _K.mapHint: 'Move the map until the pin is on the delivery location.',
   _K.mapConfirm: 'Confirm this location',
   _K.mapLoadFailed:

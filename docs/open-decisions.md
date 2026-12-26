@@ -705,6 +705,12 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-120** Reminder while the customer decides | An order with a pending amendment (D-015 ASK_ME) is `PLACED` but the store cannot accept it. Should the store still be reminded? | No reminder, portal alert or staff list entry while the amendment is pending. If the customer approves and the reminder time has passed, the sweeper reminds then. The order stays on the order board | **Approved** (owner, 2026-12-25) |
 | **D-121** Store phone for Support and Finance | They may see orders but not merchant records, so the staff list shows them no store phone. Should Support see it, to call the store? | Support sees it, Finance does not: the phone is shown with `merchants.manage` or `support.manage` (Operations admin, Support, Super admin). No permission was added or widened | **Approved** (owner, 2026-12-25) |
 
+## Map improvements (T-MOBILE-012): raised while building
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-122** Far-away hint | From what distance should the customer app ask whether an address is the right one? | 2 km in a straight line, a hint only: the order is never refused, and nothing is said when the customer has not allowed their location. Reversible (`farAwayMeters` in the customer app) | **OPEN** |
+
 ## Orders for a later time (T-ORDER-011): raised while building the server
 
 | ID | Question | What is built (cautious choice) | Status |

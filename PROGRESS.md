@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-25, session 59 (one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-25, session 60 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **60, map improvements** (2026-12-25): the address map refuses a pin outside the delivery area, both apps show more on the map, and an address far from the customer is hinted (T-MOBILE-012). No API change or migration. D-122 is open. Maps stay hidden until tiles are switched on ([maps.md](docs/maps.md)). [Note](docs/sessions/2026-12-25-session-60-map-improvements.md)
 - **59** (2026-12-25): draft accounting review step 6, tax and documents; D-075 to D-077 are open, D-078 is approved. No code changed. [Note](docs/sessions/2026-12-25-session-59-tax-review.md)
 - **59, catalogue import** (2026-12-25): a merchant downloads the menu as CSV, edits it, sees every change and error, and saves all of it at once (T-CATALOG-007). No migration. D-080 and D-081 are open. [Note](docs/sessions/2026-12-25-session-59-catalogue-import.md)
 - **59, favourites and order again** (2026-12-25): customers save stores and refill the cart from a finished order at today's prices (T-MOBILE-011). [Note](docs/sessions/2026-12-25-session-59-favourites-reorder.md)
@@ -25,7 +26,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-185 of 219 tasks are done, 27 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+186 of 220 tasks are done, 27 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -43,7 +44,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 14/18 | Store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 15/19 | Map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 

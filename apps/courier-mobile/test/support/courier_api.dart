@@ -18,6 +18,7 @@ import 'package:dp_courier/features/work/duty_controller.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -716,6 +717,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   Duration jobPoll = const Duration(hours: 1),
   void Function(FakePicker picker, MemoryValueStore memo)? photos,
   Branding branding = Branding.wassel,
+  List<Override> extra = const [],
 }) async {
   final backend = FakeBackend(refreshDelay: Duration.zero);
   final api = CourierApi(backend);
@@ -758,6 +760,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
           api.opened.add(uri);
           return true;
         }),
+        ...extra,
       ],
       child: CourierApp(locale: locale),
     ),

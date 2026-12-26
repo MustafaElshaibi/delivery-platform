@@ -18,6 +18,9 @@ import '../../../packages/mobile-core/integration_support/harness.dart';
 class _FixedLocation implements LocationSource {
   @override
   Future<GeoPoint> current() async => const GeoPoint(12.7824, 45.0367);
+
+  @override
+  Future<GeoPoint?> currentIfAllowed() => current();
 }
 
 class _MemoryBrandingStore implements BrandingStore {
