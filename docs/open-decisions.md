@@ -719,6 +719,5 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 
 | ID | Question | What is built (cautious choice) | Status |
 |---|---|---|---|
-| **D-150** Handover before the window | May a courier hand a later order to the customer before the chosen hour starts? | Nothing blocks it, on the server or in the app. The courier app shows the window and advises not to arrive hours early. Recommendation: keep it so for the pilot, and watch how early deliveries arrive | **Open** |
-| **D-151** Closed stores in the store list | A closed store that takes later orders looks closed in the list and on the home page. Should it be marked "order for later"? | Marked only on the store's own page and at checkout. A list mark needs the list to carry it (server). Recommendation: add it after the pilot, if customers miss it | **Open** |
-
+| **D-150** Handover before the window | May a courier hand a later order to the customer before the chosen hour starts? | Nothing blocks it, on the server or in the app. The courier app shows the window and advises not to arrive hours early. Kept so for the pilot, and watch how early deliveries arrive | **Approved** (owner, 2026-12-26) |
+| **D-151** Closed stores in the store list | A closed store that takes later orders looks closed in the list and on the home page. Should it be marked "order for later"? | Marked only on the store's own page and at checkout. A list mark needs the list to carry it (server). To be added after the pilot, if customers miss it | **Approved** (owner, 2026-12-26) |
