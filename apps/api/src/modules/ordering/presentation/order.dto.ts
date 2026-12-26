@@ -1,3 +1,4 @@
+import { RouteLineDto } from '../../delivery/delivery.public.js';
 import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
@@ -340,6 +341,12 @@ export class TrackingDto {
     description: 'The courier, rounded by the server; only while ON_THE_WAY',
   })
   position!: TrackingPositionDto | null;
+  @ApiProperty({
+    enum: ['MOTORCYCLE', 'CAR', 'BICYCLE', 'ON_FOOT'],
+    nullable: true,
+    description: 'What the courier drives; only with a position',
+  })
+  vehicleType!: string | null;
   @ApiProperty({ type: TrackingPointDto, description: 'My delivery address' })
   destination!: TrackingPointDto;
   @ApiProperty({ type: TrackingPointDto, nullable: true }) store!: TrackingPointDto | null;
@@ -349,6 +356,12 @@ export class TrackingDto {
     description: 'Approximate straight line, never a road distance (D-020)',
   })
   straightLineMeters!: number | null;
+  @ApiProperty({
+    type: RouteLineDto,
+    nullable: true,
+    description: 'The road from the position to me; null without a position or a routing provider',
+  })
+  route!: RouteLineDto | null;
   @ApiProperty({ description: 'Hide a position older than this' }) staleAfterSeconds!: number;
   @ApiProperty({ description: 'Do not ask again sooner than this' }) minIntervalSeconds!: number;
   @ApiProperty({ type: Date, description: 'Server time, to age the position by' }) asOf!: Date;

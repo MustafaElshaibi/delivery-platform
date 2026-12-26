@@ -59,11 +59,14 @@ describe('Map providers (real API + PostgreSQL)', () => {
     expect(await tiles()).toEqual({
       enabled: false,
       urlTemplate: null,
+      styledUrlTemplate: null,
+      vectorStyleUrl: null,
       attribution: null,
       cacheTtlSeconds: null,
       minZoom: null,
       maxZoom: null,
       bounds: null,
+      searchEnabled: false,
     });
     await http().get('/api/v1/admin/maps/providers').expect(401);
     const list = (await http().get('/api/v1/admin/maps/providers').set(ops).expect(200)).body.data;
@@ -81,12 +84,15 @@ describe('Map providers (real API + PostgreSQL)', () => {
     expect(await tiles()).toEqual({
       enabled: true,
       urlTemplate: good.tiles.urlTemplate,
+      styledUrlTemplate: null,
+      vectorStyleUrl: null,
       attribution: good.tiles.attribution,
       cacheTtlSeconds: 86400,
       // Saved without them, as before T-MOBILE-009: nothing is guessed.
       minZoom: null,
       maxZoom: null,
       bounds: null,
+      searchEnabled: false,
     });
     const audit = await prisma.auditLog.findFirst({
       where: {

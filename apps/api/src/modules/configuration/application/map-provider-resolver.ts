@@ -1,9 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
+import { osrmAdapter } from '../infrastructure/osrm.adapter.js';
+import { photonAdapter } from '../infrastructure/photon.adapter.js';
 import { testMapAdapter } from '../infrastructure/test-map.adapter.js';
 import type {
   GeocodedPlace,
+  GeocodeOptions,
   Geocoder,
   MapCredit,
   MapOutcome,
@@ -18,7 +21,7 @@ import type {
   TravelTime,
   TravelTimeEstimator,
 } from '../domain/map-ports.js';
-import type { MapCapability, MapProvidersValue } from '../domain/map-providers.js';
+import type { MapCapability, MapProviderId, MapProvidersValue } from '../domain/map-providers.js';
 import { MAP_PROVIDERS } from '../domain/map-providers.js';
 import { PolicyResolver } from './policy-resolver.js';
 
@@ -55,9 +58,13 @@ export function resolveMapChoice<T>(
   return { status: 'ok', value: useTest(), credit };
 }
 
+const DEFAULT_SEARCH: GeocodeOptions = { language: 'ar', limit: 5 };
+
 /** Effective market policy overrides platform policy; no provider is selected by default. */
 @Injectable()
 export class MapProviderResolver {
+  private readonly logger = new Logger(MapProviderResolver.name);
+
   constructor(
     private readonly policies: PolicyResolver,
     @Inject(APP_ENV) private readonly env: AppEnv,
@@ -87,6 +94,7 @@ export class MapProviderResolver {
       status: 'ok',
       value: {
         urlTemplate: choice.urlTemplate,
+        vectorStyleUrl: choice.vectorStyleUrl,
         minZoom: choice.minZoom,
         maxZoom: choice.maxZoom,
         bounds: choice.bounds,
@@ -99,34 +107,81 @@ export class MapProviderResolver {
     };
   }
 
+  /** Whether Operations switched a place search on; it may still not answer a request. */
+  async searchEnabled(context: MapContext = {}): Promise<boolean> {
+    const { enabled, provider } = await this.choice('geocoding', context);
+    return enabled && provider !== null;
+  }
+
   async presentation(context: MapContext = {}): Promise<MapOutcome<PresentationMetadata>> {
     const tiles = await this.tiles(context);
     if (tiles.status !== 'ok') return tiles;
     return { status: 'ok', value: { renderer: 'RASTER_TILES' }, credit: tiles.credit };
   }
 
+  /**
+   * Asks the chosen provider. A provider without an address in this environment, and one that
+   * fails or answers nonsense, is `unavailable`: maps never break the screen that uses them. Only
+   * the kind of failure is logged, never a place or a search term.
+   */
+  private async ask<T>(
+    capability: MapCapability,
+    context: MapContext,
+    adapters: Partial<Record<MapProviderId, (() => Promise<T>) | null>>,
+    useTest: () => T,
+  ): Promise<MapOutcome<T>> {
+    const choice = await this.choice(capability, context);
+    const adapter = choice.provider ? adapters[choice.provider] : null;
+    if (!choice.enabled || !choice.provider || !choice.attribution || !adapter) {
+      return resolveMapChoice(
+        capability,
+        choice,
+        this.env.MAPS_TEST_ADAPTER_ENABLED,
+        this.env.NODE_ENV === 'production',
+        useTest,
+      );
+    }
+    try {
+      const value = await adapter();
+      return {
+        status: 'ok',
+        value,
+        credit: {
+          provider: choice.provider,
+          attribution: choice.attribution,
+          cacheTtlSeconds: choice.cacheTtlSeconds,
+        },
+      };
+    } catch (error) {
+      this.logger.warn(`${choice.provider} ${capability} failed: ${(error as Error).name}`);
+      return { status: 'unavailable' };
+    }
+  }
+
   async geocode(
     query: string,
+    options: GeocodeOptions = DEFAULT_SEARCH,
     context: MapContext = {},
   ): Promise<MapOutcome<readonly GeocodedPlace[]>> {
-    return resolveMapChoice(
+    const photon = this.env.MAPS_PHOTON_URL;
+    return this.ask(
       'geocoding',
-      await this.choice('geocoding', context),
-      this.env.MAPS_TEST_ADAPTER_ENABLED,
-      this.env.NODE_ENV === 'production',
+      context,
+      { photon: photon ? () => photonAdapter.geocode(photon, query, options) : null },
       () => testMapAdapter.geocode(query),
     );
   }
 
   async reverseGeocode(
     point: MapPoint,
+    language: 'ar' | 'en' = 'ar',
     context: MapContext = {},
   ): Promise<MapOutcome<GeocodedPlace | null>> {
-    return resolveMapChoice(
+    const photon = this.env.MAPS_PHOTON_URL;
+    return this.ask<GeocodedPlace | null>(
       'reverseGeocoding',
-      await this.choice('reverseGeocoding', context),
-      this.env.MAPS_TEST_ADAPTER_ENABLED,
-      this.env.NODE_ENV === 'production',
+      context,
+      { photon: photon ? () => photonAdapter.reverseGeocode(photon, point, language) : null },
       () => testMapAdapter.reverseGeocode(point),
     );
   }
@@ -136,11 +191,11 @@ export class MapProviderResolver {
     destination: MapPoint,
     context: MapContext = {},
   ): Promise<MapOutcome<Route>> {
-    return resolveMapChoice(
+    const osrm = this.env.MAPS_OSRM_URL;
+    return this.ask(
       'routing',
-      await this.choice('routing', context),
-      this.env.MAPS_TEST_ADAPTER_ENABLED,
-      this.env.NODE_ENV === 'production',
+      context,
+      { osrm: osrm ? () => osrmAdapter.route(osrm, origin, destination) : null },
       () => testMapAdapter.route(origin, destination),
     );
   }
@@ -150,11 +205,11 @@ export class MapProviderResolver {
     destination: MapPoint,
     context: MapContext = {},
   ): Promise<MapOutcome<TravelTime>> {
-    return resolveMapChoice(
+    const osrm = this.env.MAPS_OSRM_URL;
+    return this.ask(
       'travelTime',
-      await this.choice('travelTime', context),
-      this.env.MAPS_TEST_ADAPTER_ENABLED,
-      this.env.NODE_ENV === 'production',
+      context,
+      { osrm: osrm ? () => osrmAdapter.estimate(osrm, origin, destination) : null },
       () => testMapAdapter.estimate(origin, destination),
     );
   }
@@ -167,10 +222,10 @@ export class MapProviderResolver {
     return { getPresentation: () => this.presentation(context) };
   }
   geocoder(context: MapContext = {}): Geocoder {
-    return { geocode: (query) => this.geocode(query, context) };
+    return { geocode: (query, options) => this.geocode(query, options, context) };
   }
   reverseGeocoder(context: MapContext = {}): ReverseGeocoder {
-    return { reverseGeocode: (point) => this.reverseGeocode(point, context) };
+    return { reverseGeocode: (point, language) => this.reverseGeocode(point, language, context) };
   }
   router(context: MapContext = {}): Router {
     return { route: (origin, destination) => this.route(origin, destination, context) };
