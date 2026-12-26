@@ -7,7 +7,12 @@ import { useFormatTime } from '../../components/support';
 import { ListField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
-import { failedJobDetail, failedJobs, failedJobTypes, retryFailedJob } from '../../server/failed-jobs.functions';
+import {
+  failedJobDetail,
+  failedJobs,
+  failedJobTypes,
+  retryFailedJob,
+} from '../../server/failed-jobs.functions';
 
 export const Route = createFileRoute('/_authed/failed-jobs')({
   beforeLoad: ({ context }) => {

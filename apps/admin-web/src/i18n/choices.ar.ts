@@ -28,7 +28,6 @@ export const choicesAr: typeof choicesEn = {
   party: 'الطرف',
   marketFirst: 'اختر السوق أولًا.',
   courierFirst: 'اختر المندوب أولًا.',
-  accountFirst: 'اختر حساب الدفتر أولًا.',
   accountsOf: (n) => `عدد الحسابات: ${n}`,
   status: {
     PENDING_REVIEW: 'بانتظار المراجعة',

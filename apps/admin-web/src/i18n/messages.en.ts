@@ -497,7 +497,8 @@ export const en = {
     liftBlock: 'Lift the block',
     title: 'Users',
     find: 'Find a user',
-    others: 'Customers, couriers and staff are all in this list. Type a name or the end of a phone number to narrow it.',
+    others:
+      'Customers, couriers and staff are all in this list. Type a name or the end of a phone number to narrow it.',
     loadFailed: 'Could not load the user. Try again.',
     phone: 'Phone',
     verified: '(verified)',
@@ -1979,7 +1980,6 @@ export const en = {
     ratingFilter: 'Store rating',
     hiddenFilter: 'Hidden',
     marketFilter: 'Market',
-    oneStore: 'Only reviews of',
     allStores: 'Show all branches',
     none: 'No reviews match.',
     storeRating: (n: number) => `Store ${n}/5`,

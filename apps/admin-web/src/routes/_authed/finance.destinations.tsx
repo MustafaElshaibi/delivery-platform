@@ -45,8 +45,8 @@ function DestinationsPage() {
       <Card title={t.finance.destinations.title}>
         <div className="grid gap-3 sm:grid-cols-2">
           <MarketSelect
-          value={search.marketId}
-          optional={t.finance.payouts.allMarkets}
+            value={search.marketId}
+            optional={t.finance.payouts.allMarkets}
             onChange={(id) => void navigate({ search: { ...search, marketId: id } })}
           />
           <PartyField
@@ -244,11 +244,7 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
             ))}
           </select>
         </label>
-        {partyType === 'MERCHANT' ? (
-          <MerchantField {...party} />
-        ) : (
-          <CourierField {...party} />
-        )}
+        {partyType === 'MERCHANT' ? <MerchantField {...party} /> : <CourierField {...party} />}
         <label className="ws-field">
           <span className="ws-field__label">{t.finance.common.method}</span>
           <select

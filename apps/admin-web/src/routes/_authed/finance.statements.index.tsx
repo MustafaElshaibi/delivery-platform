@@ -104,9 +104,7 @@ function StatementsPage() {
           </label>
           <PartyField
             marketId={search.marketId}
-            only={
-              search.stream && (search.stream === 'MERCHANT' ? 'MERCHANT' : 'COURIER')
-            }
+            only={search.stream && (search.stream === 'MERCHANT' ? 'MERCHANT' : 'COURIER')}
             empty={t.choices.all}
             data-testid="statement-party"
             value={search.partyId}
@@ -278,8 +276,8 @@ function RunsPanel({ marketId, canPrepare }: { marketId: string; canPrepare: boo
                   <bdi>{formatTime(r.cutoffAt)}</bdi>
                 </td>
                 <td>{t.finance.streamName[r.stream] ?? r.stream}</td>
-                <td>{r.trigger}</td>
-                <td>{r.status}</td>
+                <td>{t.finance.statements.runTriggers[r.trigger] ?? r.trigger}</td>
+                <td>{t.finance.statements.runStatuses[r.status] ?? r.status}</td>
                 <td className="ws-end whitespace-nowrap">{r.statementCount}</td>
                 <td className="ws-end whitespace-nowrap">{r.skippedPartyIds.length}</td>
               </tr>

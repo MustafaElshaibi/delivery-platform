@@ -1958,7 +1958,6 @@ export const ar: Messages = {
     ratingFilter: 'تقييم المتجر',
     hiddenFilter: 'مخفي',
     marketFilter: 'السوق',
-    oneStore: 'تقييمات هذا الفرع فقط:',
     allStores: 'كل الفروع',
     none: 'لا توجد تقييمات مطابقة.',
     storeRating: (n: number) => `المتجر ${n}/5`,

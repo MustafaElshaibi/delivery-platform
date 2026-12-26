@@ -75,11 +75,13 @@ function CourierCashCard({
       viewFn({ data: { key: 'courier.cash_limit', scope: 'COURIER', subjectId: courierId } }),
     staleTime: 0,
   });
-  const exponent = limit.data?.ok ? (limit.data.value.currencyExponent ?? 0) : 0;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  if (cash.isPending) return <Loading>{t.common.loading}</Loading>;
+  if (cash.isPending || limit.isPending) return <Loading>{t.common.loading}</Loading>;
   if (cash.data && !cash.data.ok) return <Alert>{describe(cash.data.error)}</Alert>;
-  if (!cash.data?.ok) return null;
+  // Without the currency's digits every amount would read a hundred times too big.
+  if (limit.data && !limit.data.ok) return <Alert>{describe(limit.data.error)}</Alert>;
+  if (!cash.data?.ok || !limit.data?.ok) return null;
+  const exponent = limit.data.value.currencyExponent ?? 0;
   const c = cash.data.value;
   const merchant = c.kind === 'MERCHANT';
   const employer = c.employerName ?? t.merchantCouriers.theStore;

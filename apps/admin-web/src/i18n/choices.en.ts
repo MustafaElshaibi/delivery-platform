@@ -27,7 +27,6 @@ export const choicesEn = {
   party: 'Party',
   marketFirst: 'Choose the market first.',
   courierFirst: 'Choose the courier first.',
-  accountFirst: 'Choose the ledger account first.',
   accountsOf: (n: number) => (n === 1 ? '1 account' : `${n} accounts`),
   /** Only the states worth knowing before choosing. */
   status: {

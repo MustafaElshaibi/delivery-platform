@@ -318,6 +318,16 @@ export const financeEn = {
     runs: 'Statement runs',
     noRuns: 'No runs yet.',
     runTrigger: 'How',
+    runTriggers: { SCHEDULED: 'By itself, on schedule', MANUAL: 'By hand' } as Record<
+      string,
+      string
+    >,
+    runStatuses: {
+      PENDING: 'Waiting to start',
+      BUILDING: 'Being built',
+      DONE: 'Done',
+      FAILED: 'Failed',
+    } as Record<string, string>,
     runCount: 'Statements',
     runSkipped: 'Parties skipped (open draft)',
     runCutoff: 'Cutoff',
@@ -406,12 +416,11 @@ export const financeEn = {
     MERCHANT: 'Merchant',
     COURIER: 'Courier',
     proposed: 'Destination proposed. A different person must verify it.',
-    partyFilter: 'Party ID (optional)',
   },
   collections: {
     title: 'Collections',
     empty: 'No collections yet. Record one when a merchant pays what it owes.',
-    statementId: 'Statement ID',
+    statementId: 'Statement',
     channel: 'Channel',
     externalReference: 'Receipt reference',
     recordedBy: 'Recorded by',
@@ -420,7 +429,6 @@ export const financeEn = {
     recordTitle: 'Record a collection',
     recorded: 'Collection recorded. A different person must confirm it.',
     channelHint: 'For example bank deposit or cash at an office',
-    filterStatement: 'Statement ID (optional)',
   },
   adjustments: {
     title: 'Adjustments',

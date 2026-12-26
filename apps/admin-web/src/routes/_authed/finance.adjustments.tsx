@@ -22,7 +22,7 @@ import {
   useMarketMoney,
 } from '../../components/finance';
 import { ChoiceField, type ChoiceSource } from '../../components/choice-field';
-import { CourierField, MerchantField } from '../../components/choices';
+import { CourierField, MerchantField, PartyField } from '../../components/choices';
 import { useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { hasPermission } from '../../lib/permissions';
@@ -44,6 +44,7 @@ export const Route = createFileRoute('/_authed/finance/adjustments')({
   validateSearch: z.object({
     marketId: z.uuid().optional(),
     status: z.enum(STATUSES).optional(),
+    partyId: z.uuid().optional(),
   }),
   beforeLoad: ({ context }) => {
     if (!hasPermission(context.profile, 'accounting.read')) throw redirect({ to: '/' });
@@ -92,6 +93,13 @@ function AdjustmentsPage() {
               ))}
             </select>
           </label>
+          <PartyField
+            marketId={search.marketId}
+            empty={t.choices.all}
+            data-testid="adjustment-filter"
+            value={search.partyId}
+            onChange={(id) => void navigate({ search: { ...search, partyId: id } })}
+          />
         </div>
       </Card>
       <Card>
