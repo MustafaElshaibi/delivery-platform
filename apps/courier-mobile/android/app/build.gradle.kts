@@ -4,12 +4,33 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase settings (T-MOBILE-013, ADR-0051): the same --dart-define values the Dart code reads,
+// written as the string resources the Firebase SDK uses when Android starts the process for a
+// message. No google-services.json and no Gradle plugin. Without all four, nothing is written.
+val dartDefines: Map<String, String> =
+    (project.findProperty("dart-defines") as String?)
+        ?.split(",")
+        ?.map { String(java.util.Base64.getDecoder().decode(it)) }
+        ?.associate { it.substringBefore("=") to it.substringAfter("=", "") }
+        ?: emptyMap()
+val firebaseSettings =
+    mapOf(
+        "google_api_key" to "FIREBASE_API_KEY",
+        "google_app_id" to "FIREBASE_APP_ID",
+        "gcm_defaultSenderId" to "FIREBASE_SENDER_ID",
+        "project_id" to "FIREBASE_PROJECT_ID",
+    ).mapValues { dartDefines[it.value].orEmpty() }
+
 android {
     namespace = "com.deliveryplatform.placeholder.dp_courier"
     // flutter_local_notifications 23 and androidx.core 1.19 need API 37 to compile against.
     // Only the compile SDK changes; targetSdk (runtime behaviour) and minSdk stay Flutter's.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
+
+    buildFeatures {
+        resValues = true
+    }
 
     compileOptions {
         // flutter_local_notifications (offer alerts) needs core library desugaring.
@@ -31,6 +52,9 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        if (firebaseSettings.values.all { it.isNotEmpty() }) {
+            firebaseSettings.forEach { (name, value) -> resValue("string", name, value) }
+        }
     }
 
     buildTypes {

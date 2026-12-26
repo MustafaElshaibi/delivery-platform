@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:dp_mobile_core/dp_mobile_core.dart';
+import 'package:dp_mobile_core/push.dart';
+import 'package:flutter/foundation.dart' show PlatformDispatcher;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,12 +21,20 @@ Future<void> main() async {
     store: SecureBrandingStore(ClientApp.customer),
   );
   final cached = await branding.cached();
+  // Null without Firebase settings: the app then behaves as if push did not exist.
+  final push = await createPush(
+    api: api,
+    app: 'customer',
+    languageCode: () => PlatformDispatcher.instance.locale.languageCode,
+  );
+  if (push != null) unawaited(push.start());
   runApp(
     ProviderScope(
       overrides: [
         mobileApiProvider.overrideWithValue(api),
         initialBrandingProvider.overrideWithValue(cached),
         brandingRepositoryProvider.overrideWithValue(branding),
+        pushProvider.overrideWithValue(push),
       ],
       child: const CustomerApp(),
     ),

@@ -14,8 +14,17 @@ export interface PushMessage {
   body: string;
   /** String values only (the provider's `data` map); ids and the type, never personal data. */
   data: Readonly<Record<string, string>>;
-  /** Stable per (notification, device): lets a provider that supports it de-duplicate. */
+  /** Stable per (notification or offer, device): lets a provider that supports it de-duplicate. */
   idempotencyKey: string;
+  /** Short-lived messages only: the provider drops it when it cannot deliver it in this time. */
+  ttlSeconds?: number;
+  /** A newer message with the same key replaces an undelivered one (at most 64 bytes). */
+  collapseKey?: string;
+  /**
+   * Android gets the data map only, so the app builds the notification itself and can give it a
+   * channel and a timeout. Apple devices still get `title` and `body` as an alert.
+   */
+  androidDataOnly?: boolean;
 }
 
 export type PushOutcome =
@@ -212,3 +221,37 @@ export const tokenHint = (token: string): string => `…${token.slice(-6)}`;
 
 export const normalizeLocale = (value: string | null | undefined): TemplateLocale =>
   value?.toLowerCase().startsWith('en') ? 'en' : 'ar';
+
+/** The data type of a delivery offer push (T-MOBILE-013). No in-app notification record exists. */
+export const OFFER_PUSH_TYPE = 'DELIVERY_OFFER';
+
+/**
+ * What an offer push says on a locked screen: that there is an offer, nothing about it. Android
+ * apps write their own wording from the data map; this is what Apple devices show.
+ */
+export function offerPushText(locale: TemplateLocale): { title: string; body: string } {
+  return locale === 'en'
+    ? { title: 'New delivery offer', body: 'Open the app to answer it.' }
+    : { title: 'عرض توصيل جديد', body: 'افتح التطبيق للرد عليه.' };
+}
+
+export interface OfferPush {
+  offerId: string;
+  deliveryId: string;
+  courierId: string;
+  /** ISO time the offer closes. */
+  expiresAt: string;
+}
+
+/** Ids and the closing time only; `expiresAt` lets the app remove the notification by itself. */
+export function offerPushData(offer: OfferPush): Record<string, string> {
+  return {
+    type: OFFER_PUSH_TYPE,
+    deliveryId: offer.deliveryId,
+    offerId: offer.offerId,
+    expiresAt: offer.expiresAt,
+  };
+}
+
+/** One key per offer: a repeated send replaces the first instead of adding a second. */
+export const offerCollapseKey = (offerId: string): string => `offer-${offerId}`;

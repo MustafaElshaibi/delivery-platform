@@ -21,6 +21,7 @@ export default tseslint.config(
       // Flutter build output (flutter test copies plugins' web assets here); the Dart apps have no
       // JavaScript of their own.
       'apps/*-mobile/build/**',
+      'packages/mobile-core/build/**',
     ],
   },
   js.configs.recommended,

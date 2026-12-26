@@ -145,3 +145,15 @@ No release-age exception was added. `pnpm audit --prod` reports only `cron-parse
 | `pnpm` | 12.4.2 → 12.30.1 | GHSA-jg5c-8mvg-5wph, rated critical, fixed in 12.10.0: with the global virtual store, a crafted dependency version can write files outside the store. The project does not switch that store on, so exposure was low, but pnpm runs on every developer machine and in CI. 12.31.0 was a day old, so the release before it was taken. The lockfile changed only in pnpm's own entries. |
 
 No release-age exception was added. `pnpm audit --prod` again reports only `cron-parser`.
+
+## Addendum: T-MOBILE-013 (2026-12-26), push in the mobile apps
+
+Added to `packages/mobile-core`, with Flutter 3.50.1 (Dart 3.14). `firebase_messaging` is also a direct dependency of the courier app, which registers the background handler.
+
+| Package | Version | Why |
+|---|---|---|
+| `firebase_core` | 5.3.0 | Official FlutterFire; starts Firebase from build settings |
+| `firebase_messaging` | 17.2.0 | Official FlutterFire; device token, messages, taps |
+| `flutter_local_notifications` | 23.0.3 | Same version the courier app already used: channels, the offer's timeout, showing a message while the app is in front |
+
+See [ADR-0051](0051-mobile-push.md). The Android build with these versions has not been run.

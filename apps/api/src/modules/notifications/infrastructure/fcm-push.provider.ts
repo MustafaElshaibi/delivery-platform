@@ -7,10 +7,13 @@ import { PushProvider } from '../application/push-provider.js';
 export interface FcmMessagingClient {
   send(message: {
     token: string;
-    notification: { title: string; body: string };
+    notification?: { title: string; body: string };
     data: Record<string, string>;
-    android: { priority: 'high' };
-    apns: { headers: Record<string, string>; payload: { aps: { sound: string } } };
+    android: { priority: 'high'; ttl?: number; collapseKey?: string };
+    apns: {
+      headers: Record<string, string>;
+      payload: { aps: { sound: string; alert?: { title: string; body: string } } };
+    };
   }): Promise<string>;
 }
 
@@ -29,6 +32,40 @@ const defaultFactory: FcmClientFactory = async (serviceAccountJson) => {
   );
   return getMessaging(app);
 };
+
+/**
+ * The FCM shape of one push. Without the short-lived options it is what every notification push
+ * has always sent. `android.ttl` is in milliseconds in firebase-admin; `apns-expiration` is a
+ * Unix time in seconds.
+ */
+export function fcmMessage(
+  message: PushMessage,
+  now: number = Date.now(),
+): Parameters<FcmMessagingClient['send']>[0] {
+  const { title, body, ttlSeconds, collapseKey, androidDataOnly } = message;
+  return {
+    token: message.token,
+    ...(androidDataOnly ? {} : { notification: { title, body } }),
+    data: { ...message.data },
+    android: {
+      priority: 'high',
+      ...(ttlSeconds === undefined ? {} : { ttl: ttlSeconds * 1000 }),
+      ...(collapseKey === undefined ? {} : { collapseKey }),
+    },
+    apns: {
+      headers: {
+        'apns-priority': '10',
+        ...(ttlSeconds === undefined
+          ? {}
+          : { 'apns-expiration': String(Math.floor(now / 1000) + ttlSeconds) }),
+        ...(collapseKey === undefined ? {} : { 'apns-collapse-id': collapseKey }),
+      },
+      payload: {
+        aps: { sound: 'default', ...(androidDataOnly ? { alert: { title, body } } : {}) },
+      },
+    },
+  };
+}
 
 /**
  * FCM through the official `firebase-admin` SDK. The service account comes from
@@ -56,13 +93,7 @@ export class FcmPushProvider extends PushProvider {
     try {
       this.client ??= this.factory(this.serviceAccountJson);
       const client = await this.client;
-      const id = await client.send({
-        token: message.token,
-        notification: { title: message.title, body: message.body },
-        data: { ...message.data },
-        android: { priority: 'high' },
-        apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
-      });
+      const id = await client.send(fcmMessage(message));
       return { status: 'SENT', providerMessageId: id };
     } catch (error) {
       // A broken credential file fails client creation: do not cache the failure forever.

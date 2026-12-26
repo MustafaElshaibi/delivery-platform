@@ -620,8 +620,26 @@ class FakeAlerts implements OfferAlerts {
   }
 
   @override
-  Future<void> showOffer({required String title, required String body}) async =>
-      shown.add('$title | $body');
+  Future<void> showOffer({
+    required String offerId,
+    required String title,
+    required String body,
+  }) async => shown.add('$title | $body');
+
+  /// What a push put on screen: offer id, text and how long it stays.
+  final pushed = <({String offerId, String text, Duration lifetime})>[];
+
+  @override
+  Future<void> showPushedOffer({
+    required String offerId,
+    required String title,
+    required String body,
+    required Duration lifetime,
+  }) async => pushed.add((
+    offerId: offerId,
+    text: '$title | $body',
+    lifetime: lifetime,
+  ));
 
   @override
   Future<void> clearOffer() async => cleared++;

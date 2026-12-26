@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
@@ -457,6 +459,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           );
       providers.invalidate(cartProvider);
       providers.read(laterChoiceProvider.notifier).clear();
+      final push = ref.read(pushProvider);
+      if (push != null) unawaited(push.requestPermissionOnce());
       if (mounted) context.go(Routes.order(order.id));
     } on ServerRejection catch (e) {
       if (e.code == 'QUOTE_ALREADY_USED') providers.invalidate(cartProvider);

@@ -50,7 +50,19 @@ class _SilentAlerts implements OfferAlerts {
   Future<bool> requestPermission() async => true;
 
   @override
-  Future<void> showOffer({required String title, required String body}) async {}
+  Future<void> showOffer({
+    required String offerId,
+    required String title,
+    required String body,
+  }) async {}
+
+  @override
+  Future<void> showPushedOffer({
+    required String offerId,
+    required String title,
+    required String body,
+    required Duration lifetime,
+  }) async {}
 
   @override
   Future<void> clearOffer() async {}
