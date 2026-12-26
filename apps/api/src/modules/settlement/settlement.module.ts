@@ -8,6 +8,9 @@ import { AdminSettlementsController } from './presentation/admin-settlements.con
 import { CourierEarningStatementsController } from './presentation/courier-earnings.controller.js';
 import { MerchantSettlementsController } from './presentation/merchant-settlements.controller.js';
 import { PayoutWebhooksController } from './presentation/payout-webhooks.controller.js';
+import { GeoModule } from '../geo/geo.module.js';
+import { ReportingModule } from '../reporting/reporting.module.js';
+import { SettlementDocuments } from './application/settlement-documents.service.js';
 import { SettlementStaffWork } from './application/staff-work.js';
 import { SettlementCoreModule } from './settlement-core.module.js';
 
@@ -18,7 +21,14 @@ import { SettlementCoreModule } from './settlement-core.module.js';
  * PayoutProvider port: only the in-process fake exists and it is refused in production.
  */
 @Module({
-  imports: [SettlementCoreModule, MerchantsModule, DeliveryCoreModule, OrderingQueriesModule],
+  imports: [
+    SettlementCoreModule,
+    MerchantsModule,
+    DeliveryCoreModule,
+    OrderingQueriesModule,
+    GeoModule,
+    ReportingModule,
+  ],
   controllers: [
     AdminSettlementsController,
     AdminPayoutsController,
@@ -27,6 +37,6 @@ import { SettlementCoreModule } from './settlement-core.module.js';
     CourierEarningStatementsController,
     PayoutWebhooksController,
   ],
-  providers: [SettlementStaffWork],
+  providers: [SettlementDocuments, SettlementStaffWork],
 })
 export class SettlementModule {}

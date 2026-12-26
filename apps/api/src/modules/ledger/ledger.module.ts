@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
 import { FilesModule } from '../files/files.public.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { GeoModule } from '../geo/geo.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
+import { ReportingModule } from '../reporting/reporting.module.js';
 import { CourierDirectory } from './application/party-directory.js';
 import { PartyNames } from './application/party-names.js';
 import { AdjustmentService } from './application/adjustment.service.js';
@@ -16,6 +18,8 @@ import { FinanceReportsService } from './application/finance-reports.service.js'
 import { AdminFinanceReportsController } from './presentation/admin-finance-reports.controller.js';
 import { AdminLedgerReportsController } from './presentation/admin-ledger-reports.controller.js';
 import { AdminAccountingController } from './presentation/admin-accounting.controller.js';
+import { LedgerDocuments } from './application/ledger-documents.service.js';
+import { AdminLedgerDocumentsController } from './presentation/admin-ledger-documents.controller.js';
 import { LedgerStaffWork } from './application/staff-work.js';
 
 /**
@@ -24,12 +28,20 @@ import { LedgerStaffWork } from './application/staff-work.js';
  * business modules once D-011/D-012 define the chart of accounts and posting rules.
  */
 @Module({
-  imports: [ConfigurationCoreModule, FilesModule, MerchantsModule, IdentityModule],
+  imports: [
+    ConfigurationCoreModule,
+    FilesModule,
+    GeoModule,
+    MerchantsModule,
+    IdentityModule,
+    ReportingModule,
+  ],
   controllers: [
     AdminAccountingController,
     AdminLedgerReportsController,
     AdminFinanceReportsController,
     AdminAdjustmentsController,
+    AdminLedgerDocumentsController,
   ],
   providers: [
     LedgerService,
@@ -41,6 +53,7 @@ import { LedgerStaffWork } from './application/staff-work.js';
     AccountingReportsService,
     LedgerReportsService,
     FinanceReportsService,
+    LedgerDocuments,
     LedgerStaffWork,
   ],
   exports: [

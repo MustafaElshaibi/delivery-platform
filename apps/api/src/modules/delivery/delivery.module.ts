@@ -63,6 +63,8 @@ import {
   AdminIncidentEvidenceController,
   CourierIncidentEvidenceController,
 } from './presentation/incident-evidence.controller.js';
+import { ReportingModule } from '../reporting/reporting.module.js';
+import { CashDocuments } from './application/cash-documents.service.js';
 import { DeliveryStaffWork } from './application/staff-work.js';
 
 /**
@@ -82,6 +84,7 @@ import { DeliveryStaffWork } from './application/staff-work.js';
     OrderingQueriesModule,
     DeliveryCoreModule,
     ConfigurationCoreModule,
+    ReportingModule,
   ],
   controllers: [
     CourierApplicationController,
@@ -108,6 +111,7 @@ import { DeliveryStaffWork } from './application/staff-work.js';
     AdminIncidentEvidenceController,
   ],
   providers: [
+    CashDocuments,
     AccrualPostingService,
     AccrualBackfillService,
     CourierService,

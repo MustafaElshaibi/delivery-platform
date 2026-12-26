@@ -1,0 +1,20 @@
+/** Every report staff can preview and download (T-FIN-020). The design is chosen per report. */
+export const REPORT_NAMES = [
+  'account-statement',
+  'merchant-statement',
+  'courier-statement',
+  'custody',
+  'receivables',
+  'payables',
+  'suspense',
+  'trial-balance',
+  'general-ledger',
+  'movements',
+  'income-summary',
+  'financial-position',
+  'payouts',
+  'in-flight',
+  'settlement-statement',
+  'cash-reconciliation',
+] as const;
+export type ReportName = (typeof REPORT_NAMES)[number];

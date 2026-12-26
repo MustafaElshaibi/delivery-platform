@@ -516,13 +516,18 @@ export class PolicyAdminService {
     for (const field of fields) {
       const id = record[field.name];
       if (!id) continue;
-      const found = await this.files.publicFiles(field.filePurpose!, [id]);
-      if (!found.has(id)) {
+      const found = (await this.files.publicFiles(field.filePurpose!, [id])).get(id);
+      if (!found || (field.fileTypes && !field.fileTypes.includes(found.contentType))) {
         throw new DomainError(
           'INVALID_INPUT',
           'POLICY_FILE_INVALID',
           'Upload the image first; this file cannot be used here.',
-          [{ field: field.name, issue: `a finished ${field.filePurpose} file` }],
+          [
+            {
+              field: field.name,
+              issue: `a finished ${field.filePurpose} file${field.fileTypes ? ` (${field.fileTypes.join(', ')})` : ''}`,
+            },
+          ],
         );
       }
     }

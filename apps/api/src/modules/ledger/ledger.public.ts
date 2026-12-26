@@ -45,6 +45,7 @@ export {
   type UnclaimedEntry,
 } from './application/ledger-settlement-reader.js';
 export { csvRow, formatMinor, moneyCells } from './domain/report-format.js';
+export { ledgerKindName } from './domain/report-words.js';
 export { validateReportRange } from './domain/ledger-report-params.js';
 export {
   type ReportScope,
