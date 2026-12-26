@@ -64,7 +64,8 @@ export const STAFF_CANCEL_REASONS = [
   'OTHER',
 ] as const;
 
-export const listOrders = createServerFn({ method: 'GET' })
+/** POST, so that the phone number or name staff search for never enters a URL (ASVS 14.2.1). */
+export const listOrders = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       status: z.enum(ORDER_STATUSES).optional(),

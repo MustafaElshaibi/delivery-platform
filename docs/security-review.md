@@ -12,22 +12,22 @@ Severity is this review's own judgement of the risk for this platform, not part 
 |---|---|---|---|---|---|
 | V1 Encoding and sanitization | 19 | 0 | 0 | 0 | 8 |
 | V2 Validation and business logic | 11 | 0 | 0 | 0 | 0 |
-| V3 Web frontend security | 17 | 0 | 0 | 1 | 1 |
+| V3 Web frontend security | 18 | 0 | 0 | 0 | 1 |
 | V4 API and web service | 8 | 0 | 0 | 0 | 2 |
 | V5 File handling | 7 | 0 | 1 | 0 | 1 |
 | V6 Authentication | 27 | 1 | 0 | 3 | 4 |
 | V7 Session management | 15 | 0 | 0 | 0 | 3 |
-| V8 Authorization | 6 | 0 | 0 | 1 | 0 |
+| V8 Authorization | 7 | 0 | 0 | 0 | 0 |
 | V9 Self-contained tokens | 7 | 0 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 0 | 0 | 0 | 0 | 29 |
 | V11 Cryptography | 13 | 0 | 0 | 0 | 1 |
 | V12 Secure communication | 5 | 0 | 2 | 0 | 2 |
-| V13 Configuration | 9 | 0 | 1 | 3 | 0 |
+| V13 Configuration | 10 | 0 | 1 | 2 | 0 |
 | V14 Data protection | 7 | 0 | 0 | 2 | 0 |
 | V15 Secure coding and architecture | 10 | 0 | 2 | 1 | 0 |
 | V16 Security logging and error handling | 13 | 0 | 1 | 2 | 0 |
 | V17 WebRTC | 0 | 0 | 0 | 0 | 7 |
-| **Total (253)** | 174 | 1 | 7 | 13 | 58 |
+| **Total (253)** | 177 | 1 | 7 | 10 | 58 |
 
 ## Open findings, most severe first
 
@@ -55,7 +55,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 - 10,000 common passwords are refused.
 - T-SEC-007: account screens (password, devices), lockout on current-password checks, ending sessions (MFA on, by staff, on re-sign-in), context words in passwords, the language cookie and the API and file content policies.
 - T-SEC-004 follow-up (2026-12-25): 21 Low requirements. Per-account limits, an SMTP allow-list, refusal and authentication logging, recovery codes under Argon2id, no HTTP redirect on the API, ending every session, a fresh proof before ending another session, and the written log, cryptography, data, file, outbound and session documents. Each row below names its evidence.
-
+- T-SEC-004 follow-up (2026-12-26): 3 more Low requirements (V3.4.3, V8.1.2, V13.2.2), part of V14.2.1, and a critical advisory in pnpm (ADR-0002).
 
 ## V1 Encoding and sanitization
 
@@ -105,7 +105,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V3.3.2, V3.3.3, V3.3.4 | Met | Session cookie: `SameSite=Strict`, `__Host-`, `HttpOnly`, sealed (`apps/merchant-web/src/server/api.ts:19`, `:24`, `session-crypto.ts`); admin-web is the same design. |
 | V3.4.1 | Met | HSTS one year with subdomains on every site (`deploy/Caddyfile:28`). Configuration only: no live deployment was tested. |
 | V3.4.2 | Met | Exact origin allow-list (`apps/api/src/platform/http/configure-app.ts:73`; e2e "CORS allows configured origins only"). |
-| V3.4.3 | Not met (Low) | Consoles send nonce-based `script-src` with `base-uri 'none'` and `object-src` (`apps/merchant-web/src/lib/csp.ts`, admin-web alike); the API sends `default-src 'none'; frame-ancestors 'none'; base-uri 'none'` (e2e, "lets no answer load, frame or rebase anything"); the files domain sends a script-free policy (`deploy/Caddyfile`, checked with a throwaway Caddy). Gaps: the files policy keeps `object-src 'self'` so that PDFs still open, where the minimum is `'none'`; that policy has not been tried in a browser. The console checks (`tests/e2e/csp.spec.ts`) pass locally. |
+| V3.4.3 | Met | Consoles send nonce-based `script-src` with `base-uri 'none'` and `object-src` (`apps/merchant-web/src/lib/csp.ts`, admin-web alike; `tests/e2e/csp.spec.ts`); the API sends `default-src 'none'; frame-ancestors 'none'; base-uri 'none'` (e2e, "lets no answer load, frame or rebase anything"). **Fixed 2026-12-26:** the files domain also sends `object-src 'none'` (`deploy/Caddyfile`). A PDF still opens under that policy in Chromium 159; Safari and Firefox were not tried |
 | V3.4.4 | Met | `deploy/Caddyfile:29`; e2e "sets security headers and hides x-powered-by". |
 | V3.4.5 | Met | `deploy/Caddyfile:30`; `apps/merchant-web/src/start.ts:25`. |
 | V3.4.6 | Met | `frame-ancestors 'none'` from the consoles, the API (e2e, same test as V3.4.3) and the files domain (`deploy/Caddyfile`, checked with a throwaway Caddy). |
@@ -198,7 +198,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V8.1.1 | Met | `docs/authorization.md`, `docs/identity-and-access.md` Part B. |
-| V8.1.2 | Not met (Low) | Field-level read and write rules are not documented as such; they live in DTOs and response mappers. |
+| V8.1.2 | Met | **Fixed 2026-12-26:** [`field-access.md`](field-access.md) says who reads and writes each personal and secret field. `pnpm openapi:lint` fails when a field with such a name is added without a rule (`scripts/check-docs-coverage.mjs`) |
 | V8.2.1 | Met | `authorization-routes.int-spec.ts`, "the matrix lists every authenticated route with the permission the guard enforces". |
 | V8.2.2 | Met | `authorization-ownership.int-spec.ts`; gaps are listed in the "Not proven" column of `docs/authorization.md`. |
 | V8.2.3 | Met | Unknown input fields are rejected (`apps/api/src/platform/http/validation.ts:32`); responses are explicit DTO mappings (`apps/api/src/modules/identity/application/account.service.ts`, `getProfile`). |
@@ -250,7 +250,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 |---|---|---|
 | V13.1.1 | Met | `docs/integrations.md`, `docs/deployment.md`. |
 | V13.2.1 | Not met (Low) | Services authenticate with long-lived passwords and keys (`deploy/compose.data.yaml:40`). |
-| V13.2.2 | Not met (Low) | The database runtime role is restricted (ADR-0007), but the application's storage identity has `Admin` and Redis has one password for everything (`deploy/compose.data.yaml:66`). |
+| V13.2.2 | Met | The database runtime role is restricted (ADR-0007). **Fixed 2026-12-26:** the application's storage login reads, writes and lists its two buckets only, and its Redis login has no administration commands (`deploy/compose.data.yaml`). `deploy/check-data-services.sh` proves what each may do and runs in CI; the integration suite passes with logins limited this way |
 | V13.2.3 | Met | Deployed environments refuse the example credentials (`apps/api/src/config/env.ts:407`; `env.spec.ts`, "forbids placeholder credentials"). |
 | V13.2.4 | Met | The destinations are listed, each fixed in code or set by the operator, and the one an administrator can set (SMTP) is limited by an allow-list ([`security.md`](security.md#outbound-connections-the-allow-list-asvs-1324)). |
 | V13.2.5 | Not met (Low) | No egress allow-list at the network level; it needs the server. |
@@ -267,7 +267,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V14.1.1, V14.1.2 | Met | Data is classified into four levels with requirements for each ([`data-protection.md`](data-protection.md)). The owner confirmed the levels (D-098). |
-| V14.2.1 | Not met (Low) | Staff searches put names and phone numbers in the query string (`?q=`), and so in browser history. **Fixed in this follow-up:** neither the API log nor the proxy log keeps query strings (`apps/api/src/platform/logging/redact-search.ts`, `deploy/Caddyfile:11`). |
+| V14.2.1 | Not met (Low) | **Fixed 2026-12-26 in the browser:** the consoles send staff search text in the request body (`search-urls.test.ts`; `later-orders.spec.ts`). Left: the console server still passes it to the API as `?q=` inside the deployment. Neither the API log nor the proxy log keeps query strings (`apps/api/src/platform/logging/redact-search.ts`, `deploy/Caddyfile:11`) |
 | V14.2.2 | Met | **Fixed in this review** for the API: `Cache-Control: no-store` unless a route sets its own (`apps/api/src/platform/http/configure-app.ts:55`; e2e "forbids caching of every answer"). No caching proxy is configured. |
 | V14.2.3 | Met | No analytics or tracker in the consoles or apps. |
 | V14.2.4 | Not met (Low) | The levels are now documented ([`data-protection.md`](data-protection.md)), and its table lists where they do not hold: retention periods, staff searches in URLs, encryption at rest, unscanned PDFs. |
@@ -280,7 +280,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V15.1.1, V15.2.1 | Not met (Medium) | No documented remediation time frames, so conformance cannot be shown. The one open advisory is `cron-parser` (ADR-0002, T-SEC-004 addendum). |
-| V15.1.2 | Not met (Low) | The lockfiles pin everything, but no SBOM is produced and CI's audit is report-only (`.github/workflows/ci.yml`, "Dependency audit"). A complete one includes the Android (Gradle) libraries, which needs an Android build environment. |
+| V15.1.2 | Not met (Low) | The lockfiles pin everything. The image release workflow attaches an SBOM to each image (`.github/workflows/release-images.yml`), but it has never run, and CI's audit is report-only. A complete inventory includes the Android (Gradle) libraries, which needs an Android build environment |
 | V15.1.3 | Met | **Fixed after the review:** Heavy functions, what stops overuse and how answers stay within client timeouts are listed ([`security.md`](security.md#resource-demanding-functions-asvs-1513)). No load test on a server. |
 | V15.2.2 | Met | Body limits (`apps/api/src/platform/http/configure-app.ts:13`), image pixel cap (`apps/api/src/modules/files/domain/image-clean.ts:18`), queued jobs, provider timeouts (`apps/api/src/modules/communications/infrastructure/sms-http.ts:26`), socket limits (`apps/api/src/modules/realtime/presentation/realtime.gateway.ts:16`). |
 | V15.2.3 | Met | The image drops sources and tests (`apps/api/Dockerfile:32`); development providers and seeds refuse production (`apps/api/src/cli/seed-demo-courier.ts:33`). |
@@ -328,4 +328,4 @@ The Low findings are the remaining "Not met (Low)" rows below.
 
 ## Dependencies
 
-`pnpm audit --prod` reports one moderate advisory, `cron-parser` 4.9.0 under BullMQ 5 (GHSA-r9w7-75q6-r884). The only expression it parses is the operator's `RETENTION_SCHEDULE_CRON`; see the addendum in ADR-0002. Development dependencies were not audited.
+pnpm itself was updated to 12.30.1 on 2026-12-26 for a critical advisory (GHSA-jg5c-8mvg-5wph, ADR-0002). `pnpm audit --prod` reports one moderate advisory, `cron-parser` 4.9.0 under BullMQ 5 (GHSA-r9w7-75q6-r884). The only expression it parses is the operator's `RETENTION_SCHEDULE_CRON`; see the addendum in ADR-0002. Development dependencies were not audited.

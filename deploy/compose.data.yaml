@@ -41,9 +41,13 @@ services:
     env_file: [env/data.env]
     # The password comes from env/data.env at start, so it is never written into this file.
     # AOF persistence and noeviction are required for BullMQ correctness.
+    # The application's login has no administration commands: it cannot empty the database, change
+    # settings, list or edit logins, or stop the server (ASVS 13.2.2). BullMQ reads INFO.
     entrypoint: ['/bin/sh', '-c']
     command:
-      - exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --maxmemory-policy noeviction
+      - >-
+        exec redis-server --appendonly yes --maxmemory-policy noeviction
+        --user default on ">$$REDIS_PASSWORD" "~*" "&*" +@all -@admin -@dangerous +info
     volumes:
       - redisdata:/data
     networks: [backend]
@@ -59,20 +63,32 @@ services:
       resources: { limits: { cpus: '0.5', memory: 512M } }
 
   # S3-compatible object storage: SeaweedFS (owner decision, session 28; ADR-0022). One process
-  # runs master, volume, filer and S3. The app's keys come from env/data.env; with a key
-  # configured, anonymous requests are refused except public reads the setup command allows
-  # (node dist/cli/storage-setup.js, docs/runbooks/deploy-vps.md).
+  # runs master, volume, filer and S3. The keys come from env/data.env; with a key configured,
+  # anonymous requests are refused except public reads the setup command allows
+  # (docs/runbooks/deploy-vps.md). Two logins (ASVS 13.2.2): `app` reads, writes and lists the two
+  # buckets and nothing else; `setup` creates buckets and their rules, exists only when
+  # STORAGE_SETUP_* are set, and is used by the storage-setup command alone.
   storage:
     image: chrislusf/seaweedfs:4.55
     restart: unless-stopped
     env_file: [env/data.env]
     entrypoint: ['/bin/sh', '-c']
     command:
-      - >-
-        printf '{"identities":[{"name":"app","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin"]}]}'
-        "$$STORAGE_ACCESS_KEY" "$$STORAGE_SECRET_KEY" > /tmp/s3.json &&
-        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -ip=127.0.0.1
-        -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=256 -volume.max=0
+      - |
+        set -eu
+        pub="$${STORAGE_PUBLIC_BUCKET:-wassel-public}"
+        priv="$${STORAGE_PRIVATE_BUCKET:-wassel-private}"
+        login='{"name":"%s","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":[%s]}'
+        rights="\"Read:$$pub\",\"Write:$$pub\",\"List:$$pub\",\"Read:$$priv\",\"Write:$$priv\",\"List:$$priv\""
+        {
+          printf '{"identities":['
+          printf "$$login" app "$$STORAGE_ACCESS_KEY" "$$STORAGE_SECRET_KEY" "$$rights"
+          if [ -n "$${STORAGE_SETUP_ACCESS_KEY:-}" ]; then
+            printf ",$$login" setup "$$STORAGE_SETUP_ACCESS_KEY" "$${STORAGE_SETUP_SECRET_KEY:?}" '"Admin"'
+          fi
+          printf ']}'
+        } > /tmp/s3.json
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=256 -volume.max=0
     volumes:
       - storagedata:/data
     networks: [backend]

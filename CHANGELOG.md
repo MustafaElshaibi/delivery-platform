@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security (2026-12-26): least privilege for storage and Redis, and more (T-SEC-004)
+
+- **Operators:** the application's storage login is limited to its two buckets, and its Redis login has no administration commands. The bucket command has its own login (`env/storage-setup.env`, `STORAGE_SETUP_*` in `env/data.env`) and is now `docker compose … --profile storage-setup run --rm storage-setup`. Steps for an existing server: [deploy-vps.md](docs/runbooks/deploy-vps.md).
+- pnpm 12.30.1, for a critical advisory in 12.4.2 (GHSA-jg5c-8mvg-5wph).
+- Admin console: the text staff search for no longer appears in a URL in the browser.
+- The files domain sends `object-src 'none'`.
+- [`field-access.md`](docs/field-access.md) says who reads and writes each personal field; `pnpm openapi:lint` checks that new ones are added.
+
 ### Added (2026-12-25): delivery instructions and the delivery fee on store cards (T-ORDER-017, T-PRICING-006)
 
 - Checkout has two optional buttons, "Call on arrival" and "Don't ring the bell". The assigned courier, the customer's order page and the admin order page show the choice.

@@ -48,6 +48,7 @@ secret() { openssl rand -hex 24; }
 db_owner_pw=$(secret) db_app_pw=$(secret) redis_pw=$(secret)
 s_key=$(secret) s_secret=$(secret) o_key=$(secret) o_secret=$(secret)
 cipher=$(secret) passphrase=$(secret)
+setup_key=$(secret) setup_secret=$(secret)
 
 cp deploy/compose.data.yaml deploy/compose.backup.yaml deploy/compose.backup-files.yaml "$work/"
 cp deploy/postgres -r "$work/"
@@ -65,6 +66,8 @@ sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$db_owner_pw/" \
   -e "s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=$redis_pw/" \
   -e "s/^STORAGE_ACCESS_KEY=.*/STORAGE_ACCESS_KEY=$s_key/" \
   -e "s/^STORAGE_SECRET_KEY=.*/STORAGE_SECRET_KEY=$s_secret/" \
+  -e "s/^STORAGE_SETUP_ACCESS_KEY=.*/STORAGE_SETUP_ACCESS_KEY=$setup_key/" \
+  -e "s/^STORAGE_SETUP_SECRET_KEY=.*/STORAGE_SETUP_SECRET_KEY=$setup_secret/" \
   deploy/env/data.env.example >"$work/env/data.env"
 {
   sed -e "s#^PGBACKREST_REPO1_S3_ENDPOINT=.*#PGBACKREST_REPO1_S3_ENDPOINT=offsite:8334#" \
@@ -142,7 +145,12 @@ api_run() { # api_run <project> <command...>
   project=$1; shift
   docker run --rm --network "${project}_backend" --env-file "$work/env/api.env" "$api_image" "$@"
 }
-api_run drill-src node dist/cli/storage-setup.js >/dev/null
+storage_setup() { # storage_setup <project>; the storage administration login, as env/storage-setup.env
+  docker run --rm --network "$1_backend" --env-file "$work/env/api.env" \
+    -e "STORAGE_ACCESS_KEY=$setup_key" -e "STORAGE_SECRET_KEY=$setup_secret" \
+    "$api_image" node dist/cli/storage-setup.js
+}
+storage_setup drill-src >/dev/null
 
 say "Seed marker data: rows, an outbox row and two stored files"
 src_rclone() {
@@ -231,7 +239,7 @@ for i in $(seq 1 60); do
 done
 
 say "Restore files"
-api_run drill-dst node dist/cli/storage-setup.js >/dev/null
+storage_setup drill-dst >/dev/null
 dst run --rm -T --no-deps backup-files storage-restore
 
 say "Start the API only (the worker stays stopped) and wait for readiness"

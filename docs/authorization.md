@@ -1,6 +1,6 @@
 # Authorization: rules and test coverage (T-SEC-001)
 
-Roles, permissions and sessions are described in [identity-and-access.md](identity-and-access.md). This page records what the authorization tests prove, and what they do not.
+Roles, permissions and sessions are described in [identity-and-access.md](identity-and-access.md). This page records what the authorization tests prove, and what they do not. Which fields each party reads and writes: [field-access.md](field-access.md).
 
 ## Rules
 

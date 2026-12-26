@@ -159,6 +159,18 @@ test('later orders are allowed, watched and read in the console', async ({ page,
     );
   });
 
+  await test.step('a search finds the order and stays out of every URL (ASVS 14.2.1)', async () => {
+    const urls: string[] = [];
+    page.on('request', (request) => urls.push(request.url()));
+    await page.getByLabel('Order number or customer phone').fill(ref);
+    await page.getByRole('button', { name: 'Find', exact: true }).click();
+    const listed = page.getByTestId('orders').locator('tbody tr');
+    await expect(listed).toHaveCount(1);
+    await expect(listed).toContainText(ref);
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.filter((url) => decodeURIComponent(url).includes(ref))).toEqual([]);
+  });
+
   await test.step('the order shows its window and until when it can be cancelled', async () => {
     await page.goto(`/orders/${order}`);
     const window = page.getByTestId('later-window');

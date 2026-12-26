@@ -64,7 +64,7 @@ export const listBanners = createServerFn({ method: 'GET' })
     ),
   );
 
-export const bannerTargets = createServerFn({ method: 'GET' })
+export const bannerTargets = createServerFn({ method: 'POST' })
   .validator(ofMarket.extend({ q: z.string().max(80).optional() }))
   .handler(async ({ data: { marketId, q } }) =>
     call<BannerTargets>((api) =>
