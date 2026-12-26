@@ -1,6 +1,6 @@
 # ADR-0052: Our own vector map, road routes, place search and live map
 
-- **Status:** Accepted for building (owner request of 2026-12-26), T-MAPS-003 to T-MAPS-006. Extends [ADR-0032](0032-map-capability-ports.md) and [ADR-0045](0045-self-hosted-map-tiles.md). Open choices: D-163 to D-165.
+- **Status:** Accepted for building (owner request of 2026-12-26), T-MAPS-003 to T-MAPS-006. Extends [ADR-0032](0032-map-capability-ports.md) and [ADR-0045](0045-self-hosted-map-tiles.md). D-163 to D-165 are approved; D-166 is open.
 - **Date:** 2026-12-26
 
 ## Context
@@ -10,6 +10,8 @@ The map was one light Arabic picture set. Couriers saw two markers and no way be
 ## Decisions
 
 **One data file, four styles.** `deploy/maps/style/generate.mjs` makes `light-ar`, `light-en`, `dark-ar` and `dark-en` from one palette. The build publishes the city as one vector file (PMTiles) with the styles and fonts, and the same map drawn as pictures, one set per style. A new colour or road width is a new style, not new data. There is no tile server: Caddy serves files.
+
+**Four designs, chosen by the operator (added 2026-12-26).** `wassel`, `streets` (close to Google Maps in look), `delivery` and `mono`. The policy keeps the choice and the server fills `{design}` in the addresses, so neither the apps nor the consoles need a release. The look of well-known maps is followed, their files and names are not used. Pictures are stored with a palette of 256 colours, which halves their size.
 
 **Web consoles draw the vector map with MapLibre GL JS** (`packages/map-web`, shared by both consoles). It works under the existing Content Security Policy. If the vector map cannot load it falls back to the pictures, then to plain ground; pins and zones are always drawn. Zones are drawn with Terra Draw; the GeoJSON box stays for the keyboard, for holes and for outlines of more than 500 corners.
 
@@ -30,6 +32,6 @@ The map was one light Arabic picture set. Couriers saw two markers and no way be
 ## Consequences
 
 - Existing single-style pictures keep working: the address without `{style}` is still accepted.
-- A map build is about four times larger (Aden: 390 MB instead of 82 MB).
+- A map build is larger and takes longer ([maps.md](../maps.md#1-build)).
 - Two optional containers (routing 512 MB limit, search 1 GB limit), and their data has to be rebuilt to stay current.
 - The route quality in Aden is unknown until someone who knows the city checks it.

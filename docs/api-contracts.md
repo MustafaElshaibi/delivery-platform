@@ -498,7 +498,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | GET | `/admin/dispatch-map/places?marketId` | same | Service areas (GeoJSON) and branches, to draw under it |
 | GET | `/admin/dispatch-map/deliveries/:deliveryId` | same | One delivery with its exact drop-off point and road route. Audited `delivery.map_viewed` |
 | GET | `/admin/maps/providers` | `policies.read` | `[{id, name, capabilities}]` |
-| GET / PUT | `/admin/policies/maps.providers/scopes/{PLATFORM|MARKET}` | read `policies.read`; change `maps.manage` | `{tiles, geocoding, reverseGeocoding, routing, travelTime}`, each `{provider, enabled, attribution, cacheTtlSeconds}`; tiles also `urlTemplate` and the optional `minZoom`, `maxZoom` (min <= max), `bounds` (west < east, south < north). 400 `POLICY_VALUE_INVALID` |
+| GET / PUT | `/admin/policies/maps.providers/scopes/{PLATFORM|MARKET}` | read `policies.read`; change `maps.manage` | `{tiles, geocoding, reverseGeocoding, routing, travelTime}`, each `{provider, enabled, attribution, cacheTtlSeconds}`; tiles also `urlTemplate` and the optional `vectorStyleUrl`, `design` (`wassel`, `streets`, `delivery`, `mono`; replaces `{design}` in both addresses before a client sees them), `minZoom`, `maxZoom` (min <= max), `bounds` (west < east, south < north). 400 `POLICY_VALUE_INVALID` |
 
 ### Files **[Implemented, session 28, T-STORAGE-001, ADR-0022]**
 

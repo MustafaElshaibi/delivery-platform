@@ -19,16 +19,16 @@ deploy/maps/build.sh            # Aden, zooms 8-16, newest daily build, into dep
 | `--date YYYYMMDD` (`BUILD_DATE`) | newest daily build |
 | `--version NAME` (`VERSION`) | the build date |
 | `--out DIR` (`OUT_DIR`) | `deploy/map-tiles` |
-| `--styles LIST` (`STYLES`) | `light-ar,light-en,dark-ar,dark-en`: the picture sets to draw |
+| `--designs LIST` (`DESIGNS`) | `wassel,streets,delivery,mono`: the designs to draw (section 6) |
 
 It extracts the city from a [Protomaps daily build](https://build.protomaps.com) (they stay online for about a week, so an old date cannot be rebuilt), fetches the fonts (checked against `fonts.sha256`), draws every tile with a renderer that has no network, and publishes:
 
-- `<out>/<version>/`: `city.pmtiles`, one `<style>.json` per style and `fonts/`, for the web consoles;
-- `<out>/<version>-<style>/<z>/<x>/<y>.png` (512 px images) plus `build.json` (not served), for the apps.
+- `<out>/<version>/`: `city.pmtiles`, one `<design>-<style>.json` per design and style and `fonts/`, for the web consoles;
+- `<out>/<version>-<design>-<style>/<z>/<x>/<y>.png` (512 px images) plus `build.json` (not served), for the apps.
 
  Any failed, empty, blank or wrongly sized tile, or a label needing a glyph range that is not listed, stops the build and publishes nothing. An existing version is never overwritten. Proxy variables and `SSL_CERT_FILE` are passed to the downloads when set.
 
-**Measured** (Aden, defaults, 4 cores, build of 2026-12-26): 8 MB for the vector map, and 8,226 tiles per style, of which 5,002 are hard links (mostly sea): 93 to 98 MB per style, 390 MB for everything.
+**Measured** (Aden, 4 cores, build of 2026-12-26, design `streets` for the whole box): 8 MB for the vector map, and 8,226 tiles per style, of which about 5,000 are hard links (mostly sea): 47 to 50 MB per style, 195 MB per design, 464 seconds on a busy machine. All four designs together are therefore about 800 MB and half an hour (calculated, not measured). Draw only the design in use with `--designs` if disk is short; the operator can then switch only between the designs that were drawn.
 
 ## 2. Copy to the server
 
@@ -40,7 +40,7 @@ rsync -aH deploy/map-tiles/<version> deploy/map-tiles/<version>-* <user>@<server
 
 The proxy reads `deploy/map-tiles` (or `MAP_TILES_DIR` in `deploy/.env`) read-only. Before the first map exists, Docker creates the directory, owned by root: `sudo chown <user> deploy/map-tiles` before copying into it. A server that ran before this change needs the proxy recreated once: `docker compose -f compose.yaml [-f compose.data.yaml] up -d --force-recreate proxy`.
 
-Check: `curl -sI https://<FILES_DOMAIN>/map-tiles/<version>-light-ar/12/2560/1901.png` answers `200`, `image/png`, `immutable` (that tile is central Aden), and `…/map-tiles/<version>/light-ar.json` answers `200`.
+Check: `curl -sI https://<FILES_DOMAIN>/map-tiles/<version>-wassel-light-ar/12/2560/1901.png` answers `200`, `image/png`, `immutable` (that tile is central Aden), and `…/map-tiles/<version>/wassel-light-ar.json` answers `200`.
 
 ## 3. Switch on (admin, Maps page)
 
@@ -50,21 +50,22 @@ Platform value (the customer app asks without a market):
 |---|---|
 | Capability | Tiles, switched on |
 | Provider | Self-hosted (OSM data) |
-| Tile address | `https://<FILES_DOMAIN>/map-tiles/<version>-{style}/{z}/{x}/{y}.png` |
-| Vector style address | `https://<FILES_DOMAIN>/map-tiles/<version>/{style}.json` |
+| Tile address | `https://<FILES_DOMAIN>/map-tiles/<version>-{design}-{style}/{z}/{x}/{y}.png` |
+| Vector style address | `https://<FILES_DOMAIN>/map-tiles/<version>/{design}-{style}.json` |
+| Map design | one of the pictures; it can be changed later on its own |
 | Attribution | `© OpenStreetMap contributors, Protomaps` |
 | Keep results for | `2592000` (30 days): our own files never change under an address, and phones then download less |
 | Lowest and highest zoom | 8 and 16 |
 | Covered area | west 44.75, south 12.70, east 45.25, north 13.05 |
 
-`{style}` is written as it stands: each client puts in its own language and theme (`light-ar`, `light-en`, `dark-ar`, `dark-en`). App versions that do not know it get `light-ar`. An address without `{style}` (an older build) still works, with one look for everybody; without a vector style address the consoles use the pictures.
+`{design}` and `{style}` are written as they stand. The server puts the chosen design in, so changing it needs no app release; phones show it when they next ask for the map. Each client puts in its own language and theme (`light-ar`, `light-en`, `dark-ar`, `dark-en`). App versions that do not know it get `light-ar`. An address without `{style}` (an older build) still works, with one look for everybody; without a vector style address the consoles use the pictures.
 
 The zooms and area must match the build (`build.json`).
 
 ## 4. Update, another city, switch off, roll back
 
 - **Update the data:** build again (a new date gives a new version), copy, then change the version in both addresses. Keep the previous directory until you no longer want to go back.
-- **Only the design changed:** edit `style/generate.mjs`, run `style.sh`, build under a new version. The consoles need only the new style file; the apps need the pictures drawn again.
+- **Only the design changed:** edit `style/designs.mjs`, run `style.sh`, build under a new version. The consoles need only the new style file; the apps need the pictures drawn again.
 - **Same day, changed box, zooms or style:** pass `--version <date>-2`. Never edit files under a published version: clients and caches keep them for a year.
 - **Another city:** `--bbox`, `--version <city>-<date>`. One address serves one covered area: a second city needs its own market value (the customer app reads only the platform value today), or one box holding both. If the build reports missing glyph ranges, add their sums to `fonts.sha256`. The blank-tile check expects the map data to cover the whole box.
 - **Switch off:** turn Tiles off on the Maps page. The files can stay or be deleted.
@@ -78,7 +79,20 @@ The zooms and area must match the build (`build.json`).
 
 ## 6. Design
 
-`deploy/maps/style/generate.mjs` is the design: the ground, water, parks, buildings, road colours and widths, boundaries and label order, in a light and a dark palette taken from the [design system](design-system.md). It starts from the layers of `@protomaps/basemaps` **5.7.2** and writes the four style files, which are never edited by hand: run `deploy/maps/style.sh`. Labels are in the style's language where the data has it, otherwise the local name.
+Four designs, each in light and dark, Arabic and English. The operator picks one on the Maps page, for the platform or for a market.
+
+| Design | Look |
+|---|---|
+| `wassel` (default) | Warm cream ground and yellow roads, from the [design system](design-system.md) |
+| `streets` | What people know from the big street maps: blue-grey roads, bright water, many places named in colour |
+| `delivery` | Light and quiet, soft peach main roads, only shops, food and care named: for ordering |
+| `mono` | Greys with strong names: pins and routes stand out most |
+
+`streets` resembles Google Maps in its habits only. Its colours are chosen by us, the data is OpenStreetMap, and it uses no picture, icon, font or name of Google. The same holds for `delivery` and the maps of delivery apps; it was made from the idea, not from a comparison with a particular app.
+
+`deploy/maps/style/designs.mjs` holds the colours, road weights and named places of each design; `generate.mjs` turns them into style files, starting from the layers of `@protomaps/basemaps` **5.7.2**. The style files are never edited by hand: run `deploy/maps/style.sh`, which also refuses names with too little contrast (4.5:1 on the ground, 3:1 on water). Labels are in the style's language where the data has it, otherwise the local name.
+
+**A new design** needs an entry in `designs.mjs`, its name in `MAP_DESIGNS` (API) and `DESIGNS` (admin console) with the two texts, and four small pictures in `apps/admin-web/src/assets/map-designs`. Then build a new version of the map.
 
 Pins, vehicles, route lines and zones are ours and not part of the map files. Their shapes are in `packages/design-system/assets/map-icons.json`, from which both the consoles (`packages/map-web`) and the apps (`packages/mobile-core/lib/src/map`) draw. State is never shown by colour alone: pins differ in shape and picture, and lists say the state in words.
 
