@@ -410,8 +410,8 @@ The approved architecture no longer blocks development. These remain **productio
 | Real SMS and WhatsApp delivery tests on Yemeni operators; provider accounts (D-019) | Production OTP, hence real customer sign-up |
 | Production email provider selection and verification | Production invitation codes, email verification and staff password recovery |
 | Production map provider accounts (D-020) for address search and routing: which provider per capability, and how its API key is held (the registry stores none, ADR-0025). The map picture needs none (D-067) | Address search and road-distance pricing |
-| Final VPS provider, location and budget (D-026) | Deployment |
-| Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
+| Final VPS provider, location and budget (D-026). **Approved (owner, 2026-12-26):** production gets its own server; the present AWS server stays staging and is shared with other projects. Provider, size and budget of the production server are open | Deployment |
+| Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers. **Approved (owner, 2026-12-26):** a private Amazon S3 bucket. The bucket, its account and its key are not created yet | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
 | Policy scopes (DC-001, ADR-0028): confirm that a region beats a market and a merchant beats a delivery area, and that "zone" means the service area (no separate zone entity) | Nothing; built this way until you decide otherwise |
 | No-show definition (D-021), as built: a resolved incident with the customer responsible, cause unreachable, wrong address or refused at the door; lifting the block clears failures resolved before it. Confirm, in particular whether a refusal counts | Nothing; built this way until you decide otherwise |
 | Final application identifiers and publication identity; domain and trademark availability for Wassel | The first store or internal-testing build |
