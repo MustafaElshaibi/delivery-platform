@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import 'notification_repository.dart';
@@ -153,7 +154,11 @@ class NotificationsBell extends ConsumerWidget {
         label: Text(count > 99 ? '99+' : '$count'),
         child: const Icon(Icons.notifications_outlined),
       ),
-      onPressed: () => context.push(Routes.notifications),
+      onPressed: () {
+        final push = ref.read(pushProvider);
+        if (push != null) unawaited(push.requestPermissionOnce());
+        context.push(Routes.notifications);
+      },
     );
   }
 }

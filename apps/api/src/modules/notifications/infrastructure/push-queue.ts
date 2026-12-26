@@ -18,14 +18,20 @@ import type { IntegrationEventJob } from '../../../platform/messaging/outbox.typ
 import { withJobSpan } from '../../../platform/observability/tracing.js';
 import { redisOptionsFromUrl } from '../../../platform/redis/redis-options.js';
 import { NOTIFICATION_CREATED } from '../application/notification-recorder.js';
+import { OfferPushDelivery, type OfferPushJob } from '../application/offer-push.js';
 import { PushDelivery } from '../application/push-delivery.js';
 
 export const PUSH_QUEUE = 'push-delivery';
 export const PUSH_ATTEMPTS = 6;
 
-interface PushJob {
+/** Offers close within about a minute: short gaps between a few attempts (2, 4, 8, 16 s). */
+export const OFFER_PUSH_ATTEMPTS = 5;
+const OFFER_JOB = 'offer';
+
+interface NotificationPushJob {
   notificationId: string;
 }
+type PushJob = NotificationPushJob | OfferPushJob;
 
 /**
  * `notification.created` → one delayed-retry BullMQ job per notification (jobId per notification,
@@ -51,6 +57,7 @@ export class PushQueue
   constructor(
     private readonly registry: EventHandlerRegistry,
     private readonly delivery: PushDelivery,
+    private readonly offers: OfferPushDelivery,
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly logger: PinoLogger,
   ) {
@@ -68,6 +75,34 @@ export class PushQueue
 
   onModuleInit(): void {
     this.registry.register(this);
+    // T-MOBILE-013: a new offer is pushed without an in-app record (ADR-0051).
+    this.registry.register({
+      kind: 'external',
+      consumer: 'notifications.push-offer',
+      eventType: 'delivery.offered',
+      handle: (event) => this.queueOffer(event),
+    });
+  }
+
+  private async queueOffer(event: IntegrationEventJob): Promise<void> {
+    const { offerId, deliveryId, courierId, expiresAt } = event.payload;
+    if (
+      typeof offerId !== 'string' ||
+      typeof deliveryId !== 'string' ||
+      typeof courierId !== 'string' ||
+      typeof expiresAt !== 'string'
+    ) {
+      return;
+    }
+    await this.queue.add(
+      OFFER_JOB,
+      { offerId, deliveryId, courierId, expiresAt },
+      {
+        jobId: `offer-push-${offerId}`,
+        attempts: OFFER_PUSH_ATTEMPTS,
+        backoff: { type: 'exponential', delay: 2000 },
+      },
+    );
   }
 
   async handle(event: IntegrationEventJob): Promise<void> {
@@ -82,7 +117,12 @@ export class PushQueue
       (job: Job<PushJob>) =>
         withJobSpan(PUSH_QUEUE, job, async () => {
           const final = job.attemptsMade + 1 >= (job.opts.attempts ?? PUSH_ATTEMPTS);
-          await this.delivery.deliver(job.data.notificationId, final);
+          if (job.name === OFFER_JOB) {
+            const offer = job.data as OfferPushJob;
+            await this.offers.deliver(offer, final, (done) => job.updateData({ ...offer, done }));
+            return;
+          }
+          await this.delivery.deliver((job.data as NotificationPushJob).notificationId, final);
         }),
       {
         connection: { ...redisOptionsFromUrl(this.env.REDIS_URL), maxRetriesPerRequest: null },

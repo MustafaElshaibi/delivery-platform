@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-26, session 62 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-26, session 63 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **63, push in the mobile apps** (2026-12-26, merged to `main`): both Android apps register for push and open the right screen; a courier gets a push for each new offer (T-MOBILE-013, ADR-0051). No migration. Both apps build for Android with the settings, and the courier app without them (built on the staging server, 2026-12-26). **Not tried with real Firebase delivery or a phone.** D-160 and D-161 are approved; D-162 is open. [Note](docs/sessions/2026-12-26-session-63-mobile-push.md)
 - **62, security** (2026-12-26): the application's storage and Redis logins can do only what the application needs, a document says who sees each personal field, pnpm updated for a critical advisory (T-SEC-004). An existing server needs new settings once: [deploy-vps.md](docs/runbooks/deploy-vps.md), "Storage buckets". D-061d to D-061f are open. [Note](docs/sessions/2026-12-26-session-62-security-least-privilege.md)
 - **61, delivery instructions and fee on cards** (2026-12-25): two buttons at checkout tell the courier to call or not to ring (T-ORDER-017); store cards show the delivery fee (T-PRICING-006). Deploy the migration and the API before the apps and the console. [Note](docs/sessions/2026-12-25-session-61-delivery-choices.md)
 - **59, orders for a later time, screens** (2026-12-26): T-ORDER-011 steps 3 and 4: merchant portal, admin console, customer and courier apps. Still off by default: switch it on only after the apps are released and tried on a phone. Release the API and worker first, then the consoles, then the apps. D-140, D-150 and D-151 are approved; the store is also alerted when support cancels (D-140). Notes: [consoles](docs/sessions/2026-12-25-session-59-scheduled-orders-consoles.md), [apps](docs/sessions/2026-12-25-session-59-scheduled-orders-apps.md)
@@ -29,7 +30,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-188 of 222 tasks are done, 27 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+188 of 223 tasks are done, 28 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -50,6 +51,10 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P11 Growth | 16/20 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
+
+Local gate of 2026-12-26 with push (session 63) and the security changes of session 62: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 925 passed, 3 skipped; API e2e 18; integration 1,900 passed, 2 skipped; web unit 159 admin and 82 merchant; Flutter core 96, customer 429, courier 204; Playwright 45/45 admin and 18/18 merchant. Release APKs of both apps built on the staging server. The mobile journeys were not run.
+
+Session 63 (2026-12-26, T-MOBILE-013, on its branch): lint, format, types and rules checks pass; OpenAPI unchanged. API unit 924 passed, 3 skipped; notification and delivery integration suites 650 passed, 2 skipped; Flutter core 96, customer 429 (428 and then one new test, run with its file), courier 204. Not run: e2e, schema drift, web tests, mobile journeys, the Android build.
 
 Local gate of 2026-12-26 with the store alert for support cancellations (D-140) and `main` with delivery instructions (session 61): lint, format, types, build, schema drift and OpenAPI checks pass. API unit 919 passed, 3 skipped; API e2e 18; integration 1,891 passed, 2 skipped; web unit 157 admin and 82 merchant; Flutter core 82, customer 410, courier 186; Playwright 45/45 admin and 18/18 merchant. The mobile journeys were not run.
 

@@ -733,3 +733,11 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 |---|---|---|---|
 | **D-150** Handover before the window | May a courier hand a later order to the customer before the chosen hour starts? | Nothing blocks it, on the server or in the app. The courier app shows the window and advises not to arrive hours early. Kept so for the pilot, and watch how early deliveries arrive | **Approved** (owner, 2026-12-26) |
 | **D-151** Closed stores in the store list | A closed store that takes later orders looks closed in the list and on the home page. Should it be marked "order for later"? | Marked only on the store's own page and at checkout. A list mark needs the list to carry it (server). To be added after the pilot, if customers miss it | **Approved** (owner, 2026-12-26) |
+
+## Push in the mobile apps (T-MOBILE-013): raised while building
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-160** Sign-out without a network | Signed out while offline, the server session and device token stay until the phone is online and the app opened; until then the phone can still show that person's notifications. Is that acceptable? | Accepted for now: sign-out is never blocked, the app finishes the removal later. Recommendation: keep it for the pilot. Lock-screen texts carry no names or addresses | **Approved** (owner, 2026-12-26) |
+| **D-161** Courier who refused notifications | The courier app asks when going online, as before. A courier who refused gets no offer push with the app closed. Should the app remind them? | No new prompt; the existing hint stays. Recommendation: in the pilot, turn notifications on when setting up each courier's phone | **Approved** (owner, 2026-12-26) |
+| **D-162** iPhone push | Push works on Android only; the Firebase project has no iOS app. Add iOS with the iPhone build? | Android only. Recommendation: decide with the iOS build (needs an Apple developer account and a Mac) | Open |

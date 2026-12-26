@@ -91,6 +91,9 @@ final class SignInNeedsMfa extends SignInResult {
   const SignInNeedsMfa();
 }
 
+/// The API with the credentials of a session that is being signed out.
+typedef SessionCall = ({DpApi api, Options options});
+
 /// Owns the session of one app: sign-in, sign-out, and the single-flight token refresh.
 ///
 /// Refresh tokens are single use and the server revokes the whole session when an old one is
@@ -122,6 +125,10 @@ class SessionManager {
   SessionState _state = const SessionRestoring();
   StoredSession? _session;
   Future<StoredSession>? _refreshing;
+
+  /// Run at sign-out, in the background, while the server still accepts the session (push
+  /// revokes this device there). A failure is ignored and nothing waits for it.
+  Future<void> Function(SessionCall call)? beforeLogout;
 
   SessionState get state => _state;
   Stream<SessionState> get changes => _changes.stream;
@@ -299,7 +306,31 @@ class SessionManager {
     await _settleRefresh();
     final session = _session;
     await _end(SignOutReason.userSignedOut);
-    if (session != null) unawaited(_revoke(session.accessToken));
+    if (session != null) unawaited(_closeOnServer(session));
+  }
+
+  Future<void> _closeOnServer(StoredSession session) async {
+    final before = beforeLogout;
+    var accessToken = session.accessToken;
+    if (before != null) {
+      try {
+        // An expired access token would revoke nothing: get a last one, stored nowhere.
+        if (!_now().isBefore(
+          session.accessTokenExpiresAt.subtract(expirySkew),
+        )) {
+          accessToken = (await _api.auth.authRefresh(
+            body: RefreshDto(refreshToken: session.refreshToken),
+          )).data.accessToken;
+        }
+        await before((
+          api: _api,
+          options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+        ));
+      } on Object {
+        // Best effort: the server also revokes the device when the session ends.
+      }
+    }
+    await _revoke(accessToken);
   }
 
   /// Ends the session because the server refused a fresh access token.

@@ -24,6 +24,7 @@ import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/splash_screen.dart';
 import '../providers.dart';
 import 'gate.dart';
+import 'push_routing.dart';
 
 /// One router for the app's lifetime, refreshed when the session or the courier profile
 /// changes, so the navigation stack survives updates.
@@ -117,6 +118,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  final push = ref.watch(pushProvider);
+  if (push != null) wirePush(ref, router, push);
   ref.onDispose(() {
     router.dispose();
     refresh.dispose();

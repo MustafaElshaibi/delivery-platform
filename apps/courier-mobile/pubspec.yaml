@@ -20,6 +20,7 @@ dependencies:
   url_launcher: 6.3.3
   image_picker: 1.2.4
   flutter_local_notifications: 23.0.3
+  firebase_messaging: 17.2.0
   dp_api_client:
     path: ../../packages/api-client-dart
   flutter_riverpod: 3.5.0

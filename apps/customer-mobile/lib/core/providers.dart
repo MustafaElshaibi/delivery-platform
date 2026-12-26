@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
+import 'package:dp_mobile_core/push.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Locale;
 
@@ -45,6 +46,10 @@ final mobileApiProvider = Provider<MobileApi>(
   (ref) =>
       throw UnimplementedError('mobileApiProvider is overridden in main()'),
 );
+
+/// Push notifications; null when the build has no Firebase settings (T-MOBILE-013) and in
+/// tests that do not ask for it.
+final pushProvider = Provider<PushController?>((ref) => null);
 
 /// The current session state, then every change. The router redirects on it.
 final sessionStateProvider = StreamProvider<SessionState>(
