@@ -8,13 +8,20 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Checkout has two optional buttons, "Call on arrival" and "Don't ring the bell". The assigned courier, the customer's order page and the admin order page show the choice.
 - Store cards show the delivery fee, or "Free delivery", in the store list, search and favourites.
-- API: `deliveryInstructions` on `POST /orders`, in the order's `address` and in the courier's current delivery; `deliveryFeeMinor` on store cards. Migration `20270217100000_delivery_instructions`. Deploy the migration and the API before the apps and the console: the new courier app and console expect the field.
+- API: `deliveryInstructions` on `POST /orders`, in the order's `address` and in the courier's current delivery; `deliveryFeeMinor` on store cards. Migration `20270219100000_delivery_instructions`. Deploy the migration and the API before the apps and the console: the new courier app and console expect the field.
 
 ### Added (2026-12-25): map improvements in the apps (T-MOBILE-012)
 
 - Customer app: choosing an address says when nothing delivers there and no longer saves it; checkout shows the address on a map and lets the customer change it; an address more than 2 km from the customer is hinted (D-122), only when they already allowed their location.
 - Courier app: a small map of the store and the customer in the active delivery.
 - The map code moved to `packages/mobile-core` (`map.dart`). No API change. Without a tile source the apps show no map, as before.
+
+### Added (2026-12-25): orders for a later time, server (T-ORDER-011)
+
+- Off by default (policy `order.scheduled`, permission per store type and market, store switch). Customers can choose a one-hour window up to 3 days ahead; cash only. No screens yet: keep it off.
+- API: `GET /checkout/windows`, `windowStartsAt` on the quote, `deliveryWindow` on order, quote, receipt and courier reads, `cancellationDeadline`, `customerCanCancel`, status `SCHEDULED`, later-order settings routes for stores and staff, `GET /merchant/orders/upcoming` and `/affected`, `GET /admin/orders/later-attention`, notification types `ORDER_SCHEDULED_ACCEPTED` and `ORDER_MAY_BE_LATE`.
+- A customer may cancel an accepted later order until its cancellation deadline; preparing is refused before it.
+- Migrations `20270218100000_scheduled_orders`, `20270218110000_quote_cancellation_deadline`.
 
 ### Added (2026-12-25): reminder for unanswered orders (T-ORDER-016)
 

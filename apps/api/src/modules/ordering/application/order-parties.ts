@@ -13,6 +13,8 @@ export interface OrderPartiesView {
   orderId: string;
   customerId: string;
   storeId: string;
+  /** An order for a later time (T-ORDER-011). */
+  later?: boolean;
 }
 
 /** What another module may link to an order: who it concerns and its market. */
@@ -50,9 +52,16 @@ export class OrderParties {
   ): Promise<OrderPartiesView | null> {
     const o = await db.order.findUnique({
       where: { id: orderId },
-      select: { id: true, customerId: true, storeId: true },
+      select: { id: true, customerId: true, storeId: true, windowStart: true },
     });
-    return o ? { orderId: o.id, customerId: o.customerId, storeId: o.storeId } : null;
+    return o
+      ? {
+          orderId: o.id,
+          customerId: o.customerId,
+          storeId: o.storeId,
+          later: o.windowStart !== null,
+        }
+      : null;
   }
 
   /**

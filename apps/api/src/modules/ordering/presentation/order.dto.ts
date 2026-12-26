@@ -1,5 +1,6 @@
 import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
 import {
   ArrayUnique,
   IsArray,
@@ -243,6 +244,20 @@ export class OrderDto {
     description: 'Present on GET /orders/:orderId (T-REVIEW-001)',
   })
   review?: OrderReviewSummaryDto;
+  @ApiProperty({
+    type: DeliveryWindowDto,
+    nullable: true,
+    description: 'Set for an order for a later time (T-ORDER-011)',
+  })
+  deliveryWindow!: DeliveryWindowDto | null;
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'A later order can be cancelled free until then, also after acceptance (D-109)',
+  })
+  cancellationDeadline!: Date | null;
+  @ApiProperty({ description: 'Whether the customer can cancel the order themself now' })
+  customerCanCancel!: boolean;
 }
 
 export class OrderSummaryDto {
@@ -257,6 +272,8 @@ export class OrderSummaryDto {
   @ApiProperty() payableMinor!: string;
   @ApiProperty() confirmedPayableMinor!: string;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: DeliveryWindowDto, nullable: true })
+  deliveryWindow!: DeliveryWindowDto | null;
 }
 
 export class OrderHistoryDto {
@@ -403,6 +420,12 @@ export class ReceiptDto {
   @ApiProperty({ example: '2027-02-07 13:30' }) orderedAtLocal!: string;
   @ApiProperty() deliveredAt!: Date;
   @ApiProperty({ example: '2027-02-07 14:05' }) deliveredAtLocal!: string;
+  @ApiProperty({
+    type: DeliveryWindowDto,
+    nullable: true,
+    description: 'The chosen window of an order for a later time',
+  })
+  deliveryWindow!: DeliveryWindowDto | null;
   @ApiProperty({ type: ReceiptSellerDto }) seller!: ReceiptSellerDto;
   @ApiProperty({ enum: ['WASSEL', 'STORE'], description: "The delivering courier's side" })
   deliveredBy!: string;

@@ -13,6 +13,7 @@ import {
 } from '../../pricing/pricing.public.js';
 import { CartService } from './cart.service.js';
 import { CashOrderLimits } from './cash-order-limits.service.js';
+import { LaterOrderRules } from './later-order-rules.js';
 
 export const addressNotFound = () =>
   new DomainError('NOT_FOUND', 'ADDRESS_NOT_FOUND', 'This address does not exist.');
@@ -26,6 +27,7 @@ export class CheckoutService {
     private readonly addresses: AddressQueries,
     private readonly quotes: QuoteService,
     private readonly cashLimits: CashOrderLimits,
+    private readonly later: LaterOrderRules,
   ) {}
 
   async request(
@@ -58,11 +60,23 @@ export class CheckoutService {
 
   async quote(
     customerId: string,
-    input: { addressId: string; paymentMethod: PaymentMethodValue; promoCode?: string | null },
+    input: {
+      addressId: string;
+      paymentMethod: PaymentMethodValue;
+      promoCode?: string | null;
+      windowStartsAt?: string | Date | null;
+    },
   ): Promise<QuoteView> {
-    const request = await this.request(this.prisma, customerId, input);
+    const request = {
+      ...(await this.request(this.prisma, customerId, input)),
+      windowStartsAt: input.windowStartsAt ? new Date(input.windowStartsAt) : null,
+    };
     // Told early for the customer's sake; placement decides again, under the customer lock.
     return this.quotes.create(request, async (tx, priced) => {
+      if (priced.window) {
+        await this.later.assertRoom(tx, priced.storeId, priced.window);
+        await this.later.assertCashEligible(tx, customerId, priced.window);
+      }
       if (priced.paymentMethod === 'CASH') await this.cashLimits.assert(tx, customerId, priced);
     });
   }

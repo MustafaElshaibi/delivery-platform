@@ -65,6 +65,27 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'التعديلات الجديدة في هذا السوق؛ يحتفظ كل تعديل بمهلته وإجراء انتهائها.',
     fields: { responseSeconds: 'مهلة الرد', onExpiry: 'عند انتهاء المهلة' },
   },
+  'order.scheduled': {
+    title: 'الطلبات لوقت لاحق',
+    description:
+      'يختار العميل فترة التوصيل عند الطلب (من D-100 إلى D-116). متوقفة حتى تُشغّل للسوق، ويجب أيضًا السماح بنوع المتجر فيه وأن يشغّلها المتجر.',
+    appliesTo:
+      'الفترات المعروضة والطلبات المقدمة بعد التغيير. تحتفظ الطلبات المقدمة بفترتها ومهلها ووقت الطريق.',
+    fields: {
+      enabled: 'إتاحة الطلب لوقت لاحق',
+      daysAhead: 'الحجز المسبق بحد أقصى',
+      windowMinutes: 'طول فترة التوصيل',
+      minNoticeMinutes: 'أقل مهلة قبل الفترة',
+      answerMinutes: 'وقت رد المتجر',
+      minAnswerMinutes: 'أقل وقت للرد تتركه الفترة',
+      travelAllowanceMinutes: 'وقت الطريق المحتسب للتوصيل',
+      cancelDeadlineMinutes: 'يُغلق إلغاء العميل قبل الفترة بمدة',
+      completedOrdersForCash: 'الطلبات المكتملة المطلوبة للدفع نقدًا',
+      newOpenOrders: 'العملاء الجدد: الطلبات اللاحقة المفتوحة',
+      establishedOpenOrders: 'العملاء الثابتون: الطلبات اللاحقة المفتوحة',
+      defaultOrdersPerWindow: 'الطلبات لكل فترة إن لم يحدد المتجر',
+    },
+  },
   'checkout.quote': {
     title: 'صلاحية عرض السعر',
     description: 'المدة التي يمكن خلالها تأكيد عرض سعر الدفع.',

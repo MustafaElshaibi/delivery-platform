@@ -375,6 +375,32 @@ const orderAcceptance = z
   .strict()
   .refine((v) => v.reminderMinutes < v.timeoutMinutes, 'the reminder must come before the timeout');
 
+const orderScheduled = z
+  .object({
+    enabled: z.boolean(),
+    daysAhead: int(1, 14),
+    // Windows start on the store's clock, counted from midnight, so they must divide a day.
+    windowMinutes: int(15, 240).refine((m) => 1440 % m === 0, 'must divide a day evenly'),
+    minNoticeMinutes: int(30, 1440),
+    answerMinutes: int(5, 240),
+    minAnswerMinutes: int(1, 60),
+    travelAllowanceMinutes: int(0, 240),
+    cancelDeadlineMinutes: int(0, 1440),
+    completedOrdersForCash: int(1, 1000),
+    newOpenOrders: int(1, 10),
+    establishedOpenOrders: int(1, 10),
+    defaultOrdersPerWindow: int(1, 500),
+  })
+  .strict()
+  .refine(
+    (v) => v.establishedOpenOrders >= v.newOpenOrders,
+    'established customers may not have fewer open orders than new ones',
+  )
+  .refine(
+    (v) => v.minAnswerMinutes <= v.answerMinutes,
+    'the shortest answer time cannot exceed the answer time',
+  );
+
 const retentionPeriod = z.object({ days: int(7, 3650) }).strict();
 const shortRetentionPeriod = z.object({ days: int(1, 30) }).strict();
 // The database refuses to purge audit rows younger than 365 days.
@@ -662,6 +688,123 @@ export const POLICIES = {
     ],
     defaultValue: { timeoutMinutes: 8, reminderMinutes: 3 },
     appliesTo: 'Orders placed after the change. Existing deadlines are stored on each order.',
+  }),
+  'order.scheduled': define({
+    key: 'order.scheduled',
+    family: 'orders',
+    title: 'Orders for a later time',
+    description:
+      'Customers choose a delivery window when ordering (D-100 to D-116). Off until switched on for the market; a store type must also be allowed there and the store must switch it on.',
+    scopes: ['MARKET'],
+    permission: 'policies.operations.manage',
+    schema: orderScheduled,
+    fields: [
+      { name: 'enabled', label: 'Offer orders for later', unit: 'flag', kind: 'bool' },
+      {
+        name: 'daysAhead',
+        label: 'Book at most this many days ahead',
+        unit: 'days',
+        kind: 'int',
+        min: 1,
+        max: 14,
+      },
+      {
+        name: 'windowMinutes',
+        label: 'Length of a delivery window',
+        unit: 'minutes',
+        kind: 'int',
+        min: 15,
+        max: 240,
+      },
+      {
+        name: 'minNoticeMinutes',
+        label: 'Shortest notice before a window',
+        unit: 'minutes',
+        kind: 'int',
+        min: 30,
+        max: 1440,
+      },
+      {
+        name: 'answerMinutes',
+        label: 'Store answer time',
+        unit: 'minutes',
+        kind: 'int',
+        min: 5,
+        max: 240,
+      },
+      {
+        name: 'minAnswerMinutes',
+        label: 'Shortest answer time a window may leave',
+        unit: 'minutes',
+        kind: 'int',
+        min: 1,
+        max: 60,
+      },
+      {
+        name: 'travelAllowanceMinutes',
+        label: 'Travel time allowed for delivery',
+        unit: 'minutes',
+        kind: 'int',
+        min: 0,
+        max: 240,
+      },
+      {
+        name: 'cancelDeadlineMinutes',
+        label: 'Customer cancellation closes before the window',
+        unit: 'minutes',
+        kind: 'int',
+        min: 0,
+        max: 1440,
+      },
+      {
+        name: 'completedOrdersForCash',
+        label: 'Completed orders needed to pay cash',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 1000,
+      },
+      {
+        name: 'newOpenOrders',
+        label: 'New customers: open later orders',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 10,
+      },
+      {
+        name: 'establishedOpenOrders',
+        label: 'Established customers: open later orders',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 10,
+      },
+      {
+        name: 'defaultOrdersPerWindow',
+        label: 'Orders per window when the store sets none',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 500,
+      },
+    ],
+    defaultValue: {
+      enabled: false,
+      daysAhead: 3,
+      windowMinutes: 60,
+      minNoticeMinutes: 120,
+      answerMinutes: 30,
+      minAnswerMinutes: 10,
+      travelAllowanceMinutes: 30,
+      cancelDeadlineMinutes: 120,
+      completedOrdersForCash: 1,
+      newOpenOrders: 1,
+      establishedOpenOrders: 2,
+      defaultOrdersPerWindow: 5,
+    },
+    appliesTo:
+      'Windows offered and orders placed after the change. Orders already placed keep their window, deadlines and travel time.',
   }),
   'payment.methods': define({
     key: 'payment.methods',

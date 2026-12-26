@@ -6,6 +6,7 @@ import {
   type HandoverDetails,
   type OrderFulfilmentPort,
 } from '../../delivery/delivery.public.js';
+import { deliveryWindowOf } from './delivery-window.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { AccountQueries } from '../../identity/identity.public.js';
 import { CashPostingsService, OnlinePostingsService } from '../../payments/payments.public.js';
@@ -102,17 +103,25 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       })),
       customerPaysWithMinor: o.customerPaysWithMinor,
       originalPayableMinor: o.payableMinor,
+      deliveryWindow: deliveryWindowOf(o),
     };
   }
 
   async paysWith(db: TransactionClient, orderId: string) {
     const o = await db.order.findUniqueOrThrow({
       where: { id: orderId },
-      select: { customerPaysWithMinor: true, payableMinor: true },
+      select: {
+        customerPaysWithMinor: true,
+        payableMinor: true,
+        windowStart: true,
+        windowEnd: true,
+        windowTimeZone: true,
+      },
     });
     return {
       customerPaysWithMinor: o.customerPaysWithMinor,
       originalPayableMinor: o.payableMinor,
+      deliveryWindow: deliveryWindowOf(o),
     };
   }
 

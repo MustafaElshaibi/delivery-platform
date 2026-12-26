@@ -10,7 +10,7 @@ import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
-import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { MerchantQueries, type WindowView } from '../../merchants/merchants.public.js';
 import { CashPostingsService, PaymentsService } from '../../payments/payments.public.js';
 import {
   ACTIVE_STATUSES,
@@ -105,6 +105,8 @@ export interface CurrentDeliveryView {
   pinRequired: boolean;
   /** Handover confirmation state (deliveries that need a PIN), or null. */
   handover: CourierHandoverView | null;
+  /** Set when the order is for a later time (T-ORDER-011). */
+  deliveryWindow: WindowView | null;
 }
 
 const TARGET: Record<CourierAction, DeliveryStatus> = {
@@ -195,6 +197,7 @@ export class CourierDeliveryService {
       leg: d.leg,
       employerName,
       pinRequired: d.pinRequired,
+      deliveryWindow: details.deliveryWindow,
       handover:
         d.pinRequired && d.assignmentId ? await this.pins.courierView(d.id, d.assignmentId) : null,
     };

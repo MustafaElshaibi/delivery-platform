@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
+import type { WindowView } from '../../merchants/merchants.public.js';
 import type { DeliveryLegValue } from '../domain/delivery-leg.js';
 
 /** What the assigned courier needs for the handover (D-023: only during the assignment). */
@@ -17,6 +18,8 @@ export interface HandoverDetails {
   customerPaysWithMinor: bigint | null;
   /** The total the customer confirmed at placement (an amendment may have lowered it since). */
   originalPayableMinor: bigint;
+  /** The delivery window of an order for a later time (T-ORDER-011); null for now. */
+  deliveryWindow: WindowView | null;
 }
 
 /**
@@ -34,7 +37,11 @@ export interface OrderFulfilmentPort {
   paysWith(
     db: TransactionClient,
     orderId: string,
-  ): Promise<{ customerPaysWithMinor: bigint | null; originalPayableMinor: bigint }>;
+  ): Promise<{
+    customerPaysWithMinor: bigint | null;
+    originalPayableMinor: bigint;
+    deliveryWindow: WindowView | null;
+  }>;
   /** For live tracking: the order's customer, and whether the order is still open. */
   trackingParties(
     db: TransactionClient,

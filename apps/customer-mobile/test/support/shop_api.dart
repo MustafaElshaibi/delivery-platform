@@ -143,6 +143,7 @@ class ShopApi {
                 'storeName': 'Zurbian House',
                 'status': 'PLACED',
                 'customerStatus': 'WAITING_FOR_STORE',
+                'deliveryWindow': null,
                 'currency': 'YER',
                 'payableMinor': '260000',
                 'confirmedPayableMinor': '260000',
@@ -331,6 +332,8 @@ class ShopApi {
     String payableMinor = '260000',
   }) => {
     'quoteId': id,
+    'deliveryWindow': null,
+    'cancellationDeadline': null,
     'expiresAt': '2026-11-27T10:15:00.000Z',
     'storeId': storeId,
     'storeName': 'Zurbian House',
@@ -428,6 +431,9 @@ class ShopApi {
     'missingItemsPolicy': null,
     'customerPaysWithMinor': null,
     'customerPaysExact': false,
+    'deliveryWindow': null,
+    'cancellationDeadline': null,
+    'customerCanCancel': false,
     'cashCheck': null,
     'payment': {
       'method': 'CASH',

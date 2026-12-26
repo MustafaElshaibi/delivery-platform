@@ -160,6 +160,7 @@ export class DispatchService {
       const rows = await tx.$queryRaw<
         {
           status: string;
+          orderId: string;
           marketId: string;
           storeId: string;
           expectedCashMinor: bigint;
@@ -177,7 +178,7 @@ export class DispatchService {
           pending: number;
         }[]
       >`
-        SELECT d.status, d.market_id AS "marketId", d.store_id AS "storeId",
+        SELECT d.status, d.order_id AS "orderId", d.market_id AS "marketId", d.store_id AS "storeId",
                d.expected_cash_minor AS "expectedCashMinor", d.pickup_lat AS "pickupLat",
                d.pickup_lng AS "pickupLng", d.service_area_id AS "serviceAreaId",
                d.dropoff_lat AS "dropoffLat", d.dropoff_lng AS "dropoffLng",
@@ -231,7 +232,7 @@ export class DispatchService {
           eventType: 'delivery.escalated',
           aggregateType: 'delivery',
           aggregateId: deliveryId,
-          payload: { deliveryId, reason },
+          payload: { deliveryId, orderId: d.orderId, reason },
         });
       };
 

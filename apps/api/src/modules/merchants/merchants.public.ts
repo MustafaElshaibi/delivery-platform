@@ -64,3 +64,20 @@ export {
 } from './domain/merchant-rules.js';
 export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';
 export { PublicStoreDto, StorePointQueryDto } from './presentation/public-stores.controller.js';
+export {
+  type LaterFacts,
+  LaterOrders,
+  type LaterPolicy,
+  type LaterSettingsInput,
+  type LaterSettingsView,
+  type LaterUnavailableReason,
+} from './application/later-orders.service.js';
+export {
+  laterReminderAt,
+  laterTiming,
+  type LaterWindow,
+  type WindowTimes,
+  type WindowView,
+  windowView,
+} from './domain/later-windows.js';
+export { DeliveryWindowDto } from './presentation/later-orders.dto.js';

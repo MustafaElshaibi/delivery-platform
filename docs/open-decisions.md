@@ -710,3 +710,13 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | ID | Question | What is built (cautious choice) | Status |
 |---|---|---|---|
 | **D-122** Far-away hint | From what distance should the customer app ask whether an address is the right one? | 2 km in a straight line, a hint only: the order is never refused, and nothing is said when the customer has not allowed their location. Reversible (`farAwayMeters` in the customer app) | **OPEN** |
+
+## Orders for a later time (T-ORDER-011): raised while building the server
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-130** Shortest answer time | D-103 lets an answer time shrink towards the last moment the order can be made. How short may it get before a window is not offered? | At least 10 minutes (`minAnswerMinutes` in `order.scheduled`) | **Approved** (owner, 2026-12-25) |
+| **D-131** What "3 days ahead" counts | Calendar days of the store's city, or 72 hours? A window after midnight belongs to which day? | Calendar days: today and the next 3, on the store's clock. A window after midnight belongs to the next day | **Approved** (owner, 2026-12-25) |
+| **D-132** Order frequency limit | Does the cash frequency limit (`customer.cash_orders` value and frequency rules) also cover later orders? D-112 separates only the open-order count | Yes: the value and frequency limits apply to later orders too | **Approved** (owner, 2026-12-25) |
+| **D-133** "Told late" message | D-110 says the customer is told if the order may be late. When exactly? | Only when the courier search of a later order is escalated (no courier found, or payout not configured). A store that has not started, or a courier who is slow, sends nothing to the customer; staff see it in the later-orders list. To be looked at again after the pilot | **Approved** (owner, 2026-12-25) |
+| **D-134** Telling the store | Should the store be notified when a customer cancels an accepted later order? | The store is told with an alert in the merchant portal, to be built in step 3. Until then the order only leaves the upcoming list and shows as cancelled on the board | **Approved** (owner, 2026-12-25) |

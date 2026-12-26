@@ -18,7 +18,7 @@ import {
 } from '../../identity/identity.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
-import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { LaterOrders, MerchantQueries, type WindowView } from '../../merchants/merchants.public.js';
 import {
   type ClosingConsequence,
   OnlinePaymentsService,
@@ -32,7 +32,9 @@ import {
   ORDER_STATUSES,
   type OrderStatus,
 } from '../domain/order-state.js';
+import { type LaterIssue, laterIssues, LATER_OPEN_STATUSES } from '../domain/later-order.js';
 import { asciiSearchText, orderNumberText, parseOrderNumber } from '../domain/order-number.js';
+import { deliveryWindowOf, startByOf } from './delivery-window.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound, OrderService } from './order.service.js';
 import { waitingOrders } from './waiting-orders.js';
@@ -96,6 +98,8 @@ export interface StaffOrderRow {
   payableMinor: string;
   placedAt: Date | null;
   createdAt: Date;
+  /** The delivery window of an order for a later time; null for an order for now. */
+  deliveryWindow: WindowView | null;
 }
 
 export interface StaffOrderPage {
@@ -113,6 +117,27 @@ export interface StaffWaitingOrder {
   placedAt: Date;
   secondsToAccept: number;
   reminderDue: boolean;
+  deliveryWindow: WindowView | null;
+}
+
+export interface StaffLaterOrder {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  storeId: string;
+  storeName: string;
+  storePhone: string | null;
+  deliveryStatus: string | null;
+  deliveryWindow: WindowView;
+  startBy: Date;
+  issues: LaterIssue[];
+}
+
+export interface StaffLaterOrders {
+  items: StaffLaterOrder[];
+  storePhoneVisible: boolean;
+  /** More open later orders exist than were examined. */
+  truncated: boolean;
 }
 
 export interface StaffWaitingOrders {
@@ -126,6 +151,8 @@ export interface StaffOrderFilter {
   status?: OrderStatus;
   storeId?: string;
   marketId?: string;
+  /** Only orders for a later time. */
+  later?: boolean;
   /** An order number, the end of an order id (4–36 characters) or the customer's phone. */
   q?: string;
   cursor?: string;
@@ -134,6 +161,8 @@ export interface StaffOrderFilter {
 
 const PAGE = 50;
 const WAITING_MAX = 100;
+const LATER_MAX = 1000;
+const LATER_WATCHED = LATER_OPEN_STATUSES.filter((s) => s !== 'AWAITING_PAYMENT');
 const REF = /^[0-9a-f-]{4,36}$/;
 
 const CONSEQUENCE: Record<ClosingConsequence, CancellationPaymentConsequence> = {
@@ -168,6 +197,7 @@ export class StaffOrders {
     private readonly merchants: MerchantQueries,
     private readonly audit: AuditLogService,
     private readonly markets: MarketQueries,
+    private readonly laterOrders: LaterOrders,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -180,6 +210,7 @@ export class StaffOrders {
       ...(filter.status ? { status: filter.status } : {}),
       ...(filter.storeId ? { storeId: filter.storeId } : {}),
       ...(filter.marketId ? { marketId: filter.marketId } : {}),
+      ...(filter.later ? { windowStart: { not: null } } : {}),
     };
     const q = filter.q ? asciiSearchText(filter.q) : '';
     if (q) {
@@ -230,6 +261,9 @@ export class StaffOrders {
         payableMinor: true,
         placedAt: true,
         createdAt: true,
+        windowStart: true,
+        windowEnd: true,
+        windowTimeZone: true,
       },
     });
     const page = rows.slice(0, limit);
@@ -248,6 +282,7 @@ export class StaffOrders {
             order: r.status,
             delivery: d,
             refund: refunds.get(r.id),
+            later: r.windowStart !== null,
           }).customerStatus,
           deliveryStatus: d ?? null,
           storeId: r.storeId,
@@ -259,6 +294,7 @@ export class StaffOrders {
           payableMinor: r.payableMinor.toString(),
           placedAt: r.placedAt,
           createdAt: r.createdAt,
+          deliveryWindow: deliveryWindowOf(r),
         };
       }),
       nextCursor: rows.length > limit ? (page[page.length - 1]?.id ?? null) : null,
@@ -284,10 +320,66 @@ export class StaffOrders {
         placedAt: r.placedAt,
         secondsToAccept: r.secondsToAccept,
         reminderDue: r.secondsToReminder === 0,
+        deliveryWindow: deliveryWindowOf(r),
       })),
       storePhoneVisible: seesStorePhone,
       truncated: rows.length > WAITING_MAX,
     };
+  }
+
+  /**
+   * Open later orders somebody should look at (T-ORDER-011): unanswered past the reminder, not
+   * started when they had to be, without a courier when one should be on the way, or of a store
+   * that is now closed or stopped. Nothing is cancelled by itself (D-108, D-110). No customer
+   * data.
+   */
+  async laterAttention(seesStorePhone: boolean): Promise<StaffLaterOrders> {
+    const rows = await this.prisma.order.findMany({
+      where: { windowStart: { not: null }, status: { in: LATER_WATCHED } },
+      orderBy: [{ windowStart: 'asc' }, { id: 'asc' }],
+      take: LATER_MAX + 1,
+      include: { amendments: { where: { status: 'PENDING' }, take: 1, select: { id: true } } },
+    });
+    const page = rows.slice(0, LATER_MAX);
+    const now = (await this.prisma.$queryRaw<{ now: Date }[]>`SELECT now() AS now`)[0]!.now;
+    const storeIds = [...new Set(page.map((r) => r.storeId))];
+    const [stores, contacts, delivery] = await Promise.all([
+      this.laterOrders.availability(storeIds, now),
+      this.merchants.storeContacts(storeIds),
+      this.deliveries.escalatedByOrder(page.map((r) => r.id)),
+    ]);
+    const items = page.flatMap((r) => {
+      const window = deliveryWindowOf(r)!;
+      const issues = laterIssues({
+        status: r.status,
+        now,
+        windowStart: r.windowStart!,
+        windowEnd: r.windowEnd!,
+        reminderAt: r.reminderAt,
+        customerDeciding: r.amendments.length > 0,
+        acceptanceDeadline: r.acceptanceDeadline,
+        travelAllowanceMinutes: r.travelAllowanceMinutes!,
+        prepTimeMinutes: r.prepTimeMinutes,
+        delivery: delivery.get(r.id),
+        store: stores.get(r.storeId) ?? { active: false, closures: [] },
+      });
+      if (!issues.length) return [];
+      return [
+        {
+          id: r.id,
+          orderNumber: orderNumberText(r.orderNumber),
+          status: r.status,
+          storeId: r.storeId,
+          storeName: contacts.get(r.storeId)?.name ?? '',
+          storePhone: seesStorePhone ? (contacts.get(r.storeId)?.phone ?? null) : null,
+          deliveryStatus: delivery.get(r.id)?.status ?? null,
+          deliveryWindow: window,
+          startBy: startByOf(r)!,
+          issues,
+        },
+      ];
+    });
+    return { items, storePhoneVisible: seesStorePhone, truncated: rows.length > LATER_MAX };
   }
 
   /** One order with its customer contact, history, delivery and cancellation; audited (D-023). */

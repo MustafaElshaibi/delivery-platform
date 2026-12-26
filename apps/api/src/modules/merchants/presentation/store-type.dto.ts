@@ -109,11 +109,24 @@ export class SetStoreTypeMarketDto {
   reason?: string;
 }
 
+export class SetStoreTypeLaterOrdersDto {
+  @ApiProperty() @IsBoolean() allowed!: boolean;
+  @ApiPropertyOptional({
+    description: 'Required to allow it for a regulated type (the approval reference)',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(3, 500)
+  reason?: string;
+}
+
 export class StoreTypeMarketDto {
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty() code!: string;
   @ApiProperty() name!: string;
   @ApiProperty() enabled!: boolean;
+  @ApiProperty({ description: 'Stores of this kind may offer orders for a later time (D-102)' })
+  laterOrdersAllowed!: boolean;
   @ApiProperty() branchCount!: number;
 }
 

@@ -163,6 +163,8 @@ const ticketKey = (key: string, description: string): TemplateKeyDef => ({
 /** Every message the system sends today: the in-app types, the emails and the SMS code. */
 export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
   orderKey('order.accepted', 'The store accepted the customer’s order'),
+  orderKey('order.accepted_later', 'The store accepted an order for a later time'),
+  orderKey('order.may_be_late', 'No courier yet for an order for a later time'),
   orderKey('order.rejected', 'The store rejected the customer’s order'),
   orderKey('order.expired', 'The order expired before the store answered'),
   orderKey('order.cancelled', 'The order was cancelled by staff'),
@@ -343,6 +345,8 @@ export const templateKey = (key: string): TemplateKeyDef | undefined => BY_KEY.g
 /** The notification type (T-NOTIFY-001) to its template key. */
 export const KEY_OF_NOTIFICATION_TYPE: ReadonlyMap<string, string> = new Map([
   ['ORDER_ACCEPTED', 'order.accepted'],
+  ['ORDER_SCHEDULED_ACCEPTED', 'order.accepted_later'],
+  ['ORDER_MAY_BE_LATE', 'order.may_be_late'],
   ['ORDER_REJECTED', 'order.rejected'],
   ['ORDER_EXPIRED', 'order.expired'],
   ['ORDER_CANCELLED', 'order.cancelled'],

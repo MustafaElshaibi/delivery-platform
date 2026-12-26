@@ -12,6 +12,10 @@ export type NotificationApp = 'CUSTOMER_APP' | 'COURIER_APP' | 'MERCHANT_WEB' | 
 
 export const NotificationType = {
   orderAccepted: 'ORDER_ACCEPTED',
+  /** A later order was accepted: nothing is being prepared yet (T-ORDER-011). */
+  scheduledOrderAccepted: 'ORDER_SCHEDULED_ACCEPTED',
+  /** No courier has been found for a later order: it may be late (D-110). */
+  orderMayBeLate: 'ORDER_MAY_BE_LATE',
   orderRejected: 'ORDER_REJECTED',
   orderExpired: 'ORDER_EXPIRED',
   orderCancelled: 'ORDER_CANCELLED',
@@ -70,6 +74,8 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'identity.account_security_changed',
   // A store has not answered an order by its reminder time (T-ORDER-016).
   'order.acceptance_reminder_due',
+  // No courier takes a delivery; only a later order's customer is told (D-110).
+  'delivery.escalated',
 ] as const;
 
 /** The outbox event as the policy sees it. */
@@ -81,6 +87,8 @@ export interface NotificationSource {
 /** The order's customer, when the event concerns an order (looked up by the caller). */
 export interface NotificationParties {
   customerId: string;
+  /** An order for a later time (T-ORDER-011). */
+  later?: boolean;
 }
 
 /** The requester of a support ticket and the application it was opened from (DC-002). */
@@ -227,8 +235,24 @@ export function plan(
       {
         userId: parties.customerId,
         app: 'CUSTOMER_APP',
-        type: orderType,
+        type:
+          parties.later && orderType === NotificationType.orderAccepted
+            ? NotificationType.scheduledOrderAccepted
+            : orderType,
         data: { orderId, ...(reasonCode ? { reasonCode } : {}) },
+      },
+    ];
+  }
+
+  // D-110: Operations is flagged as today; the customer of a later order is told too.
+  if (eventType === 'delivery.escalated') {
+    if (!orderId || !parties?.later) return [];
+    return [
+      {
+        userId: parties.customerId,
+        app: 'CUSTOMER_APP',
+        type: NotificationType.orderMayBeLate,
+        data: { orderId },
       },
     ];
   }

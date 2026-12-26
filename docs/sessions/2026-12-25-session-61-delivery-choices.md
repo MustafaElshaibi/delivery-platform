@@ -8,16 +8,16 @@
 
 ## To deploy
 
-Migration `20270217100000_delivery_instructions` and the API first, then the console and the apps: the new clients expect the new field. Older apps keep working with the new API.
+Migration `20270219100000_delivery_instructions` and the API first, then the console and the apps: the new clients expect the new field. Older apps keep working with the new API.
 
 ## Checks
 
-Run locally on 2026-12-25; no CI run.
+Run locally on 2026-12-25 and 26, after merging the server part of later orders (T-ORDER-011); no CI run.
 
 - Lint, formatting, types, `rules:check`, schema drift, OpenAPI lint and docs coverage: pass.
-- API: unit 899 passed, 3 skipped; e2e 18; integration 1,853 passed, 2 skipped (122 files, one process each).
-- Web: unit 155 admin and 77 merchant; Playwright 44 admin and 17 merchant.
-- Mobile: core 78, customer 370, courier 176. In the full customer run one test of the order journey failed, because the new section moved the fee line below its small screen; the test now scrolls to it, and its file (26) was run again.
+- API: unit 916 passed, 3 skipped; e2e 18; integration 1,885 passed, 2 skipped, 1 failed (123 files, one process each). The failure was `telemetry.int-spec.ts`: its probe stopped waiting when the job's row was committed, just before the job's span was recorded. The probe now waits for the span; six runs, three at a time, passed.
+- Web: unit 155 admin and 77 merchant; Playwright 17 merchant, and the admin order journey with its sign-in. All 44 admin journeys passed before that merge.
+- Mobile: core 78 (before the merge), customer 370, courier 176.
 
 ## Not verified
 
