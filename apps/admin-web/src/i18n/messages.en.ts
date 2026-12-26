@@ -3,6 +3,7 @@
  * every key (the compiler and `tests/unit/i18n.test.ts` check it). Functions take the values a
  * text includes.
  */
+import { laterEn } from './later.en';
 import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
@@ -546,6 +547,7 @@ export const en = {
     OUTSIDE_HOURS: 'Outside opening hours',
   } as Record<string, string>,
 
+  later: laterEn,
   storeTypes: {
     title: 'Store types',
     intro:
