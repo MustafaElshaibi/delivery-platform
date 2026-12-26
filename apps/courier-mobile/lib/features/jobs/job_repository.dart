@@ -66,6 +66,18 @@ class JobRepository {
       (await callApi(() => _mobile.api.couriers.courierDeliveriesCurrent()))
           .data;
 
+  /// The road from [from] to where the delivery goes now; null when no route is known.
+  Future<CourierRouteDtoRoute?> route(
+    String deliveryId, {
+    required double lat,
+    required double lng,
+  }) async => (await callApi(
+    () => _mobile.api.couriers.courierDeliveriesRoute(
+      deliveryId: deliveryId,
+      body: RouteFromDto(lat: lat, lng: lng),
+    ),
+  )).data.route;
+
   /// Sends [action] with the status the app showed ([expectedStatus]); a delivery that has moved
   /// on is a 409 `DELIVERY_STATE_CONFLICT`, never a second transition.
   Future<void> act({
