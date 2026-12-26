@@ -83,9 +83,14 @@ async function renderStyle(style) {
       throw new Error(`tile ${style}/${name}: blank (no map data)`);
     }
     if (stored.has(hash)) return link(stored.get(hash));
-    writeFileSync(file, png);
+    // A map has few colours: a palette makes the file about half as large, for phones and
+    // for the disk, with no difference to see.
+    const small = await image.png({ palette: true, colours: 256, dither: 0 }).toBuffer();
+    // Another worker may have stored the same picture meanwhile.
+    if (stored.has(hash)) return link(stored.get(hash));
+    writeFileSync(file, small);
     stored.set(hash, file);
-    bytes += png.length;
+    bytes += small.length;
   }
 
   let next = 0;

@@ -3,12 +3,13 @@
 # drawn as PNG tiles for the apps. Needs bash and Docker only.
 #
 #   deploy/maps/build.sh [--bbox W,S,E,N] [--minzoom N] [--maxzoom N] [--date YYYYMMDD]
-#                        [--version NAME] [--out DIR] [--styles LIST]
+#                        [--version NAME] [--out DIR] [--designs LIST]
 #
 # Every option can also be set as an environment variable (BBOX, MINZOOM, MAXZOOM, BUILD_DATE,
-# VERSION, OUT_DIR, STYLES). The result, which appears only when every tile is good:
+# VERSION, OUT_DIR, DESIGNS). The result, which appears only when every tile is good:
 #   <out>/<version>/                      city.pmtiles, <style>.json, fonts/ (vector)
 #   <out>/<version>-<style>/<z>/<x>/<y>.png  one set of pictures per style
+# A style is <design>-<light|dark>-<ar|en>; the designs are in style/designs.mjs.
 # An existing version is never overwritten.
 set -euo pipefail
 
@@ -22,7 +23,7 @@ maxzoom=${MAXZOOM:-16}
 date=${BUILD_DATE:-}
 version=${VERSION:-}
 out=${OUT_DIR:-$dir/../map-tiles}
-styles=${STYLES:-light-ar,light-en,dark-ar,dark-en}
+designs=${DESIGNS:-wassel,streets,delivery,mono}
 
 die() {
   echo "build.sh: $*" >&2
@@ -38,7 +39,7 @@ while [ $# -gt 0 ]; do
     --date) date=$2 ;;
     --version) version=$2 ;;
     --out) out=$2 ;;
-    --styles) styles=$2 ;;
+    --designs) designs=$2 ;;
     *) die "unknown option $1" ;;
   esac
   shift 2
@@ -50,11 +51,17 @@ number='-?[0-9]+(\.[0-9]+)?'
 ((minzoom <= maxzoom && maxzoom <= 18)) || die 'zooms must satisfy minzoom <= maxzoom <= 18'
 [[ -z $date || $date =~ ^[0-9]{8}$ ]] || die "date must be YYYYMMDD: $date"
 [[ -z $version || $version =~ ^[0-9A-Za-z_-]+$ ]] || die 'version: letters, digits, - and _ only'
-IFS=, read -ra style_list <<<"$styles"
-[ ${#style_list[@]} -gt 0 ] || die 'at least one style is needed'
-for style in "${style_list[@]}"; do
-  [[ $style =~ ^(light|dark)-(ar|en)$ && -f $dir/style/$style.json ]] || die "unknown style: $style"
+IFS=, read -ra design_list <<<"$designs"
+[ ${#design_list[@]} -gt 0 ] || die 'at least one design is needed'
+style_list=()
+for design in "${design_list[@]}"; do
+  [[ $design =~ ^[a-z]+$ && -f $dir/style/$design-light-ar.json ]] || die "unknown design: $design"
+  style_list+=("$design-light-ar" "$design-light-en" "$design-dark-ar" "$design-dark-en")
 done
+styles=$(
+  IFS=,
+  echo "${style_list[*]}"
+)
 command -v docker >/dev/null || die 'Docker is required'
 
 # Downloads pass the proxy variables on when they are set. A proxy on this machine's loopback is
@@ -140,7 +147,7 @@ fi
 
 mkdir "$work/vector"
 mv "$work/city.pmtiles" "$work/fonts" "$work/vector/"
-cp "$dir"/style/*.json "$work/vector/"
+for style in "${style_list[@]}"; do cp "$dir/style/$style.json" "$work/vector/"; done
 chmod -R a+rX "$work/vector" "$work/tiles"
 # -T: never move into an existing directory (a build of the same version that finished first).
 # The vector directory goes last: when it is there, the build is complete.

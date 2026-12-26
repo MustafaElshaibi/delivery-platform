@@ -102,7 +102,7 @@ http://{$FILES_DOMAIN} {
 			# Only these files exist: no listing, no other file, and a missing one is a 404 here,
 			# never a storage request. A new map gets a new version in its address.
 			@tile {
-				path_regexp ^/map-tiles/[0-9A-Za-z_-]+/([0-9]+/[0-9]+/[0-9]+\.png|city\.pmtiles|(light|dark)-(ar|en)\.json|fonts/[0-9A-Za-z\x20]+/[0-9]+-[0-9]+\.pbf)$
+				path_regexp ^/map-tiles/[0-9A-Za-z_-]+/([0-9]+/[0-9]+/[0-9]+\.png|city\.pmtiles|([a-z]+-)?(light|dark)-(ar|en)\.json|fonts/[0-9A-Za-z\x20]+/[0-9]+-[0-9]+\.pbf)$
 				file {
 					root /srv
 				}

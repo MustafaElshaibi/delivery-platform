@@ -17,7 +17,7 @@ for service in api admin-web merchant-web migrate; do : >"$tmp/deploy/env/$servi
 printf 'not really a png' >"$tmp/tiles/v1/15/1/2.png"
 cp "$tmp/tiles/v1/15/1/2.png" "$tmp/tiles/.build-x/15/1/2.png"
 echo '{}' >"$tmp/tiles/v1/build.json"
-echo '{"version":8}' >"$tmp/tiles/v1/light-ar.json"
+echo '{"version":8}' >"$tmp/tiles/v1/streets-light-ar.json"
 printf 'PMTiles-0123456789' >"$tmp/tiles/v1/city.pmtiles"
 printf 'glyphs' >"$tmp/tiles/v1/fonts/Noto Sans Regular/0-255.pbf"
 cat >"$tmp/deploy/.env" <<END
@@ -103,7 +103,7 @@ check '  cached for a year' header 'cache-control: public, max-age=31536000, imm
 check 'a browser may ask to read a range' test \
   "$(request /map-tiles/v1/city.pmtiles -X OPTIONS -H 'Access-Control-Request-Headers: range')" = 204
 check '  and is told it can' header 'access-control-allow-headers: range'
-check 'a style is served' test "$(request /map-tiles/v1/light-ar.json)" = 200
+check 'a style is served' test "$(request /map-tiles/v1/streets-light-ar.json)" = 200
 check '  as JSON' header 'content-type: application/json'
 check 'a font range is served' test \
   "$(request '/map-tiles/v1/fonts/Noto%20Sans%20Regular/0-255.pbf')" = 200

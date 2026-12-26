@@ -1,78 +1,13 @@
-// Writes the four committed map styles, <theme>-<language>.json (deploy/maps/style.sh runs this
+// Writes the committed map styles, <design>-<theme>-<language>.json (deploy/maps/style.sh runs this
 // with a pinned @protomaps/basemaps; that package is not a workspace dependency).
 // The layers are derived from protomaps/basemaps (BSD-3-Clause, see LICENSE.md in this folder);
-// the colours, the road weights and what is labelled are ours (docs/maps.md, "Style").
+// the colours, the road weights and what is labelled are ours: designs.mjs.
 //
 // The addresses in a style are relative to the style file, so one directory works on any domain:
 // the web consoles resolve them, and build.sh rewrites them for the renderer.
 import { writeFileSync } from 'node:fs';
 import { layers, namedFlavor } from '@protomaps/basemaps';
-
-// The order of attention on a delivery map: our own markers and routes (flame, plum) first, then
-// the main roads, then street names, then everything else. So the base map uses no strong orange
-// or red, and buildings and land uses stay close to the ground colour.
-const light = {
-  background: '#efe6da',
-  earth: '#f8f3eb',
-  water: '#a9d5de',
-  parkA: '#d9e8cb',
-  parkB: '#c5dfb4',
-  sand: '#f3e6c8',
-  hospital: '#f6dfdb',
-  school: '#f1e7cf',
-  industrial: '#ebe5df',
-  pedestrian: '#f1e9de',
-  aerodrome: '#e6e6ea',
-  runway: '#d6d7de',
-  buildings: '#e9dfd2',
-  buildingLine: '#d9cbb9',
-  highway: '#ffd08a',
-  highwayCasing: '#e0a24c',
-  major: '#ffe9bd',
-  majorCasing: '#e3c589',
-  minor: '#ffffff',
-  minorCasing: '#e2d6c7',
-  service: '#fdfaf6',
-  other: '#e8dccd',
-  railway: '#b9aca0',
-  boundary: '#a58d86',
-  label: '#43302c',
-  labelSoft: '#75625c',
-  halo: '#fffaf3',
-  waterLabel: '#2f6f80',
-  pois: { food: '#b4470b', shop: '#7a4a9e', care: '#b83246', green: '#2f7a46', civic: '#5a5f73' },
-};
-const dark = {
-  background: '#120b09',
-  earth: '#1f1614',
-  water: '#0f2c36',
-  parkA: '#1f2b1e',
-  parkB: '#243423',
-  sand: '#2c2419',
-  hospital: '#33201f',
-  school: '#2b241a',
-  industrial: '#241d1b',
-  pedestrian: '#281e1b',
-  aerodrome: '#262329',
-  runway: '#37333c',
-  buildings: '#2c211e',
-  buildingLine: '#3b2d29',
-  highway: '#8a5a22',
-  highwayCasing: '#120b09',
-  major: '#5f4430',
-  majorCasing: '#140d0b',
-  minor: '#54433d',
-  minorCasing: '#170f0d',
-  service: '#40322d',
-  other: '#33272a',
-  railway: '#5b4c47',
-  boundary: '#7d6761',
-  label: '#f3e9df',
-  labelSoft: '#c0aea5',
-  halo: '#170e0c',
-  waterLabel: '#7fb9c9',
-  pois: { food: '#f0a26b', shop: '#c7a2e2', care: '#f08d97', green: '#8fc99a', civic: '#b6bad0' },
-};
+import { designs } from './designs.mjs';
 
 /** Our colours under the names the style package uses. */
 function flavour(base, c) {
@@ -171,7 +106,7 @@ const EARLY = [
 ];
 
 /** Landmarks as a small dot with a name: no sprite sheet to ship. */
-function landmarks(c, nameExpression) {
+function landmarks(c, look, nameExpression) {
   const colour = ['match', ['get', 'kind']];
   for (const [group, kinds] of Object.entries(POIS)) colour.push(kinds, c.pois[group]);
   colour.push(c.labelSoft);
@@ -179,8 +114,8 @@ function landmarks(c, nameExpression) {
   const filter = [
     'all',
     ['has', 'name'],
-    shown(Object.values(POIS).flat()),
-    ['any', ['>=', ['zoom'], 16], shown(EARLY)],
+    shown(look.places.flatMap((group) => POIS[group])),
+    ['any', ['>=', ['zoom'], look.placesFrom], shown(EARLY)],
   ];
   const source = { source: 'city', 'source-layer': 'pois', minzoom: 14, filter };
   return [
@@ -229,9 +164,13 @@ const LEFT_OUT = new Set([
   'roads_shields', // needs shield pictures
 ]);
 
+/** Stops are zoom, size, zoom, size…: only the sizes change. */
+const weigh = (stops, by) => stops.map((v, i) => (i % 2 ? Math.round(v * by * 100) / 100 : v));
 const byZoom = (stops) => ['interpolate', ['exponential', 1.6], ['zoom'], ...stops];
 
-function style(base, c, lang) {
+function style(design, base, lang) {
+  const { look, colours } = designs[design];
+  const c = colours[base];
   const list = layers('city', flavour(base, c), { lang }).filter((l) => !LEFT_OUT.has(l.id));
   for (const layer of list) {
     delete layer.layout?.['icon-image'];
@@ -247,37 +186,50 @@ function style(base, c, lang) {
   Object.assign(layer('buildings').paint, {
     'fill-color': c.buildings,
     'fill-outline-color': c.buildingLine,
-    'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 16, 1],
+    'fill-opacity': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      14,
+      0.35 * look.buildings,
+      16,
+      look.buildings,
+    ],
   });
   // Main roads a little heavier than the package draws them: they are what a courier looks for.
   // The casing's gap is the road's own width, on the ground, on bridges and in tunnels.
   const weights = {
-    highway: byZoom([6, 0.8, 12, 3, 15, 8, 18, 26]),
-    major: byZoom([6, 0.3, 12, 2, 15, 6, 18, 22]),
+    highway: byZoom(weigh([6, 0.8, 12, 3, 15, 8, 18, 26], look.highway)),
+    major: byZoom(weigh([6, 0.3, 12, 2, 15, 6, 18, 22], look.major)),
   };
   for (const [kind, width] of Object.entries(weights)) {
     for (const l of list) {
       if (!new RegExp(`^roads_(bridges_|tunnels_)?${kind}(_casing.*)?$`).test(l.id)) continue;
       if (l.id.includes('_casing')) {
         l.paint['line-gap-width'] = width;
-        l.paint['line-width'] = byZoom([9, 0, 10, 0.6, 15, 1, 18, 1.5]);
+        l.paint['line-width'] = byZoom(weigh([9, 0, 10, 0.6, 15, 1, 18, 1.5], look.casing));
       } else l.paint['line-width'] = width;
     }
   }
   // Neighbourhood names are how people in Aden say where they are: larger, spaced, earlier.
   Object.assign(layer('places_subplace').layout, {
     'text-font': ['Noto Sans Medium'],
-    'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 14, 15, 17, 18],
+    'text-size': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      ...weigh([11, 11, 14, 15, 17, 18], look.areaSize),
+    ],
     'text-transform': 'none',
     'text-letter-spacing': lang === 'ar' ? 0 : 0.06,
   });
   layer('places_subplace').paint['text-halo-width'] = 1.6;
   layer('boundaries').paint['line-dasharray'] = [3, 2];
   const at = list.findIndex((l) => l.id.startsWith('places_'));
-  list.splice(at, 0, ...landmarks(c, nameIn(lang)));
+  list.splice(at, 0, ...landmarks(c, look, nameIn(lang)));
   return {
     version: 8,
-    name: `Wassel ${base} ${lang}`,
+    name: `Wassel ${design} ${base} ${lang}`,
     glyphs: 'fonts/{fontstack}/{range}.pbf',
     sources: {
       city: {
@@ -290,10 +242,39 @@ function style(base, c, lang) {
   };
 }
 
+/** WCAG contrast of two #rrggbb colours. */
+function contrast(a, b) {
+  const light = (hex) => {
+    const [r, g, bl] = [1, 3, 5].map((at) => {
+      const v = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [dim, bright] = [light(a), light(b)].sort((x, y) => x - y);
+  return (bright + 0.05) / (dim + 0.05);
+}
+for (const [design, { colours }] of Object.entries(designs)) {
+  for (const [base, c] of Object.entries(colours)) {
+    const names = { label: c.label, labelSoft: c.labelSoft, ...c.pois };
+    const pairs = Object.entries(names).flatMap(([name, colour]) => [
+      [name, colour, c.earth, 4.5],
+      [name, colour, c.halo, 4.5],
+    ]);
+    pairs.push(['waterLabel', c.waterLabel, c.water, 3]);
+    for (const [name, front, ground, least] of pairs) {
+      const got = contrast(front, ground);
+      if (got < least) throw new Error(`${design} ${base}: ${name} is hard to read (${got})`);
+    }
+  }
+}
+
 const target = process.argv[2];
-for (const [base, colours] of Object.entries({ light, dark })) {
-  for (const lang of ['ar', 'en']) {
-    const body = JSON.stringify(style(base, colours, lang), null, 1);
-    writeFileSync(`${target}/${base}-${lang}.json`, `${body}\n`);
+for (const design of Object.keys(designs)) {
+  for (const base of ['light', 'dark']) {
+    for (const lang of ['ar', 'en']) {
+      const body = JSON.stringify(style(design, base, lang), null, 1);
+      writeFileSync(`${target}/${design}-${base}-${lang}.json`, `${body}\n`);
+    }
   }
 }
