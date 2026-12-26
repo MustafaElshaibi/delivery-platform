@@ -83,8 +83,19 @@ docker compose -f compose.yaml -f compose.data.yaml up -d
 **Storage buckets** (first start, and after changing `CORS_ORIGINS`; idempotent):
 
 ```sh
-docker compose -f compose.yaml [-f compose.data.yaml] run --rm api node dist/cli/storage-setup.js
+docker compose -f compose.yaml [-f compose.data.yaml] --profile storage-setup run --rm storage-setup
 ```
+
+It uses its own storage login, in `env/storage-setup.env`. The application's login can only read, write and list the two buckets, and the application's Redis login has no administration commands. `sh deploy/check-data-services.sh` proves both on throwaway containers.
+
+**A server set up before 2026-12-26** needs this once, after copying the new files:
+
+1. In `env/data.env`, add `STORAGE_SETUP_ACCESS_KEY` and `STORAGE_SETUP_SECRET_KEY` (two new random values), and `STORAGE_PUBLIC_BUCKET` / `STORAGE_PRIVATE_BUCKET` if the buckets are not named `wassel-public` and `wassel-private`.
+2. Copy `env/storage-setup.env.example` to `env/storage-setup.env`, put the same two values in it, and `chmod 600` it.
+3. Start again with the usual `up -d` command. Redis and storage restart, so uploads and background work stop for some seconds. Stored files and queued work stay.
+4. Check `GET /api/v1/admin/system/storage` and upload a picture.
+
+If step 1 is left out, the applications keep working and only the bucket command is refused. A Redis password must not contain spaces. To administer Redis itself, for example to empty it after restoring a backup, stop it and work on its volume.
 
 Topology B: the application VPS's `.env` also sets `STORAGE_UPSTREAM` to the data VPS's private address and port (`10.0.0.2:8333`), so Caddy can serve `files.<domain>`.
 

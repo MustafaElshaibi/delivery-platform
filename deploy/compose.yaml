@@ -115,6 +115,17 @@ services:
     profiles: [migrate]
     restart: 'no'
 
+  # One-off: creates the storage buckets and their access rules with the storage `setup` login,
+  # which no other container receives. env/storage-setup.env replaces the keys of env/api.env.
+  storage-setup:
+    image: ${API_IMAGE}
+    command: ['node', 'dist/cli/storage-setup.js']
+    env_file: [env/api.env, env/storage-setup.env]
+    environment: *api-env
+    networks: [backend]
+    profiles: [storage-setup]
+    restart: 'no'
+
 networks:
   # Proxy, API and consoles. Fixed range: the API trusts forwarded client addresses from it only.
   edge:

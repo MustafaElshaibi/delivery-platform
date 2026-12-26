@@ -24,6 +24,8 @@ steps:
       # Alert rules and dashboard queries: promtool runs in this step's own Docker.
       - apk add --no-cache nodejs
       - node scripts/monitoring-check.mjs
+      # What the application's Redis and storage logins may do (ASVS 13.2.2).
+      - sh deploy/check-data-services.sh
 
   # The deployment files (ADR-0021) stay valid: each topology must resolve from the templates.
   - name: deployment compose files
