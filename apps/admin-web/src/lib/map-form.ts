@@ -10,6 +10,14 @@ export const CAPABILITIES = [
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
+/** The designs of our own map (deploy/maps/style/designs.mjs); the first is the default. */
+export const DESIGNS = ['wassel', 'streets', 'delivery', 'mono'] as const;
+export type Design = (typeof DESIGNS)[number];
+/** The chosen design reaches the map only through an address that holds `{design}`. */
+export const designWorks = (r: Pick<Row, 'urlTemplate' | 'vectorStyleUrl'>) =>
+  [r.urlTemplate, r.vectorStyleUrl].every((a) => a.trim() === '' || a.includes('{design}')) &&
+  r.urlTemplate.trim() !== '';
+
 export const BOUND_FIELDS = ['west', 'south', 'east', 'north'] as const;
 
 /** One capability as typed into the form. Only tiles uses the last fields. */
@@ -20,6 +28,7 @@ export interface Row {
   cacheTtlSeconds: string;
   urlTemplate: string;
   vectorStyleUrl: string;
+  design: string;
   minZoom: string;
   maxZoom: string;
   west: string;
@@ -44,6 +53,7 @@ export function toRows(value: JsonObject): Record<Capability, Row> {
           cacheTtlSeconds: text(v, 'cacheTtlSeconds'),
           urlTemplate: text(v, 'urlTemplate'),
           vectorStyleUrl: text(v, 'vectorStyleUrl'),
+          design: text(v, 'design') || DESIGNS[0],
           minZoom: text(v, 'minZoom'),
           maxZoom: text(v, 'maxZoom'),
           west: text(bounds, 'west'),
@@ -74,6 +84,7 @@ export function toValue(rows: Record<Capability, Row>): JsonObject {
       const tiles = () => ({
         urlTemplate: orNull(r.urlTemplate),
         vectorStyleUrl: orNull(r.vectorStyleUrl),
+        design: r.design,
         minZoom: numberOr(WHOLE, r.minZoom),
         maxZoom: numberOr(WHOLE, r.maxZoom),
         // All four empty: not stated. A partly filled box is sent, and refused.

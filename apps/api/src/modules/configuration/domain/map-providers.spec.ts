@@ -78,12 +78,25 @@ describe('map providers (T-GEO-010, D-020)', () => {
     }
   });
 
+  it('takes a known design, and an address that holds it', () => {
+    const tiles = (patch: object) => ok({ tiles: { ...TILES, ...patch } });
+    expect(
+      tiles({
+        design: 'streets',
+        urlTemplate: 'https://t.example.com/v1-{design}-{style}/{z}/{x}/{y}.png',
+        vectorStyleUrl: 'https://t.example.com/v1/{design}-{style}.json',
+      }),
+    ).toBe(true);
+    expect(tiles({ design: 'google' })).toBe(false);
+  });
+
   it('a tiles value stored before zooms and bounds still parses with the same meaning', () => {
     const stored = { ...NO_MAP_PROVIDERS, tiles: { ...TILES } };
     const parsed = mapProvidersSchema.parse(stored);
     expect(parsed.tiles).toEqual({
       ...TILES,
       vectorStyleUrl: null,
+      design: 'wassel',
       minZoom: null,
       maxZoom: null,
       bounds: null,

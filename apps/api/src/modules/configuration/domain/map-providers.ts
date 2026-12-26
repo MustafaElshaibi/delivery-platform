@@ -54,6 +54,11 @@ const CREDENTIAL_PARAMETER = /key|token|secret|signature|password|auth/i;
 /** The looks a map comes in: a theme and a label language (deploy/maps/style). */
 export const MAP_STYLES = ['light-ar', 'light-en', 'dark-ar', 'dark-en'] as const;
 export const DEFAULT_MAP_STYLE = MAP_STYLES[0];
+/** The designs a built map holds (deploy/maps/style/designs.mjs); chosen by the operator. */
+export const MAP_DESIGNS = ['wassel', 'streets', 'delivery', 'mono'] as const;
+export type MapDesign = (typeof MAP_DESIGNS)[number];
+/** `{design}` in an address stands for the chosen design; clients never see the placeholder. */
+export const DESIGN_PLACEHOLDER = '{design}';
 /** `{style}` in a tile or style address stands for one of {@link MAP_STYLES}. */
 export const STYLE_PLACEHOLDER = '{style}';
 
@@ -140,6 +145,8 @@ const tiles = z
     urlTemplate: z.string().trim().max(500).nullable(),
     /** The MapLibre style for the web consoles (vector map); null = they draw the images. */
     vectorStyleUrl: z.string().trim().max(500).nullable().default(null),
+    /** Fills `{design}` in both addresses; without the placeholder it changes nothing. */
+    design: z.enum(MAP_DESIGNS).default('wassel'),
     // Added by T-MOBILE-009: absent in values stored earlier, which then mean "not stated".
     minZoom: zoom,
     maxZoom: zoom,
@@ -181,6 +188,7 @@ export const NO_MAP_PROVIDERS: MapProvidersValue = {
     ...OFF,
     urlTemplate: null,
     vectorStyleUrl: null,
+    design: 'wassel',
     minZoom: null,
     maxZoom: null,
     bounds: null,

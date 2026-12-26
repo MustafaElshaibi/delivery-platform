@@ -22,7 +22,7 @@ import type {
   TravelTimeEstimator,
 } from '../domain/map-ports.js';
 import type { MapCapability, MapProviderId, MapProvidersValue } from '../domain/map-providers.js';
-import { MAP_PROVIDERS } from '../domain/map-providers.js';
+import { DESIGN_PLACEHOLDER, MAP_PROVIDERS } from '../domain/map-providers.js';
 import { PolicyResolver } from './policy-resolver.js';
 
 type Choice = MapProvidersValue[MapCapability];
@@ -93,8 +93,9 @@ export class MapProviderResolver {
     return {
       status: 'ok',
       value: {
-        urlTemplate: choice.urlTemplate,
-        vectorStyleUrl: choice.vectorStyleUrl,
+        urlTemplate: choice.urlTemplate.replaceAll(DESIGN_PLACEHOLDER, choice.design),
+        vectorStyleUrl:
+          choice.vectorStyleUrl?.replaceAll(DESIGN_PLACEHOLDER, choice.design) ?? null,
         minZoom: choice.minZoom,
         maxZoom: choice.maxZoom,
         bounds: choice.bounds,

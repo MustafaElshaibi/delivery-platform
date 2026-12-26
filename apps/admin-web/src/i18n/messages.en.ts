@@ -1630,10 +1630,26 @@ export const en = {
     provider: 'Provider',
     none: 'None',
     enabled: 'Switched on',
+    design: 'Map design',
+    designs: {
+      wassel: { name: 'Wassel', hint: 'Warm cream and yellow roads, in our brand colours.' },
+      streets: {
+        name: 'Streets',
+        hint: 'Like the familiar street maps: blue-grey roads, many places named.',
+      },
+      delivery: {
+        name: 'Delivery',
+        hint: 'Light and quiet, for ordering: shops and food places only.',
+      },
+      mono: { name: 'Mono', hint: 'Grey and simple: pins and routes stand out most.' },
+    },
+    designSaved: 'Shown in the apps and consoles after you save, when they next load the map.',
+    designIgnored:
+      'This choice has no effect yet: both addresses below must contain {design}, for example …/<version>-{design}-{style}/{z}/{x}/{y}.png.',
     urlTemplate:
-      'Tile address with {z}, {x}, {y}; add {style} when there is one set per style (no key in it)',
+      'Tile address with {z}, {x}, {y}; add {design} and {style} for our own map (no key in it)',
     vectorStyleUrl:
-      'Vector map for the web consoles: address of its style, may hold {style} (optional)',
+      'Vector map for the web consoles: address of its style, may hold {design} and {style} (optional)',
     attribution: 'Attribution to show',
     minZoom: 'Lowest zoom the tiles have (0 to 22, empty: not stated)',
     maxZoom: 'Highest zoom the tiles have (0 to 22, empty: not stated)',

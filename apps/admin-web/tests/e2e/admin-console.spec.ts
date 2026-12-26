@@ -250,6 +250,13 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await tiles.getByLabel(/^Tile address/).fill('https://tiles.example.com/{z}/{x}/{y}.png');
+    const design = page.getByTestId('map-design');
+    await expect(design).toContainText('This choice has no effect yet');
+    await tiles
+      .getByLabel(/^Tile address/)
+      .fill('https://tiles.example.com/{design}/{z}/{x}/{y}.png');
+    await expect(design).not.toContainText('no effect yet');
+    await design.getByRole('radio', { name: /^Streets/ }).check();
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status')).toHaveText('Map settings saved.');
     await expect(page.getByTestId('maps-history')).toContainText('E2E map provider');

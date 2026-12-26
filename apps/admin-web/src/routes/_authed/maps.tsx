@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
+import { DesignPicker } from '../../components/design-picker';
 import { Alert, Button, Card, Loading, Notice, TextField } from '../../components/ui';
 import { useFormatTime } from '../../components/support';
 import { useDescribeError, useT } from '../../i18n/i18n';
@@ -167,6 +168,7 @@ function MapsForm({ marketId }: { marketId: string }) {
               </label>
               {c === 'tiles' && (
                 <>
+                  <DesignPicker row={rows[c]} onChange={(design) => set(c, { design })} />
                   <TextField
                     label={t.maps.urlTemplate}
                     dir="ltr"
