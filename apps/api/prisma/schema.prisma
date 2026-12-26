@@ -1369,6 +1369,12 @@ enum PaymentStatus {
   UNKNOWN
 }
 
+/// Shown to the courier in their own language (T-ORDER-017).
+enum DeliveryInstruction {
+  CALL_ON_ARRIVAL
+  DO_NOT_RING
+}
+
 /// Owner: ordering. The order and its immutable commercial snapshot (address, prices, rules).
 /// Never cascade-deleted. State changes are conditional updates on (status, version).
 model Order {
@@ -1400,6 +1406,8 @@ model Order {
   addressLabel           String                       @map("address_label")
   addressDetails         String                       @map("address_details")
   courierNotes           String?                      @map("courier_notes")
+  /// What the courier should do at the door, chosen at checkout (T-ORDER-017).
+  deliveryInstructions   DeliveryInstruction[]        @default([]) @map("delivery_instructions")
   contactName            String?                      @map("contact_name")
   contactPhone           String                       @map("contact_phone")
   deliveryLat            Float                        @map("delivery_lat")

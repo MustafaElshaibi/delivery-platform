@@ -1291,6 +1291,11 @@ export const ar: Messages = {
     contact: 'التواصل',
     address: 'العنوان',
     courierNotes: 'ملاحظات للمندوب',
+    deliveryInstructionsLabel: 'تعليمات التوصيل',
+    deliveryInstructions: {
+      CALL_ON_ARRIVAL: 'اتصل عند الوصول',
+      DO_NOT_RING: 'لا تقرع الجرس',
+    },
     items: 'الأصناف',
     payment: 'الدفع',
     history: 'السجل',

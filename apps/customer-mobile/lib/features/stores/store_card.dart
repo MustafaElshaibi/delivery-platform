@@ -119,7 +119,7 @@ class StoreCard extends StatelessWidget {
   }
 }
 
-/// Rating, kind, preparation time and minimum order of a store, on as many lines as they need.
+/// Rating, kind, preparation time, delivery fee (in a list for an address) and minimum order, on as many lines as they need.
 class StoreFacts extends StatelessWidget {
   const StoreFacts({super.key, required this.store, this.showKind = true});
 
@@ -131,6 +131,13 @@ class StoreFacts extends StatelessWidget {
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
     final minimum = store.minimumOrderMinor;
+    final fee = store.deliveryFeeMinor;
+    // The amount and its currency never break apart.
+    String money(String minor) => formatMoney(
+      minor,
+      exponent: store.currency.exponent.toInt(),
+      currency: store.currency.code,
+    ).replaceAll(' ', '\u00a0');
     return DefaultTextStyle.merge(
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
@@ -154,17 +161,13 @@ class StoreFacts extends StatelessWidget {
               Flexible(child: Text(s.prepTime(store.prepTimeMinutes.toInt()))),
             ],
           ),
-          if (minimum != null && !isZeroMinor(minimum))
+          if (fee != null)
             Text(
-              s.minimumOrder(
-                // The amount and its currency never break apart.
-                formatMoney(
-                  minimum,
-                  exponent: store.currency.exponent.toInt(),
-                  currency: store.currency.code,
-                ).replaceAll(' ', '\u00a0'),
-              ),
+              isZeroMinor(fee) ? s.freeDelivery : s.deliveryCost(money(fee)),
+              key: const Key('store-delivery-fee'),
             ),
+          if (minimum != null && !isZeroMinor(minimum))
+            Text(s.minimumOrder(money(minimum))),
         ],
       ),
     );

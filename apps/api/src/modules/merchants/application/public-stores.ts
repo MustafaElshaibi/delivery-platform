@@ -29,6 +29,7 @@ import {
 import { coarsePoint, type StoreTypeSummary } from '../domain/store-types.js';
 import { StoreCourierRegistry } from './store-courier-port.js';
 import { StoreCoverageService } from './store-coverage.service.js';
+import { StoreDeliveryFeeRegistry } from './store-delivery-fee-port.js';
 import { StoreRatingRegistry, type StoreRatingView } from './store-rating-port.js';
 import { StoreService, type StoreView } from './store.service.js';
 import { offeredIn, StoreTypeQueries } from './store-types.queries.js';
@@ -57,6 +58,8 @@ export interface PublicStoreView {
 /** A store card or page: with its public rating, null while there is none to show. */
 export interface ListedStoreView extends PublicStoreView {
   rating: StoreRatingView | null;
+  /** To the asked point, by the rules of a quote; null where none is set. Absent without one. */
+  deliveryFeeMinor?: string | null;
 }
 
 /** A card of the filtered, paged list (T-MOBILE-010). */
@@ -114,6 +117,7 @@ export class PublicStores {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ratings: StoreRatingRegistry,
+    private readonly fees: StoreDeliveryFeeRegistry,
     private readonly stores: StoreService,
     private readonly areas: ServiceAreaQueries,
     private readonly coverage: StoreCoverageService,
@@ -271,7 +275,7 @@ export class PublicStores {
     }));
   }
 
-  /** Cards of these serving branches, in this order, with minimum order and rating. */
+  /** Cards of these serving branches, in this order, with minimum order, rating and fee. */
   private async cards(
     marketId: string,
     serving: Map<string, string>,
@@ -282,7 +286,21 @@ export class PublicStores {
       marketId,
       views.map((v) => ({ view: toPublic(v), cityId: v.cityId, areaId: serving.get(v.id)! })),
     );
-    return this.rated(marketId, listed);
+    const fees = await this.fees.get().deliveryFees(
+      marketId,
+      views.map((v) => ({
+        storeId: v.id,
+        merchantId: v.merchantId,
+        cityId: v.cityId,
+        storeKind: v.kind,
+        location: v.location,
+        serviceAreaId: serving.get(v.id)!,
+      })),
+    );
+    return (await this.rated(marketId, listed)).map((card) => ({
+      ...card,
+      deliveryFeeMinor: fees.get(card.id)?.toString() ?? null,
+    }));
   }
 
   /**

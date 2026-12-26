@@ -186,6 +186,16 @@ function OrderDetail({ order }: { order: Order }) {
                 </bdi>
               </dd>
             </div>
+            {order.address.deliveryInstructions.length > 0 && (
+              <div data-testid="delivery-instructions">
+                <dt className="inline font-medium">{t.orders.deliveryInstructionsLabel}: </dt>
+                <dd className="inline">
+                  {order.address.deliveryInstructions
+                    .map((code) => t.orders.deliveryInstructions[code])
+                    .join(' · ')}
+                </dd>
+              </div>
+            )}
             {order.address.courierNotes && (
               <div>
                 <dt className="inline font-medium">{t.orders.courierNotes}: </dt>

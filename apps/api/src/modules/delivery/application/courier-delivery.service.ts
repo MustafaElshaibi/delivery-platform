@@ -85,6 +85,7 @@ export interface CurrentDeliveryView {
     addressLabel: string;
     addressDetails: string;
     courierNotes: string | null;
+    deliveryInstructions: string[];
   };
   items: { name: string; quantity: number }[];
   cashToCollectMinor: string;
@@ -181,6 +182,7 @@ export class CourierDeliveryService {
         addressLabel: details.addressLabel,
         addressDetails: details.addressDetails,
         courierNotes: details.courierNotes,
+        deliveryInstructions: details.deliveryInstructions,
       },
       items: details.items,
       cashToCollectMinor: d.expectedCashMinor.toString(),

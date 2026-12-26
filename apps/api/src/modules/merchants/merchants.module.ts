@@ -16,6 +16,7 @@ import { MerchantQueries } from './application/merchant-queries.js';
 import { PublicStores } from './application/public-stores.js';
 import { StoreCourierRegistry } from './application/store-courier-port.js';
 import { MembershipService } from './application/membership.service.js';
+import { StoreDeliveryFeeModule } from './application/store-delivery-fee-port.js';
 import { StoreRatingModule } from './application/store-rating-port.js';
 import { StoreService } from './application/store.service.js';
 import { StorePictures } from './application/store-pictures.service.js';
@@ -43,6 +44,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     GeoModule,
     FilesModule,
     StoreRatingModule,
+    StoreDeliveryFeeModule,
   ],
   controllers: [
     MerchantApplicationsController,
