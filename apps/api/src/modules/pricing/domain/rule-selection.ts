@@ -103,13 +103,13 @@ export function pricingNotConfigured(kind: string): DomainError {
   );
 }
 
-export function selectRule<R extends CandidateRule>(
-  kind: string,
+/** The rule that applies, or null when none does at any scope. */
+export function findRule<R extends CandidateRule>(
   candidates: readonly R[],
   context: PricingContext,
   at: Date,
   options: { allowFixtures: boolean },
-): R {
+): R | null {
   for (const scope of PRICING_SCOPES) {
     const scopeId = scopeIdFor(context, scope);
     if (!scopeId) continue;
@@ -130,5 +130,17 @@ export function selectRule<R extends CandidateRule>(
       );
     if (applicable[0]) return applicable[0];
   }
-  throw pricingNotConfigured(kind);
+  return null;
+}
+
+export function selectRule<R extends CandidateRule>(
+  kind: string,
+  candidates: readonly R[],
+  context: PricingContext,
+  at: Date,
+  options: { allowFixtures: boolean },
+): R {
+  const rule = findRule(candidates, context, at, options);
+  if (!rule) throw pricingNotConfigured(kind);
+  return rule;
 }

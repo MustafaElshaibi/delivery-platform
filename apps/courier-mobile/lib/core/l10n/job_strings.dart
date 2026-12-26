@@ -30,6 +30,8 @@ class JobStrings {
   String get pickupFrom => _t(_J.pickupFrom);
   String get deliverTo => _t(_J.deliverTo);
   String get items => _t(_J.items);
+  String get callOnArrival => _t(_J.callOnArrival);
+  String get doNotRing => _t(_J.doNotRing);
   String get notesForCourier => _t(_J.notesForCourier);
   String get call => _t(_J.call);
   String get navigate => _t(_J.navigate);
@@ -196,6 +198,8 @@ enum _J {
   pickupFrom,
   deliverTo,
   items,
+  callOnArrival,
+  doNotRing,
   notesForCourier,
   call,
   navigate,
@@ -319,6 +323,8 @@ const _ar = <_J, String>{
   _J.pickupFrom: 'الاستلام من',
   _J.deliverTo: 'التوصيل إلى',
   _J.items: 'الأصناف',
+  _J.callOnArrival: 'اتصل بالعميل عند الوصول',
+  _J.doNotRing: 'لا تقرع الجرس',
   _J.notesForCourier: 'ملاحظات للمندوب',
   _J.call: 'اتصال',
   _J.navigate: 'الخريطة',
@@ -430,6 +436,8 @@ const _en = <_J, String>{
   _J.pickupFrom: 'Pick up from',
   _J.deliverTo: 'Deliver to',
   _J.items: 'Items',
+  _J.callOnArrival: 'Call the customer on arrival',
+  _J.doNotRing: "Don't ring the bell",
   _J.notesForCourier: 'Notes for the courier',
   _J.call: 'Call',
   _J.navigate: 'Map',

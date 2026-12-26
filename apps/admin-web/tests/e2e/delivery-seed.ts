@@ -368,7 +368,10 @@ export async function uploadPicture(
 }
 
 /** A new customer (phone verified in the test database) places one cash order. */
-export async function placeOrder(branch: DeliveryBranch): Promise<string> {
+export async function placeOrder(
+  branch: DeliveryBranch,
+  choices: { deliveryInstructions?: string[] } = {},
+): Promise<string> {
   const customer = await verifiedAccount('Customer');
   const address = await api<{ id: string }>(
     'POST',
@@ -399,7 +402,7 @@ export async function placeOrder(branch: DeliveryBranch): Promise<string> {
   const order = await api<{ id: string }>(
     'POST',
     '/orders',
-    { quoteId: quote.quoteId, addressId: address.id, paymentMethod: 'CASH' },
+    { quoteId: quote.quoteId, addressId: address.id, paymentMethod: 'CASH', ...choices },
     customer.token,
     { 'Idempotency-Key': `e2e-${randomUUID()}` },
   );

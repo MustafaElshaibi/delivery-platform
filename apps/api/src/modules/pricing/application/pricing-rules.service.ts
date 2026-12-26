@@ -9,13 +9,18 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import { CityQueries, MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
-import { MerchantQueries, StoreTypeQueries } from '../../merchants/merchants.public.js';
+import {
+  MerchantQueries,
+  type ServedBranch,
+  StoreTypeQueries,
+} from '../../merchants/merchants.public.js';
 import { Money } from '../domain/money.js';
 import {
   type BusinessCategory,
   type CandidateRule,
   COMMISSION_SCOPES,
   DELIVERY_FEE_SCOPES,
+  findRule,
   type PricingContext,
   type PricingScope,
   scopeIdFor,
@@ -314,6 +319,46 @@ export class PricingRulesService {
       scope: row.scope,
       fee: Money.of(row.deliveryFeeMinor, currency, context.marketId),
     };
+  }
+
+  /**
+   * The fee {@link resolveDeliveryFee} gives each branch at one delivery point, for the store
+   * lists (T-PRICING-006): the same rules and precedence, in at most two queries at any size.
+   * A branch without a rule is absent.
+   */
+  async deliveryFees(
+    marketId: string,
+    branches: readonly ServedBranch[],
+  ): Promise<Map<string, bigint>> {
+    if (branches.length === 0) return new Map();
+    const at = new Date();
+    const ids = (of: (b: ServedBranch) => string) => ({ in: [...new Set(branches.map(of))] });
+    const rows = await this.prisma.pricingRule.findMany({
+      where: {
+        marketId,
+        OR: [
+          { scope: 'STORE', scopeId: ids((b) => b.storeId) },
+          { scope: 'MERCHANT', scopeId: ids((b) => b.merchantId) },
+          { scope: { in: ['ZONE_PAIR', 'SERVICE_AREA'] }, scopeId: ids((b) => b.serviceAreaId) },
+          { scope: 'CITY', scopeId: ids((b) => b.cityId) },
+          { scope: 'MARKET', scopeId: marketId },
+        ],
+        ...currentAt(at),
+      },
+    });
+    const origins = rows.some((r) => r.scope === 'ZONE_PAIR')
+      ? await this.areas.zonesOf(
+          branches.map((b) => ({ id: b.storeId, cityId: b.cityId, ...b.location })),
+        )
+      : new Map<string, string>();
+    const candidates = rows.map((r) => ({ ...candidate(r), feeMinor: r.deliveryFeeMinor }));
+    return new Map(
+      branches.flatMap((b) => {
+        const context = { ...b, marketId, originAreaId: origins.get(b.storeId) ?? null };
+        const rule = findRule(candidates, context, at, { allowFixtures: this.allowFixtures });
+        return rule ? [[b.storeId, rule.feeMinor] as const] : [];
+      }),
+    );
   }
 
   async resolveCommission(

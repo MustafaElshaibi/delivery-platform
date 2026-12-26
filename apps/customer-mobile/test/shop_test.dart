@@ -110,7 +110,12 @@ void main() {
 
       await toCheckout(tester);
       expect(find.text(ar.checkoutTitle), findsOneWidget);
-      expect(find.textContaining('500.00 YER'), findsWidgets); // delivery fee
+      // The delivery fee stands below the first screen.
+      await tester.scrollUntilVisible(
+        find.textContaining('500.00 YER'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.textContaining('2,600.00 YER'),
         findsOneWidget,

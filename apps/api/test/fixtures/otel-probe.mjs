@@ -84,8 +84,15 @@ const messageId = await withSpan('probe write', {}, () =>
   ),
 );
 for (let attempt = 0; attempt < 200; attempt += 1) {
-  const row = await prisma.outboxMessage.findUnique({ where: { id: messageId } });
-  if (row?.processedAt) break;
+  // The span ends just after the job's own commit, so a processed row alone is too early.
+  const recorded = spans
+    .getFinishedSpans()
+    .some(
+      (span) =>
+        span.name === 'integration-events process' &&
+        span.attributes['messaging.message.id'] === messageId,
+    );
+  if (recorded) break;
   await new Promise((done) => setTimeout(done, 100));
 }
 

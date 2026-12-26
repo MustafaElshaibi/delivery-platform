@@ -161,6 +161,15 @@ class OrderScreen extends ConsumerWidget {
                           icon: Icons.place_rounded,
                           text: '${s.deliverTo}: ${order.address.label}',
                         ),
+                        for (final i in order.address.deliveryInstructions)
+                          if (s.deliveryInstruction(i.toJson())
+                              case final text?) ...[
+                            const SizedBox(height: WasselSpace.s3),
+                            _Place(
+                              icon: Icons.chat_bubble_outline_rounded,
+                              text: text,
+                            ),
+                          ],
                       ],
                     ),
                   ),
