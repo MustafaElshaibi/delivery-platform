@@ -13,7 +13,7 @@ interface Choice {
   status: string | null;
 }
 
-/** What staff choose from (T-WEB-019), and the report design (T-FIN-020). */
+/** What staff choose from (T-WEB-019), and the report design (T-SETTLEMENT-010). */
 describe('Lists to choose from and the report design (real API + PostgreSQL)', () => {
   let app: INestApplication;
   let prisma: PrismaService;

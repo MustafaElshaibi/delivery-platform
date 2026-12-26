@@ -85,10 +85,10 @@ function valueCell(at: string, value: string | null, kind: ValueKind, shift: num
             : LOOK.money2;
     return `<c r="${at}" s="${look + shift}"><v>${value}</v></c>`;
   }
-  if (kind === 'instant' || kind === 'day') {
-    return `<c r="${at}" s="${LOOK[kind] + shift}"><v>${serial(value)}</v></c>`;
-  }
-  return textCell(at, value, LOOK.text + shift);
+  const day = kind === 'instant' || kind === 'day' ? serial(value) : NaN;
+  // A total writes its name in the first column, which may be one of dates.
+  if (Number.isNaN(day)) return textCell(at, value, LOOK.text + shift);
+  return `<c r="${at}" s="${LOOK[kind as 'instant' | 'day'] + shift}"><v>${day}</v></c>`;
 }
 
 /** Writes the report as one worksheet: numbers are numbers, dates are dates, text is text. */
@@ -157,14 +157,12 @@ export async function renderXlsx({ content, design, createdAt }: RenderInput): P
     }
   }
   r += 1;
-  if (design.signatures.length > 0) {
-    r += 2;
-    line(
-      design.signatures
-        .map((name, i) => textCell(`${letters(i * 2)}${r}`, `${name}: ______________`, LOOK.muted))
-        .join(''),
-    );
+  // One under the other: the columns above are too narrow for a signature beside another.
+  for (const name of design.signatures) {
+    r += 1;
+    wide(`${name}: ______________________`, LOOK.muted);
   }
+  if (design.signatures.length > 0) r += 1;
   for (const text of [design.footerText, design.printedLine]) if (text) wide(text, LOOK.muted);
 
   const single = content.tables.length === 1;
@@ -315,7 +313,7 @@ function logoDrawing(column: number, size: { width: number; height: number }): s
 function styles(accent: string, rtl: boolean): string {
   // Said for every cell: programs disagree on what an unsaid side means in a right-to-left sheet.
   const start = ` horizontal="${rtl ? 'right' : 'left'}"`;
-  const end = ` horizontal="${rtl ? 'left' : 'right'}"`;
+  const end = ` horizontal="${rtl ? 'left' : 'right'}" indent="1"`;
   const hex = `FF${accent.slice(1).toUpperCase()}`;
   const font = (size: number, extra = '', color = 'FF1F1B18') =>
     `<font>${extra}<sz val="${size}"/><color rgb="${color}"/><name val="Arial"/><family val="2"/></font>`;

@@ -1,4 +1,4 @@
-/** Texts of the report preview and its files (T-FIN-020). `reports.ar.ts` provides every key. */
+/** Texts of the report preview and its files (T-SETTLEMENT-010). `reports.ar.ts` provides every key. */
 export const reportsEn = {
   preview: 'Preview and download',
   previewTitle: 'Report preview',
@@ -67,7 +67,7 @@ export const reportErrorsEn = {
   LEDGER_ACCOUNT_NOT_FOUND: 'This account has no entries in this market.',
 };
 
-/** Texts of the report design page (T-FIN-020). */
+/** Texts of the report design page (T-SETTLEMENT-010). */
 export const reportDesignEn = {
   nav: 'Report design',
   title: 'Report design',

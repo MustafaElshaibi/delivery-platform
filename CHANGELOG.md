@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-26): reports to print, and lists instead of ids (T-SETTLEMENT-010, T-WEB-019)
+
+- Every finance report has a preview and can be downloaded as Excel, Word or PDF, in Arabic and English. The figures are those of the page; the CSV downloads stay.
+- **Report design** (Setup, `branding.manage`): logo, company details, header, footer, colour, paper, signatures, and what each report shows, with a live sample. Nothing is printed for an empty field.
+- Wherever the console asked for an internal ID, a country code or an event type, it now shows the list to choose from.
+- Fixed: courier cash and cash reconciliation no longer show amounts with the wrong number of decimals while, or when, the currency cannot be read.
+- API: `GET /admin/choices/*`, `GET /admin/accounting/report-documents/{report}`, document routes for statements, payouts, money under way and cash reconciliation, `/admin/report-design/*`, `GET /admin/audit-logs/terms`, `GET /admin/failed-jobs/event-types`. New policy `platform.report_design`. No migration, no new package.
+
 ### Changed (2026-12-26): easier admin console (T-WEB-018)
 
 - The overview shows the work waiting for the signed-in role, each count leading to its page, then today's orders and the last 7 days per market. It showed three delivery counts before, and nothing to Finance.

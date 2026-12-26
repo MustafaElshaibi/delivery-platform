@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-26, session 62 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-26, session 63 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **63, reports and lists** (2026-12-26): sixteen reports can be previewed and kept as Excel, Word and PDF, in a design staff set themselves (T-SETTLEMENT-010); no console page asks for an internal id any more (T-WEB-019). No migration. Deploy the API before the console. Not checked: Playwright and Microsoft Office. [Note](docs/sessions/2026-12-26-session-63-reports-and-pickers.md)
 - **60, admin console** (2026-12-26): the overview shows waiting work per role, the menu is shorter and carries counts, people are found by name (T-WEB-018). One new read route, no migration. Deploy the API before the console. Not checked: Playwright and the look in a browser. [Note](docs/sessions/2026-12-26-session-60-admin-console.md)
 - **62, security** (2026-12-26): the application's storage and Redis logins can do only what the application needs, a document says who sees each personal field, pnpm updated for a critical advisory (T-SEC-004). An existing server needs new settings once: [deploy-vps.md](docs/runbooks/deploy-vps.md), "Storage buckets". D-061d to D-061f are open. [Note](docs/sessions/2026-12-26-session-62-security-least-privilege.md)
 - **61, delivery instructions and fee on cards** (2026-12-25): two buttons at checkout tell the courier to call or not to ring (T-ORDER-017); store cards show the delivery fee (T-PRICING-006). Deploy the migration and the API before the apps and the console. [Note](docs/sessions/2026-12-25-session-61-delivery-choices.md)
@@ -30,7 +31,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-189 of 223 tasks are done, 27 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+189 of 225 tasks are done, 29 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|

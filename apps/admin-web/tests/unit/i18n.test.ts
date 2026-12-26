@@ -32,10 +32,12 @@ describe('console texts (T-WEB-010)', () => {
   });
 
   it('no Arabic text is left in English (unit symbols may be empty)', () => {
+    // Names that Arabic keeps: the other language, and the programs a file opens in.
+    const names = ['English', 'CSV', 'Excel', 'Word', 'PDF', 'Letter'];
     const latinOnly = /^[\x20-\x7E…–—“”‘’·→]+$/;
     for (const s of strings(ar)) {
       if (s === '') continue;
-      if (s.trim() !== 'English' && /[A-Za-z]{3,}/.test(s)) {
+      if (!names.includes(s.trim()) && /[A-Za-z]{3,}/.test(s)) {
         expect(latinOnly.test(s), `looks untranslated: ${s}`).toBe(false);
       }
     }

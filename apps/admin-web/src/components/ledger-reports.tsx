@@ -19,7 +19,7 @@ const monthBefore = (day: string) =>
 
 /**
  * Ledger reports of a market: choose what the report covers from lists, and it opens below as it
- * will be printed (T-FIN-020). What was chosen is in the address, so a report can be linked to.
+ * will be printed (T-SETTLEMENT-010). What was chosen is in the address, so a report can be linked to.
  */
 export function LedgerReports({
   reports,

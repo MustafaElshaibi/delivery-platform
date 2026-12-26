@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { api, seedDeliveryBranch, STORE_AT, withDb } from './delivery-seed';
 import { ADMIN_PASSWORD } from './env';
 import { nextCode } from './finance-seed';
-import { signIn } from './helpers';
+import { choose, signIn } from './helpers';
 import { operationsAdmin } from './banners-seed';
 import { seedingAdmin } from './refunds-seed';
 
@@ -79,7 +79,7 @@ test('a banner is added, ordered, switched off and removed', async ({ page }) =>
   await test.step('adds one that opens the store', async () => {
     await fill(first, '10');
     await add.getByLabel('Opens').selectOption('STORE');
-    await add.getByLabel('Store', { exact: true }).selectOption({ label: storeName });
+    await choose(add, 'banner-store', seeded.storeId, storeName);
     await add.getByRole('button', { name: 'Add banner' }).click();
     await expect(card(first).getByTestId('banner-state')).toHaveAttribute('data-state', 'ACTIVE');
     await expect(card(first)).toContainText(storeName);

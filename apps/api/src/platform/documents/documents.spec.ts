@@ -78,7 +78,7 @@ const content = (language: 'ar' | 'en', lines = 3): DocumentContent => ({
           role: 'line' as const,
           cells: [`=1+${i} <b>`, `C${i}`, '2026-12-26T20:19:00Z', '-1234567.50'],
         })),
-        { role: 'total', cells: ['Total', null, null, '9007199254740993.50'] },
+        { role: 'total', cells: ['Total', null, 'Sum', '9007199254740993.50'] },
       ],
       empty: 'Nothing',
     },
@@ -87,12 +87,13 @@ const content = (language: 'ar' | 'en', lines = 3): DocumentContent => ({
 const render = (format: 'xlsx' | 'docx' | 'pdf', language: 'ar' | 'en', lines?: number) =>
   renderDocument(format, content(language, lines), design, AT);
 
-describe('values on paper (T-FIN-020)', () => {
+describe('values on paper (T-SETTLEMENT-010)', () => {
   it('groups digits without passing through a number', () => {
     expect(groupDigits('-1234567.50')).toBe('-1,234,567.50');
     expect(groupDigits('9007199254740993')).toBe('9,007,199,254,740,993');
     expect(groupDigits('0.05')).toBe('0.05');
     expect(displayValue('2026-12-26T20:19:55Z', 'instant')).toBe('2026-12-26 20:19');
+    expect(displayValue('Total', 'instant')).toBe('Total');
     expect(displayValue(null, 'money')).toBe('');
   });
 
@@ -152,6 +153,9 @@ describe('files', () => {
     expect(sheet).toContain('9,007,199,254,740,993.50');
     expect(sheet).toContain('=1+0 &lt;b&gt;');
     expect(sheet).not.toContain('<f>');
+    // A word in a column of dates stays a word: "NaN" would make the file unreadable.
+    expect(sheet).toContain('>Sum</t>');
+    expect(sheet).not.toContain('NaN');
     expect([...parts.keys()].some((name) => name.startsWith('xl/media/'))).toBe(true);
     const english = unzip(await render('xlsx', 'en')).get('xl/worksheets/sheet1.xml')!;
     expect(english.toString('utf8')).not.toContain('rightToLeft');

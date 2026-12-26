@@ -484,6 +484,16 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | GET | `/branding?marketId` | public | `{version, name{ar,en}, apps{customer,courier,merchant,admin}{ar,en}, description, colors{primary,secondary,accent}, defaultTheme, assets{logoLight,logoDark,favicon} (URLs or null), support{phone,email}, links{website,terms,privacy,facebook,instagram,x}, companyLegalName}`; only these fields. `ETag` = version, `Cache-Control: public, max-age=60, stale-while-revalidate=600`; `If-None-Match` → 304. A logo that is not a READY public branding file is null |
 | GET / PUT | `/admin/policies/platform.branding/scopes/{PLATFORM\|MARKET}` | read `policies.read`; change `branding.manage` | The policy endpoints (ADR-0012). Logo fields must name READY `BRANDING_ASSET` files (400 `POLICY_FILE_INVALID`); colours `#RRGGBB`, links `https://`, phone E.164 |
 
+### Report design **[Implemented, T-SETTLEMENT-010]**
+
+The design of every report is the policy `platform.report_design` (PLATFORM scope; read `policies.read`, change `branding.manage`): logo (the brand's, its own or none) and its place, company details in both languages, header, footer, colour, paper, text size, signatures, and per report a title, a note, the columns and detail lines to leave out, and the orientation. A field that is null is not printed. It never changes a figure.
+
+| Method | Path | Access | Contract |
+|---|---|---|---|
+| GET | `/admin/report-design/reports` | `branding.manage` | `[{report, title{ar,en}, optional[{key, label{ar,en}, shown}], details, wide}]`: what a design can leave out of each report |
+| POST | `/admin/report-design/sample` | `branding.manage` | `{report, language, design}` → the preview below with made-up figures, in a design that need not be saved (400 `POLICY_VALUE_INVALID`). Saves nothing, not audited |
+| POST | `/admin/report-design/sample/file` | `branding.manage` | The same with `format` → the file |
+
 ### Map providers **[Implemented, session 34, T-GEO-010, ADR-0025]**
 
 | Method | Path | Access | Contract |
@@ -689,7 +699,7 @@ All routes need `orders.own` and act only on the signed-in customer.
 | POST | `/admin/support/tickets/:id/priority` | `support.manage` | `{priority, reason?, expectedVersion}` |
 | POST | `/admin/support/tickets/:id/status` | `support.manage` | `{status, expectedVersion, reason? (required to reopen), resolutionNote? (required to resolve)}`; 409 `SUPPORT_TICKET_CHANGED`, `SUPPORT_TICKET_TRANSITION_NOT_ALLOWED`, `SUPPORT_TICKET_CLOSED` |
 
-**Audit log** (`audit.read`: OPS_ADMIN, FINANCE, SUPER_ADMIN). `GET /admin/audit-logs`: `actorId, action` (exact, or a prefix ending in `.`), `resourceType, resourceId, requestId, from, to, cursor, limit` (≤ 100). Newest first, keyset on `(occurred_at, id)`; `{items, nextCursor, from}`. Without `from`: the 7 days before `to` or now, unless `resourceId` or `requestId` is given (`from: null`). Sensitive metadata keys come back as `[REDACTED]`. There is no write route and no export.
+**Audit log** (`audit.read`: OPS_ADMIN, FINANCE, SUPER_ADMIN). `GET /admin/audit-logs`: `actorId, action` (exact, or a prefix ending in `.`), `resourceType, resourceId, requestId, from, to, cursor, limit` (≤ 100). Newest first, keyset on `(occurred_at, id)`; `{items, nextCursor, from}`. Without `from`: the 7 days before `to` or now, unless `resourceId` or `requestId` is given (`from: null`). Sensitive metadata keys come back as `[REDACTED]`. There is no write route and no export. `GET /admin/audit-logs/terms`: `{actions[], resourceTypes[]}` used by the latest 20,000 entries, for the filters.
 
 ## Hold on outgoing money (T-PAYMENT-008)
 
@@ -770,6 +780,7 @@ Error codes: `HOLD_SUBJECT_INVALID` (400), `HOLD_SUBJECT_NOT_FOUND` and `HOLD_NO
 |---|---|---|
 | GET | `/admin/failed-jobs?limit=20&offset=0&eventType=...&status=FAILED` | Page of failed outbox metadata |
 | GET | `/admin/failed-jobs/:jobId` | Failed outbox metadata and attempt counts |
+| GET | `/admin/failed-jobs/event-types` | `[{eventType, count}]` of the failed jobs, for the filter (T-WEB-019) |
 | POST | `/admin/failed-jobs/:jobId/retry` | `{ id, status: "PENDING" }`; body `{ reason }` |
 
 Retries are audited with actor, request ID, and reason. A repeated or concurrent retry
@@ -833,6 +844,36 @@ Under `/api/v1/admin/settlements/reports` (`settlements.read`):
 - `GET /admin/settlements/reports/payouts?marketId&from&to`: `settled[]` and `returned[]` by (stream, party type, method), `collections[]` by channel, and `ledgerCheck[]` for `SETTLED`, `FEE`, `RETURNED`, `COLLECTION` (`reportMinor`, `ledgerMinor`, `matches`), with `matches`, `differenceCount` and at most 100 `differences[]` (`NO_RECORD`, `NO_POSTING`, `AMOUNT_DIFFERS`). The ledger posting's occurrence time decides the period for both sides; a fee counts when it was posted. A row whose posting is missing has no ledger time, so its own outcome, return or decision time places it.
 - `GET /admin/settlements/reports/payouts.csv`: one row per event (`PAYOUT_SETTLED`, `PAYOUT_FEE`, `PAYOUT_RETURNED`, `COLLECTION_CONFIRMED`; `_REVERSED` for a reversed fee or collection) with party name, amounts, ledger transaction and `check_result`; audited as `settlement.report_exported`.
 - `GET /admin/settlements/reports/in-flight?marketId`: now: payouts `PREPARED`/`APPROVED`/`PROCESSING`/`UNKNOWN` (count, amount), statements waiting for approval, approved statements not fully paid or collected (not carried by an approved statement), recorded unconfirmed collections, and open payout cases by kind with the escalated count.
+
+### Reports as documents **[Implemented, T-SETTLEMENT-010]**
+
+Sixteen reports can be looked at as they will be printed and kept as Excel, Word or PDF. Each has a preview route, and the same path with `/file`. Both need the permission of the report itself and take `language=ar|en`.
+
+- **Preview:** `{report, content, design}`: `content` is title, facts, warnings and tables of text cells (exact decimals such as `-1234.50`), at most 200 lines (`more: true` when there are others). Not audited.
+- **File:** also `format=xlsx|docx|pdf` and `inline=true` to open it in the browser. It holds every line or is refused with 422 `REPORT_TOO_LONG` (xlsx 50,000 lines, pdf 10,000, docx 5,000), never cut short. Audited like the CSV of the same report, with format and language.
+- The figures come from the same services as the JSON routes above. Instants are UTC.
+
+| Path | Access | Asks |
+|---|---|---|
+| `GET /admin/accounting/report-documents/:report`, `GET /admin/accounting/report-documents/:report/file` | `accounting.read` | `report`: `account-statement` (`accountId`, or `code` with `ownerType` and `ownerId`), `merchant-statement`, `courier-statement` (`partyId`), `suspense`, `general-ledger`, `movements`, `income-summary`: `marketId, from, to`; `custody`, `receivables`, `payables` (`ownerType`, `ownerId`, `includeZero`), `trial-balance`, `financial-position`: `marketId, asOf` |
+| `GET /admin/settlements/statements/:statementId/document`, `GET /admin/settlements/statements/:statementId/document/file` | `settlements.read` | A statement with its lines |
+| `GET /admin/settlements/reports/payouts/document`, `GET /admin/settlements/reports/payouts/document/file` | `settlements.read` | `marketId, from, to` |
+| `GET /admin/settlements/reports/in-flight/document`, `GET /admin/settlements/reports/in-flight/document/file` | `settlements.read` | `marketId` |
+| `GET /admin/cash-reconciliation/document`, `GET /admin/cash-reconciliation/document/file` | `courier_cash.read` | `marketId` |
+
+### Lists to choose from **[Implemented, T-WEB-019]**
+
+No page of the console asks staff for an internal id. These read-only lists fill its pickers: everything is there without a search, A to Z, 50 a page with `cursor`; `q` narrows (at most 64 characters; Arabic spelling variants match), and `id` gives the one behind an id. Rows are `{id, name, nameAr, detail, detailAr, status, at}` in `{items, nextCursor}`.
+
+| Path | Access | Contract |
+|---|---|---|
+| `GET /admin/choices/merchants` | `policies.read` | `marketId`; detail: the market |
+| `GET /admin/choices/stores` | `policies.read` | `marketId, merchantId`; detail: the merchant |
+| `GET /admin/choices/couriers` | `courier_cash.read` | `marketId`; detail: the city. No contact details |
+| `GET /admin/choices/accounts` | `users.read` | `role=CUSTOMER\|COURIER\|STAFF`; detail: a masked phone or email. `q` as in the customer directory |
+| `GET /admin/choices/deliveries` | `courier.pay.read` | `marketId, courierId`; newest first, by order number |
+| `GET /admin/choices/ledger-accounts` | `accounting.read` | `marketId` → `[{code, nameAr, nameEn, ownerType, accounts}]` |
+| `GET /admin/choices/ledger-parties` | `accounting.read` and `users.read` | `marketId, ownerType, code`: who has an account in that ledger |
 
 # T-ORDER-008 pending amendments
 

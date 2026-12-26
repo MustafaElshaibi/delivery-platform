@@ -62,8 +62,8 @@ export async function renderDocx({ content, design, createdAt }: RenderInput): P
   };
   // In a right-to-left paragraph Word's "left" is the start side, so "right" is the end.
   const side = { start: 'left', center: 'center', end: 'right' } as const;
-  const paragraph = (runs: string, align: Align = 'start', extra = '', after = 40) =>
-    `<w:p><w:pPr>${extra}${rtl ? '<w:bidi/>' : ''}<w:spacing w:before="0" w:after="${after}"/><w:jc w:val="${side[align]}"/></w:pPr>${runs}</w:p>`;
+  const paragraph = (runs: string, align: Align = 'start', extra = '', after = 40, before = 0) =>
+    `<w:p><w:pPr>${extra}${rtl ? '<w:bidi/>' : ''}<w:spacing w:before="${before}" w:after="${after}"/><w:jc w:val="${side[align]}"/></w:pPr>${runs}</w:p>`;
   const cell = (width: number, inside: string, shade?: string) =>
     `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>` : ''}</w:tcPr>${inside}</w:tc>`;
   const border = (name: string, color: string, width: number) =>
@@ -133,7 +133,7 @@ export async function renderDocx({ content, design, createdAt }: RenderInput): P
   let written = 0;
   for (const t of content.tables) {
     const heading = t.title ? run(t.title, { bold: true, size: Math.round(size * 1.2) }) : '';
-    body.push(paragraph(heading, 'start', heading ? '<w:keepNext/>' : '', 60));
+    body.push(paragraph(heading, 'start', heading ? '<w:keepNext/>' : '', 60, heading ? 240 : 0));
     const widths = share(t, inner);
     const head = t.columns.map((c, i) =>
       cell(

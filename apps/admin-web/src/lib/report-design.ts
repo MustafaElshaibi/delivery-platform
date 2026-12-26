@@ -1,4 +1,4 @@
-/** The report design as its page edits it (T-FIN-020): texts are never null while typed. */
+/** The report design as its page edits it (T-SETTLEMENT-010): texts are never null while typed. */
 import type { ReportName } from './reports';
 
 export interface ReportOptions {

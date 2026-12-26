@@ -87,7 +87,7 @@ const inputOf = (q: LedgerQuestion): LedgerDocumentInput => ({
 const REPORT_PARAM = { name: 'report', enum: LEDGER_DOCUMENTS } as const;
 const report = () => Param('report', new ParseEnumPipe(LEDGER_DOCUMENTS));
 
-/** Ledger reports to look at, print and keep (T-FIN-020). Read-only; every file is audited. */
+/** Ledger reports to look at, print and keep (T-SETTLEMENT-010). Read-only; every file is audited. */
 @ApiTags('admin')
 @ApiErrorResponses(400, 401, 403, 404, 422)
 @Controller('admin/accounting/report-documents')

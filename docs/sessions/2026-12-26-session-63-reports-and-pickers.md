@@ -1,0 +1,31 @@
+# Session 63 (2026-12-26): reports to print, and lists instead of ids
+
+T-SETTLEMENT-010 and T-WEB-019, on the branch of session 60. The owner asked for three things: check every finance page and report; show every available item wherever a page asks for an id or a search; give reports a preview, Excel, Word and PDF files, and a design that staff can change (logo and the information at the top). Money rules, posting rules, roles and the database are unchanged.
+
+## Found
+
+1. Fourteen places asked staff for an internal id: the ledger and accounting reports, the filters of statements and refunds, new payout destinations, adjustments and reversals, courier rates and bonuses, courier policies, payment provider routes, legal holds, courier cash, users, and the actor in the audit log. Four more asked for a country code or an event type by heart. The merchant and branch lists on Policies stopped at 1,000 without saying so.
+2. Reports could only be downloaded as CSV.
+3. Courier cash and cash reconciliation showed amounts a hundred times too large for a moment, or for good when the limit could not be read: the currency digits fell back to 0. They now wait, or say what failed.
+4. The lines of a statement named their kind `ENTRY` and the ledger's internal code; statement runs showed `MANUAL` and `DONE`.
+
+## Built
+
+- **Lists (`GET /admin/choices/*`, module `staff-choices`):** merchants, branches, couriers, accounts, deliveries, ledger accounts and the parties of a ledger; 50 a page, by name in both languages, Arabic spelling variants match. `components/choice-field.tsx` opens without typing, narrows as one types and goes on to the end of the list; `components/choices.tsx` has one field per kind. The audit log and failed jobs list the words they hold (`/admin/audit-logs/terms`, `/admin/failed-jobs/event-types`).
+- **Reports as documents:** sixteen reports, one description each (`platform/documents`), drawn on screen and written as `.xlsx`, `.docx` and `.pdf` without a library: figures are exact text (numbers in Excel up to 15 digits), Arabic is joined and laid out from right to left, a long report repeats its header. A file holds every line or is refused; an export is audited.
+- **Design (`/report-design`, policy `platform.report_design`):** logo, company details, header, footer, colour, paper, signatures, and per report a title, a note and what to leave out, beside a live sample. The company fields start empty, and an empty field is not printed.
+- Every report keeps the line that its figures were not reviewed by an accountant.
+
+## Checked
+
+@@CHECKED@@
+
+## Not checked
+
+- **No browser was available.** The Playwright suite was changed for the new fields, with one new journey for the design page, but not run. Run `pnpm --filter @dp/admin-web test:e2e` before merging.
+- The files were opened with LibreOffice and as PDF pictures, not with Microsoft Office.
+- A customer without a name shows as an id in the payables report: that report does not reveal customers' names.
+
+## Deploy
+
+API first, then the console. No migration and no setting. `apps/api/assets` must be in the API image; the Dockerfile already copies it.

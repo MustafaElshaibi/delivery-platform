@@ -25,7 +25,7 @@ const design = (change: object, language: 'ar' | 'en' = 'en') =>
     printed,
   });
 
-describe('the design of reports (T-FIN-020)', () => {
+describe('the design of reports (T-SETTLEMENT-010)', () => {
   it('starts with no company detail: nothing is made up and nothing empty is printed', () => {
     const d = design({});
     expect(d.companyName).toBe('Wassel');

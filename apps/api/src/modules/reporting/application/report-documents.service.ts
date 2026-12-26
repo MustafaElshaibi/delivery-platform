@@ -49,7 +49,7 @@ export interface ReportFileRequest extends ReportRequest {
 const KEPT_LOGOS = 4;
 
 /**
- * Every report as a page on screen and as a file (T-FIN-020). The module that owns a report builds
+ * Every report as a page on screen and as a file (T-SETTLEMENT-010). The module that owns a report builds
  * its content; the design (policy `platform.report_design`) is put on here, once, for all of them.
  * The caller has already checked the permission of the report.
  */

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { apiTestEnv } from './env';
@@ -53,4 +53,21 @@ export async function openPage(page: Page, name: string): Promise<void> {
   if (!(await link.isVisible()))
     await menu.locator('details').filter({ has: link }).locator('summary').click();
   await link.click();
+}
+
+/**
+ * Chooses one line of a list field (T-WEB-019). The list opens by itself; `typed` narrows it where
+ * other tests may have filled it.
+ */
+export async function choose(
+  scope: Page | Locator,
+  testId: string,
+  id: string,
+  typed?: string,
+): Promise<void> {
+  const field = scope.getByTestId(testId);
+  await field.click();
+  if (typed) await field.fill(typed);
+  await scope.getByTestId(`${testId}-list`).locator(`[data-value="${id}"]`).click();
+  await expect(field).toHaveAttribute('data-value', id);
 }

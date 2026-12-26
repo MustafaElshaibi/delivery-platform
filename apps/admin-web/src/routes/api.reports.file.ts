@@ -25,7 +25,7 @@ function refusal(inline: boolean, language: 'ar' | 'en') {
       : csvFailed(status, failure.code, failure.message);
 }
 
-/** A report as an Excel, Word or PDF file (T-FIN-020). The API checks and audits every one. */
+/** A report as an Excel, Word or PDF file (T-SETTLEMENT-010). The API checks and audits every one. */
 export const Route = createFileRoute('/api/reports/file')({
   server: {
     handlers: {

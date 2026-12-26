@@ -51,7 +51,7 @@ import {
 } from '../../server/report-design.functions';
 
 /**
- * How reports look (T-FIN-020): the policy `platform.report_design`, edited beside a report drawn
+ * How reports look (T-SETTLEMENT-010): the policy `platform.report_design`, edited beside a report drawn
  * in it. Saving writes a revision with a reason; the API checks every value.
  */
 export const Route = createFileRoute('/_authed/report-design')({

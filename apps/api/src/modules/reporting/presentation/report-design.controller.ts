@@ -61,7 +61,7 @@ class ReportSampleDto extends ReportLanguageQuery {
 }
 class ReportSampleFileDto extends IntersectionType(ReportSampleDto, ReportFileQuery) {}
 
-/** What can be designed (T-FIN-020). The design itself is the policy `platform.report_design`. */
+/** What can be designed (T-SETTLEMENT-010). The design itself is the policy `platform.report_design`. */
 @ApiTags('admin')
 @ApiErrorResponses(400, 401, 403)
 @Controller('admin/report-design')

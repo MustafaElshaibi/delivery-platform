@@ -6,7 +6,7 @@ import { ReportDocuments } from './application/report-documents.service.js';
 import { ReportDesignController } from './presentation/report-design.controller.js';
 
 /**
- * Reports as documents (T-FIN-020): preview, Excel, Word and PDF in one design. Owns no table; the
+ * Reports as documents (T-SETTLEMENT-010): preview, Excel, Word and PDF in one design. Owns no table; the
  * design is a policy, and each report's figures stay with the module that owns them.
  */
 @Module({

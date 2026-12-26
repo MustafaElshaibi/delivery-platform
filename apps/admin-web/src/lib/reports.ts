@@ -1,5 +1,5 @@
 /**
- * Reports to look at, print and keep (T-FIN-020): what each one is asked, and how its values are
+ * Reports to look at, print and keep (T-SETTLEMENT-010): what each one is asked, and how its values are
  * shown. Nothing here adds up or converts: every figure is the API's text.
  */
 import { z } from './zod';
@@ -82,7 +82,8 @@ export const isFigure = (kind: string) => kind === 'money' || kind === 'count';
 /** "-1234567.50" → "-1,234,567.50"; an instant as "2026-12-26 20:19". As the files write them. */
 export function reportValue(value: string | null, kind: string): string {
   if (value === null || value === '') return '';
-  if (kind === 'instant') return value.slice(0, 16).replace('T', ' ');
+  // A total writes its name in the first column, which may be one of dates.
+  if (kind === 'instant' && /^\d{4}-/.test(value)) return value.slice(0, 16).replace('T', ' ');
   if (!isFigure(kind)) return value;
   const [whole = '', fraction] = value.replace('-', '').split('.');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');

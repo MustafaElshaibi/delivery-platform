@@ -1,4 +1,4 @@
-/** Every report staff can preview and download (T-FIN-020). The design is chosen per report. */
+/** Every report staff can preview and download (T-SETTLEMENT-010). The design is chosen per report. */
 export const REPORT_NAMES = [
   'account-statement',
   'merchant-statement',

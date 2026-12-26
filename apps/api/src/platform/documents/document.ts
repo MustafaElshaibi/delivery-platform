@@ -1,5 +1,5 @@
 /**
- * A report as a document (T-FIN-020): one description of what a report shows, drawn on screen and
+ * A report as a document (T-SETTLEMENT-010): one description of what a report shows, drawn on screen and
  * written as Excel, Word and PDF, so the figures are the same everywhere. Pure data: no NestJS.
  */
 
@@ -117,7 +117,8 @@ export function groupDigits(decimal: string): string {
 export function displayValue(value: string | null, kind: ValueKind): string {
   if (value === null || value === '') return '';
   if (isNumeric(kind)) return groupDigits(value);
-  if (kind === 'instant') return value.slice(0, 16).replace('T', ' ');
+  // A total writes its name in the first column, which may be one of dates.
+  if (kind === 'instant' && /^\d{4}-/.test(value)) return value.slice(0, 16).replace('T', ' ');
   return value;
 }
 

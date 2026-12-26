@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { REPORT_LANGUAGES } from '../lib/reports';
 import { call } from './call';
 
-/** The design of reports (T-FIN-020). The API asks for `branding.manage` and checks each value. */
+/** The design of reports (T-SETTLEMENT-010). The API asks for `branding.manage` and checks each value. */
 export type ReportOptionsRow = components['schemas']['ReportOptionsDto'];
 
 export const designableReports = createServerFn({ method: 'GET' }).handler(async () =>
