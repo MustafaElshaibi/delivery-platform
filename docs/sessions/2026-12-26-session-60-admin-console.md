@@ -25,7 +25,11 @@ Read as staff on a local copy and on the test server, in both languages, wide an
 
 ## Checked
 
-GATE
+- API: unit 917 passed (3 skipped), integration 1,887 passed (2 skipped), HTTP e2e 18 passed; `staff-overview.int-spec.ts` covers permissions, four eyes, urgency and the market's day.
+- Web: admin 172 and merchant 77 unit tests; both builds; typecheck, lint, format, `rules:check`, `openapi:lint`, monitoring and load checks.
+- Mobile: the generated Dart client analyses without issues. No app uses the new route.
+- All 49 console pages answered in Arabic and English against the local API, each with its own title.
+- The real console, run in a simulated page (jsdom, outside the repository, so no new dependency) against the local API: 10 journeys through the finder, folded groups, Back, handed-over searches, lost connection, courier cash, users, merchants and finance. This found one bug, now fixed: a search typed on one page landed on the next.
 
 ## Not checked
 
