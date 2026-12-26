@@ -18,7 +18,10 @@ T-SETTLEMENT-010 and T-WEB-019, on the branch of session 60. The owner asked for
 
 ## Checked
 
-@@CHECKED@@
+- API integration, all suites against the real database, before the last merge of `main`: 1,928 passed, 2 skipped, 1 failed. The failure was in a new test that relied on a row left by another suite; it now checks an entry written by its own setup and passes. After the merge of push notifications: `staff-choices`, `push` and `offer-push`, 30 passed. The whole integration run was not repeated on the merged code.
+- After the merge: API unit 950 passed, 3 skipped; API e2e 18; web unit 190 admin and 82 merchant; API, admin and merchant builds; lint, format, types, rules and OpenAPI checks.
+- Console pages opened in a simulated page (jsdom) against a running API with demo data: 27 checks pass; no untranslated code found on the 21 finance pages in both languages.
+- All sixteen reports in both languages: every figure in the Excel, Word and PDF files equals the preview, and the report totals equal direct SQL. The files were also looked at.
 
 ## Not checked
 

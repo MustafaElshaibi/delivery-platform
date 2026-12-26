@@ -54,6 +54,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
+Session 64 (2026-12-26, T-SETTLEMENT-010 and T-WEB-019, on its branch, with `main` including push merged in): lint, format, types, build, rules and OpenAPI checks pass. API unit 950 passed, 3 skipped; API e2e 18; web unit 190 admin and 82 merchant. Integration before that merge: 1,928 passed, 2 skipped, 1 failed in a new test, fixed; after it only the changed suites, 30 passed. Not run: Playwright, the mobile journeys, the Flutter tests, schema drift.
+
 Local gate of 2026-12-26 with push (session 63) and the security changes of session 62: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 925 passed, 3 skipped; API e2e 18; integration 1,900 passed, 2 skipped; web unit 159 admin and 82 merchant; Flutter core 96, customer 429, courier 204; Playwright 45/45 admin and 18/18 merchant. Release APKs of both apps built on the staging server. The mobile journeys were not run.
 
 Session 63 (2026-12-26, T-MOBILE-013, on its branch): lint, format, types and rules checks pass; OpenAPI unchanged. API unit 924 passed, 3 skipped; notification and delivery integration suites 650 passed, 2 skipped; Flutter core 96, customer 429 (428 and then one new test, run with its file), courier 204. Not run: e2e, schema drift, web tests, mobile journeys, the Android build.

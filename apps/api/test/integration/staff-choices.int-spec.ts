@@ -120,13 +120,17 @@ describe('Lists to choose from and the report design (real API + PostgreSQL)', (
   });
 
   it('offers the words of the audit log and the kinds of failed jobs', async () => {
+    // Written by this suite's own setup, so the test does not depend on what ran before it.
+    const written = await prisma.auditLog.findFirstOrThrow({
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+    });
     const terms = (await get('audit-logs/terms').expect(200)).body.data as {
       actions: string[];
       resourceTypes: string[];
     };
-    expect(terms.actions).toContain('user.role_granted');
+    expect(terms.actions).toContain(written.action);
     expect(terms.actions).toEqual([...terms.actions].sort());
-    expect(terms.resourceTypes.length).toBeGreaterThan(0);
+    expect(terms.resourceTypes).toContain(written.resourceType);
     await get('audit-logs/terms', {}, support).expect(403);
     const types = (await get('failed-jobs/event-types', {}, ops).expect(200)).body.data;
     expect(Array.isArray(types)).toBe(true);
