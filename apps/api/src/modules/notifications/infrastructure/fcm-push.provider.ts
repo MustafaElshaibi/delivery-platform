@@ -67,11 +67,39 @@ export function fcmMessage(
   };
 }
 
+/** What FCM says in words when the registration token itself cannot be read. */
+const BAD_TOKEN_MESSAGE = 'The registration token is not a valid FCM registration token';
+
+/**
+ * `invalid-argument` covers a bad token and a bad payload alike, and revoking on a payload bug
+ * would cost every device its registration. True only when FCM's answer names the token: a
+ * `google.rpc.BadRequest` violation of `message.token`, or its sentence about the token.
+ * firebase-admin keeps the response body in `httpResponse.data` and its message in `message`.
+ */
+function blamesTheToken(error: unknown): boolean {
+  const { message, httpResponse } = error as {
+    message?: unknown;
+    httpResponse?: {
+      data?: { error?: { details?: { fieldViolations?: { field?: unknown }[] }[] } };
+    };
+  };
+  if (message === BAD_TOKEN_MESSAGE) return true;
+  const details = httpResponse?.data?.error?.details;
+  return (
+    Array.isArray(details) &&
+    details.some(
+      (d) =>
+        Array.isArray(d?.fieldViolations) &&
+        d.fieldViolations.some((v) => v?.field === 'message.token'),
+    )
+  );
+}
+
 /**
  * FCM through the official `firebase-admin` SDK. The service account comes from
  * `FIREBASE_SERVICE_ACCOUNT_JSON` (a secret: never logged). Without it the provider reports
- * "not configured" and is inert. No Firebase project exists yet (owner production gate), so
- * this adapter has been checked against the SDK's types and docs only, not against live FCM.
+ * "not configured" and is inert. On staging, live FCM accepted a service account and answered
+ * a made-up token with `invalid-argument`; a real delivery has not been observed.
  */
 @Injectable()
 export class FcmPushProvider extends PushProvider {
@@ -103,6 +131,9 @@ export class FcmPushProvider extends PushProvider {
       }
       const code = (error as { code?: unknown } | null)?.code;
       if (typeof code === 'string' && code.startsWith('messaging/')) {
+        if (code === 'messaging/invalid-argument' && blamesTheToken(error)) {
+          return { status: 'INVALID_TOKEN', code: 'invalid-argument' };
+        }
         return classifyFcmErrorCode(code);
       }
       this.client = undefined;

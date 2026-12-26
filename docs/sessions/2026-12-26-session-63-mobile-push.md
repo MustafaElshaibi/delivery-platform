@@ -10,6 +10,12 @@ Task T-MOBILE-013, approved by the owner on 2026-12-26. Branch `claude/t-mobile-
 - API worker: `delivery.offered` queues one push per offer to that courier's courier-app devices (`application/offer-push.ts`); the FCM adapter has time to live, collapse key and data-only messages.
 - Decisions: [ADR-0051](../adr/0051-mobile-push.md). No migration, no API route change.
 
+## Follow-up: a bad token answered with `invalid-argument`
+
+The parent session saw that live FCM (staging) answers a made-up token with `messaging/invalid-argument`, which kept the token. The same code covers payload errors, so the code alone still keeps it. The adapter now revokes only when the response names the token: a `BadRequest` violation of `message.token`, or the message "The registration token is not a valid FCM registration token". The shape comes from developer reports and was not compared with the staging answer. A refused message is not retried (tested); if the response names nothing, the token stays and later notifications try it once each.
+
+Checked after this change: notification unit 83 passed; `push` and `offer-push` integration 23 passed; eslint, format and types pass.
+
 ## Checks
 
 - `pnpm lint`, `pnpm format:check`, types, `rules:check`: pass. OpenAPI export: no difference.

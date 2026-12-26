@@ -49,6 +49,37 @@ describe('FcmPushProvider (against a stubbed SDK client)', () => {
     expect((await fail('messaging/invalid-argument')).status).toBe('REJECTED');
   });
 
+  it('revokes on invalid-argument only when the response names the token', async () => {
+    const answer = (text: string, field?: string) =>
+      withClient(() =>
+        Promise.reject(
+          Object.assign(new Error(text), {
+            code: 'messaging/invalid-argument',
+            httpResponse: {
+              status: 400,
+              data: {
+                error: {
+                  details: [
+                    { errorCode: 'INVALID_ARGUMENT' },
+                    ...(field ? [{ fieldViolations: [{ field }] }] : []),
+                  ],
+                },
+              },
+            },
+          }),
+        ),
+      ).send(message);
+    const revoke = { status: 'INVALID_TOKEN', code: 'invalid-argument' };
+    const keep = { status: 'REJECTED', code: 'invalid-argument' };
+
+    expect(await answer('Invalid value', 'message.token')).toEqual(revoke);
+    expect(await answer('The registration token is not a valid FCM registration token')).toEqual(
+      revoke,
+    );
+    expect(await answer('Invalid value', 'message.android.ttl')).toEqual(keep);
+    expect(await answer('Request contains an invalid argument.')).toEqual(keep);
+  });
+
   it('treats a network failure as transient and an unreadable credential as rejected', async () => {
     expect(await withClient(() => Promise.reject(new Error('ECONNRESET'))).send(message)).toEqual({
       status: 'TRANSIENT',

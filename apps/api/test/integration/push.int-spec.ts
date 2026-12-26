@@ -365,6 +365,21 @@ describe('Push notifications (real API + PostgreSQL)', () => {
       expect((await tokenRow(flaky)).revokedAt).toBeNull();
     });
 
+    it('tries a refused message once: FAILED, no retry, and the token is kept', async () => {
+      const me = await world.customer();
+      const refused = tok(FAKE_TOKEN.rejected);
+      await register(me.auth, refused).expect(200);
+      const n = await notify(me.userId);
+      const fake = new FakePushProvider();
+      const delivery = deliveryOf(fake);
+
+      // Not the last attempt: a transient answer would ask for a retry here.
+      expect(await delivery.deliver(n.id)).toMatchObject({ failed: 1 });
+      await delivery.deliver(n.id);
+      expect(fake.attemptsFor(refused)).toBe(1);
+      expect((await tokenRow(refused)).revokedAt).toBeNull();
+    });
+
     it('records SKIPPED and sends nothing when push is not configured', async () => {
       const me = await world.customer();
       await register(me.auth, tok()).expect(200);

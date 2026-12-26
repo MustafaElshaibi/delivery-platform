@@ -29,7 +29,7 @@ export interface PushMessage {
 
 export type PushOutcome =
   | { status: 'SENT'; providerMessageId: string }
-  /** The token is unregistered or malformed at the provider: revoke it, do not retry. */
+  /** The provider says this token is unregistered or unreadable: revoke it, do not retry. */
   | { status: 'INVALID_TOKEN'; code: string }
   /** Network, quota, 5xx, an unreachable provider: retry later. */
   | { status: 'TRANSIENT'; code: string }
@@ -40,6 +40,8 @@ export type PushOutcome =
  * Maps a firebase-admin messaging error code (`messaging/<code>`) to an outcome. The codes are
  * those of `MessagingErrorCode` in firebase-admin 14.6. An unknown code is treated as transient:
  * retrying a few times is cheaper than losing a notification, and the retries are bounded.
+ * `invalid-argument` does not say whether the token or the payload is wrong, so from the code
+ * alone the token is kept; the FCM adapter revokes it when the response names the token.
  */
 export function classifyFcmErrorCode(rawCode: string): Exclude<PushOutcome, { status: 'SENT' }> {
   const code = rawCode.replace(/^messaging\//, '');
