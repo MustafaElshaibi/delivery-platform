@@ -1064,7 +1064,7 @@ test('the console is Arabic and right to left by default; English is one click a
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('heading', { name: 'Policies', level: 1 })).toBeVisible();
     expect(page.url()).toBe(here);
-    await expect(page).toHaveTitle('Wassel Admin');
+    await expect(page).toHaveTitle('Policies · Wassel Admin');
     await expect(page.getByTestId('brand-mark')).toContainText('Wassel Admin');
     await page.getByTestId('language-switch').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
@@ -1666,7 +1666,7 @@ test('an administrator finds an order by its reference and cancels it while it i
     await expect(page).toHaveURL(/\/mfa\/verify$/);
     await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
-    await page.getByRole('link', { name: 'Orders', exact: true }).click();
+    await openPage(page, 'Orders');
     await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
     await page.getByLabel('Order number or customer phone').fill(ref);
     await page.getByRole('button', { name: 'Find' }).click();
@@ -2077,7 +2077,9 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('general');
   const ledger = page.waitForEvent('download');
   await page.getByTestId('report-csv').click();
-  expect((await ledger).suggestedFilename()).toBe('general-ledger.csv');
+  expect((await ledger).suggestedFilename()).toMatch(
+    /^wassel-general-ledger-\d{4}-\d\d-\d\d\.csv$/,
+  );
   await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
   await page.goto('/accounting');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -2108,7 +2110,7 @@ test('a super admin runs ledger reports and downloads a CSV', async ({ page, con
   await expect(page.getByTestId('report-sheet')).toContainText('YER');
   const download = page.waitForEvent('download');
   await page.getByTestId('report-csv').click();
-  expect((await download).suggestedFilename()).toBe('ledger-suspense.csv');
+  expect((await download).suggestedFilename()).toMatch(/^wassel-suspense-\d{4}-\d\d-\d\d\.csv$/);
   await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('custody');
   await expect(page.getByTestId('report-sheet')).toContainText('Cash held by couriers');
   await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);

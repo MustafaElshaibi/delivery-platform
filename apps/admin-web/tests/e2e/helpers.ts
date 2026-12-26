@@ -42,16 +42,28 @@ export async function signIn(page: Page, email: string, password: string): Promi
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+/** Links by the exact name of their page. One with waiting work carries its number after the name. */
+const linkNamed = (page: Page, name: string): Locator =>
+  page.locator('a').filter({ hasText: new RegExp(`^${name}(\\s*\\d.*)?$`) });
+
+/** The menu's link to a page; `scope` is the menu of a small screen, or the whole page. */
+export const menuLink = (page: Page, name: string, scope: Page | Locator = page): Locator =>
+  scope.getByRole('navigation', { name: /^(Pages|الصفحات)$/ }).locator(linkNamed(page, name));
+
 /**
  * Opens a page from the menu by its exact name. Setup and Administration are folded until they are
  * opened or hold the current page, so their title may have to be pressed first (T-WEB-018).
  */
 export async function openPage(page: Page, name: string): Promise<void> {
-  const menu = page.getByRole('navigation', { name: /^(Pages|الصفحات)$/ });
-  const link = menu.locator('a').filter({ hasText: new RegExp(`^${name}$`) });
+  const link = menuLink(page, name);
   await expect(link).toHaveCount(1);
   if (!(await link.isVisible()))
-    await menu.locator('details').filter({ has: link }).locator('summary').click();
+    await page
+      .getByRole('navigation', { name: /^(Pages|الصفحات)$/ })
+      .locator('details')
+      .filter({ has: linkNamed(page, name) })
+      .locator('summary')
+      .click();
   await link.click();
 }
 

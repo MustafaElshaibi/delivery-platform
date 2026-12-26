@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPage } from './helpers';
+import { menuLink, openPage } from './helpers';
 import { operationsSignIn, staffAccount } from './staff';
 
 /** The frame around every page (T-DESIGN-005): the sidebar, the small-screen menu, the overview. */
@@ -14,11 +14,11 @@ test('the menu shows what the role may open, and works on a small screen', async
   ).toBeVisible();
   await expect(page.getByTestId('order-figures')).toBeVisible();
 
-  await expect(page.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
+  await expect(menuLink(page, 'Orders')).toBeVisible();
   await expect(page.locator('a[href="/staff"]')).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('link', { name: 'Orders', exact: true })).toBeHidden();
+  await expect(menuLink(page, 'Orders')).toBeHidden();
   const open = page.getByRole('button', { name: 'Menu', exact: true });
   await open.click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -27,7 +27,7 @@ test('the menu shows what the role may open, and works on a small screen', async
   await expect(open).toBeFocused();
 
   await open.click();
-  await page.getByRole('dialog').getByRole('link', { name: 'Deliveries', exact: true }).click();
+  await menuLink(page, 'Deliveries', page.getByRole('dialog')).click();
   await expect(page).toHaveURL(/\/deliveries$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Deliveries' })).toBeVisible();
@@ -53,17 +53,17 @@ test('staff reach a page by name and find it as they left it', async ({ page }) 
   await expect(goTo).toBeEnabled();
   await page.keyboard.press('Control+k');
   const finder = page.getByTestId('finder');
-  await finder.getByRole('combobox').fill('delivery f');
+  await finder.getByRole('combobox').fill('courier p');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/delivery-fees$/);
-  await expect(page).toHaveTitle(/^Delivery fees · /);
+  await expect(page).toHaveURL(/\/courier-pay$/);
+  await expect(page).toHaveTitle(/^Courier pay · /);
   await expect(finder).toHaveCount(0);
   // The folded group that holds the page is open; the other one is not.
-  await expect(page.getByRole('link', { name: 'Commission', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Users', exact: true })).toBeHidden();
+  await expect(menuLink(page, 'Policies')).toBeVisible();
+  await expect(menuLink(page, 'Users')).toBeHidden();
   await openPage(page, 'Users');
   await expect(page).toHaveURL(/\/users$/);
-  await expect(page.getByRole('link', { name: 'Commission', exact: true })).toBeHidden();
+  await expect(menuLink(page, 'Policies')).toBeHidden();
 
   await goTo.click();
   await finder.getByRole('combobox').fill('no such page');
@@ -78,13 +78,15 @@ test('staff reach a page by name and find it as they left it', async ({ page }) 
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByText('Nobody matches.')).toBeVisible();
   await openPage(page, 'Reviews');
-  await expect(page).toHaveURL(/\/reviews$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Reviews' })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel('Name, email or last digits of the phone')).toHaveValue(
     'nobody at all',
   );
   await expect(page).toHaveURL(/\/customers$/);
   await openPage(page, 'Reviews');
+  // The address changes first; the search goes when the page does.
+  await expect(page.getByRole('heading', { level: 1, name: 'Reviews' })).toBeVisible();
   await openPage(page, 'Customers');
   await expect(page.getByLabel('Name, email or last digits of the phone')).toHaveValue('');
 });
