@@ -82,21 +82,34 @@ http://{$FILES_DOMAIN} {
 	# Stored files are shown, never run or framed (ASVS 3.4.3, 3.4.6). Browsers show an image or
 	# PDF opened directly with their own inline styles; <img> elsewhere is not affected.
 	header Content-Security-Policy "default-src 'none'; img-src 'self' data:; object-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-	# Our own map tiles (docs/maps.md, ADR-0045): pre-rendered PNG files from a read-only mount.
+	# Our own map (docs/maps.md, ADR-0045, ADR-0053): files from a read-only mount. PNG tiles for the
+	# apps; for the consoles the vector map (one PMTiles file read in ranges), its styles and fonts.
 	# A tile address says where someone is looking, so it is never written to the access log.
 	log_skip /map-tiles/*
 	handle /map-tiles/* {
 		route {
+			# Some browsers ask before they send a Range header to another origin.
+			@preflight {
+				method OPTIONS
+				path_regexp ^/map-tiles/[0-9A-Za-z_-]+/city\.pmtiles$
+			}
+			header @preflight Access-Control-Allow-Origin *
+			header @preflight Access-Control-Allow-Headers Range
+			header @preflight Access-Control-Max-Age 86400
+			respond @preflight 204
 			@write not method GET HEAD
 			respond @write 405
-			# Only <version>/<z>/<x>/<y>.png exists: no listing, no other file, and a missing tile
-			# is a 404 here, never a storage request. A new map gets a new version in its address.
+			# Only these files exist: no listing, no other file, and a missing one is a 404 here,
+			# never a storage request. A new map gets a new version in its address.
 			@tile {
-				path_regexp ^/map-tiles/[0-9A-Za-z_-]+/[0-9]+/[0-9]+/[0-9]+\.png$
+				path_regexp ^/map-tiles/[0-9A-Za-z_-]+/([0-9]+/[0-9]+/[0-9]+\.png|city\.pmtiles|([a-z]+-)?(light|dark)-(ar|en)\.json|fonts/[0-9A-Za-z\x20]+/[0-9]+-[0-9]+\.pbf)$
 				file {
 					root /srv
 				}
 			}
+			# The consoles are other origins. The map is public and read without credentials.
+			header @tile Access-Control-Allow-Origin *
+			header @tile Access-Control-Expose-Headers "Content-Range, Content-Length, ETag"
 			header @tile Cache-Control "public, max-age=31536000, immutable"
 			root @tile /srv
 			file_server @tile

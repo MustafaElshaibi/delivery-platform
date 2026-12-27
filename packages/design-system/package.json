@@ -11,6 +11,7 @@
     "./components.css": "./css/components.css",
     "./sprite.svg": "./assets/sprite.svg",
     "./icon.svg": "./assets/icon.svg",
+    "./map-icons.json": "./assets/map-icons.json",
     "./tokens.json": "./tokens/tokens.json"
   },
   "scripts": {

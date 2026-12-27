@@ -16,6 +16,18 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - API: `GET /merchant/stores/:storeId/sales`, merchant capability `sales.view`.
 - Migration `20270220100000_orders_store_placed_index` adds an index on `orders`; writes to the table wait while it is built. Deploy the migration and the API before the portal.
 
+### Added (2026-12-26): our own map design, road routes, live map (T-MAPS-003 to 006, ADR-0053)
+
+- Everything stays off until it is switched on in the admin Maps page. No migration. Release the API first, then the consoles, then the apps.
+- **Map:** our own design in light and dark, Arabic and English. The consoles draw a vector map, the apps show the same map as pictures. `deploy/maps/build.sh` builds both; tile addresses may hold `{style}`, and older addresses keep working.
+- **Four map designs** (Streets, the default, Wassel, Delivery, Mono), chosen by picture on the admin Maps page; changing one needs no release. New policy field `tiles.design` and `{design}` in the addresses.
+- **Admin console:** a live map of couriers, open deliveries, stores and zones, where Operations opens a delivery (audited) and assigns a courier. Delivery zones are drawn on the map.
+- **Merchant portal:** a map of where the branch delivers, read-only (D-163).
+- **Courier app:** a full-screen route with the next turn, time and distance left, and a new route when the courier leaves the way.
+- **Customer app:** the way and an estimated time while the order is coming, and address search on the map.
+- **API:** `GET /maps/search`, `/maps/reverse`, `POST /courier/deliveries/:deliveryId/route`, `GET /admin/dispatch-map` (with `/places` and `/deliveries/:deliveryId`), `GET /merchant/stores/:storeId/coverage-map`, `GET /admin/stores/:storeId/coverage-map`; new fields on `/maps/tiles` and order tracking.
+- **Operators:** optional `compose.maps.yaml` (OSRM, Photon), `MAPS_OSRM_URL`, `MAPS_PHOTON_URL`. Road distances are estimates and are never used for fees or pay.
+
 ### Added (2026-12-27): monitoring with email alerts, optional (T-OPS-002)
 
 - `deploy/compose.monitoring.yaml` watches the sites, server, database, Redis, queues, money and dispatch, and sends an email when something breaks and when it is solved. Setup: [monitoring runbook](docs/runbooks/monitoring.md). Not started unless added.

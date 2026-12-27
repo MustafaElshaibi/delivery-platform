@@ -59,11 +59,14 @@ describe('Map providers (real API + PostgreSQL)', () => {
     expect(await tiles()).toEqual({
       enabled: false,
       urlTemplate: null,
+      styledUrlTemplate: null,
+      vectorStyleUrl: null,
       attribution: null,
       cacheTtlSeconds: null,
       minZoom: null,
       maxZoom: null,
       bounds: null,
+      searchEnabled: false,
     });
     await http().get('/api/v1/admin/maps/providers').expect(401);
     const list = (await http().get('/api/v1/admin/maps/providers').set(ops).expect(200)).body.data;
@@ -81,12 +84,15 @@ describe('Map providers (real API + PostgreSQL)', () => {
     expect(await tiles()).toEqual({
       enabled: true,
       urlTemplate: good.tiles.urlTemplate,
+      styledUrlTemplate: null,
+      vectorStyleUrl: null,
       attribution: good.tiles.attribution,
       cacheTtlSeconds: 86400,
       // Saved without them, as before T-MOBILE-009: nothing is guessed.
       minZoom: null,
       maxZoom: null,
       bounds: null,
+      searchEnabled: false,
     });
     const audit = await prisma.auditLog.findFirst({
       where: {
@@ -110,5 +116,22 @@ describe('Map providers (real API + PostgreSQL)', () => {
     const next = { ...base, tiles: { ...base.tiles, minZoom: 8, maxZoom: 16, bounds: area } };
     expect((await set(admin, next)).status).toBe(200);
     expect(await tiles()).toMatchObject({ minZoom: 8, maxZoom: 16, bounds: area });
+  });
+
+  it('fills the chosen design into both addresses; an unknown design is refused', async () => {
+    const base = value('https://files.example.com/v1-{design}-{style}/{z}/{x}/{y}.png');
+    const vectorStyleUrl = 'https://files.example.com/v1/{design}-{style}.json';
+    const choose = (design?: string) =>
+      set(admin, { ...base, tiles: { ...base.tiles, vectorStyleUrl, ...(design && { design }) } });
+    expect((await choose('google')).body.error.code).toBe('POLICY_VALUE_INVALID');
+    for (const design of [undefined, 'wassel', 'delivery', 'mono']) {
+      expect((await choose(design)).status).toBe(200);
+      const name = design ?? 'streets';
+      expect(await tiles()).toMatchObject({
+        urlTemplate: `https://files.example.com/v1-${name}-light-ar/{z}/{x}/{y}.png`,
+        styledUrlTemplate: `https://files.example.com/v1-${name}-{style}/{z}/{x}/{y}.png`,
+        vectorStyleUrl: `https://files.example.com/v1/${name}-{style}.json`,
+      });
+    }
   });
 });

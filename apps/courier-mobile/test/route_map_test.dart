@@ -41,6 +41,9 @@ void main() {
                   'attribution': enabled
                       ? '© OpenStreetMap contributors'
                       : null,
+                  'styledUrlTemplate': null,
+                  'vectorStyleUrl': null,
+                  'searchEnabled': false,
                   'cacheTtlSeconds': null,
                   'minZoom': enabled ? 8 : null,
                   'maxZoom': enabled ? 16 : null,

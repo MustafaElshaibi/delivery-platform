@@ -10313,6 +10313,116 @@
         ]
       }
     },
+    "/api/v1/admin/stores/{storeId}/coverage-map": {
+      "get": {
+        "operationId": "AdminMerchants_coverageMap",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreCoverageMapDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A branch and the areas of its city, to draw on a map",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/stores/{storeId}/suspension": {
       "post": {
         "operationId": "AdminMerchants_suspension",
@@ -11950,6 +12060,116 @@
           }
         },
         "summary": "Where this branch delivers (set by the platform team, T-GEO-008)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/stores/{storeId}/coverage-map": {
+      "get": {
+        "operationId": "MerchantPortal_coverageMap",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreCoverageMapDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "This branch and the areas of its city, to draw on a map",
         "tags": [
           "merchant"
         ]
@@ -39427,6 +39647,126 @@
         ]
       }
     },
+    "/api/v1/courier/deliveries/{deliveryId}/route": {
+      "post": {
+        "operationId": "CourierDeliveries_route",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteFromDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierRouteDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The road from where I am to the store, or to the customer after pickup",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
     "/api/v1/courier/deliveries/{deliveryId}/arrived": {
       "post": {
         "operationId": "CourierDeliveries_arrived",
@@ -41267,6 +41607,278 @@
           }
         },
         "summary": "Resolve: the order becomes FULFILLMENT_FAILED (RETURNED_TO_STORE needs the branch confirmation), or COMPLETED for DELIVERED_LATER_BY_SUPPORT",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/dispatch-map": {
+      "get": {
+        "operationId": "AdminDispatchMap_live",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DispatchMapDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Couriers on duty and open deliveries of a market, now",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/dispatch-map/places": {
+      "get": {
+        "operationId": "AdminDispatchMap_places",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DispatchMapPlacesDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Service areas and branches of a market, to draw under the live map",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/dispatch-map/deliveries/{deliveryId}": {
+      "get": {
+        "operationId": "AdminDispatchMap_delivery",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MapDeliveryDetailDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One delivery with its exact address and road route; audited",
         "tags": [
           "admin"
         ]
@@ -47474,6 +48086,213 @@
           "maps"
         ],
         "security": []
+      }
+    },
+    "/api/v1/maps/search": {
+      "get": {
+        "operationId": "MapPlaces_search",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "A street, neighbourhood or landmark",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "ar",
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "default": 6,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "lat",
+            "required": false,
+            "in": "query",
+            "description": "With lng: places near this point come first",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MapSearchDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Places by name, inside the area the map covers",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
+    "/api/v1/maps/reverse": {
+      "get": {
+        "operationId": "MapPlaces_reverse",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "ar",
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MapSearchDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What is at a point: at most one place",
+        "tags": [
+          "maps"
+        ]
       }
     },
     "/api/v1/admin/maps/providers": {
@@ -58628,6 +59447,67 @@
           "servesAnyone"
         ]
       },
+      "CoverageMapAreaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "served": {
+            "type": "boolean",
+            "description": "The branch delivers here (within its distance limit)"
+          },
+          "boundary": {
+            "type": "object",
+            "description": "GeoJSON MultiPolygon, positions [lng, lat]",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "served",
+          "boundary"
+        ]
+      },
+      "StoreCoverageMapDto": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "location": {
+            "$ref": "#/components/schemas/StoreLocationDto"
+          },
+          "maxDistanceMeters": {
+            "type": "number",
+            "nullable": true,
+            "description": "Straight line from the branch"
+          },
+          "areas": {
+            "description": "Of the branch city",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoverageMapAreaDto"
+            }
+          }
+        },
+        "required": [
+          "storeId",
+          "location",
+          "maxDistanceMeters",
+          "areas"
+        ]
+      },
       "SetStoreCoverageDto": {
         "type": "object",
         "properties": {
@@ -67908,6 +68788,34 @@
           "lng"
         ]
       },
+      "RouteLineDto": {
+        "type": "object",
+        "properties": {
+          "distanceMeters": {
+            "type": "integer",
+            "description": "Along the roads; for guidance only, no fee or pay uses it (D-020)"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Estimate without traffic; null for a courier on foot or on a bicycle"
+          },
+          "polyline": {
+            "type": "string",
+            "description": "Encoded polyline, precision 5"
+          },
+          "attribution": {
+            "type": "string",
+            "description": "Must be shown with the route"
+          }
+        },
+        "required": [
+          "distanceMeters",
+          "durationSeconds",
+          "polyline",
+          "attribution"
+        ]
+      },
       "TrackingDto": {
         "type": "object",
         "properties": {
@@ -67929,6 +68837,18 @@
                 "$ref": "#/components/schemas/TrackingPositionDto"
               }
             ]
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "MOTORCYCLE",
+              "CAR",
+              "BICYCLE",
+              "ON_FOOT",
+              null
+            ],
+            "nullable": true,
+            "description": "What the courier drives; only with a position"
           },
           "destination": {
             "description": "My delivery address",
@@ -67952,6 +68872,16 @@
             "nullable": true,
             "description": "Approximate straight line, never a road distance (D-020)"
           },
+          "route": {
+            "nullable": true,
+            "description": "The road from the position to me; null without a position or a routing provider",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RouteLineDto"
+              }
+            ]
+          },
           "staleAfterSeconds": {
             "type": "number",
             "description": "Hide a position older than this"
@@ -67969,9 +68899,11 @@
         "required": [
           "state",
           "position",
+          "vehicleType",
           "destination",
           "store",
           "straightLineMeters",
+          "route",
           "staleAfterSeconds",
           "minIntervalSeconds",
           "asOf"
@@ -72650,6 +73582,125 @@
           "deliveryWindow"
         ]
       },
+      "RouteStepDto": {
+        "type": "object",
+        "properties": {
+          "maneuver": {
+            "type": "string",
+            "example": "turn",
+            "description": "What to do at this point, in the words of OSRM"
+          },
+          "modifier": {
+            "type": "string",
+            "nullable": true,
+            "example": "slight right"
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "at": {
+            "$ref": "#/components/schemas/PointDto"
+          },
+          "meters": {
+            "type": "integer",
+            "description": "Metres from here to the next step"
+          },
+          "seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "maneuver",
+          "modifier",
+          "street",
+          "at",
+          "meters",
+          "seconds"
+        ]
+      },
+      "RoadRouteDto": {
+        "type": "object",
+        "properties": {
+          "distanceMeters": {
+            "type": "integer",
+            "description": "Along the roads; for guidance only, no fee or pay uses it (D-020)"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Estimate without traffic; null for a courier on foot or on a bicycle"
+          },
+          "polyline": {
+            "type": "string",
+            "description": "Encoded polyline, precision 5"
+          },
+          "attribution": {
+            "type": "string",
+            "description": "Must be shown with the route"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteStepDto"
+            }
+          }
+        },
+        "required": [
+          "distanceMeters",
+          "durationSeconds",
+          "polyline",
+          "attribution",
+          "steps"
+        ]
+      },
+      "CourierRouteDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "CUSTOMER"
+            ]
+          },
+          "destination": {
+            "$ref": "#/components/schemas/PointDto"
+          },
+          "route": {
+            "nullable": true,
+            "description": "null: no road route now; open the phone's maps app",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoadRouteDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "target",
+          "destination",
+          "route"
+        ]
+      },
+      "RouteFromDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "example": 12.7797
+          },
+          "lng": {
+            "type": "number",
+            "example": 45.0367
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
       "DeliveryActionResultDto": {
         "type": "object",
         "properties": {
@@ -73431,6 +74482,356 @@
           "resolution",
           "responsibleParty",
           "note"
+        ]
+      },
+      "CourierPositionDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "recordedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "recordedAt"
+        ]
+      },
+      "MapCourierDto": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "MOTORCYCLE",
+              "CAR",
+              "BICYCLE",
+              "ON_FOOT"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "OFFERED",
+              "BUSY"
+            ],
+            "description": "OFFERED: has an offer to answer; BUSY: holds a delivery"
+          },
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "position": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourierPositionDto"
+              }
+            ]
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "No position, or one too old for dispatch"
+          }
+        },
+        "required": [
+          "courierId",
+          "displayName",
+          "vehicleType",
+          "kind",
+          "state",
+          "deliveryId",
+          "position",
+          "stale"
+        ]
+      },
+      "MapDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SEARCHING",
+              "ASSIGNED",
+              "AT_STORE",
+              "PICKED_UP",
+              "EN_ROUTE",
+              "DELIVERED",
+              "FAILED",
+              "RETURNED",
+              "CANCELLED"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "PLATFORM_ONLY",
+              "STORE_ONLY",
+              "STORE_FIRST_THEN_PLATFORM"
+            ]
+          },
+          "leg": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "PLATFORM"
+            ],
+            "description": "Whose couriers are offered it now"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/PointDto"
+          },
+          "dropoffArea": {
+            "description": "Where it goes, rounded to about 100 m",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PointDto"
+              }
+            ]
+          },
+          "searchingSince": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "escalated": {
+            "type": "boolean",
+            "description": "Nobody accepted it: assign a courier"
+          }
+        },
+        "required": [
+          "deliveryId",
+          "orderId",
+          "orderNumber",
+          "status",
+          "mode",
+          "leg",
+          "storeId",
+          "storeName",
+          "courierId",
+          "pickup",
+          "dropoffArea",
+          "searchingSince",
+          "escalated"
+        ]
+      },
+      "DispatchMapDto": {
+        "type": "object",
+        "properties": {
+          "couriers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapCourierDto"
+            }
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapDeliveryDto"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More than 500 couriers or deliveries exist"
+          },
+          "asOf": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "couriers",
+          "deliveries",
+          "truncated",
+          "asOf"
+        ]
+      },
+      "MapAreaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "boundary": {
+            "type": "object",
+            "description": "GeoJSON MultiPolygon, positions [lng, lat]",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "boundary"
+        ]
+      },
+      "MapStoreDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "SUSPENDED"
+            ]
+          },
+          "icon": {
+            "type": "string",
+            "example": "grocery",
+            "description": "Icon of the kind of store"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "id",
+          "name",
+          "status",
+          "icon"
+        ]
+      },
+      "DispatchMapPlacesDto": {
+        "type": "object",
+        "properties": {
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapAreaDto"
+            }
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapStoreDto"
+            }
+          }
+        },
+        "required": [
+          "areas",
+          "stores"
+        ]
+      },
+      "MapDeliveryDetailDto": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SEARCHING",
+              "ASSIGNED",
+              "AT_STORE",
+              "PICKED_UP",
+              "EN_ROUTE",
+              "DELIVERED",
+              "FAILED",
+              "RETURNED",
+              "CANCELLED"
+            ]
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/PointDto"
+          },
+          "dropoff": {
+            "$ref": "#/components/schemas/PointDto"
+          },
+          "route": {
+            "nullable": true,
+            "description": "From the courier to the next stop, or from the store to the customer while nobody holds it; null without a routing provider",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoadRouteDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "deliveryId",
+          "status",
+          "courierId",
+          "pickup",
+          "dropoff",
+          "route"
         ]
       },
       "CashHandoverRowDto": {
@@ -76210,6 +77611,16 @@
             "nullable": true,
             "example": "https://tiles.example.com/{z}/{x}/{y}"
           },
+          "styledUrlTemplate": {
+            "type": "string",
+            "nullable": true,
+            "description": "The same address with {style} left in, when there is one image set per style (light-ar, light-en, dark-ar, dark-en)"
+          },
+          "vectorStyleUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "MapLibre style of the vector map, may hold {style}; its links are relative to it"
+          },
           "attribution": {
             "type": "string",
             "nullable": true,
@@ -76239,16 +77650,83 @@
                 "$ref": "#/components/schemas/MapBoundsDto"
               }
             ]
+          },
+          "searchEnabled": {
+            "type": "boolean",
+            "description": "true: a place search is switched on (GET /maps/search); offer a search box"
           }
         },
         "required": [
           "enabled",
           "urlTemplate",
+          "styledUrlTemplate",
+          "vectorStyleUrl",
           "attribution",
           "cacheTtlSeconds",
           "minZoom",
           "maxZoom",
-          "bounds"
+          "bounds",
+          "searchEnabled"
+        ]
+      },
+      "MapPlaceDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string",
+            "example": "مسجد العيدروس"
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true,
+            "description": "What is around it"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLACE",
+              "STREET",
+              "AREA"
+            ]
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "label",
+          "detail",
+          "kind"
+        ]
+      },
+      "MapSearchDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "false: no search provider is on or it did not answer"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapPlaceDto"
+            }
+          },
+          "attribution": {
+            "type": "string",
+            "nullable": true,
+            "description": "Must be shown with the places"
+          }
+        },
+        "required": [
+          "available",
+          "places",
+          "attribution"
         ]
       },
       "MapProviderDto": {
@@ -76261,6 +77739,7 @@
               "mapbox",
               "maptiler",
               "osrm",
+              "photon",
               "self_hosted"
             ]
           },

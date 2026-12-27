@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService, type TransactionClient } from '../../platform/database/prisma.service.js';
-import { type LatLng, validatePoint } from './domain/geo-rules.js';
+import {
+  type LatLng,
+  type MultiPolygonGeoJson as AreaShape,
+  validatePoint,
+} from './domain/geo-rules.js';
 
-export type { LatLng } from './domain/geo-rules.js';
+export type { LatLng, MultiPolygonGeoJson as AreaShape } from './domain/geo-rules.js';
 
 /** The most specific active service area that covers a point. */
 export interface CoveringArea {
@@ -200,6 +204,19 @@ export class ServiceAreaQueries {
       cityId: r.cityId,
       active: r.status === 'ACTIVE',
     }));
+  }
+
+  /** The shapes of these cities' areas, for drawing them on a map. */
+  async shapesInCities(
+    cityIds: readonly string[],
+  ): Promise<{ id: string; name: string; cityId: string; active: boolean; boundary: AreaShape }[]> {
+    if (cityIds.length === 0) return [];
+    return this.prisma.$queryRaw`
+      SELECT id, name, city_id AS "cityId", status = 'ACTIVE' AS active,
+             extensions.ST_AsGeoJSON(boundary, 6)::json AS boundary
+        FROM service_areas
+       WHERE city_id = ANY(${[...cityIds]}::uuid[])
+       ORDER BY extensions.ST_Area(boundary) DESC, id`;
   }
 
   async isCovered(point: LatLng, db: TransactionClient = this.prisma): Promise<boolean> {

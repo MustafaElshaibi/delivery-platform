@@ -93,6 +93,68 @@ class JobStrings {
 
   String get routeMapLabel => _t(_J.routeMapLabel);
 
+  // The route screen (ADR-0053).
+  String get openRoute => _t(_J.openRoute);
+  String get routeTitle => _t(_J.routeTitle);
+  String get routeToStore => _t(_J.routeToStore);
+  String get routeToCustomer => _t(_J.routeToCustomer);
+  String get routeWaiting => _t(_J.routeWaiting);
+  String get routeNone => _t(_J.routeNone);
+  String get routeRerouting => _t(_J.routeRerouting);
+  String get routeFollow => _t(_J.routeFollow);
+  String get routeOverview => _t(_J.routeOverview);
+  String get routeExternal => _t(_J.routeExternal);
+  String get routeEstimate => _t(_J.routeEstimate);
+  String get turnRight => _t(_J.turnRight);
+  String get turnLeft => _t(_J.turnLeft);
+  String get turnSlightRight => _t(_J.turnSlightRight);
+  String get turnSlightLeft => _t(_J.turnSlightLeft);
+  String get turnSharpRight => _t(_J.turnSharpRight);
+  String get turnSharpLeft => _t(_J.turnSharpLeft);
+  String get turnUturn => _t(_J.turnUturn);
+  String get turnStraight => _t(_J.turnStraight);
+  String get turnRoundabout => _t(_J.turnRoundabout);
+  String get turnRoundaboutExit => _t(_J.turnRoundaboutExit);
+  String get turnArrive => _t(_J.turnArrive);
+  String get turnDepart => _t(_J.turnDepart);
+
+  /// Time by the road estimate, never "0 min".
+  String minutes(Duration left) => _t(_J.minutesTpl).replaceAll(
+    '{n}',
+    '${left.inSeconds <= 60 ? 1 : (left.inSeconds / 60).ceil()}',
+  );
+
+  /// A road distance as a rider reads it: 10 m steps, then tenths of a kilometre.
+  String distance(double meters) => meters < 950
+      ? _t(_J.metersTpl).replaceAll('{n}', '${(meters / 10).round() * 10}')
+      : km((meters / 1000).toStringAsFixed(1));
+  String inDistance(double meters) =>
+      _t(_J.inDistanceTpl).replaceAll('{d}', distance(meters));
+
+  /// What to do at a step of the route, from OSRM's words for it.
+  String turn(String maneuver, String? modifier, String? street) {
+    final what = _t(switch (maneuver) {
+      'arrive' => _J.turnArrive,
+      'depart' => _J.turnDepart,
+      'roundabout' || 'rotary' || 'roundabout turn' => _J.turnRoundabout,
+      'exit roundabout' || 'exit rotary' => _J.turnRoundaboutExit,
+      _ => switch (modifier) {
+        'right' => _J.turnRight,
+        'left' => _J.turnLeft,
+        'slight right' => _J.turnSlightRight,
+        'slight left' => _J.turnSlightLeft,
+        'sharp right' => _J.turnSharpRight,
+        'sharp left' => _J.turnSharpLeft,
+        'uturn' => _J.turnUturn,
+        _ => _J.turnStraight,
+      },
+    });
+    if (street == null || street.isEmpty || maneuver == 'arrive') return what;
+    return _t(_J.ontoTpl)
+        .replaceAll('{turn}', what)
+        .replaceAll('{street}', street);
+  }
+
   /// What the customer sees (T-MOBILE-004); wording awaits the owner (D-062).
   String get customerSeesPosition => _t(_J.customerSeesPosition);
   String get notificationsOff => _t(_J.notificationsOff);
@@ -252,6 +314,33 @@ enum _J {
   onDutyText,
   onDutyChannel,
   routeMapLabel,
+  openRoute,
+  routeTitle,
+  routeToStore,
+  routeToCustomer,
+  routeWaiting,
+  routeNone,
+  routeRerouting,
+  routeFollow,
+  routeOverview,
+  routeExternal,
+  routeEstimate,
+  minutesTpl,
+  metersTpl,
+  inDistanceTpl,
+  ontoTpl,
+  turnRight,
+  turnLeft,
+  turnSlightRight,
+  turnSlightLeft,
+  turnSharpRight,
+  turnSharpLeft,
+  turnUturn,
+  turnStraight,
+  turnRoundabout,
+  turnRoundaboutExit,
+  turnArrive,
+  turnDepart,
   customerSeesPosition,
   notificationsOff,
   offerAlertBodyTpl,
@@ -380,6 +469,33 @@ const _ar = <_J, String>{
   _J.onDutyTitle: 'أنت متصل لاستقبال الطلبات',
   _J.onDutyText: 'تتم مشاركة موقعك لتصلك طلبات التوصيل القريبة.',
   _J.onDutyChannel: 'أثناء العمل',
+  _J.openRoute: 'اعرض الطريق',
+  _J.routeTitle: 'الطريق إلى الوجهة',
+  _J.routeToStore: 'إلى المتجر',
+  _J.routeToCustomer: 'إلى العميل',
+  _J.routeWaiting: 'بانتظار موقعك…',
+  _J.routeNone: 'لا طريق متاح الآن. الخط المتقطع مستقيم وليس طريقًا؛ افتح تطبيق الخرائط للإرشاد.',
+  _J.routeRerouting: 'خرجت عن الطريق. نبحث عن طريق جديد…',
+  _J.routeFollow: 'تتبّع موقعي',
+  _J.routeOverview: 'اعرض الطريق كاملًا',
+  _J.routeExternal: 'افتح تطبيق الخرائط',
+  _J.routeEstimate: 'تقدير دون حركة المرور',
+  _J.minutesTpl: 'نحو {n} دقيقة',
+  _J.metersTpl: '{n} م',
+  _J.inDistanceTpl: 'بعد {d}',
+  _J.ontoTpl: '{turn} إلى {street}',
+  _J.turnRight: 'انعطف يمينًا',
+  _J.turnLeft: 'انعطف يسارًا',
+  _J.turnSlightRight: 'اتجه قليلًا إلى اليمين',
+  _J.turnSlightLeft: 'اتجه قليلًا إلى اليسار',
+  _J.turnSharpRight: 'انعطف يمينًا بشدة',
+  _J.turnSharpLeft: 'انعطف يسارًا بشدة',
+  _J.turnUturn: 'استدر للخلف',
+  _J.turnStraight: 'تابع إلى الأمام',
+  _J.turnRoundabout: 'ادخل الدوّار',
+  _J.turnRoundaboutExit: 'اخرج من الدوّار',
+  _J.turnArrive: 'وصلت إلى الوجهة',
+  _J.turnDepart: 'ابدأ السير',
   _J.routeMapLabel: 'خريطة موقع المتجر وموقع العميل',
   _J.customerSeesPosition: 'يرى العميل موقعك أثناء توصيل الطلب إليه.',
   _J.notificationsOff: 'الإشعارات متوقفة: لن تسمع الطلبات الجديدة والتطبيق في الخلفية. فعّلها من إعدادات الجهاز.',
@@ -500,6 +616,33 @@ const _en = <_J, String>{
   _J.onDutyTitle: 'You are on duty',
   _J.onDutyText: 'Sharing your location so nearby delivery offers reach you.',
   _J.onDutyChannel: 'On duty',
+  _J.openRoute: 'Show the way',
+  _J.routeTitle: 'The way there',
+  _J.routeToStore: 'To the store',
+  _J.routeToCustomer: 'To the customer',
+  _J.routeWaiting: 'Waiting for your position…',
+  _J.routeNone: 'No road route right now. The dashed line is straight, not a road; open your maps app for directions.',
+  _J.routeRerouting: 'You left the route. Looking for a new one…',
+  _J.routeFollow: 'Follow my position',
+  _J.routeOverview: 'Show the whole way',
+  _J.routeExternal: 'Open maps app',
+  _J.routeEstimate: 'Estimate without traffic',
+  _J.minutesTpl: 'About {n} min',
+  _J.metersTpl: '{n} m',
+  _J.inDistanceTpl: 'In {d}',
+  _J.ontoTpl: '{turn} onto {street}',
+  _J.turnRight: 'Turn right',
+  _J.turnLeft: 'Turn left',
+  _J.turnSlightRight: 'Keep right',
+  _J.turnSlightLeft: 'Keep left',
+  _J.turnSharpRight: 'Turn sharp right',
+  _J.turnSharpLeft: 'Turn sharp left',
+  _J.turnUturn: 'Make a U-turn',
+  _J.turnStraight: 'Go straight',
+  _J.turnRoundabout: 'Enter the roundabout',
+  _J.turnRoundaboutExit: 'Leave the roundabout',
+  _J.turnArrive: 'You are there',
+  _J.turnDepart: 'Start',
   _J.routeMapLabel: 'Map of the store and the customer',
   _J.customerSeesPosition:
       'The customer sees your position while the order is on the way to them.',

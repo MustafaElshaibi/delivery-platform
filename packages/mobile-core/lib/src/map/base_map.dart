@@ -32,6 +32,15 @@ MapCachingProvider tileCache(int? cacheTtlSeconds) {
 bool hasTiles(MapTilesDto? tiles) =>
     tiles != null && tiles.enabled && tiles.urlTemplate != null;
 
+/// The image set for the reader's language and theme, where the platform has one per style
+/// (`docs/maps.md`): light-ar, light-en, dark-ar or dark-en. Otherwise its one set.
+String? tileUrl(MapTilesDto tiles, Locale locale, Brightness brightness) {
+  final styled = tiles.styledUrlTemplate;
+  if (styled == null) return tiles.urlTemplate;
+  final language = locale.languageCode == 'en' ? 'en' : 'ar';
+  return styled.replaceAll('{style}', '${brightness.name}-$language');
+}
+
 /// The area the tiles cover, when the policy states it.
 LatLngBounds? tileArea(MapTilesDto tiles) {
   final b = tiles.bounds;
@@ -73,8 +82,12 @@ class TileMap extends StatefulWidget {
     this.keepInArea = false,
     this.interaction = const InteractionOptions(flags: InteractiveFlag.none),
     this.onMoved,
+    this.onReady,
     this.onTileFailure,
     this.markers = const [],
+    this.lines = const [],
+    this.layers = const [],
+    this.routeAttribution,
   });
 
   /// Must satisfy [hasTiles].
@@ -91,12 +104,24 @@ class TileMap extends StatefulWidget {
   final bool keepInArea;
   final InteractionOptions interaction;
 
+  /// The map is on the screen; [controller] works from now on.
+  final VoidCallback? onReady;
+
   /// The camera moved; `byGesture` is true only when the user's touch moved it.
   final void Function(LatLng center, bool byGesture)? onMoved;
 
   /// A tile could not be loaded. May be called more than once.
   final VoidCallback? onTileFailure;
   final List<Marker> markers;
+
+  /// Under the markers, such as a route.
+  final List<Polyline> lines;
+
+  /// More layers above the markers.
+  final List<Widget> layers;
+
+  /// Whom the route comes from, when it is not in the attribution of the tiles.
+  final String? routeAttribution;
 
   @override
   State<TileMap> createState() => _TileMapState();
@@ -128,13 +153,24 @@ class _TileMapState extends State<TileMap> {
     final area = tileArea(tiles);
     final minZoom = tiles.minZoom;
     final nativeMax = max(tiles.maxZoom ?? _defaultMaxZoom, minZoom ?? 0);
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final credits = [
+      ?tiles.attribution,
+      if (widget.routeAttribution case final route?
+          when !(tiles.attribution ?? '').contains(route))
+        route,
+    ];
     // Maps are never mirrored: east stays on the right in Arabic too.
     return Directionality(
       textDirection: TextDirection.ltr,
       child: FlutterMap(
         mapController: widget.controller,
         options: MapOptions(
+          // The land colour of the map styles, until a tile is there.
+          backgroundColor: theme.brightness == Brightness.dark
+              ? const Color(0xFF1F1614)
+              : const Color(0xFFF8F3EB),
           initialCenter: widget.initialCenter ?? const LatLng(0, 0),
           initialZoom: pointZoom(tiles),
           initialCameraFit: widget.initialFit,
@@ -144,12 +180,17 @@ class _TileMapState extends State<TileMap> {
               ? CameraConstraint.containCenter(bounds: area)
               : const CameraConstraint.unconstrained(),
           interactionOptions: widget.interaction,
+          onMapReady: widget.onReady,
           onPositionChanged: (camera, byGesture) =>
               widget.onMoved?.call(camera.center, byGesture),
         ),
         children: [
           TileLayer(
-            urlTemplate: tiles.urlTemplate,
+            urlTemplate: tileUrl(
+              tiles,
+              Localizations.localeOf(context),
+              theme.brightness,
+            ),
             tileProvider: _provider,
             userAgentPackageName: widget.packageName,
             minNativeZoom: minZoom ?? 0,
@@ -157,7 +198,9 @@ class _TileMapState extends State<TileMap> {
             tileBounds: area,
             tileBuilder: widget.onTileFailure == null ? null : _watchTile,
           ),
+          if (widget.lines.isNotEmpty) PolylineLayer(polylines: widget.lines),
           MarkerLayer(markers: widget.markers),
+          ...widget.layers,
           Align(
             alignment: Alignment.bottomRight,
             child: ColoredBox(
@@ -165,7 +208,7 @@ class _TileMapState extends State<TileMap> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
-                  tiles.attribution ?? '',
+                  credits.join(' · '),
                   key: const Key('map-attribution'),
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
@@ -177,24 +220,3 @@ class _TileMapState extends State<TileMap> {
     );
   }
 }
-
-/// A round marker with an icon. The map keeps its light colours in the dark theme, so give it
-/// colours of the light palette.
-Marker roundMarker({
-  required Key key,
-  required LatLng point,
-  required IconData icon,
-  required Color color,
-}) => Marker(
-  point: point,
-  width: 40,
-  height: 40,
-  child: DecoratedBox(
-    decoration: BoxDecoration(
-      color: color,
-      shape: BoxShape.circle,
-      border: Border.all(color: Colors.white, width: 3),
-    ),
-    child: Icon(icon, key: key, size: 20, color: Colors.white),
-  ),
-);

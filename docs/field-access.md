@@ -65,6 +65,9 @@ Permission names below are held by the staff roles listed in `HOLDERS` of the [a
 | `DeliveredDto` | `pin` | Never returned | The assigned courier; wrong codes are counted |
 | `TrackingPositionDto` | `lat` (and `lng`) | The customer of the order: the courier's position, rounded, only while on the way | Nobody |
 | `TrackingPointDto` | `lat` (and `lng`) | The customer of the order | Nobody |
+| `RouteFromDto` | `lat` (and `lng`) | — | The signed-in courier, for themself; not stored |
+| `CourierPositionDto` | `lat` (and `lng`) | Staff with `deliveries.manage` and `couriers.manage`, for couriers on duty | Nobody |
+| `MapPlaceDto` | `lat` (and `lng`) | Any signed-in person: a public place found by the place search | Nobody |
 
 An offer shows distances and the store, not the customer's name, phone or address.
 
@@ -86,6 +89,8 @@ An offer shows distances and the store, not the customer's name, phone or addres
 | `CreateStoreDto` | `phone`, `location` | — | `merchants.manage` |
 | `MerchantStoreSettingsDto` | `phone` | — | Members who may change the branch |
 | `StoreLocationDto` | `lat` (and `lng`) | As the store it belongs to | As the store |
+| `StoreCoverageMapDto` | `location` | As `StoreLocationDto` | Nobody |
+| `MapStoreDto` | `lat` (and `lng`) | Staff with `deliveries.manage` and `couriers.manage` | Nobody |
 | `PublicStoreDto` | `location` | Everyone (L1). The store's phone is not public | — |
 | `StaffWaitingOrderDto`, `StaffLaterOrderDto` | `storePhone` | `orders.read` together with `merchants.manage` or `support.manage`; `null` for others | Nobody |
 

@@ -13,6 +13,18 @@ describe('redactSearch', () => {
     });
   });
 
+  it('removes a position', () => {
+    expect(
+      redactSearch({
+        url: '/api/v1/coverage?lat=12.78&lng=45.03',
+        query: { lat: '12.78', lng: '45.03' },
+      }),
+    ).toEqual({
+      url: '/api/v1/coverage?lat=[REDACTED]&lng=[REDACTED]',
+      query: { lat: '[REDACTED]', lng: '[REDACTED]' },
+    });
+  });
+
   it('leaves other requests alone', () => {
     expect(redactSearch({ url: '/a?faq=1', query: { faq: '1' } })).toEqual({
       url: '/a?faq=1',

@@ -40,6 +40,17 @@ const previousSecrets = (valid: (v: string) => boolean, message: string) =>
 const optionalText = (max = 10_000) =>
   z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).max(max).optional());
 
+const ownMapService = z.preprocess(
+  (v) => (v === '' ? undefined : v),
+  z
+    .url({ protocol: /^https?$/ })
+    .refine(
+      (v) => !/(^|\.)(project-osrm\.org|komoot\.io)$/.test(new URL(v).hostname),
+      'the public demo servers may not be used',
+    )
+    .optional(),
+);
+
 export const envSchema = z
   .object({
     /**
@@ -194,6 +205,12 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    /**
+     * Our own OSRM and Photon servers on the private network (ADR-0053). Empty: that provider is
+     * unavailable even when the Maps page selects it. Never a public demo server.
+     */
+    MAPS_OSRM_URL: ownMapService,
+    MAPS_PHOTON_URL: ownMapService,
     /**
      * Allow-listed base URL the hosted payment page returns the customer to (ADR-0036 §9.1). The
      * return pages never report success; the status always follows the provider.

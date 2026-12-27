@@ -11,6 +11,7 @@
 | `packages/mobile-core/lib/src/design/wassel_tokens.dart` | Generated: the same values for Flutter (`package:dp_mobile_core/design.dart`)                             |
 | `css/fonts.css`, `css/components.css`                    | Self-hosted font; component classes (`ws-btn`, `ws-store`, `ws-track`…)                                   |
 | `assets/sprite.svg`                                      | Brand mark, icons (`i-*`)                                                                                 |
+| `assets/map-icons.json`                                  | Shapes on map pins (scooter, car, restaurant, grocery, home…), for the consoles and the apps               |
 | `preview/preview.html` | The preview page; its food drawings are its own (not for the apps) |
 
 ```bash

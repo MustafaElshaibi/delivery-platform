@@ -34,6 +34,13 @@ final locationSourceProvider = Provider<LocationSource>(
       : DeviceLocationSource(keepAlive: ref.watch(dutyKeepAliveProvider)),
 );
 
+/// The courier's positions while the route screen is open; replaced in tests.
+final routePositionsProvider = StreamProvider.autoDispose<LocationFix>(
+  (ref) => ref.watch(useDevelopmentLocationProvider)
+      ? Stream.fromFuture(const DevelopmentLocationSource().current())
+      : followDevice(),
+);
+
 /// Text for things the app shows outside its screens (the on-duty notification, offer alerts),
 /// in the device's language like the app itself: English on English devices, else Arabic.
 final deviceStringsProvider = Provider<AppStrings>(

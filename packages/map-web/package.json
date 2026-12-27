@@ -1,0 +1,32 @@
+{
+  "name": "@dp/map-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The interactive map of the web consoles: MapLibre with the Wassel styles, markers, routes, zones and the zone drawing tool (docs/maps.md). Source only; the console's Vite build compiles it.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./map.css": "./src/map.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dp/design-system": "workspace:*",
+    "maplibre-gl": "6.23.1",
+    "pmtiles": "4.5.0",
+    "terra-draw": "1.41.1",
+    "terra-draw-maplibre-gl-adapter": "1.5.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "react": "19.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  }
+}

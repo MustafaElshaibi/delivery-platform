@@ -35,6 +35,7 @@ void main() {
     WidgetTester tester, {
     bool tiles = true,
     bool tilesFail = false,
+    bool search = false,
     bool realTileClient = false,
     bool withAddress = true,
     Map<String, Object?>? area = bounds,
@@ -60,6 +61,9 @@ void main() {
                   ? 'https://tiles.test/{z}/{x}/{y}.png'
                   : null,
               'attribution': tiles ? attribution : null,
+              'styledUrlTemplate': null,
+              'vectorStyleUrl': null,
+              'searchEnabled': search,
               'cacheTtlSeconds': null,
               'minZoom': tiles ? 8 : null,
               'maxZoom': tiles ? 16 : null,
@@ -119,6 +123,66 @@ void main() {
     await tapText(tester, ar.saveAddress);
     return body(sent(backend, '/api/v1/me/addresses', method: 'POST').single);
   }
+
+  testWidgets(
+    'a landmark found by name moves the map; the pin is what counts',
+    (tester) async {
+      final queries = <Map<String, Object?>>[];
+      Map<String, Object?> place(String label) => {
+        'lat': 12.8,
+        'lng': 45.02,
+        'label': label,
+        'detail': 'Crater',
+        'kind': 'PLACE',
+      };
+      await open(
+        tester,
+        search: true,
+        before: (backend) {
+          backend.overrides['/api/v1/maps/search'] = (r) {
+            queries.add(r.queryParameters);
+            return reply(
+              200,
+              ok({
+                'available': true,
+                'places': r.queryParameters['q'] == 'nowhere'
+                    ? <Object?>[]
+                    : [place('Aden Mall')],
+                'attribution': '© OpenStreetMap contributors',
+              }),
+            );
+          };
+          backend.overrides['/api/v1/maps/reverse'] = (_) => reply(
+            200,
+            ok({
+              'available': true,
+              'places': [place('Aden Mall')],
+              'attribution': '© OpenStreetMap contributors',
+            }),
+          );
+        },
+      );
+      await tap(tester, 'choose-on-map');
+      await tester.enterText(find.byKey(const Key('map-search')), 'nowhere');
+      await tester.pump(const Duration(milliseconds: 400));
+      await settle(tester);
+      expect(find.text(ar.mapSearchNone), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('map-search')), 'Aden M');
+      await tester.enterText(find.byKey(const Key('map-search')), 'Aden Mall');
+      await tester.pump(const Duration(milliseconds: 400));
+      await settle(tester);
+      expect(queries.map((q) => q['q']), ['nowhere', 'Aden Mall']);
+      expect(queries.last['language'], 'ar');
+      await tapKey(tester, 'place-0');
+      expect(shown(tester), const GeoPoint(12.8, 45.02));
+      await tester.pump(const Duration(milliseconds: 400));
+      await settle(tester);
+      expect(find.text(ar.mapNear('Aden Mall')), findsOneWidget);
+      await tapKey(tester, 'map-confirm');
+      expect(find.text(ar.locationCaptured), findsOneWidget);
+    },
+  );
 
   for (final (name, fail) in [('off', false), ('unreachable', true)]) {
     testWidgets('no map button when the tile source is $name', (tester) async {

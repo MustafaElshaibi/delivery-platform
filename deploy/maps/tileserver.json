@@ -1,7 +1,0 @@
-{
-  "options": {
-    "paths": { "root": "/data", "fonts": "fonts", "styles": "styles", "pmtiles": "/data" }
-  },
-  "styles": { "ar": { "style": "ar.json" } },
-  "data": { "city": { "pmtiles": "city.pmtiles" } }
-}

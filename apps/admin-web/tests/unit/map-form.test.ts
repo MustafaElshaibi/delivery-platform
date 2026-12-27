@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toRows, toValue } from '../../src/lib/map-form';
+import { designWorks, toRows, toValue } from '../../src/lib/map-form';
 
 const off = { provider: null, enabled: false, attribution: null, cacheTtlSeconds: null };
 const value = {
@@ -9,6 +9,8 @@ const value = {
     attribution: 'credit',
     cacheTtlSeconds: 3600,
     urlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
+    vectorStyleUrl: 'https://tiles.example.com/v1/{style}.json',
+    design: 'streets',
     minZoom: 0,
     maxZoom: 16,
     bounds: { west: 44.75, south: 12.7, east: 45.25, north: 13.05 },
@@ -22,6 +24,14 @@ const value = {
 describe('map providers form', () => {
   it('keeps the zooms and bounds through the form, zero included', () => {
     expect(toValue(toRows(value))).toEqual(value);
+  });
+
+  it('says when an address would ignore the chosen design', () => {
+    const urlTemplate = 'https://t.example/v-{design}-{style}/{z}/{x}/{y}.png';
+    expect(designWorks({ urlTemplate, vectorStyleUrl: '' })).toBe(true);
+    expect(designWorks({ urlTemplate, vectorStyleUrl: value.tiles.vectorStyleUrl })).toBe(false);
+    expect(designWorks({ urlTemplate: '', vectorStyleUrl: '' })).toBe(false);
+    expect(toRows({}).tiles.design).toBe('streets');
   });
 
   it('empty zoom and bounds fields mean not stated', () => {

@@ -32,6 +32,9 @@ const _livePoll = Duration(seconds: 30);
 /// The shortest interval used before the server has named its own.
 const _defaultInterval = Duration(seconds: 10);
 
+/// A courier this many metres from the route is no longer following it.
+const _leftTheRoute = 200;
+
 class _Fix {
   const _Fix(this.point, this.recordedAt);
 
@@ -60,6 +63,9 @@ class TrackingSection extends ConsumerStatefulWidget {
 class _TrackingSectionState extends ConsumerState<TrackingSection>
     with WidgetsBindingObserver {
   TrackingDto? _view;
+
+  /// The road of [_view], read once per answer.
+  RoadRoute? _road;
   _Fix? _fix;
 
   /// Server time minus device time, so a wrong device clock does not change a position's age.
@@ -107,6 +113,7 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
     super.didUpdateWidget(old);
     if (old.orderId != widget.orderId) {
       _view = null;
+      _road = null;
       _fix = null;
     }
     if (_active &&
@@ -158,6 +165,7 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
       if (!mounted || request != _request) return;
       setState(() {
         _view = view;
+        _road = _roadOf(view.route);
         _offset = view.asOf.difference(ref.read(trackingClockProvider)());
         final p = view.position;
         final next = p == null
@@ -179,11 +187,26 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
     _schedule();
   }
 
+  static RoadRoute? _roadOf(TrackingDtoRoute? route) {
+    if (route == null) return null;
+    final points = decodePolyline(route.polyline);
+    if (points.length < 2) return null;
+    final seconds = route.durationSeconds;
+    return RoadRoute(
+      points: points,
+      meters: route.distanceMeters.toDouble(),
+      duration: seconds == null ? null : Duration(seconds: seconds.toInt()),
+    );
+  }
+
   void _onEvent(String event, Map<String, Object?> payload) {
     if (payload['orderId'] != widget.orderId) return;
     if (event == 'order.status_changed' || event == 'delivery.status_changed') {
       // The courier may have changed: show nothing until the server says again.
-      setState(() => _fix = null);
+      setState(() {
+        _fix = null;
+        _road = null;
+      });
       if (_active) unawaited(_load());
       return;
     }
@@ -234,6 +257,12 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
       view.destination.lat.toDouble(),
       view.destination.lng.toDouble(),
     );
+    // The server's route starts at a rounded position, and a live event moves the courier along
+    // it before the next answer: only what is still ahead counts. Far from the line, the route is
+    // no longer theirs, and nothing is promised by it.
+    final ahead = fix == null ? null : _road?.progress(fix.point);
+    final road = ahead != null && ahead.offBy < _leftTheRoute ? ahead : null;
+    final eta = old ? null : road?.remaining;
     // Only this line is announced, and it changes only with the state. The distance and age
     // change with every redraw: they can be read, but are not announced by themselves.
     final state = fix != null
@@ -244,9 +273,15 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
     final details = fix == null
         ? const <String>[]
         : [
-            s.trackingDistance(
-              const Distance().as(LengthUnit.Meter, fix.point, destination),
-            ),
+            road != null
+                ? s.trackingRoad(road.remainingMeters)
+                : s.trackingDistance(
+                    const Distance().as(
+                      LengthUnit.Meter,
+                      fix.point,
+                      destination,
+                    ),
+                  ),
             s.trackingUpdated(age),
           ];
     final style = old && fix != null
@@ -267,12 +302,21 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
               liveRegion: true,
               child: Text(state, style: style),
             ),
+            if (eta != null)
+              Text(
+                s.trackingEta(eta),
+                key: const Key('tracking-eta'),
+                style: theme.textTheme.headlineSmall,
+              ),
             for (final line in details) Text(line, style: style),
             if (fix != null && hasTiles(tiles))
               _TrackingMap(
                 tiles: tiles!,
                 courier: fix.point,
                 destination: destination,
+                road: road?.lineAhead,
+                credit: view.route?.attribution,
+                vehicle: view.vehicleType?.toJson(),
                 old: old,
               ),
           ],
@@ -287,12 +331,20 @@ class _TrackingMap extends StatefulWidget {
     required this.tiles,
     required this.courier,
     required this.destination,
+    required this.road,
+    required this.credit,
+    required this.vehicle,
     required this.old,
   });
 
   final MapTilesDto tiles;
   final LatLng courier;
   final LatLng destination;
+
+  /// The road still ahead; null when none is known.
+  final List<LatLng>? road;
+  final String? credit;
+  final String? vehicle;
   final bool old;
 
   @override
@@ -303,7 +355,7 @@ class _TrackingMapState extends State<_TrackingMap> {
   final _controller = MapController();
 
   CameraFit get _fit => CameraFit.coordinates(
-    coordinates: [widget.courier, widget.destination],
+    coordinates: [widget.courier, widget.destination, ...?widget.road],
     padding: const EdgeInsets.all(40),
     maxZoom: 16,
   );
@@ -323,14 +375,13 @@ class _TrackingMapState extends State<_TrackingMap> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    // The map keeps its light colours in the dark theme, so its markers do too.
     return Semantics(
       container: true,
       label: s.trackingMapLabel,
       image: true,
       child: ExcludeSemantics(
         child: Container(
-          height: 220,
+          height: 260,
           margin: const EdgeInsets.only(top: WasselSpace.s3),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -343,20 +394,33 @@ class _TrackingMapState extends State<_TrackingMap> {
             controller: _controller,
             initialFit: _fit,
             // It sits in a scrolling page and follows the courier by itself.
+            lines: [
+              if (widget.road case final road?) ...routeLines(context, road),
+            ],
+            routeAttribution: widget.road == null ? null : widget.credit,
             markers: [
-              roundMarker(
+              pinMarker(
                 key: const Key('map-destination'),
                 point: widget.destination,
-                icon: Icons.home,
-                color: WasselPalette.of(WasselColors.light).deep,
+                shape: PinShape.customer,
+                icon: MapIcon.home,
+                tone: PinTone.customer,
               ),
-              roundMarker(
-                key: const Key('map-courier'),
+            ],
+            layers: [
+              GlidingPoint(
                 point: widget.courier,
-                icon: Icons.two_wheeler,
-                color: widget.old
-                    ? Colors.grey.shade600
-                    : WasselPalette.of(WasselColors.light).header,
+                builder: (context, at) => MarkerLayer(
+                  markers: [
+                    pinMarker(
+                      key: const Key('map-courier'),
+                      point: at,
+                      shape: PinShape.courier,
+                      icon: vehicleIcon(widget.vehicle),
+                      tone: widget.old ? PinTone.stale : PinTone.courier,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

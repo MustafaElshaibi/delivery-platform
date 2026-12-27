@@ -180,6 +180,29 @@ export class StoreCoverageDto {
   servesAnyone!: boolean;
 }
 
+export class CoverageMapAreaDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() active!: boolean;
+  @ApiProperty({ description: 'The branch delivers here (within its distance limit)' })
+  served!: boolean;
+  @ApiProperty({
+    type: 'object',
+    description: 'GeoJSON MultiPolygon, positions [lng, lat]',
+    additionalProperties: true,
+  })
+  boundary!: Record<string, unknown>;
+}
+
+export class StoreCoverageMapDto {
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ type: StoreLocationDto }) location!: StoreLocationDto;
+  @ApiProperty({ type: Number, nullable: true, description: 'Straight line from the branch' })
+  maxDistanceMeters!: number | null;
+  @ApiProperty({ type: CoverageMapAreaDto, isArray: true, description: 'Of the branch city' })
+  areas!: CoverageMapAreaDto[];
+}
+
 export class StoreSuspensionDto {
   @ApiProperty() @IsBoolean() suspended!: boolean;
   @ApiProperty() @IsString() @Length(3, 300) reason!: string;

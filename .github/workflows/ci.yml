@@ -132,6 +132,9 @@ jobs:
       - name: Design system tests (contrast, generated files up to date)
         run: pnpm --filter @dp/design-system test
 
+      - name: Shared console map tests
+        run: pnpm --filter @dp/map-web test
+
       - name: admin-web unit tests
         run: pnpm --filter @dp/admin-web test
 

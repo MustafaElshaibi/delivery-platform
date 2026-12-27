@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regenerates style/ar.json with the pinned style package. Needs Docker and npm registry access.
+# Regenerates style/<design>-{light,dark}-{ar,en}.json with the pinned style package. Needs Docker and npm
+# registry access.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 # The same digest-pinned image build.sh renders with; it has Node and npm.
@@ -15,5 +16,5 @@ docker run --rm --network host --user "$(id -u):$(id -g)" "${ca[@]}" \
     mkdir /tmp/gen && cd /tmp/gen
     npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund \
       @protomaps/basemaps@5.7.2 >/dev/null
-    cp /style/generate.mjs . && node generate.mjs /style/ar.json'
-echo "wrote $dir/style/ar.json"
+    cp /style/*.mjs . && node generate.mjs /style'
+echo "wrote $dir/style/<design>-{light,dark}-{ar,en}.json"
