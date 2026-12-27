@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): monitoring with email alerts, optional (T-OPS-002)
+
+- `deploy/compose.monitoring.yaml` watches the sites, server, database, Redis, queues, money and dispatch, and sends an email when something breaks and when it is solved. Setup: [monitoring runbook](docs/runbooks/monitoring.md). Not started unless added.
+- Three new alerts: a console that does not open, an exporter that does not answer, low memory.
+- **Operators:** the start command of Redis changed, so the next `up -d` restarts it once. `REDIS_MONITOR_PASSWORD` in `env/data.env` is new and may stay empty.
+
 ### Added (2026-12-26): push notifications in the apps, and for new delivery offers (T-MOBILE-013)
 
 - Customer and courier Android apps, when built with the Firebase settings: they register the device, open the right screen on a tap and remove the device at sign-out. Without the settings nothing changes.

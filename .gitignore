@@ -25,6 +25,8 @@ apps/api/src/generated/
 deploy/env/*.env
 # Pre-rendered map tiles (deploy/maps/build.sh, docs/maps.md).
 deploy/map-tiles/
+# Written by the backup check for monitoring (deploy/compose.monitoring.yaml).
+deploy/monitoring-textfile/
 # Working folder of the restore drill (deploy/backup/drill.sh).
 .drill/
 *.pem

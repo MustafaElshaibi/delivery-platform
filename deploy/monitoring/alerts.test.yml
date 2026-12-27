@@ -1682,3 +1682,103 @@ tests:
         exp_samples:
           - { labels: '{alertname="CertificateExpiresSoon"}', value: 1 }
           - { labels: '{alertname="CertificateExpiryCritical"}', value: 1 }
+  - name: 'one console down; the files address, which serves no page, raises nothing'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'probe_success{job="blackbox",kind="console",instance="https://admin.example.test"}',
+          values: '0x40',
+        }
+      - {
+          series: 'probe_success{job="blackbox",kind="console",instance="https://merchant.example.test"}',
+          values: '1x40',
+        }
+      - {
+          series: 'probe_success{job="blackbox",kind="files",instance="https://files.example.test"}',
+          values: '0x40',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="ConsoleDown"}', value: 1 }
+  - name: 'an exporter that does not answer, next to one that does'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - { series: 'up{job="postgres",instance="postgres-exporter:9187"}', values: '0x40' }
+      - { series: 'up{job="redis",instance="redis-exporter:9121"}', values: '1x40' }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="MonitoringTargetDown"}', value: 1 }
+  - name: 'memory almost used up'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - { series: 'node_memory_MemAvailable_bytes{job="node",instance="vps:9100"}', values: '5x40' }
+      - { series: 'node_memory_MemTotal_bytes{job="node",instance="vps:9100"}', values: '100x40' }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="MemoryLow"}', value: 1 }
+  - name: 'memory well used but not short'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'node_memory_MemAvailable_bytes{job="node",instance="vps:9100"}',
+          values: '15x40',
+        }
+      - { series: 'node_memory_MemTotal_bytes{job="node",instance="vps:9100"}', values: '100x40' }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []

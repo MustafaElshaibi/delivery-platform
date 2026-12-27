@@ -1,6 +1,6 @@
 # Runbook: alerts (T-OPS-002)
 
-One section per alert family in [`deploy/monitoring/alerts.yml`](../../deploy/monitoring/alerts.yml). Every threshold there is a **proposal**. No alert delivery is chosen (D-061e): until it is, nothing reaches a person by itself. Commands run in `deploy/` on the server, with the Compose files of [deploy-vps.md](deploy-vps.md).
+One section per alert family in [`deploy/monitoring/alerts.yml`](../../deploy/monitoring/alerts.yml). Every threshold there is a **proposal**. With [monitoring](monitoring.md) set up they arrive by email; without it nothing reaches a person by itself. Commands run in `deploy/` on the server, with the Compose files of [deploy-vps.md](deploy-vps.md).
 
 Severity: `critical` is acted on now; `warning` in working hours. Never paste tokens, phone numbers or addresses into a ticket.
 
@@ -11,6 +11,10 @@ First: `docker compose ps`, then `docker compose logs --since 15m api proxy`.
 - `/api/v1/health/live` fails: the process or the proxy is down. Restart the failed container; if it loops, read its first error (often a setting refused at start).
 - Live passes, `/api/v1/health/ready` fails: the response names `database` or `redis`. Go to [PostgreSQL](#postgresql) or [Redis](#redis).
 - `PublicProbesMissing`: the monitoring itself is broken; the API may be fine.
+
+## Console down
+
+First: `docker compose ps`, then the log of `admin-web` or `merchant-web` (the `instance` label names the site) and of `proxy`. If the API is down too, start there. If only one console fails, restart that container.
 
 ## API 5xx ratio
 
@@ -63,6 +67,14 @@ First: open the payout in the console and read its case, then follow [procedure 
 ## Unassigned deliveries
 
 First: `GET /api/v1/admin/deliveries/escalated` (or the console). Each shows why: `PAYOUT_NOT_CONFIGURED` needs a courier pay rule from Finance; otherwise assign a courier or cancel the order. `DispatchNotProgressing` means the search neither assigns nor escalates: check the `delivery-dispatch` queue.
+
+## Monitoring itself
+
+`MonitoringTargetDown`: one part does not answer, so its alerts are silent. The `job` label names it: `wassel` is `otel-collector`, the others are the exporters. Read its log. A refused login after a password change is the usual cause ([monitoring.md](monitoring.md)).
+
+## Memory
+
+First: `docker stats --no-stream` and `free -m`. Every container of ours has a limit; on a shared server another project may be the one that grew. Restart the container that grew, then find out why.
 
 ## Disk space
 
