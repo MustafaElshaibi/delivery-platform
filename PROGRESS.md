@@ -6,6 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
+- **67, stylesheet link of the consoles** (2026-12-27): the Docker images linked a stylesheet that does not exist, so pages opened unstyled for a moment; fixed, and the image build now checks it. Both images were built and opened locally. Not yet on staging.
 - **66, merchant sales page** (2026-12-27): owners and managers see how each branch sells (T-MERCHANT-011). One index migration; deploy it and the API before the portal. Next: the same for staff (T-WEB-020) once pull request 63 is merged, then the missing admin screens (T-WEB-021). [Note](docs/sessions/2026-12-27-session-66-merchant-sales.md)
 - **65, four map designs** (2026-12-26, same branch as 64): Wassel, Streets (like Google Maps), Delivery and Mono, chosen by picture on the admin Maps page without a release. The owner approved D-163 to D-166: Streets is the default. [Note](docs/sessions/2026-12-26-session-65-map-designs.md)
 - **64, our own map, routes and live map** (2026-12-26, on `claude/trusting-cori-knyuni`, not merged): our own map design in light, dark, Arabic and English; a live map and zone drawing for Operations; a coverage map for stores; a route screen for couriers; road line, estimated time and address search for customers (T-MAPS-003 to 006, ADR-0053). No migration; all off until switched on in the Maps page. **Not tried on a phone, with Photon data, or with the real road data of Aden.** [Note](docs/sessions/2026-12-26-session-64-maps.md)
