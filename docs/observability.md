@@ -69,7 +69,7 @@ Pino lines inside a traced operation carry `trace_id` and `span_id`. Request lin
 
 ## Security events
 
-Refused access, refused input and state, limit hits and token authentications are logged and counted. The events, their fields and their budgets are in [`logging.md`](logging.md), with the log inventory. Alert rules exist as files ([deploy/monitoring](../deploy/monitoring/README.md)); nothing delivers them yet (D-061e).
+Refused access, refused input and state, limit hits and token authentications are logged and counted. The events, their fields and their budgets are in [`logging.md`](logging.md), with the log inventory. Alert rules exist as files ([deploy/monitoring](../deploy/monitoring/README.md)); the optional [monitoring](runbooks/monitoring.md) sends them by email.
 
 ## Error tracking
 
@@ -81,6 +81,6 @@ Every span passes `SanitizingSpanExporter` before export: keys from the Pino red
 
 ## Not done
 
-Choice of backend and export in production (D-026), running the alert rules and dashboard of [deploy/monitoring](../deploy/monitoring/README.md) and delivering alerts (D-061e), an error tracker, browser and mobile telemetry. Telemetry has not been run against a real collector or under load.
+Choice of backend and export in production (D-026), running the optional monitoring with email alerts ([runbook](runbooks/monitoring.md), ADR-0052) on a server, an error tracker, browser and mobile telemetry. Telemetry ran against a real collector and Prometheus in a local trial (2026-12-27), not under load.
 
 A refund or payout held because the provider could not say whether it already holds it logs a warning once per worker process, code `REFUND_LOOKUP_INCONCLUSIVE` or `PAYOUT_LOOKUP_INCONCLUSIVE` ([ADR-0043](adr/0043-outgoing-money-hold.md)).

@@ -45,9 +45,13 @@ services:
     # settings, list or edit logins, or stop the server (ASVS 13.2.2). BullMQ reads INFO.
     entrypoint: ['/bin/sh', '-c']
     command:
-      - >-
-        exec redis-server --appendonly yes --maxmemory-policy noeviction
-        --user default on ">$$REDIS_PASSWORD" "~*" "&*" +@all -@admin -@dangerous +info
+      - |
+        # Monitoring's login (compose.monitoring.yaml), only when its password is set: statistics.
+        if [ -n "$${REDIS_MONITOR_PASSWORD:-}" ]; then
+          set -- --user monitor on ">$$REDIS_MONITOR_PASSWORD" -@all +info +ping
+        fi
+        exec redis-server --appendonly yes --maxmemory-policy noeviction \
+          --user default on ">$$REDIS_PASSWORD" "~*" "&*" +@all -@admin -@dangerous +info "$$@"
     volumes:
       - redisdata:/data
     networks: [backend]

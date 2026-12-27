@@ -1,4 +1,4 @@
-# Session 64 (2026-12-26): reports to print, and lists instead of ids
+# Session 65 (2026-12-26): reports to print, and lists instead of ids
 
 T-SETTLEMENT-010 and T-WEB-019, on the branch of session 60. The owner asked for three things: check every finance page and report; show every available item wherever a page asks for an id or a search; give reports a preview, Excel, Word and PDF files, and a design that staff can change (logo and the information at the top). Money rules, posting rules, roles and the database are unchanged.
 

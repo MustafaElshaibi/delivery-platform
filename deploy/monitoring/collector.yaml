@@ -1,4 +1,4 @@
-# Example, not run: receives OTLP/HTTP from the API and worker and offers Prometheus metrics on
+# Receives OTLP/HTTP from the API and worker and offers Prometheus metrics on
 # :8889. Traces are discarded until a trace store is chosen (D-026).
 receivers:
   otlp:
