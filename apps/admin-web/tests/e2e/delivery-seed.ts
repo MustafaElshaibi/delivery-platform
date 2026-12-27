@@ -604,7 +604,7 @@ export async function passStartTime(orderId: string): Promise<void> {
 }
 
 /** Work the application's database role may not do (moving an order's immutable times). */
-async function asDatabaseOwner(sql: string, values: unknown[]): Promise<void> {
+export async function asDatabaseOwner(sql: string, values: unknown[]): Promise<void> {
   const db = new pg.Client({ connectionString: apiTestEnv().MIGRATION_DATABASE_URL });
   await db.connect();
   try {

@@ -35,6 +35,23 @@ describe('reports as files (T-SETTLEMENT-010)', () => {
     );
   });
 
+  it('asks Insights for the last days or for dates, as the page does', () => {
+    const href = new URL(
+      reportFileHref(
+        { report: 'insights-sales', marketId: MARKET, days: 7 },
+        { format: 'xlsx', language: 'en', inline: false },
+      ),
+      'http://x',
+    );
+    const { format, language, ...asked } = Object.fromEntries(href.searchParams);
+    expect([format, language]).toEqual(['xlsx', 'en']);
+    expect(reportQuestion.parse(asked)).toEqual({
+      report: 'insights-sales',
+      marketId: MARKET,
+      days: 7,
+    });
+  });
+
   it('passes on no report it does not know, and no made-up parameter', () => {
     expect(reportQuestion.safeParse({ report: 'users', marketId: MARKET }).success).toBe(false);
     expect(reportQuestion.parse({ report: 'in-flight', marketId: MARKET, code: 'x' })).toEqual({

@@ -5,6 +5,7 @@
  */
 import { choicesEn } from './choices.en';
 import { reportDesignEn, reportErrorsEn, reportsEn } from './reports.en';
+import { insightsEn } from './insights.en';
 import { overviewEn } from './overview.en';
 import { laterEn } from './later.en';
 import { liveMapEn } from './live-map.en';
@@ -257,6 +258,8 @@ export const en = {
     INVALID_CITY: 'Use a code of lowercase letters, digits or dashes (for example sanaa).',
     INVALID_TIMEZONE: 'Use an exact IANA time zone name, for example Asia/Aden.',
     CITY_NOT_FOUND: 'This city no longer exists.',
+    INSIGHTS_PERIOD_INVALID: 'The period must end today or earlier, and start before it ends.',
+    INSIGHTS_PERIOD_TOO_LONG: 'Choose at most 92 days.',
     MARKET_NOT_FOUND: 'This market no longer exists.',
     MERCHANT_NOT_FOUND: 'This merchant no longer exists.',
     MERCHANT_STATE_CONFLICT: 'The merchant cannot move to that status from its current one.',
@@ -2107,6 +2110,7 @@ export const en = {
   choices: choicesEn,
   reportFiles: reportsEn,
   reportDesign: reportDesignEn,
+  insights: insightsEn,
   overview: overviewEn,
 };
 

@@ -58,6 +58,15 @@ export const reportQuestion = z.discriminatedUnion('report', [
   z.object({ report: z.literal('in-flight'), marketId: id }),
   z.object({ report: z.literal('settlement-statement'), statementId: id }),
   z.object({ report: z.literal('cash-reconciliation'), marketId: id }),
+  z.object({
+    report: z.enum(['insights-sales', 'insights-delivery']),
+    marketId: id,
+    cityId: id.optional(),
+    storeId: id.optional(),
+    days: z.coerce.number().int().optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+  }),
 ]);
 export type ReportQuestion = z.infer<typeof reportQuestion>;
 export type ReportName = ReportQuestion['report'];

@@ -1,15 +1,16 @@
 # Progress
 
-_Last updated: 2026-12-27, session 70 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-27, session 71 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **71, Insights page for staff** (2026-12-27, on `claude/trusting-cori-knyuni`, not merged): sales, orders, stores, products, customers, delivery times and couriers of a market on one page, with the download (T-WEB-020). No migration beyond the index one of session 69. Deploy the API before the console. D-171 is open. [Note](docs/sessions/2026-12-27-session-71-insights-page.md)
 - **70, names and what a market still needs** (2026-12-27, on `claude/trusting-cori-knyuni`, not merged): the Geography page corrects misspelt names (T-GEO-014) and lists what each market is missing before it can open, with links to where it is set (part of T-WEB-021). Console only: no API change, no migration. [Note](docs/sessions/2026-12-27-session-70-names-and-readiness.md)
 - **68, any country** (2026-12-27, on `claude/trusting-cori-knyuni`, not merged): the console can add any country, with every ISO currency and the country's time zones (T-GEO-013). Migration `20270221100000_iso_currencies` adds rows only. [Note](docs/sessions/2026-12-27-session-68-any-country.md)
 - **67, a map for each city** (2026-12-27, on `claude/trusting-cori-knyuni`, not merged): map settings per city, used by both apps and both consoles (T-MAPS-007). No migration. Release the API before the consoles and apps. [Note](docs/sessions/2026-12-27-session-67-city-maps.md)
-- **69, insights for staff, API** (2026-12-27): sales, stores, products, customers, delivery times and couriers of a market (T-WEB-020). The page and the download wait for pull request 63. One index migration. D-171 is open. [Note](docs/sessions/2026-12-27-session-69-insights-api.md)
+- **69, insights for staff, API** (2026-12-27): sales, stores, products, customers, delivery times and couriers of a market (T-WEB-020). One index migration. D-171 is open. [Note](docs/sessions/2026-12-27-session-69-insights-api.md)
 - **68, reports and lists** (2026-12-26): sixteen reports can be previewed and kept as Excel, Word and PDF, in a design staff set themselves (T-SETTLEMENT-010); no console page asks for an internal id any more (T-WEB-019). No migration. Deploy the API before the console. Playwright runs in the checks of pull request 63, not locally (no browser). Not checked: Microsoft Office. [Note](docs/sessions/2026-12-26-session-68-reports-and-pickers.md)
 - **60, admin console** (2026-12-26): the overview shows waiting work per role, the menu is shorter and carries counts, people are found by name (T-WEB-018). One new read route, no migration. Deploy the API before the console. Not checked: Playwright and the look in a browser. [Note](docs/sessions/2026-12-26-session-60-admin-console.md)
 - **67, stylesheet link of the consoles** (2026-12-27): the Docker images linked a stylesheet that does not exist, so pages opened unstyled for a moment; fixed, and the image build now checks it. Both images were built and opened locally. Not yet on staging.
@@ -41,7 +42,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-194 of 236 tasks are done, 35 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+195 of 236 tasks are done, 34 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|

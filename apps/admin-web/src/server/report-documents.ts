@@ -9,9 +9,19 @@ const LEDGER = '/api/v1/admin/accounting/report-documents/{report}' as const;
 
 /** What the ledger is asked: everything but the report's name, which is in the path. */
 function ledgerAsk(question: ReportQuestion) {
-  if (!('from' in question || 'asOf' in question) || question.report === 'payouts') return null;
-  const { report, ...query } = question;
-  return { report, query };
+  switch (question.report) {
+    case 'payouts':
+    case 'in-flight':
+    case 'settlement-statement':
+    case 'cash-reconciliation':
+    case 'insights-sales':
+    case 'insights-delivery':
+      return null;
+    default: {
+      const { report, ...query } = question;
+      return { report, query };
+    }
+  }
 }
 
 /** The first lines of a report in its design. */
@@ -40,6 +50,18 @@ export function askPreview(api: Api, question: ReportQuestion, language: ReportL
       return api.GET('/api/v1/admin/cash-reconciliation/document', {
         params: { query: { marketId: question.marketId, language } },
       });
+    case 'insights-sales': {
+      const { report: _report, ...query } = question;
+      return api.GET('/api/v1/admin/insights/sales/document', {
+        params: { query: { ...query, language } },
+      });
+    }
+    case 'insights-delivery': {
+      const { report: _report, ...query } = question;
+      return api.GET('/api/v1/admin/insights/delivery/document', {
+        params: { query: { ...query, language } },
+      });
+    }
     default:
       throw new Error(`Unknown report ${question.report}`);
   }
@@ -83,6 +105,20 @@ export function askFile(
         params: { query: { marketId: question.marketId, ...file } },
         parseAs,
       });
+    case 'insights-sales': {
+      const { report: _report, ...query } = question;
+      return api.GET('/api/v1/admin/insights/sales/document/file', {
+        params: { query: { ...query, ...file } },
+        parseAs,
+      });
+    }
+    case 'insights-delivery': {
+      const { report: _report, ...query } = question;
+      return api.GET('/api/v1/admin/insights/delivery/document/file', {
+        params: { query: { ...query, ...file } },
+        parseAs,
+      });
+    }
     default:
       throw new Error(`Unknown report ${question.report}`);
   }

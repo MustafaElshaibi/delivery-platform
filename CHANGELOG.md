@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): Insights page for staff (T-WEB-020)
+
+- **Insights** in the admin console, for Operations, Finance and the super admin: sales and orders, or delivery and couriers, of a market, city or branch. Today, 7, 30 or 90 days, or chosen dates up to 92 days, beside the period before.
+- Both views can be previewed and downloaded as Excel, Word or PDF, in Arabic and English, in the design set under Report design. Each download is recorded in the audit log.
+- API: `GET /admin/insights/sales/document`, `/delivery/document` and the same with `/file`. The insights routes take `days` (the last so many days on the market's own clock) instead of `from` and `to`.
+- Fixed in the merchant portal: on a phone in Arabic, the days under the sales chart ran into each other.
+- No migration. Release the API before the console.
+
 ### Added (2026-12-27): correct names, and see what a market still needs (T-GEO-014, T-WEB-021)
 
 - Geography page: **Rename** on every country, region, market and city, and on each delivery area of a city. The codes never change.
