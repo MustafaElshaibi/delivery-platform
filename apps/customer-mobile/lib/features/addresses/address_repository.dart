@@ -101,6 +101,33 @@ class AddressRepository {
     )).data;
   }
 
+  /// Changes the words of [address]; its place on the map stays. Only what differs is sent: the
+  /// server holds an old address to today's required fields once its description changes.
+  Future<void> edit(
+    AddressDto address, {
+    required String label,
+    required String details,
+    required String courierNotes,
+  }) => callApi(
+    () => _mobile.api.me.addressesUpdate(
+      addressId: address.id,
+      body: UpdateAddressDto(
+        label: label.trim() == address.label ? null : label.trim(),
+        details: details.trim() == address.details ? null : details.trim(),
+        // Empty clears the notes.
+        courierNotes: courierNotes.trim() == (address.courierNotes ?? '')
+            ? null
+            : courierNotes.trim(),
+      ),
+    ),
+  );
+
+  Future<void> remove(String addressId) =>
+      callApi(() => _mobile.api.me.addressesRemove(addressId: addressId));
+
+  Future<void> makeDefault(String addressId) =>
+      callApi(() => _mobile.api.me.addressesSetDefault(addressId: addressId));
+
   /// Binds the address to the market the customer chose where several serve it (DC-003).
   Future<AddressDto> setMarket(String addressId, String marketId) async =>
       (await callApi(

@@ -32,6 +32,7 @@ import {
   OrderDto,
   OrderHistoryDto,
   OrderSummaryDto,
+  OrderTimelineDto,
   PlaceOrderDto,
   ReceiptDto,
   ReorderDto,
@@ -175,6 +176,18 @@ export class OrdersController {
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
   ) {
     return this.orders.history(orderId, p.userId);
+  }
+
+  @Get('orders/:orderId/timeline')
+  @ApiOperation({
+    summary: 'The steps one of my orders has passed, with times, delivery included; oldest first',
+  })
+  @ApiEnvelopedResponse(OrderTimelineDto, { isArray: true })
+  timeline(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    return this.orders.timeline(orderId, p.userId);
   }
 
   @Get('checkout/quotes/:quoteId')

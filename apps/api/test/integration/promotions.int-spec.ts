@@ -1131,6 +1131,33 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
       shop = await workedShop();
     });
 
+    it('nearby offers: the newest per branch the customer may use, only where it delivers', async () => {
+      const shop = await workedShop();
+      const nearby = async (point = CRATER) =>
+        (
+          await http()
+            .get('/api/v1/store-offers')
+            .query({ ...point, marketId: shop.geo.marketId })
+            .expect(200)
+        ).body.data as { store: { id: string }; offer: { id: string } }[];
+      expect(await nearby()).toEqual([]);
+
+      const older = await offer(shop.shop, { amountMinor: '10000' });
+      await offer(shop.shop, { amountMinor: '20000', firstOrderOnly: true });
+      expect((await nearby()).map((n) => [n.store.id, n.offer.id])).toEqual([
+        [shop.shop.storeId, older.id],
+      ]);
+      const [found] = await nearby();
+      expect(Object.keys(found!.offer).sort()).toEqual(['id', 'name', 'nameAr']);
+      expect(found!.store).toHaveProperty('deliveryFeeMinor');
+
+      expect(await nearby({ lat: CRATER.lat + 5, lng: CRATER.lng })).toEqual([]);
+      await post(shop.shop.owner, `/merchant/stores/${shop.shop.storeId}/offers/${older.id}/end`, {
+        expectedVersion: older.version,
+      }).expect(200);
+      expect(await nearby()).toEqual([]);
+    });
+
     it('store offers stay within the limits, and none exist without them', async () => {
       const base = `/merchant/stores/${shop.shop.storeId}/offers`;
       const draft = (terms: object) =>

@@ -132,6 +132,11 @@ class OrderRepository {
       (await callApi(() => _mobile.api.orders.ordersGet(orderId: orderId)))
           .data;
 
+  /// The steps the order has passed, with their times; oldest first.
+  Future<List<OrderTimelineDto>> timeline(String orderId) async =>
+      (await callApi(() => _mobile.api.orders.ordersTimeline(orderId: orderId)))
+          .data;
+
   /// The receipt of a delivered order.
   Future<ReceiptDto> receipt(String orderId) async =>
       (await callApi(() => _mobile.api.orders.ordersReceipt(orderId: orderId)))

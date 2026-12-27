@@ -17,6 +17,7 @@ import {
   DELIVERY_INSTRUCTIONS,
   type DeliveryInstruction,
 } from '../domain/delivery-instructions.js';
+import { TIMELINE_STEPS } from '../domain/order-timeline.js';
 import { CartDto } from './cart.dto.js';
 
 export class PlaceOrderDto {
@@ -259,6 +260,19 @@ export class OrderDto {
   cancellationDeadline!: Date | null;
   @ApiProperty({ description: 'Whether the customer can cancel the order themself now' })
   customerCanCancel!: boolean;
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time',
+  })
+  readyAround!: Date | null;
+}
+
+export class OrderSummaryItemDto {
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
+  @ApiProperty() quantity!: number;
 }
 
 export class OrderSummaryDto {
@@ -267,9 +281,28 @@ export class OrderSummaryDto {
   orderNumber!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
+  @ApiProperty({ type: String, nullable: true }) storeNameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Square picture; null = none' })
+  storeLogoUrl!: string | null;
+  @ApiProperty({ description: "Icon key of the store's type, for a store without a logo" })
+  storeIcon!: string;
+  @ApiProperty({
+    type: [OrderSummaryItemDto],
+    description: 'What is still in the order, after changes',
+  })
+  items!: OrderSummaryItemDto[];
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time',
+  })
+  readyAround!: Date | null;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty() customerStatus!: string;
   @ApiProperty() currency!: string;
+  @ApiProperty({ example: 2, description: 'Digits after the point of its amounts' })
+  currencyExponent!: number;
   @ApiProperty() payableMinor!: string;
   @ApiProperty() confirmedPayableMinor!: string;
   @ApiProperty() createdAt!: Date;
@@ -283,6 +316,11 @@ export class OrderHistoryDto {
   @ApiProperty({ enum: ['CUSTOMER', 'MERCHANT', 'SUPPORT', 'ADMIN', 'SYSTEM'] }) actorType!: string;
   @ApiProperty({ type: String, nullable: true }) reasonCode!: string | null;
   @ApiProperty() createdAt!: Date;
+}
+
+export class OrderTimelineDto {
+  @ApiProperty({ enum: TIMELINE_STEPS }) step!: string;
+  @ApiProperty() at!: Date;
 }
 
 /** The delivery code of one of my orders (D-025). `pin` only in the response that issued it. */

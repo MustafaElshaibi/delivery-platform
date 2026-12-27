@@ -132,19 +132,22 @@ class _StoreFeedViewState extends ConsumerState<StoreFeedView> {
             itemBuilder: (context, i) => i < feed.stores.length
                 ? Padding(
                     padding: const EdgeInsets.only(bottom: WasselSpace.s3),
-                    child: StoreCard(
-                      store: feed.stores[i],
-                      // The home's open list names each kind but not "open"; a list of one
-                      // kind the other way round.
-                      showKind: widget.openNowOnly,
-                      showOpen: !widget.openNowOnly,
+                    child: Appear(
+                      index: i,
+                      child: StoreCard(
+                        store: feed.stores[i],
+                        // The home's open list names each kind but not "open"; a list of one
+                        // kind the other way round.
+                        showKind: widget.openNowOnly,
+                        showOpen: !widget.openNowOnly,
+                      ),
                     ),
                   )
                 : _more(s, query, feed),
           ),
         ),
       ],
-      _ => [fill(const Center(child: CircularProgressIndicator()))],
+      _ => const [SliverToBoxAdapter(child: ListSkeleton())],
     };
   }
 

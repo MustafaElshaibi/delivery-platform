@@ -56,13 +56,16 @@ class JobSection extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: Semantics(
               liveRegion: true,
-              child: Notice(
-                key: const Key('job-notice'),
-                message: notice,
-                icon: done
-                    ? Icons.check_circle_outline_rounded
-                    : Icons.info_outline_rounded,
-                tone: done ? Tone.good : Tone.waiting,
+              child: Celebration(
+                play: done,
+                child: Notice(
+                  key: const Key('job-notice'),
+                  message: notice,
+                  icon: done
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.info_outline_rounded,
+                  tone: done ? Tone.good : Tone.waiting,
+                ),
               ),
             ),
           ),
@@ -82,12 +85,17 @@ class JobSection extends ConsumerWidget {
         if (state.delivery != null)
           DeliveryCard(state: state)
         else if (state.offer != null)
-          OfferCard(state: state),
+          Appear(
+            key: ValueKey(state.offer!.offerId),
+            from: const Offset(0, 48),
+            child: OfferCard(state: state),
+          ),
         const IncidentCard(),
         if (online && state.delivery == null && state.offer == null)
           EmptyPanel(
             key: const Key('waiting-offers'),
             message: s.waitingForOffers,
+            searching: true,
           ),
       ],
     );

@@ -1,3 +1,4 @@
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,8 +57,12 @@ class _FavouriteButtonState extends ConsumerState<FavouriteButton> {
       tooltip: marked ? f.remove : f.add,
       isSelected: marked,
       onPressed: _busy ? null : () => _set(!marked),
-      icon: const Icon(Icons.favorite_border_rounded),
-      selectedIcon: const Icon(Icons.favorite_rounded),
+      icon: PopOn(
+        value: marked,
+        child: Icon(
+          marked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        ),
+      ),
     );
   }
 }

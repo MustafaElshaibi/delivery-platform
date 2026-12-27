@@ -10,6 +10,7 @@ import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
 import '../../core/l10n/text_search.dart';
+import '../reviews/store_reviews.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../../shared/widgets/search_field.dart';
@@ -240,7 +241,28 @@ class _StoreHead extends StatelessWidget {
                       const SizedBox(height: 2),
                       StoreFacts(store: store),
                       const SizedBox(height: WasselSpace.s2),
-                      OpenBadge(openNow: store.openNow),
+                      Wrap(
+                        spacing: WasselSpace.s3,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OpenBadge(openNow: store.openNow),
+                          if (store.rating != null)
+                            TextButton.icon(
+                              key: const Key('store-reviews'),
+                              onPressed: () =>
+                                  showStoreReviews(context, store.id),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                alignment: AlignmentDirectional.centerStart,
+                              ),
+                              icon: const Icon(
+                                Icons.reviews_outlined,
+                                size: 20,
+                              ),
+                              label: Text(ReviewListStrings.of(context).open),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),

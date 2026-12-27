@@ -26,7 +26,7 @@ class SplashScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const BrandLogo(height: 72),
+              const Appear(child: BrandLogo(height: 72)),
               const SizedBox(height: WasselSpace.s8),
               SizedBox.square(
                 dimension: 28,

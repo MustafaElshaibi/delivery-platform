@@ -59,94 +59,106 @@ class AccountScreen extends ConsumerWidget {
         );
     return Scaffold(
       appBar: AppBar(automaticallyImplyLeading: false, title: Text(s.account)),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          if (me != null) ...[
-            Panel(
-              child: Row(
-                children: [
-                  IconTile(
-                    icon: Icons.person_rounded,
-                    color: context.palette.tilePeach,
-                    size: 56,
-                  ),
-                  const SizedBox(width: WasselSpace.s4),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(me.displayName, style: theme.textTheme.titleLarge),
-                        if (phone != null)
-                          Text(
-                            phone,
-                            textDirection: TextDirection.ltr,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (me != null) ...[
+              Panel(
+                child: Row(
+                  children: [
+                    IconTile(
+                      icon: Icons.person_rounded,
+                      color: context.palette.tilePeach,
+                      size: 56,
                     ),
+                    const SizedBox(width: WasselSpace.s4),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            me.displayName,
+                            style: theme.textTheme.titleLarge,
+                          ),
+                          if (phone != null)
+                            Text(
+                              phone,
+                              textDirection: TextDirection.ltr,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: WasselSpace.s3),
+            ],
+            const NominationsEntry(),
+            Card(
+              child: Column(
+                children: [
+                  entry(
+                    'account-profile',
+                    Icons.person_outline_rounded,
+                    SecurityStrings.of(context).profile,
+                    Routes.profile,
+                  ),
+                  entry(
+                    'account-favourites',
+                    Icons.favorite_border_rounded,
+                    FavouriteStrings.of(context).title,
+                    Routes.favourites,
+                  ),
+                  entry(
+                    'account-addresses',
+                    Icons.place_outlined,
+                    app.addressesTitle,
+                    Routes.addresses,
+                  ),
+                  entry(
+                    'account-security',
+                    Icons.lock_outline_rounded,
+                    SecurityStrings.of(context).title,
+                    Routes.security,
+                  ),
+                  entry(
+                    'account-support',
+                    Icons.support_agent_rounded,
+                    SupportStrings.of(context).title,
+                    Routes.support,
+                  ),
+                  entry(
+                    'account-courier',
+                    Icons.delivery_dining_outlined,
+                    s.entry,
+                    Routes.courierApplication,
+                  ),
+                  entry(
+                    'account-merchant',
+                    Icons.add_business_outlined,
+                    MerchantApplicationStrings.of(context).entry,
+                    Routes.merchantApplication,
                   ),
                 ],
               ),
             ),
             const SizedBox(height: WasselSpace.s3),
+            TextButton.icon(
+              key: const Key('account-sign-out'),
+              onPressed: () => _signOut(context, ref),
+              style: TextButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+              ),
+              icon: const Icon(Icons.logout_rounded),
+              label: Text(app.signOut),
+            ),
           ],
-          const NominationsEntry(),
-          Card(
-            child: Column(
-              children: [
-                entry(
-                  'account-favourites',
-                  Icons.favorite_border_rounded,
-                  FavouriteStrings.of(context).title,
-                  Routes.favourites,
-                ),
-                entry(
-                  'account-addresses',
-                  Icons.place_outlined,
-                  app.addressesTitle,
-                  Routes.addresses,
-                ),
-                entry(
-                  'account-security',
-                  Icons.lock_outline_rounded,
-                  SecurityStrings.of(context).title,
-                  Routes.security,
-                ),
-                entry(
-                  'account-support',
-                  Icons.support_agent_rounded,
-                  SupportStrings.of(context).title,
-                  Routes.support,
-                ),
-                entry(
-                  'account-courier',
-                  Icons.delivery_dining_outlined,
-                  s.entry,
-                  Routes.courierApplication,
-                ),
-                entry(
-                  'account-merchant',
-                  Icons.add_business_outlined,
-                  MerchantApplicationStrings.of(context).entry,
-                  Routes.merchantApplication,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: WasselSpace.s3),
-          TextButton.icon(
-            key: const Key('account-sign-out'),
-            onPressed: () => _signOut(context, ref),
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-            ),
-            icon: const Icon(Icons.logout_rounded),
-            label: Text(app.signOut),
-          ),
-        ],
+        ),
       ),
     );
   }

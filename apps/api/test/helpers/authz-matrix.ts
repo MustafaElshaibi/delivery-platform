@@ -192,6 +192,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders
     GET /orders/:orderId
     GET /orders/:orderId/status-history
+    GET /orders/:orderId/timeline
     GET /orders/:orderId/receipt
     GET /orders/:orderId/tracking
     GET /orders/:orderId/review
@@ -732,6 +733,7 @@ export const PUBLIC_ROUTES: string[] = [
   'GET /products/:productId',
   'GET /store-types',
   'GET /search',
+  'GET /store-offers',
   'GET /stores',
   'GET /stores/:storeId',
   'GET /stores/:storeId/offers',

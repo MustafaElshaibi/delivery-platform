@@ -15,18 +15,22 @@ class AsyncView<T> extends StatelessWidget {
     required this.value,
     required this.data,
     required this.onRetry,
+    this.loading = const Center(child: CircularProgressIndicator()),
   });
 
   final AsyncValue<T> value;
   final Widget Function(T data) data;
   final VoidCallback onRetry;
 
+  /// The outline of the content where it is known, else a spinner.
+  final Widget loading;
+
   @override
   Widget build(BuildContext context) {
     return switch (value) {
       AsyncData(:final value) => data(value),
       AsyncError(:final error) => ErrorPanel(error: error, onRetry: onRetry),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => loading,
     };
   }
 }

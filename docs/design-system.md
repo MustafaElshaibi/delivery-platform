@@ -49,6 +49,14 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - Readex Pro is bundled in `packages/mobile-core/fonts` with its licence, so no font is downloaded.
 - `StoreLogo` and `StoreCover` (customer app) show a store's own pictures (T-MERCHANT-008). Without a logo, or when it does not load, the icon tile of its kind stands in; without a cover the store is a row, not an empty photo. Logos are square on white, covers 2:1.
 
+### Motion (T-DESIGN-007)
+
+`src/design/wassel_motion.dart` in mobile-core. Something moves to say what changed or what is happening, once, in under half a second. The exceptions are the search hint, the banners, the light on the road of a running order and the outline while loading.
+
+- Everything asks `motionAllowed(context)`: with less motion on, or a screen reader, it stands still with the same content.
+- `Appear` (enters once), `PopOn` (a value changed), `Skeleton` and `ListSkeleton` (loading), `Rotating` (hints in turn, one text for a screen reader), `RoadRide` (the scooter on the header), `JourneyTrack` (the stops of an order), `Celebration` (an order was sent or arrived while looking on), `Ripples` (looking for offers; rests after a few rounds, because a courier's phone stays open for hours).
+- `KindArt` (customer app) draws each kind of store in code. A kind it does not know gets a shop front.
+
 ## In the merchant portal
 
 - `src/styles.css` imports the tokens, the Tailwind theme and the component classes; `<body class="ws">` switches them on. Shared parts are in `src/components`: `ui.tsx`, `icon.tsx` (the sprite, as a separate file), `dialog.tsx` (native `<dialog>`: a drawer or a box) and `auth-page.tsx`.
@@ -90,7 +98,10 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 | Search and filters                                                            | Customer app: stores and products at the address, a store's own menu, open now and 4 stars and more (T-CATALOG-006, T-DESIGN-006, T-MOBILE-010) | Cuisine tags |
 | Bottom bar                                                                    | Home, Search, Orders, Account (T-DESIGN-002) | Built |
 | Store logo and cover                                                          | Both, set by the merchant (T-MERCHANT-008) | Built |
-| Reorder, favourites                                                           | None                                                                   | Reorder re-checks price and stock                         |
+| Reorder, favourites                                                           | Both (T-MOBILE-011) | Built |
+| Order updates with times, items and filters in the order list | Customer app (T-DESIGN-007) | Built |
+| Offers shown on the home | Offers near you, and a tag on store cards (T-DESIGN-007) | Built |
+| Promised arrival time, courier's name, call and chat, adding items or changing the address after ordering | None | Owner decision first: promise, privacy and order rules |
 | Merchant sign-up                                                              | Application in the customer app, reviewed by staff (T-MERCHANT-009) | Built |
 | Merchant sales summary | Sales page per branch: daily sales, best products, busy hours, rejections (T-MERCHANT-011) | Built |
 | Offers, subscription, promoted stores, tips, more services, wallet and points | None                                                                   | Owner decision first (D-073): each changes money or scope |

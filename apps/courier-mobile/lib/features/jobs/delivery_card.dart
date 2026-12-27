@@ -229,25 +229,17 @@ class _Progress extends StatelessWidget {
   final int index;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Row(
-      children: [
-        for (var i = 0; i < DeliveryStep.count; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: Container(
-              height: 8,
-              decoration: BoxDecoration(
-                color: i <= index
-                    ? Theme.of(context).colorScheme.primary
-                    : context.palette.sunken,
-                borderRadius: BorderRadius.circular(WasselRadius.full),
-              ),
-            ),
-          ),
-        ],
-      ],
-    ),
+  Widget build(BuildContext context) => JourneyTrack(
+    step: index,
+    // It stands still: the courier's phone is open for hours.
+    live: false,
+    showLabels: false,
+    stops: const [
+      JourneyStop(Icons.check_rounded, ''),
+      JourneyStop(Icons.storefront_rounded, ''),
+      JourneyStop(Icons.shopping_bag_rounded, ''),
+      JourneyStop(Icons.delivery_dining_rounded, ''),
+    ],
   );
 }
 

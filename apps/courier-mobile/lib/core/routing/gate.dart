@@ -21,6 +21,7 @@ abstract final class Routes {
   static const support = '/support';
 
   /// Password and signed-in devices (T-SEC-007).
+  static const profile = '/profile';
   static const security = '/security';
 
   static String ticket(String ticketId) => '$support/$ticketId';

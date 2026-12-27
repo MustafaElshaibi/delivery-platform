@@ -189,10 +189,35 @@ void main() {
     );
   });
 
-  testWidgets('stays where the customer left it', (tester) async {
+  testWidgets('move on by themselves until they are touched', (tester) async {
+    await open(tester, banners: [banner('a'), banner('b')]);
+    Finder on(int i) => find.byKey(Key('banner-dot-$i-on'));
+    expect(on(0), findsOneWidget);
+
+    await tester.pump(HomeBanners.stay);
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(on(1), findsOneWidget);
+
+    // A touch, even without a swipe: from now on the customer sets the pace.
+    final finger = await tester.startGesture(tester.getCenter(item('b')));
+    await finger.cancel();
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(on(1), findsOneWidget);
+  });
+
+  testWidgets('stay where they are when the phone asks for less motion', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await open(tester, banners: [banner('a'), banner('b')]);
     final before = tester.getTopLeft(item('a'));
     await tester.pump(const Duration(minutes: 1));
+    await tester.pump(const Duration(seconds: 1));
 
     expect(tester.getTopLeft(item('a')), before);
   });

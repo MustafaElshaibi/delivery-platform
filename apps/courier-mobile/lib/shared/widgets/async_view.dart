@@ -26,7 +26,7 @@ class AsyncView<T> extends StatelessWidget {
     return switch (value) {
       AsyncData(:final value) => data(value),
       AsyncError(:final error) => ErrorPanel(error: error, onRetry: onRetry),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const ListSkeleton(),
     };
   }
 }

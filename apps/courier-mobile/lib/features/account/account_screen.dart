@@ -101,6 +101,13 @@ class AccountScreen extends ConsumerWidget {
               child: Column(
                 children: [
                   entry(
+                    'open-profile',
+                    Icons.person_outline_rounded,
+                    SecurityStrings.of(context).profile,
+                    Routes.profile,
+                  ),
+                  const Divider(indent: 56),
+                  entry(
                     'open-security',
                     Icons.lock_outline_rounded,
                     SecurityStrings.of(context).title,

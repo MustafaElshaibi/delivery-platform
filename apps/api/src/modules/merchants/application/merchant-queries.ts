@@ -376,6 +376,18 @@ export class MerchantQueries {
   }
 
   /** Branch names for lists (orders, receipts). */
+  /** Minutes the branch usually needs to prepare an order. */
+  async prepTimeMinutes(
+    storeId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<number | undefined> {
+    const row = await db.store.findUnique({
+      where: { id: storeId },
+      select: { prepTimeMinutes: true },
+    });
+    return row?.prepTimeMinutes;
+  }
+
   async storeNames(
     storeIds: readonly string[],
     db: TransactionClient = this.prisma,

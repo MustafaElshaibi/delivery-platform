@@ -80,6 +80,8 @@ void main() {
       locale: locale,
     );
     await tapKey(tester, 'open-account');
+    await tester.ensureVisible(find.byKey(const Key('account-courier')));
+    await tester.pump();
     await tapKey(tester, 'account-courier');
     return server;
   }
@@ -287,6 +289,8 @@ void main() {
       locale: const Locale('en'),
     );
     await tapKey(tester, 'open-account');
+    await tester.ensureVisible(find.byKey(const Key('account-courier')));
+    await tester.pump();
     await tapKey(tester, 'account-courier');
     await tapKey(tester, 'open-nominations');
     expect(find.text('Crater Grill'), findsOneWidget);

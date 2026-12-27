@@ -12,7 +12,6 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/ui.dart';
-import '../later/later_strings.dart';
 import '../later/order_window_card.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
@@ -21,8 +20,10 @@ import 'amendment_card.dart';
 import 'cancel_order.dart';
 import 'cash_answer_card.dart';
 import 'delivery_pin.dart';
+import 'order_list.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
+import 'order_updates.dart';
 import 'reorder_button.dart';
 import 'seller_line.dart';
 
@@ -125,16 +126,7 @@ class OrderScreen extends ConsumerWidget {
                     ),
                     gap,
                   ],
-                  OrderProgress(
-                    customerStatus: order.customerStatus,
-                    label: orderStatusText(
-                      s,
-                      order.customerStatus,
-                      localDate: order.deliveryWindow?.localDate,
-                      localStart: order.deliveryWindow?.localStart,
-                      localEnd: order.deliveryWindow?.localEnd,
-                    ),
-                  ),
+                  _Journey(key: ValueKey(orderId), order: order),
                   OrderWindowCard(order: order),
                   OrderSellerAndReceipt(order: order),
                   if (ended != null)
@@ -272,6 +264,58 @@ class OrderScreen extends ConsumerWidget {
   }
 }
 
+/// Sent a moment ago, by the phone's clock.
+bool _justSent(OrderDto order, DateTime now) {
+  final sent = order.placedAt;
+  if (order.customerStatus != 'WAITING_FOR_STORE' || sent == null) return false;
+  return now.difference(sent).abs() < const Duration(seconds: 20);
+}
+
+/// The state of the order on its road. It celebrates an order that was just sent, and one that
+/// arrives while the customer looks on; not one opened later from the list.
+class _Journey extends StatefulWidget {
+  const _Journey({super.key, required this.order});
+
+  final OrderDto order;
+
+  @override
+  State<_Journey> createState() => _JourneyState();
+}
+
+class _JourneyState extends State<_Journey> {
+  late final bool _sent = _justSent(widget.order, DateTime.now());
+  bool _arrived = false;
+
+  @override
+  void didUpdateWidget(_Journey old) {
+    super.didUpdateWidget(old);
+    if (widget.order.customerStatus == 'DELIVERED' &&
+        old.order.customerStatus != 'DELIVERED') {
+      _arrived = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final order = widget.order;
+    return OrderProgress(
+      // The arrival is a celebration of its own.
+      key: ValueKey(_arrived),
+      customerStatus: order.customerStatus,
+      label: orderStatusText(
+        AppStrings.of(context),
+        order.customerStatus,
+        localDate: order.deliveryWindow?.localDate,
+        localStart: order.deliveryWindow?.localStart,
+        localEnd: order.deliveryWindow?.localEnd,
+      ),
+      note: readyAroundText(context, order.readyAround),
+      celebrate: _arrived || _sent,
+      onUpdates: () => showOrderUpdates(context, order.id),
+    );
+  }
+}
+
 class _AmountRow extends StatelessWidget {
   const _AmountRow(this.label, this.amount, {this.style});
 
@@ -319,18 +363,13 @@ class OrdersScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(s.myOrders)),
       body: AsyncView(
         value: ref.watch(ordersProvider),
+        loading: const ListSkeleton(),
         onRetry: () => ref.invalidate(ordersProvider),
         data: (orders) => orders.isEmpty
             ? EmptyPanel(message: s.noOrders)
             : RefreshIndicator(
                 onRefresh: () => ref.refresh(ordersProvider.future),
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  itemCount: orders.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: WasselSpace.s3),
-                  itemBuilder: (_, i) => _OrderCard(order: orders[i]),
-                ),
+                child: OrderList(orders: orders),
               ),
       ),
     );
@@ -351,85 +390,4 @@ class _Place extends StatelessWidget {
       Expanded(child: Text(text)),
     ],
   );
-}
-
-class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order});
-
-  final OrderSummaryDto order;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final theme = Theme.of(context);
-    final loc = MaterialLocalizations.of(context);
-    final at = order.createdAt.toLocal();
-    final waits = order.customerStatus == actionRequired;
-    return Card(
-      key: Key('order-row-${order.id}'),
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: () => context.push(Routes.order(order.id)),
-        child: Padding(
-          padding: const EdgeInsets.all(WasselSpace.s4),
-          child: Row(
-            children: [
-              if (waits) ...[
-                Icon(
-                  Icons.error_rounded,
-                  key: const Key('order-action-required'),
-                  color: toneColors(context, Tone.waiting).foreground,
-                ),
-                const SizedBox(width: WasselSpace.s3),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(order.storeName, style: theme.textTheme.titleMedium),
-                    Text(
-                      s.orderNumber(orderRef(order.orderNumber)),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    Text(
-                      '${loc.formatMediumDate(at)} · ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: WasselSpace.s2),
-                    StatusPill(
-                      label: orderStatusText(
-                        s,
-                        order.customerStatus,
-                        localDate: order.deliveryWindow?.localDate,
-                        localStart: order.deliveryWindow?.localStart,
-                        localEnd: order.deliveryWindow?.localEnd,
-                      ),
-                      tone: orderTone(order.customerStatus),
-                    ),
-                    // A scheduled order's status already says when.
-                    if (order.deliveryWindow case final window?
-                        when order.customerStatus != 'SCHEDULED')
-                      if (storeWindow(
-                            localDate: window.localDate,
-                            localStart: window.localStart,
-                            localEnd: window.localEnd,
-                            languageCode: s.locale.languageCode,
-                          )
-                          case final text?)
-                        Text(
-                          LaterStrings.of(s.locale.languageCode).forTime(text),
-                          style: theme.textTheme.bodySmall,
-                        ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

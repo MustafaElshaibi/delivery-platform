@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import 'wassel_logo.dart';
+import 'wassel_motion.dart';
 import 'wassel_theme.dart';
 import 'wassel_tokens.dart';
 
@@ -202,9 +203,12 @@ class ActionBar extends StatelessWidget {
 
 /// The rounded brand-coloured band at the top of a screen, under the status bar.
 class HeaderBand extends StatelessWidget {
-  const HeaderBand({super.key, required this.child});
+  const HeaderBand({super.key, required this.child, this.continues = false});
 
   final Widget child;
+
+  /// The band goes on below, in what scrolls: its lower edge is then straight.
+  final bool continues;
 
   @override
   Widget build(BuildContext context) {
@@ -213,8 +217,8 @@ class HeaderBand extends StatelessWidget {
       value: SystemUiOverlayStyle.light,
       child: Material(
         color: palette.header,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(WasselRadius.sheet),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(continues ? 0 : WasselRadius.sheet),
         ),
         child: IconTheme.merge(
           data: IconThemeData(color: palette.onHeader),
@@ -237,12 +241,16 @@ class EmptyPanel extends StatelessWidget {
     this.title,
     this.action,
     this.picture,
+    this.searching = false,
   });
 
   final String? title;
   final String message;
   final Widget? action;
   final Widget? picture;
+
+  /// Something is being looked for: rings spread from the picture for a while.
+  final bool searching;
 
   @override
   Widget build(BuildContext context) {
@@ -257,18 +265,9 @@ class EmptyPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ExcludeSemantics(
-                child: Container(
-                  width: 104,
-                  height: 104,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: context.palette.tilePeach,
-                    shape: BoxShape.circle,
-                  ),
-                  child:
-                      picture ??
-                      WasselMark(size: 52, color: context.palette.onTile),
-                ),
+                child: searching
+                    ? Ripples(child: _picture(context))
+                    : _picture(context),
               ),
               const SizedBox(height: WasselSpace.s5),
               if (heading != null) ...[
@@ -296,4 +295,15 @@ class EmptyPanel extends StatelessWidget {
       ),
     );
   }
+
+  Widget _picture(BuildContext context) => Container(
+    width: 104,
+    height: 104,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: context.palette.tilePeach,
+      shape: BoxShape.circle,
+    ),
+    child: picture ?? WasselMark(size: 52, color: context.palette.onTile),
+  );
 }

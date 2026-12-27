@@ -1,6 +1,7 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
 import '../../core/routing/gate.dart';
 import '../reviews/rating_label.dart';
+import '../shop_providers.dart';
 import 'store_pictures.dart';
 
 /// A store in a list: its cover above the facts when it has one, or a row with its logo. What it
@@ -68,6 +70,7 @@ class StoreCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 StoreFacts(store: store, showKind: showKind),
+                StoreOffer(storeId: store.id),
                 if (showOpen || !open) ...[
                   const SizedBox(height: WasselSpace.s2),
                   Wrap(
@@ -113,6 +116,67 @@ class StoreCard extends StatelessWidget {
                     facts,
                   ],
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The running offer of a store in a list, when there is one.
+class StoreOffer extends ConsumerWidget {
+  const StoreOffer({super.key, required this.storeId});
+
+  final String storeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final offer = ref
+        .watch(offersProvider)
+        .value
+        ?.where((o) => o.store.id == storeId)
+        .firstOrNull
+        ?.offer;
+    if (offer == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: WasselSpace.s2),
+      child: OfferTag(offer: offer),
+    );
+  }
+}
+
+/// The name a store gave its offer, on the honey colour of offers.
+class OfferTag extends StatelessWidget {
+  const OfferTag({super.key, required this.offer});
+
+  final PublicStoreOfferDto offer;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.accent,
+        borderRadius: BorderRadius.circular(WasselRadius.sm),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.local_offer_rounded, size: 15, color: palette.onAccent),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                localizedName(AppStrings.of(context), offer.name, offer.nameAr),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: palette.onAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

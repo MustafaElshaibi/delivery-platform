@@ -23,6 +23,7 @@ import {
   deliveryProviderOf,
   laterReminderAt,
   MerchantQueries,
+  StoreService,
   type WindowView,
 } from '../../merchants/merchants.public.js';
 import {
@@ -48,6 +49,7 @@ import { orderNumberText } from '../domain/order-number.js';
 import type { DeliveryInstruction } from '../domain/delivery-instructions.js';
 import { checkPaysWith } from '../domain/pays-with.js';
 import { revisionLines } from '../domain/order-revision.js';
+import { orderTimeline, readyAround } from '../domain/order-timeline.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
 import { deliveryWindowOf } from './delivery-window.js';
 
@@ -147,6 +149,8 @@ export interface OrderView {
   cancellationDeadline: Date | null;
   /** Whether the customer can cancel it themself now. */
   customerCanCancel: boolean;
+  /** About when the store will have it ready ({@link readyAround}). */
+  readyAround: Date | null;
 }
 
 export interface OrderSummary {
@@ -154,9 +158,18 @@ export interface OrderSummary {
   orderNumber: string;
   storeId: string;
   storeName: string;
+  storeNameAr: string | null;
+  storeLogoUrl: string | null;
+  /** Icon key of the store's type, for a store without a logo. */
+  storeIcon: string;
+  /** What is still in the order: names as sold, quantities after changes. */
+  items: { name: string; nameAr: string | null; quantity: number }[];
+  /** About when the store will have it ready ({@link readyAround}). */
+  readyAround: Date | null;
   status: OrderStatus;
   customerStatus: string;
   currency: string;
+  currencyExponent: number;
   payableMinor: string;
   confirmedPayableMinor: string;
   createdAt: Date;
@@ -165,11 +178,21 @@ export interface OrderSummary {
 
 const ACTIVE_CASH_STATUSES: OrderStatus[] = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY'];
 
+/** When the store accepted: {@link acceptedAtOf} reads it. */
+const acceptedAtQuery = {
+  where: { toStatus: 'ACCEPTED' as const },
+  orderBy: { createdAt: 'desc' as const },
+  take: 1,
+  select: { createdAt: true },
+};
+const acceptedAtOf = (o: { history: { createdAt: Date }[] }) => o.history[0]?.createdAt ?? null;
+
 const orderInclude = {
   items: { orderBy: { position: 'asc' as const }, include: { options: true } },
   revisions: { orderBy: { revisionNumber: 'desc' as const }, take: 1 },
   amendments: { where: { status: 'PENDING' as const }, take: 1 },
   payments: { orderBy: { createdAt: 'desc' as const }, take: 1 },
+  history: acceptedAtQuery,
 };
 
 import { CashBlockService } from './cash-block.service.js';
@@ -200,6 +223,7 @@ export class OrderService {
     private readonly onlinePayments: OnlinePaymentsService,
     private readonly refunds: RefundsService,
     private readonly merchants: MerchantQueries,
+    private readonly stores: StoreService,
     private readonly deliveries: DeliveryService,
     private readonly policies: PolicyResolver,
     private readonly cashBlocks: CashBlockService,
@@ -598,7 +622,16 @@ export class OrderService {
         status: true,
         currency: true,
         payableMinor: true,
-        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { payableMinor: true } },
+        revisions: {
+          orderBy: { revisionNumber: 'desc' },
+          take: 1,
+          select: { payableMinor: true, lines: true },
+        },
+        items: {
+          orderBy: { position: 'asc' },
+          select: { id: true, productName: true, productNameAr: true, quantity: true },
+        },
+        history: acceptedAtQuery,
         createdAt: true,
         windowStart: true,
         windowEnd: true,
@@ -606,14 +639,26 @@ export class OrderService {
         amendments: { where: { status: 'PENDING' }, take: 1, select: { id: true } },
       },
     });
-    const names = await this.merchants.storeNames(rows.map((r) => r.storeId));
+    const now = new Date();
+    const stores = new Map(
+      (await this.stores.views([...new Set(rows.map((r) => r.storeId))])).map((s) => [s.id, s]),
+    );
     const delivery = await this.deliveries.statusByOrder(rows.map((r) => r.id));
     const refunds = await this.refunds.statusByOrder(rows.map((r) => r.id));
     return rows.map((r) => ({
       id: r.id,
       orderNumber: orderNumberText(r.orderNumber),
       storeId: r.storeId,
-      storeName: names.get(r.storeId) ?? '',
+      storeName: stores.get(r.storeId)?.name ?? '',
+      storeNameAr: stores.get(r.storeId)?.nameAr ?? null,
+      storeLogoUrl: stores.get(r.storeId)?.logoUrl ?? null,
+      storeIcon: stores.get(r.storeId)?.type.icon ?? 'other',
+      items: keptItems(r.items, r.revisions[0]?.lines),
+      readyAround: readyAround(
+        { ...r, acceptedAt: acceptedAtOf(r) },
+        stores.get(r.storeId)?.prepTimeMinutes,
+        now,
+      ),
       status: r.status,
       customerStatus: customerStatusOf({
         order: r.status,
@@ -623,6 +668,7 @@ export class OrderService {
         later: r.windowStart !== null,
       }).customerStatus,
       currency: r.currency,
+      currencyExponent: stores.get(r.storeId)?.currency.exponent ?? 0,
       payableMinor: (r.revisions[0]?.payableMinor ?? r.payableMinor).toString(),
       confirmedPayableMinor: r.payableMinor.toString(),
       createdAt: r.createdAt,
@@ -788,6 +834,11 @@ export class OrderService {
       createdAt: o.createdAt,
       deliveryWindow: deliveryWindowOf(o),
       cancellationDeadline: o.cancellationDeadline,
+      readyAround: readyAround(
+        { ...o, acceptedAt: acceptedAtOf(o) },
+        await this.merchants.prepTimeMinutes(o.storeId, db),
+        new Date(),
+      ),
       customerCanCancel:
         o.status === 'AWAITING_PAYMENT' ||
         o.status === 'PLACED' ||
@@ -836,6 +887,36 @@ export class OrderService {
       createdAt: h.createdAt,
     }));
   }
+
+  /** The steps my order has passed, with their times: the order's own and its delivery's. */
+  async timeline(orderId: string, customerId: string) {
+    await this.ensureOwn(orderId, customerId);
+    const [order, delivery] = await Promise.all([
+      this.prisma.orderStatusHistory.findMany({
+        where: { orderId },
+        select: { toStatus: true, createdAt: true },
+      }),
+      this.deliveries.changesForOrder(orderId),
+    ]);
+    return orderTimeline(order, delivery);
+  }
+}
+
+/** The items still in the order: a revision names the lines it kept and their quantities. */
+function keptItems(
+  items: { id: string; productName: string; productNameAr: string | null; quantity: number }[],
+  revised: unknown,
+) {
+  const kept = revised
+    ? new Map(revisionLines(revised).map((l) => [l.orderItemId, l.quantity]))
+    : null;
+  return items
+    .map((i) => ({
+      name: i.productName,
+      nameAr: i.productNameAr,
+      quantity: kept ? (kept.get(i.id) ?? 0) : i.quantity,
+    }))
+    .filter((i) => i.quantity > 0);
 }
 
 const databaseNow = async (db: TransactionClient): Promise<Date> =>

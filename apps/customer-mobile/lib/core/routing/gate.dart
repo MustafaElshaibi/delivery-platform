@@ -29,6 +29,7 @@ abstract final class Routes {
   static const account = '/account';
 
   /// Password and signed-in devices (T-SEC-007).
+  static const profile = '/account/profile';
   static const security = '/account/security';
   static const support = '/support';
   static const courierApplication = '/courier-application';

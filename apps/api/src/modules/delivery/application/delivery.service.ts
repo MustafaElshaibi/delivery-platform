@@ -283,6 +283,18 @@ export class DeliveryService {
     });
   }
 
+  /** The status changes of that same delivery (statuses and times only), oldest first. */
+  async changesForOrder(orderId: string): Promise<{ toStatus: DeliveryStatus; createdAt: Date }[]> {
+    const delivery = await this.prisma.delivery.findFirst({
+      where: { orderId, status: { not: 'CANCELLED' } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        history: { orderBy: { createdAt: 'asc' }, select: { toStatus: true, createdAt: true } },
+      },
+    });
+    return delivery?.history ?? [];
+  }
+
   async statusByOrder(
     orderIds: readonly string[],
     db: TransactionClient = this.prisma,

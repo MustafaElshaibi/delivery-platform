@@ -34,8 +34,6 @@ class DeliveryStep {
     _ => DeliveryStep(status, null, null, null),
   };
 
-  static const count = 4;
-
   final String title;
   final int? index;
   final String? actionLabel;
