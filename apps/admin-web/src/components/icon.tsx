@@ -7,6 +7,7 @@ export type IconName =
   | 'bag'
   | 'bike'
   | 'cash'
+  | 'chart'
   | 'chat'
   | 'check'
   | 'chevron'

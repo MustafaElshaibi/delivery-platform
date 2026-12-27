@@ -104,6 +104,14 @@ export class StaffChoicesController {
     return this.choices.merchantPage(query);
   }
 
+  @Get('cities')
+  @RequirePermissions(Permission.POLICIES_READ)
+  @ApiOperation({ summary: 'Cities, A to Z, all in one page' })
+  @ApiEnvelopedResponse(ChoicePageDto)
+  cities(@Query() query: MarketChoicesQuery) {
+    return this.choices.cityPage(query);
+  }
+
   @Get('stores')
   @RequirePermissions(Permission.POLICIES_READ)
   @ApiOperation({ summary: 'Branches, A to Z, with their merchant' })

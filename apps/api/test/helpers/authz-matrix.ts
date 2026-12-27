@@ -621,7 +621,12 @@ export const ROUTES: Record<string, string[]> = {
     'GET /admin/orders/later-attention',
     'GET /admin/orders/:orderId',
   ],
-  'insights.read': ['GET /admin/insights/sales', 'GET /admin/insights/delivery'],
+  'insights.read': lines(`
+    GET /admin/insights/sales
+    GET /admin/insights/delivery
+    GET /admin/insights/document
+    GET /admin/insights/document/file
+  `),
   'orders.cancel': ['POST /admin/orders/:orderId/cancel'],
   'branding.manage': lines(`
     GET /admin/report-design/reports
@@ -630,6 +635,7 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'policies.read': lines(`
     GET /admin/choices/merchants
+    GET /admin/choices/cities
     GET /admin/choices/stores
     GET /admin/policies
     GET /admin/policies/subjects/:scope

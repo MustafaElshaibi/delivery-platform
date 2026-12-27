@@ -13,14 +13,16 @@ import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { type DurationFigures, MarketSales } from '../../ordering/ordering.public.js';
 import { CourierRatings } from '../../reviews/reviews.public.js';
 
+const DAY_MS = 86_400_000;
 /** A quarter: beside the quarter before it, half a year of orders is read. */
 export const MAX_DAYS = 92;
 
 export interface InsightsFilter {
   marketId: string;
-  /** Calendar days `YYYY-MM-DD`, both included. */
-  from: string;
-  to: string;
+  /** So many days up to today, or the calendar days `YYYY-MM-DD` from and to, both included. */
+  days?: number;
+  from?: string;
+  to?: string;
   cityId?: string;
   storeId?: string;
 }
@@ -125,7 +127,7 @@ export class InsightsService {
       throw new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'No such city in this market.');
     }
     const timezone = city?.timezone ?? (await this.markets.timezoneOf(market.id));
-    const period = await this.period(timezone, f.from, f.to);
+    const period = await this.period(timezone, f);
     const storeIds = store
       ? [store.storeId]
       : city
@@ -138,17 +140,20 @@ export class InsightsService {
     };
   }
 
-  private async period(timezone: string, from: string, to: string): Promise<CalendarPeriod> {
+  private async period(timezone: string, f: InsightsFilter): Promise<CalendarPeriod> {
     const { today } = await calendarToday(this.prisma, timezone);
+    const dated = f.days === undefined;
+    const to = dated ? f.to : today;
+    const from = dated ? f.from : daysBefore(today, f.days! - 1);
     // ISO dates compare as text.
-    if (from > to || to > today) {
+    if (!from || !to || from > to || to > today || (!dated && (f.from || f.to))) {
       throw new DomainError(
         'INVALID_INPUT',
         'INSIGHTS_PERIOD_INVALID',
-        'The period must end today or earlier, and not before it starts.',
+        'Give a number of days, or a first and a last day that is today or earlier.',
       );
     }
-    const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+    const days = (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
     if (days > MAX_DAYS) {
       throw new DomainError(
         'INVALID_INPUT',
@@ -159,6 +164,9 @@ export class InsightsService {
     return calendarPeriod(this.prisma, timezone, from, to);
   }
 }
+
+const daysBefore = (date: string, days: number) =>
+  new Date(Date.parse(date) - days * DAY_MS).toISOString().slice(0, 10);
 
 function deliveryView(t: DeliveryTotals, doorToDoor: DurationFigures) {
   return {

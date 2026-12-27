@@ -4,9 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Added (2026-12-27): business figures for staff, API only (T-WEB-020)
+### Added (2026-12-27): Insights page for staff (T-WEB-020)
 
-- `GET /admin/insights/sales` and `GET /admin/insights/delivery`: a market, city or branch over up to 92 days, beside the period before. No screen yet.
+- Admin console, **Insights**: sales, orders, customers, best and losing stores, best products, delivery times and couriers of a market, city or store over 7, 30 or 90 days or chosen dates (92 days at most), beside the period before.
+- The same figures can be previewed and downloaded as Excel, Word or PDF, in Arabic and English.
+- API: `days` instead of dates on `/admin/insights/*`, `GET /admin/insights/document` and its `/file`, `GET /admin/choices/cities`. No migration.
+- Fixed in every Arabic report: the period now reads from its first day to its last; it read the other way round. In PDF files, the line under the title of later pages no longer runs through the text.
+
+### Added (2026-12-27): business figures for staff, API (T-WEB-020)
+
+- `GET /admin/insights/sales` and `GET /admin/insights/delivery`: a market, city or branch over up to 92 days, beside the period before.
 - New staff permission `insights.read` for Operations, Finance and the super admin.
 - Migration `20270221100000_insights_indexes` adds an index on `orders` and one on `deliveries`; writes to each table wait while its index is built.
 

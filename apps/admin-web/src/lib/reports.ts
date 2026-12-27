@@ -2,6 +2,7 @@
  * Reports to look at, print and keep (T-SETTLEMENT-010): what each one is asked, and how its values are
  * shown. Nothing here adds up or converts: every figure is the API's text.
  */
+import { insightsAsk } from './insights';
 import { z } from './zod';
 
 export const REPORT_FORMATS = ['xlsx', 'docx', 'pdf'] as const;
@@ -58,6 +59,7 @@ export const reportQuestion = z.discriminatedUnion('report', [
   z.object({ report: z.literal('in-flight'), marketId: id }),
   z.object({ report: z.literal('settlement-statement'), statementId: id }),
   z.object({ report: z.literal('cash-reconciliation'), marketId: id }),
+  insightsAsk.extend({ report: z.literal('insights') }),
 ]);
 export type ReportQuestion = z.infer<typeof reportQuestion>;
 export type ReportName = ReportQuestion['report'];

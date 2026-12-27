@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { keysetScan, type ScanPage } from '../../../common/pagination/keyset-scan.js';
+import { nameSpellings } from '../../../common/search/name-spellings.js';
 import { CourierAssignmentQueries } from '../../delivery/delivery.public.js';
-import { MarketQueries } from '../../geo/geo.public.js';
+import { CityQueries, MarketQueries } from '../../geo/geo.public.js';
 import { AccountDirectory } from '../../identity/identity.public.js';
 import { LedgerParties, type MarketAccount } from '../../ledger/ledger.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
@@ -60,6 +61,7 @@ export class StaffChoices {
     private readonly accounts: AccountDirectory,
     private readonly couriers: CourierAssignmentQueries,
     private readonly markets: MarketQueries,
+    private readonly cities: CityQueries,
     private readonly ledger: LedgerParties,
     private readonly orders: OrderParties,
   ) {}
@@ -70,6 +72,21 @@ export class StaffChoices {
       CHOICES_PAGE + 1,
     );
     return page(rows, await this.merchantItems(rows));
+  }
+
+  /** A platform has few cities, so they come in one page. */
+  async cityPage({ q, marketId, id }: Omit<ChoiceQuery, 'cursor'>): Promise<ChoicePage> {
+    const wanted = nameSpellings(q?.trim().toLowerCase() ?? '');
+    const rows = (await this.cities.list()).filter(
+      (c) =>
+        (!marketId || c.marketId === marketId) &&
+        (!id || c.id === id) &&
+        wanted.some((w) => c.nameEn.toLowerCase().includes(w) || c.nameAr.includes(w)),
+    );
+    const items = rows
+      .map((c) => choice({ id: c.id, name: c.nameEn, nameAr: c.nameAr }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { items, nextCursor: null };
   }
 
   async storePage(query: ChoiceQuery & { merchantId?: string }): Promise<ChoicePage> {

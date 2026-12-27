@@ -94,7 +94,7 @@ class Writer {
       direction: this.directionFor(this.running, 'text'),
     };
     this.put(this.running, 0, this.inner, 'start', style);
-    this.y += this.size * 0.9;
+    this.y += this.size * LEADING;
     this.pdf.rule(this.page, MARGIN, this.y, this.inner, LINE);
     this.y += this.size;
   }

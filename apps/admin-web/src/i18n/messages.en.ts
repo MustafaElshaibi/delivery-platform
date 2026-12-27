@@ -5,6 +5,7 @@
  */
 import { choicesEn } from './choices.en';
 import { reportDesignEn, reportErrorsEn, reportsEn } from './reports.en';
+import { insightsEn, insightsErrorsEn } from './insights.en';
 import { overviewEn } from './overview.en';
 import { laterEn } from './later.en';
 import { liveMapEn } from './live-map.en';
@@ -169,6 +170,7 @@ export const en = {
     DOCUMENT_NOT_ACCEPTED: 'This document is not accepted.',
     ...financeErrorsEn,
     ...reportErrorsEn,
+    ...insightsErrorsEn,
     ...outgoingErrorsEn,
     ...refundErrorsEn,
     REVIEW_NOT_FOUND: 'This review does not exist.',
@@ -2043,6 +2045,7 @@ export const en = {
   reportFiles: reportsEn,
   reportDesign: reportDesignEn,
   overview: overviewEn,
+  insights: insightsEn,
 };
 
 /** Every text, with the same keys in every language. */
