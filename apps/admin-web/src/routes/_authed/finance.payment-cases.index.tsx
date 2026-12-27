@@ -41,7 +41,7 @@ function PaymentCasesPage() {
     }),
   );
   const setSearch = (next: Partial<ReturnType<typeof Route.useSearch>>) =>
-    void navigate({ search: { marketId, status, kind, sort, ...next } });
+    void navigate({ search: (now) => ({ ...now, ...next }) });
   return (
     <div className="space-y-5">
       <p className="max-w-3xl ws-body-sm text-text-muted">{t.refunds.cases.intro}</p>

@@ -26,6 +26,7 @@ T-SETTLEMENT-010 and T-WEB-019, on the branch of session 60. The owner asked for
 ## Not checked
 
 - **No browser was available here.** The Playwright suites run in the checks of pull request 63. The first run stopped at the first journey: a step that opens a page from the folded menu looked in the wrong place. The journeys were then replayed in a simulated page (jsdom) against the real API, which showed four more outdated steps, all in the tests: a tab title, two CSV file names, a page the Operations role may not open, and two steps that did not wait for the page. It cannot show layout.
+- The second and third runs stopped later, after the same 16.6 minutes. Their log is only on the CI server and was not read; the timing pointed at the report journeys. Replayed with a pause before every step, the ledger report journey failed: choosing the report and then the market sent the address as it was before the first choice, which undid it. A real fault, on every finance page that keeps its choices in the address; each now adds its change to what the address holds (`search: (now) => ...`). All 48 admin journeys then passed in the simulated page on an empty database.
 - The files were opened with LibreOffice and as PDF pictures, not with Microsoft Office.
 - A customer without a name shows as an id in the payables report: that report does not reveal customers' names.
 

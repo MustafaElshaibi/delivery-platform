@@ -59,7 +59,8 @@ function StatementsPage() {
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
   const list = useFinServer(search);
-  const set = (patch: Partial<typeof search>) => void navigate({ search: { ...search, ...patch } });
+  const set = (patch: Partial<typeof search>) =>
+    void navigate({ search: (now) => ({ ...now, ...patch }) });
   return (
     <div className="space-y-5">
       <Card title={t.finance.statements.title}>

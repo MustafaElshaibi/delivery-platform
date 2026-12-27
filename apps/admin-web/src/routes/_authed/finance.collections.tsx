@@ -49,10 +49,10 @@ function CollectionsPage() {
             value={search.status ?? ''}
             onChange={(e) =>
               void navigate({
-                search: {
-                  ...search,
+                search: (now) => ({
+                  ...now,
                   status: (e.target.value || undefined) as (typeof STATUSES)[number],
-                },
+                }),
               })
             }
             className="ws-input"

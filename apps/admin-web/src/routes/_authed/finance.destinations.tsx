@@ -47,14 +47,14 @@ function DestinationsPage() {
           <MarketSelect
             value={search.marketId}
             optional={t.finance.payouts.allMarkets}
-            onChange={(id) => void navigate({ search: { ...search, marketId: id } })}
+            onChange={(id) => void navigate({ search: (now) => ({ ...now, marketId: id }) })}
           />
           <PartyField
             marketId={search.marketId}
             empty={t.choices.all}
             data-testid="destination-filter"
             value={search.partyId}
-            onChange={(id) => void navigate({ search: { ...search, partyId: id } })}
+            onChange={(id) => void navigate({ search: (now) => ({ ...now, partyId: id }) })}
           />
         </div>
       </Card>

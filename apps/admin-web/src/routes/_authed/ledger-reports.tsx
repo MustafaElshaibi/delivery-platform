@@ -34,7 +34,9 @@ function LedgerReportsPage() {
       <LedgerReports
         reports={REPORTS}
         search={Route.useSearch()}
-        onChange={(search) => void navigate({ search, replace: true })}
+        onChange={(change) =>
+          void navigate({ search: (now) => ({ ...now, ...change }), replace: true })
+        }
         canDesign={hasPermission(profile, 'branding.manage')}
       />
     </div>

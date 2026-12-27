@@ -81,7 +81,7 @@ function RefundsPage() {
     }),
   );
   const setSearch = (next: Partial<ReturnType<typeof Route.useSearch>>) =>
-    void navigate({ search: { marketId, orderId, requestStatus, cashStatus, ...next } });
+    void navigate({ search: (now) => ({ ...now, ...next }) });
   const cashByRefund = new Map(cash.items.map((r) => [r.refundId, r]));
 
   return (

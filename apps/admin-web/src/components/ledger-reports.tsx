@@ -30,7 +30,11 @@ export function LedgerReports({
   /** The reports of this page; the first one opens by itself. */
   reports: readonly LedgerReport[];
   search: LedgerReportSearch;
-  onChange: (search: LedgerReportSearch) => void;
+  /**
+   * Adds a change to what the address holds by then. A second choice can come before the address of
+   * the first is on the page, so nothing here repeats the rest of what was chosen.
+   */
+  onChange: (change: LedgerReportSearch) => void;
   canDesign: boolean;
 }) {
   const words = useT().reportFiles;
@@ -47,7 +51,6 @@ export function LedgerReports({
   const from = search.from ?? monthBefore(to);
   const moment = atMoment(report);
   const balances = moment && report !== 'trial';
-  const set = (change: Partial<LedgerReportSearch>) => onChange({ ...search, ...change });
   const question = ledgerQuestion({ ...search, report, marketId, from, to }, owner);
 
   return (
@@ -61,7 +64,7 @@ export function LedgerReports({
               value={report}
               onChange={(e) =>
                 // Whose account it was says nothing about another report.
-                set({
+                onChange({
                   report: e.target.value as LedgerReport,
                   code: undefined,
                   ownerType: undefined,
@@ -82,14 +85,14 @@ export function LedgerReports({
           <MarketSelect
             value={marketId}
             onChange={(id) =>
-              set({ marketId: id, code: undefined, ownerId: undefined, partyId: undefined })
+              onChange({ marketId: id, code: undefined, ownerId: undefined, partyId: undefined })
             }
           />
           {report === 'account' && (
             <LedgerAccountField
               marketId={marketId}
               value={search.code}
-              onChange={(code) => set({ code, ownerId: undefined })}
+              onChange={(code) => onChange({ code, ownerId: undefined })}
               data-testid="ledger-account"
             />
           )}
@@ -100,7 +103,7 @@ export function LedgerReports({
               ownerType={owner}
               code={search.code}
               value={search.ownerId}
-              onChange={(ownerId) => set({ ownerId })}
+              onChange={(ownerId) => onChange({ ownerId })}
               data-testid="ledger-owner"
             />
           )}
@@ -110,7 +113,7 @@ export function LedgerReports({
               marketId={marketId}
               ownerType={report === 'merchant' ? 'MERCHANT' : 'COURIER'}
               value={search.partyId}
-              onChange={(partyId) => set({ partyId })}
+              onChange={(partyId) => onChange({ partyId })}
               data-testid="ledger-party"
             />
           )}
@@ -119,7 +122,7 @@ export function LedgerReports({
               label={ledger.ownerType}
               value={search.ownerType ?? ''}
               onChange={(e) =>
-                set({
+                onChange({
                   ownerType: (e.target.value || undefined) as PartyType | undefined,
                   ownerId: undefined,
                 })
@@ -141,7 +144,7 @@ export function LedgerReports({
               ownerType={search.ownerType}
               value={search.ownerId}
               empty={ledger.everyone}
-              onChange={(ownerId) => set({ ownerId })}
+              onChange={(ownerId) => onChange({ ownerId })}
               data-testid="ledger-owner"
             />
           )}
@@ -151,7 +154,7 @@ export function LedgerReports({
               type="date"
               value={from}
               max={to}
-              onChange={(e) => e.target.value && set({ from: e.target.value })}
+              onChange={(e) => e.target.value && onChange({ from: e.target.value })}
             />
           )}
           <TextField
@@ -159,13 +162,13 @@ export function LedgerReports({
             type="date"
             value={to}
             hint={ledger.utc}
-            onChange={(e) => e.target.value && set({ to: e.target.value })}
+            onChange={(e) => e.target.value && onChange({ to: e.target.value })}
           />
           {balances && (
             <CheckField
               label={ledger.zero}
               checked={search.zero ?? false}
-              onChange={(e) => set({ zero: e.target.checked || undefined })}
+              onChange={(e) => onChange({ zero: e.target.checked || undefined })}
             />
           )}
         </fieldset>

@@ -110,7 +110,7 @@ function ReportsPage() {
     />
   );
   const set = (change: Partial<Period>) =>
-    void navigate({ search: { ...search, ...change }, replace: true });
+    void navigate({ search: (now) => ({ ...now, ...change }), replace: true });
 
   return (
     <div className="space-y-5">
