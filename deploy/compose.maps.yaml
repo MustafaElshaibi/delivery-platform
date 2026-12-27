@@ -1,4 +1,4 @@
-# Optional: our own routing and place search (ADR-0052, docs/maps.md section 8). Add it to the
+# Optional: our own routing and place search (ADR-0053, docs/maps.md section 8). Add it to the
 # files of deploy/compose.yaml:
 #
 #   docker compose -f compose.yaml [-f compose.data.yaml] -f compose.maps.yaml up -d

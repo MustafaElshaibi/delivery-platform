@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/courier_api.dart';
 
-/// The way to the store and the customer on the whole screen (ADR-0052).
+/// The way to the store and the customer on the whole screen (ADR-0053).
 void main() {
   const path = '/api/v1/courier/deliveries/${CourierApi.deliveryId}/route';
   late StreamController<LocationFix> gps;

@@ -1,4 +1,4 @@
-/** English texts of the delivery area card (ADR-0052). `coverage.ar.ts` provides the same keys. */
+/** English texts of the delivery area card (ADR-0053). `coverage.ar.ts` provides the same keys. */
 export const coverageEn = {
   title: 'Where you deliver',
   intro: 'Your branch and the zones it delivers to.',

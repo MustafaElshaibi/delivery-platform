@@ -28,7 +28,7 @@ export interface CourierRouteView {
 /** The provider's times are for motor vehicles. */
 const MOTORISED: ReadonlySet<string> = new Set(['MOTORCYCLE', 'CAR']);
 
-/** Road routes for the people around a delivery (ADR-0052). Reads only; no position is kept. */
+/** Road routes for the people around a delivery (ADR-0053). Reads only; no position is kept. */
 @Injectable()
 export class RouteService {
   constructor(

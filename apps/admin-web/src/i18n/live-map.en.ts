@@ -1,4 +1,4 @@
-/** English texts of the live map (ADR-0052). `live-map.ar.ts` provides the same keys. */
+/** English texts of the live map (ADR-0053). `live-map.ar.ts` provides the same keys. */
 export const liveMapEn = {
   nav: 'Live map',
   title: 'Live map',

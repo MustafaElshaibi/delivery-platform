@@ -1,5 +1,5 @@
-# Wassel alert rules (T-OPS-002). Prometheus format; optional: nothing in the default deployment
-# loads this file. Setup: deploy/monitoring/README.md. Procedures: docs/runbooks/alerts.md.
+# Wassel alert rules (T-OPS-002). Prometheus format; loaded by the optional
+# compose.monitoring.yaml. Setup: docs/runbooks/monitoring.md. Procedures: docs/runbooks/alerts.md.
 #
 # EVERY NUMBER HERE IS A PROPOSAL, NOT AN APPROVED TARGET. This file is the one place for
 # thresholds and durations; change them after the staging load test and the pilot. The latency
@@ -23,6 +23,14 @@ groups:
           summary: 'The API cannot reach PostgreSQL or Redis'
           first_step: 'Call /api/v1/health/ready and read which dependency is down.'
           runbook: docs/runbooks/alerts.md#api-down-or-not-ready
+      - alert: ConsoleDown
+        expr: 'probe_success{job="blackbox",kind="console"} == 0'
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: 'The admin console or the merchant portal does not open'
+          first_step: 'The instance label names the site. Run docker compose ps and read its log.'
+          runbook: docs/runbooks/alerts.md#console-down
       - alert: PublicProbesMissing
         expr: 'absent(probe_success{job="blackbox"})'
         for: 15m
@@ -275,6 +283,22 @@ groups:
           runbook: docs/runbooks/alerts.md#unassigned-deliveries
   - name: wassel-infrastructure
     rules:
+      - alert: MonitoringTargetDown
+        expr: 'max by (job, instance) (up) == 0'
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'A part of the monitoring does not answer, so its alerts are silent'
+          first_step: 'The job label names it. Read the log of that exporter or of otel-collector.'
+          runbook: docs/runbooks/alerts.md#monitoring-itself
+      - alert: MemoryLow
+        expr: 'min by (instance) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) < 0.1'
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Less than 10% of the server memory is available'
+          first_step: 'Run docker stats and see which container grew.'
+          runbook: docs/runbooks/alerts.md#memory
       - alert: DiskSpaceLow
         expr: 'min by (instance, mountpoint) (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) < 0.2'
         for: 15m

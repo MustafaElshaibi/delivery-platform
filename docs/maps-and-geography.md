@@ -1,6 +1,6 @@
 # Maps and geography
 
-**Status:** PostGIS geography and admin map policy implemented; adapters for our own tiles, OSRM routes and Photon search built, all off by default. See [ADR-0025](adr/0025-map-provider-registry.md), [ADR-0032](adr/0032-map-capability-ports.md) and [ADR-0052](adr/0052-own-vector-map-routing-and-live-map.md).
+**Status:** PostGIS geography and admin map policy implemented; adapters for our own tiles, OSRM routes and Photon search built, all off by default. See [ADR-0025](adr/0025-map-provider-registry.md), [ADR-0032](adr/0032-map-capability-ports.md) and [ADR-0053](adr/0053-own-vector-map-routing-and-live-map.md).
 
 Service-area polygons, point-in-area checks, coverage limits and dispatch proximity use PostGIS or great-circle distances. These distances are approximate straight lines, not road distances. Courier offers identify the numbers as straight-line estimates. Courier pay can use the approved straight-line calculation; delivery **fee** strategies based on road distance remain blocked until a routing provider is tested and verified in each market (T-PRICING-005).
 

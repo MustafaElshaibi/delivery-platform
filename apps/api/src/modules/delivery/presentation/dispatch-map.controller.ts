@@ -104,7 +104,7 @@ export class MapDeliveryDetailDto {
 }
 
 /**
- * The live map (ADR-0052). It shows where couriers are, so it needs both permissions: Operations
+ * The live map (ADR-0053). It shows where couriers are, so it needs both permissions: Operations
  * and super admins, not Support.
  */
 @ApiTags('admin')

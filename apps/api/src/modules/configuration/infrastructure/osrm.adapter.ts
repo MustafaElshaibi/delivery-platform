@@ -3,7 +3,7 @@ import type { MapPoint, Route, RouteStep, TravelTime } from '../domain/map-ports
 import { getJson, MapServiceError } from './map-http.js';
 
 /**
- * Our own OSRM server, HTTP API v1 (ADR-0052). Its replies are checked like any other input. A
+ * Our own OSRM server, HTTP API v1 (ADR-0053). Its replies are checked like any other input. A
  * distance is UNVERIFIED until somebody has checked the roads of the market (D-020), so no price
  * can use it.
  */

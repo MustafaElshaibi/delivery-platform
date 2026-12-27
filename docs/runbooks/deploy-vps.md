@@ -176,6 +176,6 @@ The retention indexes: `20270120100200_retention_notifications_index` (`notifica
 ## 7. Not covered yet
 
 - **Backups** are set up separately: [`backup-and-restore.md`](backup-and-restore.md). With them on, add `-f compose.backup.yaml` to every `docker compose` command here that includes `compose.data.yaml`.
-- **Monitoring and alerts:** optional files in [`deploy/monitoring/`](../../deploy/monitoring/README.md), not started by this deployment and not yet run; alert delivery is not chosen.
+- **Monitoring and email alerts:** optional, set up separately: [monitoring.md](monitoring.md).
 - **Publishing** (T-OPS-003): the workflow exists but has never run; the backup database image is not published.
 - **Capacity:** 4 vCPU / 8 GB is an evaluation point until load tests (T-OPS-007).

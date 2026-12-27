@@ -1,4 +1,4 @@
-# ADR-0052: Our own vector map, road routes, place search and live map
+# ADR-0053: Our own vector map, road routes, place search and live map
 
 - **Status:** Accepted for building (owner request of 2026-12-26), T-MAPS-003 to T-MAPS-006. Extends [ADR-0032](0032-map-capability-ports.md) and [ADR-0045](0045-self-hosted-map-tiles.md). D-163 to D-166 are approved.
 - **Date:** 2026-12-26

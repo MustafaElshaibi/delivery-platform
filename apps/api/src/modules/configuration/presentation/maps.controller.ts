@@ -191,7 +191,7 @@ export class MapSearchDto {
 const placeDto = ({ point, ...place }: GeocodedPlace): MapPlaceDto => ({ ...point, ...place });
 
 /**
- * Finding a place by name, and naming a point (ADR-0052). For signed-in people only: it is our
+ * Finding a place by name, and naming a point (ADR-0053). For signed-in people only: it is our
  * own server, not a public search service. The answer only moves the map; the point a person
  * confirms is what counts.
  */

@@ -4,7 +4,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Added (2026-12-26): our own map design, road routes, live map (T-MAPS-003 to 006, ADR-0052)
+### Added (2026-12-26): our own map design, road routes, live map (T-MAPS-003 to 006, ADR-0053)
 
 - Everything stays off until it is switched on in the admin Maps page. No migration. Release the API first, then the consoles, then the apps.
 - **Map:** our own design in light and dark, Arabic and English. The consoles draw a vector map, the apps show the same map as pictures. `deploy/maps/build.sh` builds both; tile addresses may hold `{style}`, and older addresses keep working.
@@ -15,6 +15,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Customer app:** the way and an estimated time while the order is coming, and address search on the map.
 - **API:** `GET /maps/search`, `/maps/reverse`, `POST /courier/deliveries/:deliveryId/route`, `GET /admin/dispatch-map` (with `/places` and `/deliveries/:deliveryId`), `GET /merchant/stores/:storeId/coverage-map`, `GET /admin/stores/:storeId/coverage-map`; new fields on `/maps/tiles` and order tracking.
 - **Operators:** optional `compose.maps.yaml` (OSRM, Photon), `MAPS_OSRM_URL`, `MAPS_PHOTON_URL`. Road distances are estimates and are never used for fees or pay.
+
+### Added (2026-12-27): monitoring with email alerts, optional (T-OPS-002)
+
+- `deploy/compose.monitoring.yaml` watches the sites, server, database, Redis, queues, money and dispatch, and sends an email when something breaks and when it is solved. Setup: [monitoring runbook](docs/runbooks/monitoring.md). Not started unless added.
+- Three new alerts: a console that does not open, an exporter that does not answer, low memory.
+- **Operators:** the start command of Redis changed, so the next `up -d` restarts it once. `REDIS_MONITOR_PASSWORD` in `env/data.env` is new and may stay empty.
 
 ### Added (2026-12-26): push notifications in the apps, and for new delivery offers (T-MOBILE-013)
 

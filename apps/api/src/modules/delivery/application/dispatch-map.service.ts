@@ -77,7 +77,7 @@ const MAX_ROWS = 500;
 const AREA_DECIMALS = 3;
 
 /**
- * What Operations see on the live map (ADR-0052), one market at a time. The list is asked for
+ * What Operations see on the live map (ADR-0053), one market at a time. The list is asked for
  * every few seconds, so it holds no exact customer address; opening one delivery does, and is
  * audited like opening its order (D-023).
  */

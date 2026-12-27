@@ -3,7 +3,7 @@ import type { GeocodedPlace, GeocodeOptions, MapPoint, PlaceKind } from '../doma
 import { getJson } from './map-http.js';
 
 /**
- * Our own Photon server (ADR-0052). A result only helps to find the place on the map: the point
+ * Our own Photon server (ADR-0053). A result only helps to find the place on the map: the point
  * the customer confirms stays the delivery location.
  */
 

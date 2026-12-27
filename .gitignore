@@ -28,6 +28,8 @@ deploy/map-tiles/
 # Road network and place search data of our own map services (deploy/maps/routing.sh).
 deploy/map-routing/
 deploy/map-search/
+# Written by the backup check for monitoring (deploy/compose.monitoring.yaml).
+deploy/monitoring-textfile/
 # Working folder of the restore drill (deploy/backup/drill.sh).
 .drill/
 *.pem

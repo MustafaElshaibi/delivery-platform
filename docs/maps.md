@@ -1,6 +1,6 @@
 # Our own map, routes and place search
 
-The map of the launch city is built **once** into files, copied to the server and served by the reverse proxy on the files domain: no tile server, key, account or third party at run time ([ADR-0045](adr/0045-self-hosted-map-tiles.md), [ADR-0052](adr/0052-own-vector-map-routing-and-live-map.md)). Routes and place search are two optional containers (section 8). Map policy and ports: [maps-and-geography.md](maps-and-geography.md).
+The map of the launch city is built **once** into files, copied to the server and served by the reverse proxy on the files domain: no tile server, key, account or third party at run time ([ADR-0045](adr/0045-self-hosted-map-tiles.md), [ADR-0053](adr/0053-own-vector-map-routing-and-live-map.md)). Routes and place search are two optional containers (section 8). Map policy and ports: [maps-and-geography.md](maps-and-geography.md).
 
 > Built and served on a development machine only. Nothing here has run on a purchased server.
 

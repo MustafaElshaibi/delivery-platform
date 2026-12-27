@@ -30,7 +30,7 @@ import { listMarkets } from '../../server/geo.functions';
 import { dispatchMap, dispatchMapDelivery, dispatchMapPlaces } from '../../server/maps.functions';
 
 /**
- * The live dispatch map (ADR-0052): couriers on duty, open deliveries, stores and zones of one
+ * The live dispatch map (ADR-0053): couriers on duty, open deliveries, stores and zones of one
  * market. The lists show the same facts as the map, so nothing depends on seeing the map. Opening
  * a delivery is audited by the API; the polled list holds rounded customer positions only.
  */

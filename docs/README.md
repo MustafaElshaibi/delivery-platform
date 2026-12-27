@@ -35,7 +35,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`accounting-review-step-6-tax.md`](accounting-review-step-6-tax.md) | Draft, not approved: tax and documents, and the questions for the accountant, owner and lawyer (step 6 of the accounting review) |
 | [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans (versioned message templates: [ADR-0037](adr/0037-notification-templates.md); push and device tokens: [ADR-0039](adr/0039-push-notifications-and-device-tokens.md)) |
 | [`maps-and-geography.md`](maps-and-geography.md) | Map policy and capability ports, attribution, straight-line and road distance provenance |
-| [`maps.md`](maps.md) | Our own map, routes and place search: build, host, switch on, design, update, licences, route check (ADR-0045, ADR-0052) |
+| [`maps.md`](maps.md) | Our own map, routes and place search: build, host, switch on, design, update, licences, route check (ADR-0045, ADR-0053) |
 | [`background-jobs.md`](background-jobs.md) | `background-jobs.md`: outbox, BullMQ, scheduled work |
 | [`client-apps.md`](client-apps.md) | `frontend-architecture.md` and `mobile-architecture.md` |
 | [`design-system.md`](design-system.md) | Tokens, components, preview page, design rules, comparison with talabat |

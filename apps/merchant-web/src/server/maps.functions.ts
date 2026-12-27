@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { callApi } from './call';
 
-/** Where a branch delivers, as shapes for a map (ADR-0052). Read-only: Operations set it. */
+/** Where a branch delivers, as shapes for a map (ADR-0053). Read-only: Operations set it. */
 export const getCoverageMap = createServerFn({ method: 'GET' })
   .validator(z.object({ storeId: z.uuid() }))
   .handler(async ({ data }) => {

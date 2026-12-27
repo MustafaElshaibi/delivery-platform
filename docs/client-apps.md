@@ -77,7 +77,7 @@ sequenceDiagram
 **Not yet done:**
 
 - **Production runtime:** the build emits a standard `fetch` handler. Running it on Node needs the Nitro adapter, which the bundled Start docs reference as `nitro-nightly`; this is evaluated in T-OPS-003 (deployment) before adding it.
-- **Maps (ADR-0052):** `packages/map-web` (`@dp/map-web`, MapLibre) serves both consoles; `src/components/console-map.tsx` gives it the tile policy, language and theme. `data-map-source` on the map says what is drawn: `vector`, `raster`, `none`, `failed` or `loading`.
+- **Maps (ADR-0053):** `packages/map-web` (`@dp/map-web`, MapLibre) serves both consoles; `src/components/console-map.tsx` gives it the tile policy, language and theme. `data-map-source` on the map says what is drawn: `vector`, `raster`, `none`, `failed` or `loading`.
   - **Live map** (`routes/_authed/live-map.tsx`): couriers, deliveries, stores and zones of a market, counts, search, and the panel of one delivery with its route and the assign form. Lists repeat everything the map shows.
   - **Zones** are drawn on the map in the city page: add, move and delete corners, undo, and a check for crossing lines. The GeoJSON box stays.
 

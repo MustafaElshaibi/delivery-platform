@@ -43,7 +43,7 @@ const feature = (properties: object, coordinates: unknown = [45.03, 12.78]) => (
   properties,
 });
 
-describe('OSRM and Photon adapters (ADR-0052)', () => {
+describe('OSRM and Photon adapters (ADR-0053)', () => {
   let server: Server;
   let base: string;
   let asked: URL;

@@ -1,6 +1,6 @@
 # Session 64 (2026-12-26): our own map, road routes, live map
 
-Tasks T-MAPS-003 to T-MAPS-006, asked for by the owner. Branch `claude/trusting-cori-knyuni` from `main` at `fed23ba`. Not merged. Decisions: [ADR-0052](../adr/0052-own-vector-map-routing-and-live-map.md). No migration.
+Tasks T-MAPS-003 to T-MAPS-006, asked for by the owner. Branch `claude/trusting-cori-knyuni` from `main` at `fed23ba`. Not merged. Decisions: [ADR-0053](../adr/0053-own-vector-map-routing-and-live-map.md). No migration.
 
 ## Built
 

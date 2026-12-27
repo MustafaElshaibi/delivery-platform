@@ -9,7 +9,7 @@ import {
   type PinTone,
 } from '@dp/map-web';
 
-/** Turns the live-map answers of the API into what is drawn and listed (ADR-0052). */
+/** Turns the live-map answers of the API into what is drawn and listed (ADR-0053). */
 export type MapCourier = components['schemas']['MapCourierDto'];
 export type MapDelivery = components['schemas']['MapDeliveryDto'];
 export type MapDeliveryDetail = components['schemas']['MapDeliveryDetailDto'];

@@ -10,7 +10,7 @@ import {
 } from './api';
 
 /**
- * Maps of the console (ADR-0052): the live dispatch map, branch coverage as shapes, and which map
+ * Maps of the console (ADR-0053): the live dispatch map, branch coverage as shapes, and which map
  * to draw them on. The API enforces the permissions, rounds customers' positions in the list and
  * audits opening one delivery. GeoJSON travels as a string: the server-function serializer cannot
  * type arbitrary JSON.

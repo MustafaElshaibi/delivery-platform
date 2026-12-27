@@ -9,7 +9,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/location/location_source.dart';
 import '../shop_providers.dart';
 
-/// The search box over the address map (ADR-0052): streets, areas and landmarks. Choosing one
+/// The search box over the address map (ADR-0053): streets, areas and landmarks. Choosing one
 /// moves the map there; the customer then puts the pin on the door, and that point is saved.
 class PlaceSearch extends ConsumerStatefulWidget {
   const PlaceSearch({super.key, required this.near, required this.onChosen});

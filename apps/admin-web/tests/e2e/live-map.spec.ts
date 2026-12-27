@@ -16,7 +16,7 @@ import { seedingAdmin } from './refunds-seed';
 import { operationsSignIn, staffAccount } from './staff';
 
 /**
- * The maps of the console (ADR-0052) in a real browser, under the real Content-Security-Policy.
+ * The maps of the console (ADR-0053) in a real browser, under the real Content-Security-Policy.
  * The map files come from the committed styles; with E2E_MAP_DIR (a built `map-tiles/<version>`)
  * the pictures of a failed run show the real map too.
  */

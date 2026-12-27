@@ -206,7 +206,7 @@ export const envSchema = z
       .default('false')
       .transform((v) => v === 'true'),
     /**
-     * Our own OSRM and Photon servers on the private network (ADR-0052). Empty: that provider is
+     * Our own OSRM and Photon servers on the private network (ADR-0053). Empty: that provider is
      * unavailable even when the Maps page selects it. Never a public demo server.
      */
     MAPS_OSRM_URL: ownMapService,
