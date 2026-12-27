@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-27, session 65 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-27, session 66 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **66, merchant sales page** (2026-12-27): owners and managers see how each branch sells (T-MERCHANT-011). One index migration; deploy it and the API before the portal. Next: the same for staff (T-WEB-020) once pull request 63 is merged, then the missing admin screens (T-WEB-021). [Note](docs/sessions/2026-12-27-session-66-merchant-sales.md)
 - **65, four map designs** (2026-12-26, same branch as 64): Wassel, Streets (like Google Maps), Delivery and Mono, chosen by picture on the admin Maps page without a release. The owner approved D-163 to D-166: Streets is the default. [Note](docs/sessions/2026-12-26-session-65-map-designs.md)
 - **64, our own map, routes and live map** (2026-12-26, on `claude/trusting-cori-knyuni`, not merged): our own map design in light, dark, Arabic and English; a live map and zone drawing for Operations; a coverage map for stores; a route screen for couriers; road line, estimated time and address search for customers (T-MAPS-003 to 006, ADR-0053). No migration; all off until switched on in the Maps page. **Not tried on a phone, with Photon data, or with the real road data of Aden.** [Note](docs/sessions/2026-12-26-session-64-maps.md)
 - **64, monitoring** (2026-12-27): optional monitoring on the server with alerts by email, tried locally with the real API and worker (T-OPS-002, ADR-0052). Not yet on staging. D-170 (a check from outside) is open. [Runbook](docs/runbooks/monitoring.md)
@@ -33,7 +34,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-190 of 227 tasks are done, 30 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+191 of 230 tasks are done, 30 in progress, 5 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -51,7 +52,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 16/20 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 17/23 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
@@ -89,7 +90,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 
 - **CI runs on the owner's server only.** The last green GitHub Actions run on `main` was on 2026-12-06; later runs were refused because of the account's billing limit. The same checks run on the owner's Woodpecker server ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)); a branch made before 2026-12-23 must merge `main` first. The Android build and the image publishing workflow still need GitHub.
 - **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
-- **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 7 medium and 13 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
+- **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 7 medium and 10 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
 - **Web sessions:** token-refresh de-duplication is per process, so several instances need sticky sessions or a shared store. The merchant web server code is a copy of the admin one, so security fixes go into both.
 - **Shared Redis in tests:** realtime tests that share one Redis server can disturb each other (T-E2E-001).
@@ -120,7 +121,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
 9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
-10. **Design:** a merchant sales summary, courier tips, subscription and promoted stores (D-073b, D-073c).
+10. **Design:** courier tips, subscription and promoted stores (D-073b, D-073c).
 
 ## Next recommended tasks
 

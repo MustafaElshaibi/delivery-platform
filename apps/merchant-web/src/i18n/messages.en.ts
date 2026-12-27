@@ -8,11 +8,13 @@ import { importErrorsEn, importEn } from './import.en';
 import { laterEn } from './later.en';
 import { offerErrorsEn, offersEn } from './offers.en';
 import { receiptEn } from './receipt.en';
+import { salesEn } from './sales.en';
 import { settlementsEn } from './settlements.en';
 import { supportEn, supportErrorsEn } from './support.en';
 
 export const en = {
   settlements: settlementsEn,
+  sales: salesEn,
   support: supportEn,
   reviews: {
     intro:

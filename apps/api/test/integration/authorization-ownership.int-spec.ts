@@ -518,6 +518,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     add(all, 'get', store(), 'read the branch');
     add(all, 'get', store('/coverage'), 'read coverage');
     add(managing, 'get', store('/reviews'), 'read reviews');
+    add(managing, 'get', store('/sales?days=7'), 'read sales');
     add(managing, 'patch', store(), 'change settings', () => ({ name: 'Taken over' }));
     add(managing, 'post', store('/status'), 'pause the branch', () => ({ status: 'PAUSED' }));
     add(managing, 'put', store('/hours'), 'replace hours', hours);

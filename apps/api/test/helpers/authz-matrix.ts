@@ -227,6 +227,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /merchant/stores/:storeId/inventory
     POST /merchant/stores/:storeId/inventory/:itemId/adjust
     GET /merchant/stores/:storeId/reviews
+    GET /merchant/stores/:storeId/sales
     GET /merchant/stores/:storeId/offers
     GET /merchant/stores/:storeId/offers/:offerId
     POST /merchant/stores/:storeId/offers
