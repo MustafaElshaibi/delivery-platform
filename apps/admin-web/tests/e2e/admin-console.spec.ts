@@ -2065,6 +2065,7 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Accounting reports' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Accounting reports' })).toBeVisible();
   await page.getByLabel('Market', { exact: true }).selectOption(marketId);
   await expect(page.getByTestId('report-sheet')).toBeVisible();
   await expect(page.getByTestId('report-sheet')).toContainText('Trial balance');
