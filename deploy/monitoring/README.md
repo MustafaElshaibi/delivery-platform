@@ -1,6 +1,6 @@
 # Monitoring files (T-OPS-002)
 
-Optional and portable. **Nothing in the default deployment starts them**, no monitoring product or alert channel is chosen (D-026, D-061e), and they have **not been run against a live system**: no Prometheus server, Grafana, collector or exporter has loaded them. `pnpm monitoring:check` (needs Docker; also in CI) runs `promtool` on the rules, on the cases of `alerts.test.yml` with made-up series, and on every dashboard query. A unit test checks that they parse and that every metric they use exists (`apps/api/src/platform/observability/monitoring-files.spec.ts`).
+Optional. The default deployment does not start them; [`compose.monitoring.yaml`](../compose.monitoring.yaml) does, with alerts by email. **Setup: [monitoring runbook](../../docs/runbooks/monitoring.md)**, design: [ADR-0052](../../docs/adr/0052-monitoring-stack.md). They ran in a local trial with the real API and worker (2026-12-27); no Grafana has loaded the dashboard. `pnpm monitoring:check` (needs Docker; also in CI) runs `promtool` on the rules, on the cases of `alerts.test.yml` with made-up series and on every dashboard query, and checks both start-up settings. A unit test checks that they parse and that every metric they use exists (`apps/api/src/platform/observability/monitoring-files.spec.ts`).
 
 | File | Content |
 |---|---|
@@ -8,7 +8,9 @@ Optional and portable. **Nothing in the default deployment starts them**, no mon
 | `alerts.test.yml` | `promtool test rules` cases: each rule firing, and what stays silent |
 | `grafana/wassel-overview.json` | Dashboard: API, worker, money, dispatch |
 | `collector.yaml` | OpenTelemetry Collector: receives the applications' OTLP and offers `/metrics` |
-| `prometheus.example.yml` | Scrape jobs and rule file |
+| `prometheus.yml`, `start-prometheus.sh` | Scrape jobs and rule file; the script fills in the domains |
+| `alertmanager.yml`, `start-alertmanager.sh` | Who gets which email; the script fills in `env/alertmanager.env` |
+| `create-db-login.sh` | The database login of the postgres exporter |
 
 Each rule names its runbook and first step ([`docs/runbooks/alerts.md`](../../docs/runbooks/alerts.md)).
 
@@ -22,7 +24,7 @@ Keep every port private: metrics show business volumes.
 
 ## Gaps
 
-- Alert delivery (who is told, and how) is not chosen.
+- Nothing here notices that the server itself is down (D-170).
 - Email, SMS and push failure rates have no metric; failed jobs and unexpected errors cover them only in part.
 - Failures to create or accept an order are seen only as 4xx/5xx by route; expired offers and reassignments have no counter.
 - Rate-limit hits (429) and ownership refusals made inside a query are not counted ([observability.md](../../docs/observability.md)).

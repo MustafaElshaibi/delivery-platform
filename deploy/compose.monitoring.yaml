@@ -1,0 +1,125 @@
+# Wassel monitoring with email alerts (T-OPS-002, ADR-0052). Optional: nothing else starts it.
+# Setup: docs/runbooks/monitoring.md. Topology A: add `-f compose.monitoring.yaml` to the usual
+# `-f compose.yaml -f compose.data.yaml`.
+#
+# No port is published: metrics show business volumes. Every container gets only its own secrets
+# (env/<service>.env), a memory limit and no Linux capabilities.
+# It cannot report that this server itself is down: that needs a check from outside (the runbook).
+x-monitoring: &monitoring
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
+
+services:
+  # Receives the applications' metrics (OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318).
+  otel-collector:
+    <<: *monitoring
+    image: otel/opentelemetry-collector:0.167.0
+    command: ['--config=/etc/otelcol/config.yaml']
+    volumes: ['./monitoring/collector.yaml:/etc/otelcol/config.yaml:ro']
+    networks: [backend, monitoring]
+    deploy:
+      resources: { limits: { cpus: '0.25', memory: 192M } }
+
+  prometheus:
+    <<: *monitoring
+    image: prom/prometheus:v3.17.0
+    entrypoint: ['/bin/sh', '/etc/wassel/start-prometheus.sh']
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN must be set in .env}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?ADMIN_DOMAIN must be set in .env}
+      MERCHANT_DOMAIN: ${MERCHANT_DOMAIN:?MERCHANT_DOMAIN must be set in .env}
+      FILES_DOMAIN: ${FILES_DOMAIN:?FILES_DOMAIN must be set in .env}
+      # In the subject of every email: which installation is speaking.
+      MONITORING_ENVIRONMENT: ${NODE_ENV:-production}
+    volumes:
+      - ./monitoring:/etc/wassel:ro
+      - prometheusdata:/prometheus
+    networks: [monitoring]
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:9090/-/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 512M } }
+
+  alertmanager:
+    <<: *monitoring
+    image: prom/alertmanager:v0.35.1
+    entrypoint: ['/bin/sh', '/etc/wassel/start-alertmanager.sh']
+    env_file: [env/alertmanager.env]
+    volumes:
+      - ./monitoring:/etc/wassel:ro
+      - alertmanagerdata:/alertmanager
+    networks: [monitoring]
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:9093/-/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    deploy:
+      resources: { limits: { cpus: '0.1', memory: 96M } }
+
+  # Calls the public addresses, so it also covers DNS, the proxy and the certificates.
+  blackbox-exporter:
+    <<: *monitoring
+    image: prom/blackbox-exporter:v0.30.0
+    networks: [monitoring]
+    deploy:
+      resources: { limits: { cpus: '0.1', memory: 64M } }
+
+  # Disk and memory of the server, and the age of the last passing backup check.
+  node-exporter:
+    <<: *monitoring
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host
+      - --path.procfs=/host/proc
+      - --collector.disable-defaults
+      - --collector.filesystem
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.textfile
+      - --collector.textfile.directory=/textfile
+    volumes:
+      - /:/host:ro,rslave
+      # The directory given to `backup/run.sh check` as BACKUP_METRICS_DIR.
+      - ${BACKUP_METRICS_DIR:-./monitoring-textfile}:/textfile:ro
+    networks: [monitoring]
+    deploy:
+      resources: { limits: { cpus: '0.1', memory: 64M } }
+
+  # Signs in as `wassel_monitor`, which reads statistics only (monitoring/create-db-login.sh).
+  postgres-exporter:
+    <<: *monitoring
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    env_file: [env/postgres-exporter.env]
+    networks: [backend, monitoring]
+    deploy:
+      resources: { limits: { cpus: '0.1', memory: 64M } }
+
+  # Signs in as `monitor`, which may run INFO and PING only (compose.data.yaml).
+  redis-exporter:
+    <<: *monitoring
+    image: oliver006/redis_exporter:v1.100.0
+    env_file: [env/redis-exporter.env]
+    environment:
+      REDIS_ADDR: ${MONITORING_REDIS_ADDR:-redis://redis:6379}
+      REDIS_USER: monitor
+      # Both need commands this login does not have.
+      REDIS_EXPORTER_CONFIG_COMMAND: '-'
+      REDIS_EXPORTER_SET_CLIENT_NAME: 'false'
+    networks: [backend, monitoring]
+    deploy:
+      resources: { limits: { cpus: '0.1', memory: 64M } }
+
+networks:
+  monitoring: {}
+
+volumes:
+  prometheusdata:
+  alertmanagerdata:

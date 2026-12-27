@@ -1,11 +1,18 @@
 // Checks deploy/monitoring with the real promtool (`pnpm monitoring:check`): the rules, their test
-// cases and every dashboard query. It needs Docker and fails without it.
+// cases, every dashboard query, and the settings Prometheus and Alertmanager
+// start with. It needs Docker and fails without it.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const IMAGE = 'prom/prometheus:v3.17.0';
+// The images of deploy/compose.monitoring.yaml.
+const compose = readFileSync(
+  resolve(import.meta.dirname, '../deploy/compose.monitoring.yaml'),
+  'utf8',
+);
+const image = (name) => compose.match(new RegExp(`image: (${name}:\\S+)`))[1];
+const IMAGE = image('prom/prometheus');
 const source = resolve(import.meta.dirname, '../deploy/monitoring');
 
 function fail(message) {
@@ -67,10 +74,41 @@ try {
   promtool('test', 'rules', '/m/alerts.test.yml');
   // The same cases with the dashboard queries evaluated against their series.
   promtool('test', 'rules', '/m/dashboard.test.yml');
+
+  // The start scripts fill the two templates and check the result with the servers' own tools.
+  const start = (server, settings) => {
+    const env = Object.entries({ CHECK_ONLY: '1', ...settings }).flatMap(([k, v]) => [
+      '-e',
+      `${k}=${v}`,
+    ]);
+    const run = spawnSync(
+      'docker',
+      // prettier-ignore
+      ['run', '--rm', '--network', 'none', '--entrypoint', 'sh', '-v', `${source}:/etc/wassel:ro`, ...env, image(`prom/${server}`), `/etc/wassel/start-${server}.sh`],
+      { stdio: 'inherit' },
+    );
+    if (run.status !== 0) failed ??= `start-${server}.sh`;
+  };
+  start('prometheus', {
+    API_DOMAIN: 'api.example.test',
+    ADMIN_DOMAIN: 'admin.example.test',
+    MERCHANT_DOMAIN: 'merchant.example.test',
+    FILES_DOMAIN: 'files.example.test',
+    MONITORING_ENVIRONMENT: 'staging',
+  });
+  start('alertmanager', {
+    ALERT_EMAIL_TO: 'a@example.test,b@example.test',
+    ALERT_EMAIL_FROM: 'alerts@example.test',
+    ALERT_SMTP_HOST: 'smtp.example.test',
+    ALERT_SMTP_PORT: '465',
+    ALERT_SMTP_USERNAME: 'user@example.test',
+    ALERT_SMTP_PASSWORD: 'not-a-password',
+    ALERT_MUTED: 'OutgoingMoneyHeld,BackupTooOld',
+  });
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
 if (failed) fail(failed);
 process.stdout.write(
-  `monitoring:check passed: rules, test cases and ${queries.length} dashboard queries.\n`,
+  `monitoring:check passed: rules, test cases, ${queries.length} dashboard queries and both start-up settings.\n`,
 );

@@ -1,0 +1,49 @@
+# Template: start-alertmanager.sh puts the values of env/alertmanager.env in place of the
+# __NAMES__. The password is never written here: it goes to its own file.
+global:
+  smtp_smarthost: '__SMTP_HOST__:__SMTP_PORT__' # port 465 means TLS from the start
+  smtp_from: '__FROM__'
+  smtp_auth_username: '__SMTP_USERNAME__'
+  smtp_auth_password_file: /tmp/smtp-password
+  smtp_require_tls: __REQUIRE_TLS__
+route:
+  receiver: email
+  group_by: [alertname, environment]
+  group_wait: 1m
+  group_interval: 10m
+  repeat_interval: 24h
+  routes:
+    - matchers: ['alertname=~"__MUTED__"']
+      receiver: muted
+    - matchers: ['severity="critical"']
+      receiver: email
+      group_wait: 15s
+      group_interval: 5m
+      repeat_interval: 4h
+inhibit_rules:
+  # The critical alert of the same problem says it already.
+  - source_matchers: ['alertname="ApiDown"']
+    target_matchers: ['alertname="ApiNotReady"']
+  - source_matchers: ['alertname="DiskSpaceCritical"']
+    target_matchers: ['alertname="DiskSpaceLow"']
+    equal: [mountpoint]
+  - source_matchers: ['alertname="BackupTooOld"']
+    target_matchers: ['alertname="BackupCheckOld"']
+receivers:
+  - name: muted
+  - name: email
+    email_configs:
+      - to: '__TO__'
+        send_resolved: true
+        headers:
+          Subject: '[Wassel {{ .CommonLabels.environment }}] {{ if eq .Status "resolved" }}Solved{{ else }}{{ .CommonLabels.severity | toUpper }}{{ end }}: {{ .CommonLabels.alertname }}'
+        html: ''
+        text: |
+          {{ range .Alerts }}{{ if eq .Status "resolved" }}SOLVED{{ else }}PROBLEM{{ end }}: {{ .Annotations.summary }}
+          {{ range .Labels.SortedPairs }}{{ if not (match "^(alertname|environment|severity|job)$" .Name) }}{{ .Name }}: {{ .Value }}
+          {{ end }}{{ end }}Since: {{ .StartsAt.UTC.Format "2006-01-02 15:04" }} UTC
+          {{ if eq .Status "resolved" }}Until: {{ .EndsAt.UTC.Format "2006-01-02 15:04" }} UTC
+          {{ else }}First step: {{ .Annotations.first_step }}
+          More: {{ .Annotations.runbook }}
+          {{ end }}
+          {{ end }}
