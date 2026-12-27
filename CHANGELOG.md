@@ -21,6 +21,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Filters survive Back. Market pages open by themselves when there is one market. A lost connection says so instead of showing an empty list. Browser tabs carry the name of their page.
 - API: `GET /admin/overview` (`orders.read`). No migration.
 
+### Fixed (2026-12-27): consoles opened without their styles for a moment
+
+- In the Docker images, the first HTML of both consoles linked a stylesheet that does not exist (404); JavaScript then loaded the right one. Tailwind read the client build output during the server build, because the image has no `.gitignore`. The stylesheets now exclude `dist/`.
+- The image build fails when a page links a file that was not built (`infrastructure/docker/web/check-assets.mjs`).
+- Release: rebuild the two console images. No migration, no new setting.
+
 ### Added (2026-12-27): sales page in the merchant portal (T-MERCHANT-011)
 
 - Each branch has a **Sales** page for its owner and managers: sales, delivered orders, average order and lost orders beside the period before, sales per day, busy hours, best products, what became of the orders, and how fast the store is. Periods: today, 7, 30 and 90 days.
