@@ -209,7 +209,7 @@ export class SettlementDocuments {
       [
         page.fact(name('party', s.partyType), PartyNames.nameOf(names, s) ?? s.partyId),
         page.fact(say('stream'), name('stream', s.stream)),
-        page.fact(say('period'), `${start} ${say('to')} ${page.ordered(at(s.periodEnd))}`),
+        page.between(say('period'), start, page.ordered(at(s.periodEnd))),
         page.fact(say('status'), name('statement', s.status)),
         page.fact(say('statement'), s.id, 'code'),
       ],

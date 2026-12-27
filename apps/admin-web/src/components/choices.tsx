@@ -7,6 +7,7 @@ import type { Result } from '../server/call';
 import {
   accountChoices,
   type Choice,
+  cityChoices,
   courierChoices,
   deliveryChoices,
   ledgerAccountChoices,
@@ -50,6 +51,22 @@ export function MerchantField({ marketId, ...props }: FieldProps & { marketId?: 
     load: (ask: Ask) => lines(fetchFn({ data: { ...ask, ...(marketId ? { marketId } : {}) } })),
   };
   return <ChoiceField label={t.merchant} {...props} source={source} />;
+}
+
+export function CityField({ marketId, ...props }: FieldProps & { marketId?: string }) {
+  const t = useT().choices;
+  const fetchFn = useServerFn(cityChoices);
+  const lines = useLines();
+  const source: ChoiceSource = {
+    key: ['cities', marketId ?? '', useLocale()],
+    load: ({ q, id }) =>
+      lines(
+        fetchFn({
+          data: { ...(q ? { q } : {}), ...(id ? { id } : {}), ...(marketId ? { marketId } : {}) },
+        }),
+      ),
+  };
+  return <ChoiceField label={t.city} {...props} source={source} />;
 }
 
 export function StoreField({

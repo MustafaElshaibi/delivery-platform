@@ -1,6 +1,6 @@
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { unzip } from '../../../test/helpers/unzip.js';
-import { joinLetters, visualLine } from './arabic.js';
+import { directionOf, joinLetters, keepOrder, rightToLeft, visualLine } from './arabic.js';
 import { decodePng } from './image.js';
 import {
   displayValue,
@@ -114,6 +114,12 @@ describe('Arabic lines', () => {
     expect(glyphs('رقم 125.50 ريال', 'rtl')).toBe('لاير 125.50 مقر');
     expect(glyphs('مطعم Aden Grill', 'rtl')).toBe('Aden Grill معطم');
     expect(glyphs('Order for سلمى', 'ltr')).toBe('Order for ىملس');
+    // A period begins with a date, and still reads from right to left: the first day first.
+    const period = rightToLeft(`${keepOrder('2026-11-29')} إلى ${keepOrder('2026-12-28')}`);
+    expect(directionOf(period, 'ltr')).toBe('rtl');
+    expect(glyphs(period, directionOf(period, 'ltr')).replace(/[\u200e\u200f]/g, '')).toBe(
+      '2026-12-28 ىلإ 2026-11-29',
+    );
     // Brackets turn with the line.
     expect(
       visualLine('(دائن)', 'rtl')

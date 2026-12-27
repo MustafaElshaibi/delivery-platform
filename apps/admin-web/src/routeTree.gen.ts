@@ -31,6 +31,7 @@ import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliverie
 import { Route as AuthedDeliveryFeesRouteImport } from './routes/_authed/delivery-fees'
 import { Route as AuthedFailedJobsRouteImport } from './routes/_authed/failed-jobs'
 import { Route as AuthedFinanceRouteImport } from './routes/_authed/finance'
+import { Route as AuthedInsightsRouteImport } from './routes/_authed/insights'
 import { Route as AuthedLedgerReportsRouteImport } from './routes/_authed/ledger-reports'
 import { Route as AuthedLiveMapRouteImport } from './routes/_authed/live-map'
 import { Route as AuthedMapsRouteImport } from './routes/_authed/maps'
@@ -194,6 +195,11 @@ const AuthedFailedJobsRoute = AuthedFailedJobsRouteImport.update({
 const AuthedFinanceRoute = AuthedFinanceRouteImport.update({
   id: '/finance',
   path: '/finance',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedInsightsRoute = AuthedInsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedLedgerReportsRoute = AuthedLedgerReportsRouteImport.update({
@@ -506,6 +512,7 @@ export interface FileRoutesByFullPath {
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/failed-jobs': typeof AuthedFailedJobsRoute
   '/finance': typeof AuthedFinanceRouteWithChildren
+  '/insights': typeof AuthedInsightsRoute
   '/ledger-reports': typeof AuthedLedgerReportsRoute
   '/live-map': typeof AuthedLiveMapRoute
   '/maps': typeof AuthedMapsRoute
@@ -581,6 +588,7 @@ export interface FileRoutesByTo {
   '/deliveries': typeof AuthedDeliveriesRoute
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/failed-jobs': typeof AuthedFailedJobsRoute
+  '/insights': typeof AuthedInsightsRoute
   '/ledger-reports': typeof AuthedLedgerReportsRoute
   '/live-map': typeof AuthedLiveMapRoute
   '/maps': typeof AuthedMapsRoute
@@ -660,6 +668,7 @@ export interface FileRoutesById {
   '/_authed/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/_authed/failed-jobs': typeof AuthedFailedJobsRoute
   '/_authed/finance': typeof AuthedFinanceRouteWithChildren
+  '/_authed/insights': typeof AuthedInsightsRoute
   '/_authed/ledger-reports': typeof AuthedLedgerReportsRoute
   '/_authed/live-map': typeof AuthedLiveMapRoute
   '/_authed/maps': typeof AuthedMapsRoute
@@ -740,6 +749,7 @@ export interface FileRouteTypes {
     | '/delivery-fees'
     | '/failed-jobs'
     | '/finance'
+    | '/insights'
     | '/ledger-reports'
     | '/live-map'
     | '/maps'
@@ -815,6 +825,7 @@ export interface FileRouteTypes {
     | '/deliveries'
     | '/delivery-fees'
     | '/failed-jobs'
+    | '/insights'
     | '/ledger-reports'
     | '/live-map'
     | '/maps'
@@ -893,6 +904,7 @@ export interface FileRouteTypes {
     | '/_authed/delivery-fees'
     | '/_authed/failed-jobs'
     | '/_authed/finance'
+    | '/_authed/insights'
     | '/_authed/ledger-reports'
     | '/_authed/live-map'
     | '/_authed/maps'
@@ -1118,6 +1130,13 @@ declare module '@tanstack/react-router' {
       path: '/finance'
       fullPath: '/finance'
       preLoaderRoute: typeof AuthedFinanceRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/insights': {
+      id: '/_authed/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof AuthedInsightsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/ledger-reports': {
@@ -1565,6 +1584,7 @@ interface AuthedRouteChildren {
   AuthedDeliveryFeesRoute: typeof AuthedDeliveryFeesRoute
   AuthedFailedJobsRoute: typeof AuthedFailedJobsRoute
   AuthedFinanceRoute: typeof AuthedFinanceRouteWithChildren
+  AuthedInsightsRoute: typeof AuthedInsightsRoute
   AuthedLedgerReportsRoute: typeof AuthedLedgerReportsRoute
   AuthedLiveMapRoute: typeof AuthedLiveMapRoute
   AuthedMapsRoute: typeof AuthedMapsRoute
@@ -1616,6 +1636,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedDeliveryFeesRoute: AuthedDeliveryFeesRoute,
   AuthedFailedJobsRoute: AuthedFailedJobsRoute,
   AuthedFinanceRoute: AuthedFinanceRouteWithChildren,
+  AuthedInsightsRoute: AuthedInsightsRoute,
   AuthedLedgerReportsRoute: AuthedLedgerReportsRoute,
   AuthedLiveMapRoute: AuthedLiveMapRoute,
   AuthedMapsRoute: AuthedMapsRoute,

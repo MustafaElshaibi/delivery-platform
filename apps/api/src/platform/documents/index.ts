@@ -8,7 +8,7 @@ import { renderDocx } from './docx.js';
 import { renderPdf } from './pdf.js';
 import { renderXlsx } from './xlsx.js';
 
-export { keepOrder } from './arabic.js';
+export { keepOrder, rightToLeft } from './arabic.js';
 export * from './document.js';
 export { REPORT_NAMES, type ReportName } from './report-names.js';
 export { imageSize } from './image.js';

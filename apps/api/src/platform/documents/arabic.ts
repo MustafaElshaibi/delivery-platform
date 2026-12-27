@@ -100,6 +100,8 @@ const LEFT_MARK = 0x200e;
 const RIGHT_MARK = 0x200f;
 /** A figure, a date or a code kept in its own order inside a sentence of either direction. */
 export const keepOrder = (text: string) => `\u200e${text}\u200e`;
+/** A sentence of Arabic that begins with a date or a code: it still runs from right to left. */
+export const rightToLeft = (text: string) => `\u200f${text}`;
 
 function classOf(c: number): Bidi {
   if (c === LEFT_MARK) return 'L';

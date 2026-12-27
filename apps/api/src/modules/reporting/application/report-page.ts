@@ -6,6 +6,7 @@ import {
   type DocumentRow,
   type DocumentTable,
   keepOrder,
+  rightToLeft,
   type ReportName,
   type ValueKind,
 } from '../../../platform/documents/index.js';
@@ -58,8 +59,14 @@ export class ReportPage {
   /** The days a period report covers, both included. */
   period({ from, to }: { from: Date; to: Date }): DocumentFact {
     const day = (d: Date) => keepOrder(d.toISOString().slice(0, 10));
+    return this.between(WORDS.period[this.language], day(from), day(to));
+  }
+
+  /** From one moment to another, the earlier one read first in either language. */
+  between(label: string, start: string, end: string): DocumentFact {
     const { language } = this;
-    return this.fact(WORDS.period[language], `${day(from)} ${WORDS.to[language]} ${day(to)}`);
+    const text = `${start} ${WORDS.to[language]} ${end}`;
+    return this.fact(label, language === 'ar' ? rightToLeft(text) : text);
   }
 
   asOf(at: Date): DocumentFact {
