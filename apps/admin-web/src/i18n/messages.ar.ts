@@ -1,6 +1,7 @@
 import { choicesAr } from './choices.ar';
 import { reportDesignAr, reportErrorsAr, reportsAr } from './reports.ar';
 import { insightsAr, insightsErrorsAr } from './insights.ar';
+import { storageAr, storeSettingsAr, storeSettingsErrorsAr } from './store-settings.ar';
 import { overviewAr } from './overview.ar';
 import { laterAr } from './later.ar';
 import { liveMapAr } from './live-map.ar';
@@ -174,6 +175,7 @@ export const ar: Messages = {
     ...financeErrorsAr,
     ...reportErrorsAr,
     ...insightsErrorsAr,
+    ...storeSettingsErrorsAr,
     ...outgoingErrorsAr,
     ...refundErrorsAr,
     REVIEW_NOT_FOUND: 'هذا التقييم غير موجود.',
@@ -2088,4 +2090,6 @@ export const ar: Messages = {
   reportDesign: reportDesignAr,
   overview: overviewAr,
   insights: insightsAr,
+  storeSettings: storeSettingsAr,
+  storage: storageAr,
 };

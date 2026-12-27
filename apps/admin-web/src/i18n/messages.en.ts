@@ -6,6 +6,7 @@
 import { choicesEn } from './choices.en';
 import { reportDesignEn, reportErrorsEn, reportsEn } from './reports.en';
 import { insightsEn, insightsErrorsEn } from './insights.en';
+import { storageEn, storeSettingsEn, storeSettingsErrorsEn } from './store-settings.en';
 import { overviewEn } from './overview.en';
 import { laterEn } from './later.en';
 import { liveMapEn } from './live-map.en';
@@ -171,6 +172,7 @@ export const en = {
     ...financeErrorsEn,
     ...reportErrorsEn,
     ...insightsErrorsEn,
+    ...storeSettingsErrorsEn,
     ...outgoingErrorsEn,
     ...refundErrorsEn,
     REVIEW_NOT_FOUND: 'This review does not exist.',
@@ -2111,6 +2113,8 @@ export const en = {
   reportDesign: reportDesignEn,
   overview: overviewEn,
   insights: insightsEn,
+  storeSettings: storeSettingsEn,
+  storage: storageEn,
 };
 
 /** Every text, with the same keys in every language. */

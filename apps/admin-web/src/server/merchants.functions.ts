@@ -190,6 +190,69 @@ export const setStoreSuspension = createServerFn({ method: 'POST' })
     ),
   );
 
+/** Who delivers a branch's orders (T-WEB-021). Orders already placed keep their way. */
+export const setStoreDeliveryMode = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      storeId: z.uuid(),
+      deliveryMode: z.enum(['PLATFORM_ONLY', 'STORE_ONLY', 'STORE_FIRST_THEN_PLATFORM']),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.PATCH('/api/v1/admin/stores/{storeId}/admin-settings', {
+          params: { path: { storeId: data.storeId } },
+          body: { deliveryMode: data.deliveryMode },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+/** Whether a branch counts its stock (T-WEB-021). Refused while open orders hold stock. */
+export const setStoreInventoryMode = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({ storeId: z.uuid(), inventoryMode: z.enum(['AVAILABILITY_ONLY', 'TRACKED']) }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.PATCH('/api/v1/admin/stores/{storeId}/inventory-mode', {
+          params: { path: { storeId: data.storeId } },
+          body: { inventoryMode: data.inventoryMode },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+/** Takes a person out of a merchant's team; the API wants a fresh sign-in and keeps one owner. */
+export const removeMember = createServerFn({ method: 'POST' })
+  .validator(z.object({ merchantId: z.uuid(), memberId: z.uuid() }))
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.DELETE('/api/v1/admin/merchants/{merchantId}/members/{memberId}', {
+          params: { path: data },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
 export type StoreCoverage = components['schemas']['StoreCoverageDto'];
 
 /** A branch's settings for orders for a later time; staff only read them (D-102). */

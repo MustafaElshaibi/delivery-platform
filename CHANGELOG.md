@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): admin screens for functions that had none (T-WEB-021)
+
+- **Merchants**, a branch's **Settings**: who delivers its orders, and whether its stock is counted. Each choice says what it changes for customers and the store.
+- **Merchants**, **Members**: remove a person after a question. The last owner stays.
+- **Administration, File storage** (`audit.read`): whether files can be uploaded and opened.
+- Fixed: on a phone, the email field of an invitation was too narrow to use.
+- Admin console only: no API change and no migration.
+
 ### Fixed (2026-12-27): sales charts in Arabic on a phone
 
 - The day names under a week of sales ran into each other, in the merchant portal and on the Insights page. They are dates now.

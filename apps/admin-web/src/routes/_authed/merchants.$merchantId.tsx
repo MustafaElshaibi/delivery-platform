@@ -7,8 +7,10 @@ import { ConsoleMap, parseBoundary } from '../../components/console-map';
 import { DocumentsCard } from '../../components/documents-card';
 import { StoreAccountCard } from '../../components/store-account-card';
 import { LaterSettingsCard } from '../../components/later-settings-card';
+import { MemberRemoval } from '../../components/member-removal';
 import { ProductsCard } from '../../components/products-card';
 import { StorePictures } from '../../components/store-pictures';
+import { StoreSettingsCard } from '../../components/store-settings-card';
 import {
   Alert,
   BackLink,
@@ -82,6 +84,8 @@ function MerchantPage() {
   const [coverageFor, setCoverageFor] = useState<string | null>(null);
   const [productsFor, setProductsFor] = useState<string | null>(null);
   const [laterFor, setLaterFor] = useState<string | null>(null);
+  const [settingsFor, setSettingsFor] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<string | null>(null);
   const key = ['admin-merchant', merchantId];
   const merchant = useQuery({ queryKey: key, queryFn: () => getFn({ data: { merchantId } }) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
@@ -124,6 +128,7 @@ function MerchantPage() {
   const coverageStore = m.stores.find((s) => s.id === coverageFor) ?? null;
   const productsStore = m.stores.find((s) => s.id === productsFor) ?? null;
   const laterStore = m.stores.find((s) => s.id === laterFor) ?? null;
+  const settingsStore = m.stores.find((s) => s.id === settingsFor) ?? null;
   return (
     <div className="space-y-6">
       <BackLink to="/merchants" label={t.merchant.back} />
@@ -206,38 +211,52 @@ function MerchantPage() {
                       <StatusTag status={s.status}>{label(t.storeStatus, s.status)}</StatusTag>
                     </td>
                     <td>{label(t.openReason, s.openNow.reason)}</td>
-                    <td className="ws-end whitespace-nowrap">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setCoverageFor(coverageFor === s.id ? null : s.id)}
-                      >
-                        {t.coverage.edit}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setProductsFor(productsFor === s.id ? null : s.id)}
-                      >
-                        {t.products.open}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setLaterFor(laterFor === s.id ? null : s.id)}
-                      >
-                        {t.later.store.open}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={suspension.isPending}
-                        onClick={() =>
-                          suspension.mutate({ storeId: s.id, suspended: s.status !== 'SUSPENDED' })
-                        }
-                      >
-                        {s.status === 'SUSPENDED' ? t.merchant.liftSuspension : t.merchant.suspend}
-                      </Button>
+                    <td className="ws-end">
+                      <div className="flex min-w-64 flex-wrap justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setCoverageFor(coverageFor === s.id ? null : s.id)}
+                        >
+                          {t.coverage.edit}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setProductsFor(productsFor === s.id ? null : s.id)}
+                        >
+                          {t.products.open}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setLaterFor(laterFor === s.id ? null : s.id)}
+                        >
+                          {t.later.store.open}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSettingsFor(settingsFor === s.id ? null : s.id)}
+                        >
+                          {t.storeSettings.open}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={suspension.isPending}
+                          onClick={() =>
+                            suspension.mutate({
+                              storeId: s.id,
+                              suspended: s.status !== 'SUSPENDED',
+                            })
+                          }
+                        >
+                          {s.status === 'SUSPENDED'
+                            ? t.merchant.liftSuspension
+                            : t.merchant.suspend}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -275,22 +294,42 @@ function MerchantPage() {
         />
       )}
 
+      {settingsStore && (
+        <StoreSettingsCard
+          key={settingsStore.id}
+          store={settingsStore}
+          onChanged={refresh}
+          onClose={() => setSettingsFor(null)}
+        />
+      )}
+
       <CreateBranchCard merchantId={merchantId} marketId={m.marketId} onCreated={refresh} />
       <InviteCard merchantId={merchantId} onInvited={refresh} />
 
       <Card title={t.merchant.members}>
+        {removed && <Notice className="mb-3">{t.storeSettings.removed(removed)}</Notice>}
         {m.members.length === 0 ? (
           <p className="ws-body-sm text-text-muted">{t.merchant.noMembers}</p>
         ) : (
-          <ul className="space-y-1 ws-body-sm" data-testid="members">
+          <ul className="divide-y divide-border ws-body-sm" data-testid="members">
             {m.members.map((member) => (
-              <li key={member.id}>
-                {member.displayName} · <bdi>{member.email}</bdi> ·{' '}
-                <strong>{label(t.memberRole, member.role)}</strong>
-                {' · '}
-                {member.allBranches
-                  ? t.merchant.allBranches
-                  : t.merchant.someBranches(member.storeIds.length)}
+              <li key={member.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+                <span className="min-w-0 flex-1">
+                  <bdi>{member.displayName}</bdi> · <bdi>{member.email}</bdi> ·{' '}
+                  <strong>{label(t.memberRole, member.role)}</strong>
+                  {' · '}
+                  {member.allBranches
+                    ? t.merchant.allBranches
+                    : t.merchant.someBranches(member.storeIds.length)}
+                </span>
+                <MemberRemoval
+                  merchantId={merchantId}
+                  member={member}
+                  onRemoved={async () => {
+                    setRemoved(member.displayName);
+                    await refresh();
+                  }}
+                />
               </li>
             ))}
           </ul>
@@ -519,7 +558,7 @@ function InviteCard({
           invite.mutate();
         }}
       >
-        <div className="flex-1">
+        <div className="min-w-60 flex-1">
           <TextField
             label={t.merchant.memberEmail}
             type="email"
