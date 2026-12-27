@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
+import { CountryField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -391,12 +392,10 @@ function Chains({
             </label>
           )}
           {effective === 'country' && (
-            <TextField
-              label={t.country}
-              dir="ltr"
-              maxLength={2}
-              value={value}
-              onChange={(e) => setValue(e.target.value.toUpperCase())}
+            <CountryField
+              data-testid="chain-country"
+              value={value || undefined}
+              onChange={(id) => setValue(id ?? '')}
             />
           )}
           {(effective === 'market' || effective === 'operator') && (
@@ -494,12 +493,10 @@ function Operators({
           save(() => createFn({ data: { country, code, prefixes: list } }));
         }}
       >
-        <TextField
-          label={t.operatorCountry}
-          dir="ltr"
-          maxLength={2}
-          value={country}
-          onChange={(e) => setCountry(e.target.value.toUpperCase())}
+        <CountryField
+          data-testid="operator-country"
+          value={country || undefined}
+          onChange={(id) => setCountry(id ?? '')}
         />
         <TextField
           label={t.code}

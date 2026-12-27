@@ -131,10 +131,6 @@ export const refundsEn = {
     requestsMarketNote: 'Proposals are not filtered by market.',
     cashTitle: 'Cash refunds',
     cashEmpty: 'No cash refunds match.',
-    orderFilter: 'Order ID (proposals only)',
-    orderFilterInvalid: 'Paste the full order ID.',
-    applyFilter: 'Apply',
-    clearFilter: 'Clear',
     onlineOutcome:
       'The provider’s outcome is on the order page. Do not tell the customer it is paid until it says “Refunded”.',
     seeCashRefunds: 'The payment is followed under “Cash refunds”.',

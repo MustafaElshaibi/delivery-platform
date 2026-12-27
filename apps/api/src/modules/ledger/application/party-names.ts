@@ -21,9 +21,13 @@ export class PartyNames {
     private readonly accounts: AccountDirectory,
   ) {}
 
-  /** Names for the given parties, keyed `TYPE:id`. */
+  /**
+   * Names for the given parties, keyed `TYPE:id`. With `language` ar, a merchant's Arabic name
+   * where it has one.
+   */
   async lookup(
     parties: readonly { partyType: string | null; partyId: string | null }[],
+    language: 'ar' | 'en' = 'en',
   ): Promise<Map<string, string>> {
     const ids = (type: NamedPartyType) => [
       ...new Set(parties.flatMap((p) => (p.partyType === type && p.partyId ? [p.partyId] : []))),
@@ -32,7 +36,7 @@ export class PartyNames {
     const courierIds = ids('COURIER');
     const [merchants, couriers] = await Promise.all([
       merchantIds.length > 0
-        ? this.merchants.merchantNames(merchantIds)
+        ? this.merchantNames(merchantIds, language)
         : new Map<string, string>(),
       courierIds.length > 0 ? this.accounts.displayNames(courierIds) : new Map<string, string>(),
     ]);
@@ -40,6 +44,12 @@ export class PartyNames {
     for (const [id, name] of merchants) names.set(`MERCHANT:${id}`, name);
     for (const [id, name] of couriers) names.set(`COURIER:${id}`, name);
     return names;
+  }
+
+  private async merchantNames(ids: string[], language: 'ar' | 'en') {
+    if (language === 'en') return this.merchants.merchantNames(ids);
+    const both = await this.merchants.merchantBothNames(ids);
+    return new Map([...both].map(([id, m]) => [id, m.nameAr ?? m.name]));
   }
 
   /** `partyName` for one row of a page, or null when unknown. */

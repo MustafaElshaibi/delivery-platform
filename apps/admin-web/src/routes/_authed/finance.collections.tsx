@@ -9,6 +9,7 @@ import {
   FIN,
   ListState,
   Money,
+  Period,
   StatusBadge,
   useFinList,
 } from '../../components/finance';
@@ -48,10 +49,10 @@ function CollectionsPage() {
             value={search.status ?? ''}
             onChange={(e) =>
               void navigate({
-                search: {
-                  ...search,
+                search: (now) => ({
+                  ...now,
                   status: (e.target.value || undefined) as (typeof STATUSES)[number],
-                },
+                }),
               })
             }
             className="ws-input"
@@ -121,10 +122,19 @@ function CollectionRow({
           params={{ statementId: c.statementId }}
           className="link"
         >
-          <bdi dir="ltr" className="font-mono ws-caption">
-            {c.statementId.slice(0, 8)}
-          </bdi>
+          {s?.partyName ? (
+            <bdi>{s.partyName}</bdi>
+          ) : (
+            <bdi dir="ltr" className="font-mono ws-caption">
+              {c.statementId.slice(0, 8)}
+            </bdi>
+          )}
         </Link>
+        {s && (
+          <div className="ws-caption text-text-muted">
+            <Period start={s.periodStart} end={s.periodEnd} />
+          </div>
+        )}
       </td>
       <td className="py-2 text-end">
         {s ? (

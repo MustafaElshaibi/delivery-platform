@@ -82,6 +82,274 @@
     }
   }
 
+  /* A folded group of the menu: its title opens it. */
+  .side-group__title {
+    display: flex;
+    align-items: center;
+    gap: var(--ws-space-2);
+    min-block-size: var(--ws-size-touch);
+    padding-inline: var(--ws-space-3);
+    border-radius: var(--ws-radius-control);
+    color: var(--ws-text-muted);
+    font: var(--ws-type-caption);
+    list-style: none;
+    cursor: pointer;
+  }
+  .side-group__title::-webkit-details-marker {
+    display: none;
+  }
+  .side-group__title:hover {
+    background: var(--ws-surface-sunken);
+    color: var(--ws-text);
+  }
+  .side-group__chevron {
+    margin-inline-start: auto;
+    rotate: 90deg;
+  }
+  .side-group[open] .side-group__chevron {
+    rotate: -90deg;
+  }
+  /* In Arabic the icon is mirrored first, so it turns the other way. */
+  [dir='rtl'] .side-group__chevron {
+    rotate: -90deg;
+  }
+  [dir='rtl'] .side-group[open] .side-group__chevron {
+    rotate: 90deg;
+  }
+  /* Once open, each page carries its own number. */
+  .side-group[open] .side-group__count {
+    display: none;
+  }
+
+  .finder-option {
+    display: flex;
+    align-items: center;
+    gap: var(--ws-space-3);
+    min-block-size: var(--ws-size-touch);
+    padding: var(--ws-space-2) var(--ws-space-3);
+    border-radius: var(--ws-radius-control);
+    color: var(--ws-text);
+    font: var(--ws-type-body-sm);
+    cursor: pointer;
+  }
+  .finder-option[aria-selected='true'] {
+    background: var(--ws-primary-soft);
+    color: var(--ws-primary-strong);
+  }
+
+  /* A picker: a field whose list opens under it (components/choice-field.tsx). */
+  .choice__box {
+    position: relative;
+  }
+  .choice__input {
+    inline-size: 100%;
+    padding-inline-end: var(--ws-size-touch);
+    text-overflow: ellipsis;
+  }
+  .choice__side {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    inline-size: var(--ws-size-touch);
+    color: var(--ws-text-muted);
+  }
+  .choice__arrow {
+    pointer-events: none;
+    rotate: 90deg;
+  }
+  [dir='rtl'] .choice__arrow {
+    rotate: -90deg;
+  }
+  .choice__panel {
+    position: absolute;
+    z-index: 30;
+    inset-inline: 0;
+    inset-block-start: calc(100% + var(--ws-space-1));
+    min-inline-size: min(18rem, 80vw);
+    padding: var(--ws-space-1);
+    border: 1px solid var(--ws-border);
+    border-radius: var(--ws-radius-card);
+    background: var(--ws-surface);
+    box-shadow: var(--ws-shadow-float);
+  }
+  .choice__list {
+    max-block-size: min(18rem, 50dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .choice__option {
+    flex-wrap: wrap;
+    column-gap: var(--ws-space-3);
+    row-gap: 0;
+  }
+  .choice__detail {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+  .choice__foot {
+    display: flex;
+    gap: var(--ws-space-3);
+    padding-inline: var(--ws-space-3);
+  }
+  .choice__foot:not(:empty) {
+    padding-block: var(--ws-space-2);
+  }
+
+  /* A report as it will be printed (components/report.tsx): paper, in any theme. */
+  .sheet {
+    --sheet-ink: #1f1a17;
+    --sheet-muted: #6b625c;
+    --sheet-line: #d9d2cc;
+    display: grid;
+    gap: 1rem;
+    max-inline-size: 56rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 4vw, 2.5rem);
+    border: 1px solid var(--sheet-line);
+    border-block-start: 5px solid var(--sheet-accent);
+    background: #fff;
+    color: var(--sheet-ink);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+  .sheet[data-size='SMALL'] {
+    font-size: 0.8125rem;
+  }
+  .sheet[data-size='LARGE'] {
+    font-size: 1rem;
+  }
+  .sheet[data-orientation='LANDSCAPE'] {
+    max-inline-size: 72rem;
+  }
+  .sheet__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-block-end: 0.75rem;
+    border-block-end: 1px solid var(--sheet-line);
+  }
+  .sheet__head[data-logo='CENTER'] {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .sheet__head[data-logo='END'] {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+  .sheet__logo {
+    max-inline-size: 12rem;
+    max-block-size: 4.5rem;
+    object-fit: contain;
+  }
+  .sheet__company {
+    font-size: 1.4em;
+    font-weight: 700;
+  }
+  .sheet__title {
+    font-size: 1.6em;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .sheet__section {
+    font-size: 1.1em;
+    font-weight: 700;
+  }
+  .sheet__muted {
+    color: var(--sheet-muted);
+  }
+  .sheet__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.25rem 1.5rem;
+  }
+  .sheet__facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+  .sheet__facts dt {
+    color: var(--sheet-muted);
+  }
+  .sheet__facts dd {
+    font-weight: 600;
+  }
+  .sheet__warning {
+    padding: 0.5rem 0.75rem;
+    background: #fff4d6;
+  }
+  .sheet__table {
+    inline-size: 100%;
+    border-collapse: collapse;
+  }
+  .sheet__table :is(th, td) {
+    padding: 0.35rem 0.5rem;
+    border-block-end: 1px solid var(--sheet-line);
+    text-align: start;
+    vertical-align: top;
+  }
+  .sheet__table .ws-end {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .sheet__table th {
+    border-block-end: 2px solid var(--sheet-accent);
+    background: color-mix(in srgb, var(--sheet-accent) 12%, white);
+    font-weight: 700;
+  }
+  .sheet__table [data-role='detail'] {
+    color: var(--sheet-muted);
+  }
+  .sheet__table [data-role='detail'] td:first-child {
+    padding-inline-start: 1.75rem;
+  }
+  .sheet__table [data-role='total'] {
+    background: #f4f1ee;
+    font-weight: 700;
+  }
+  .sheet__more {
+    padding: 0.5rem 0.75rem;
+    border: 1px dashed var(--sheet-line);
+    text-align: center;
+  }
+  .sheet__signatures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 2rem;
+    padding-block-start: 2.5rem;
+  }
+  .sheet__signatures p {
+    padding-block-start: 0.5rem;
+    border-block-start: 1px solid var(--sheet-ink);
+  }
+  .sheet__foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    padding-block-start: 0.5rem;
+    border-block-start: 1px solid var(--sheet-line);
+    font-size: 0.9em;
+  }
+
+  /* Waiting work on the overview: the whole box leads to it. */
+  .work-link {
+    display: flex;
+    align-items: center;
+    gap: var(--ws-space-3);
+    block-size: 100%;
+    min-block-size: 4rem;
+    padding: var(--ws-space-2) var(--ws-space-3);
+    border: 1px solid var(--ws-border);
+    border-radius: var(--ws-radius-control);
+  }
+  .work-link:hover {
+    border-color: var(--ws-border-strong);
+    background: var(--ws-surface-sunken);
+  }
+
   /* Sections of one page: finance, courier states, policy levels. */
   .tab {
     flex: none;

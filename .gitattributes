@@ -6,4 +6,5 @@
 *.ico binary
 *.webp binary
 *.pdf binary
+*.ttf binary
 *.ps1 text eol=crlf

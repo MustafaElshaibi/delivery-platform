@@ -3,13 +3,20 @@ import { useServerFn } from '@tanstack/react-start';
 import { Fragment, type ReactNode, useState } from 'react';
 import { z } from '../../lib/zod';
 import { CsvDownloadLink } from '../../components/csv';
-import { MarketSelect, Money, ReportState, useFinReport } from '../../components/finance';
+import {
+  MarketSelect,
+  Money,
+  ReportState,
+  useFinReport,
+  useMarketChoice,
+} from '../../components/finance';
 import {
   ExplainedAmount,
   FigureRow,
   IncomeWarning,
   useAccountName,
 } from '../../components/finance-reports';
+import { ReportButton } from '../../components/report';
 import { Alert, Card, TextField } from '../../components/ui';
 import { useT } from '../../i18n/i18n';
 import {
@@ -65,7 +72,7 @@ function ReportsPage() {
   const payoutsFn = useServerFn(finPayoutReport);
   const to = search.to ?? todayUtc();
   const from = search.from ?? monthStart(to);
-  const { marketId } = search;
+  const { marketId } = useMarketChoice(search.marketId);
   const period = { marketId: marketId ?? '', from, to };
   const data = { marketId: period.marketId, from: dayStart(from), to: dayEnd(to) };
   const key = [marketId, from, to];
@@ -95,8 +102,15 @@ function ReportsPage() {
       {t.finance.reports.csv}
     </CsvDownloadLink>
   );
+  const document = (report: 'income-summary' | 'movements' | 'payouts') => (
+    <ReportButton
+      question={{ report, ...data }}
+      csvHref={financeCsvHref(report, data)}
+      canDesign={hasPermission(profile, 'branding.manage')}
+    />
+  );
   const set = (change: Partial<Period>) =>
-    void navigate({ search: { ...search, ...change }, replace: true });
+    void navigate({ search: (now) => ({ ...now, ...change }), replace: true });
 
   return (
     <div className="space-y-5">
@@ -125,12 +139,12 @@ function ReportsPage() {
       )}
       {marketId && account && (
         <>
-          <Card title={t.finance.reports.incomeSummary}>
+          <Card title={t.finance.reports.incomeSummary} actions={document('income-summary')}>
             {csv('income-summary')}
             <ReportState report={income} />
             {income.data && <Income report={income.data} period={period} />}
           </Card>
-          <Card title={t.finance.reports.movements}>
+          <Card title={t.finance.reports.movements} actions={document('movements')}>
             {csv('movements')}
             <ReportState report={movements} />
             {movements.data && <MovementTable report={movements.data} period={period} />}
@@ -138,7 +152,7 @@ function ReportsPage() {
         </>
       )}
       {marketId && settle && (
-        <Card title={t.finance.reports.payoutReport}>
+        <Card title={t.finance.reports.payoutReport} actions={document('payouts')}>
           {csv('payouts')}
           <ReportState report={payouts} />
           {payouts.data && <Payouts report={payouts.data} />}

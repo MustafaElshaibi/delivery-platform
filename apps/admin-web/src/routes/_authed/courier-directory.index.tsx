@@ -1,8 +1,8 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
 import { Filter, LoadMore, useYesNo } from '../../components/directory';
+import { useKeptState } from '../../components/kept-state';
 import { Alert, Badge, Button, Card, Loading, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
@@ -32,9 +32,9 @@ function CourierDirectoryPage() {
   const yesNo = useYesNo();
   const optionsFn = useServerFn(courierOptions);
   const searchFn = useServerFn(searchCouriers);
-  const [text, setText] = useState('');
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [filters, setFilters] = useState<Filters>({});
+  const [text, setText] = useKeptState('search', '');
+  const [draft, setDraft] = useKeptState<Record<string, string>>('draft', {});
+  const [filters, setFilters] = useKeptState<Filters>('filters', text ? { q: text } : {});
   const options = useQuery({ queryKey: ['courier-options'], queryFn: () => optionsFn() });
   const pages = useInfiniteQuery({
     queryKey: ['courier-directory', filters],

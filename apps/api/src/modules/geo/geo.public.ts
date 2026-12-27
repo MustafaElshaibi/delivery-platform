@@ -236,6 +236,15 @@ export class MarketQueries {
     });
   }
 
+  /** Names of markets for lists and reports. */
+  async names(ids: readonly string[]): Promise<Map<string, string>> {
+    const rows = await this.prisma.market.findMany({
+      where: { id: { in: [...new Set(ids)] } },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((m) => [m.id, m.name]));
+  }
+
   /** `list()` with each currency's minor-unit digits, for one whole-list read (no per-market query). */
   async listWithCurrency(): Promise<
     { id: string; code: string; name: string; currencyCode: string; currencyExponent: number }[]
@@ -254,6 +263,22 @@ export class MarketQueries {
       ...market,
       currencyExponent: currency.exponent,
     }));
+  }
+
+  /**
+   * Every market with the clock its business days follow: the zone most of its cities are in
+   * (UTC while it has none).
+   */
+  async listWithTimezone(): Promise<
+    { id: string; code: string; name: string; active: boolean; timezone: string }[]
+  > {
+    return this.prisma.$queryRaw`
+      SELECT m.id::text AS id, m.code, m.name, m.status = 'ACTIVE' AS active,
+             coalesce((SELECT c.timezone FROM cities c WHERE c.market_id = m.id
+                        GROUP BY c.timezone ORDER BY count(*) DESC, c.timezone LIMIT 1),
+                      'UTC') AS timezone
+        FROM markets m
+       ORDER BY m.code`;
   }
 
   /** Every market with the country it settles in, in code order (one query). */

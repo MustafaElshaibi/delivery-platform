@@ -16,6 +16,7 @@ import {
   SelectField,
   TextField,
 } from '../../components/ui';
+import { StoreField } from '../../components/choices';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { bannerBody, type BannerForm, emptyBannerForm, formOfBanner } from '../../lib/banners';
 import { hasPermission } from '../../lib/permissions';
@@ -269,21 +270,16 @@ function Editor({
   const [form, setForm] = useState<BannerForm>(() =>
     banner ? formOfBanner(banner, market.timeZone) : emptyBannerForm(),
   );
-  const [q, setQ] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const set = (change: Partial<BannerForm>) => setForm((f) => ({ ...f, ...change }));
   const targets = useQuery({
-    queryKey: ['admin-banner-targets', market.id, q],
-    queryFn: () => targetsFn({ data: { marketId: market.id, ...(q ? { q } : {}) } }),
-    enabled: form.linkType !== '',
+    queryKey: ['admin-banner-targets', market.id],
+    queryFn: () => targetsFn({ data: { marketId: market.id } }),
+    enabled: form.linkType === 'STORE_TYPE',
   });
   const found = targets.data?.ok ? targets.data.value : { stores: [], storeTypes: [] };
   // The link already there stays a choice, also when the search or a switch-off leaves it out.
   const current = banner?.link;
-  const stores =
-    current?.storeId && !found.stores.some((s) => s.id === current.storeId)
-      ? [{ id: current.storeId, name: current.name, nameAr: current.nameAr }, ...found.stores]
-      : found.stores;
   const types =
     current?.storeTypeCode && !found.storeTypes.some((s) => s.code === current.storeTypeCode)
       ? [
@@ -362,26 +358,12 @@ function Editor({
         <option value="STORE_TYPE">{t.banners.linkType}</option>
       </SelectField>
       {form.linkType === 'STORE' && (
-        <div className="space-y-2">
-          <TextField
-            label={t.banners.searchStore}
-            maxLength={80}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <SelectField
-            label={t.banners.store}
-            value={form.storeId}
-            onChange={(e) => set({ storeId: e.target.value })}
-          >
-            <option value="">{t.banners.choose}</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {localName(s, locale)}
-              </option>
-            ))}
-          </SelectField>
-        </div>
+        <StoreField
+          marketId={market.id}
+          data-testid="banner-store"
+          value={form.storeId || undefined}
+          onChange={(id) => set({ storeId: id ?? '' })}
+        />
       )}
       {form.linkType === 'STORE_TYPE' && (
         <SelectField

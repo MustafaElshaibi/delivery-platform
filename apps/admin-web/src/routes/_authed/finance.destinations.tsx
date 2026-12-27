@@ -17,6 +17,7 @@ import {
   useFinanceAct,
   useFinList,
 } from '../../components/finance';
+import { CourierField, MerchantField, PartyField } from '../../components/choices';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { finDestinations } from '../../server/finance.functions';
@@ -42,11 +43,20 @@ function DestinationsPage() {
   return (
     <div className="space-y-5">
       <Card title={t.finance.destinations.title}>
-        <MarketSelect
-          value={search.marketId}
-          optional={t.finance.payouts.allMarkets}
-          onChange={(id) => void navigate({ search: { ...search, marketId: id } })}
-        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <MarketSelect
+            value={search.marketId}
+            optional={t.finance.payouts.allMarkets}
+            onChange={(id) => void navigate({ search: (now) => ({ ...now, marketId: id }) })}
+          />
+          <PartyField
+            marketId={search.marketId}
+            empty={t.choices.all}
+            data-testid="destination-filter"
+            value={search.partyId}
+            onChange={(id) => void navigate({ search: (now) => ({ ...now, partyId: id }) })}
+          />
+        </div>
       </Card>
       <Card>
         <div className="overflow-x-auto">
@@ -159,6 +169,13 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
   });
   const set = (k: keyof typeof d) => (e: { target: { value: string } }) =>
     setD((x) => ({ ...x, [k]: e.target.value }));
+  const party = {
+    value: partyId || undefined,
+    onChange: (id: string | undefined) => setPartyId(id ?? ''),
+    disabled: !marketId,
+    ...(marketId ? { marketId } : { hint: t.choices.marketFirst }),
+    'data-testid': 'destination-party',
+  };
   if (!open) {
     return (
       <div className="space-y-2">
@@ -186,9 +203,9 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
         onSubmit={(e) => {
           e.preventDefault();
           setLocalError('');
-          if (!marketId || !/^[0-9a-f-]{36}$/i.test(partyId.trim()) || d.name.trim().length < 2) {
-            return setLocalError(t.finance.common.pickMarketFirst);
-          }
+          if (!marketId) return setLocalError(t.choices.marketFirst);
+          if (!partyId) return setLocalError(t.finance.common.partyMissing);
+          if (d.name.trim().length < 2) return setLocalError(t.finance.destinations.holderMissing);
           const details = Object.fromEntries(
             Object.entries(d)
               .map(([k, v]) => [k, v.trim()])
@@ -196,19 +213,28 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
           );
           act.run('destination.propose', undefined, {
             partyType,
-            partyId: partyId.trim(),
+            partyId,
             marketId,
             method,
             details,
           });
         }}
       >
-        <MarketSelect value={marketId} onChange={setMarketId} />
+        <MarketSelect
+          value={marketId}
+          onChange={(id) => {
+            setMarketId(id);
+            setPartyId('');
+          }}
+        />
         <label className="ws-field">
           <span className="ws-field__label">{t.finance.destinations.partyType}</span>
           <select
             value={partyType}
-            onChange={(e) => setPartyType(e.target.value as (typeof PARTY_TYPES)[number])}
+            onChange={(e) => {
+              setPartyType(e.target.value as (typeof PARTY_TYPES)[number]);
+              setPartyId('');
+            }}
             className="ws-input"
           >
             {PARTY_TYPES.map((p) => (
@@ -218,12 +244,7 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
             ))}
           </select>
         </label>
-        <TextField
-          label={t.finance.common.partyId}
-          dir="ltr"
-          value={partyId}
-          onChange={(e) => setPartyId(e.target.value)}
-        />
+        {partyType === 'MERCHANT' ? <MerchantField {...party} /> : <CourierField {...party} />}
         <label className="ws-field">
           <span className="ws-field__label">{t.finance.common.method}</span>
           <select

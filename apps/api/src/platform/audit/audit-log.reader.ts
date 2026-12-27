@@ -35,6 +35,19 @@ const likeLiteral = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 export class AuditLogReader {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The kinds of action and record among the latest `rows` entries, for a filter to choose from. */
+  async recentTerms(rows: number): Promise<{ actions: string[]; resourceTypes: string[] }> {
+    const found = await this.prisma.$queryRaw<{ action: string; resourceType: string }[]>`
+      SELECT DISTINCT action, resource_type AS "resourceType"
+        FROM (SELECT action, resource_type FROM audit_logs
+               ORDER BY occurred_at DESC LIMIT ${rows}) AS latest`;
+    const sorted = (values: string[]) => [...new Set(values)].sort();
+    return {
+      actions: sorted(found.map((r) => r.action)),
+      resourceTypes: sorted(found.map((r) => r.resourceType)),
+    };
+  }
+
   /** Newest first on (occurred_at, id). */
   list(filter: AuditLogFilter): Promise<AuditLogRow[]> {
     const where: Prisma.Sql[] = [Prisma.sql`true`];

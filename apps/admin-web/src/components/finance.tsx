@@ -50,7 +50,7 @@ export function useMarketMoney(marketId: string | undefined) {
 }
 
 /** The market list every market picker loads; one cache entry for the pickers and the digits. */
-function useMarketSubjects<T = Awaited<ReturnType<typeof policySubjects>>>(
+export function useMarketSubjects<T = Awaited<ReturnType<typeof policySubjects>>>(
   select?: (result: Awaited<ReturnType<typeof policySubjects>>) => T,
 ) {
   const subjects = useServerFn(policySubjects);
@@ -59,6 +59,19 @@ function useMarketSubjects<T = Awaited<ReturnType<typeof policySubjects>>>(
     queryFn: () => subjects({ data: { scope: 'MARKET' } }),
     select,
   });
+}
+
+/**
+ * The market chosen in the address or, where the platform has only one, that one: nobody chooses
+ * from a list of one. The address stays as it is, so Back is not caught by a rewrite.
+ */
+export function useMarketChoice(chosen: string | undefined) {
+  const result = useMarketSubjects().data;
+  const markets = result?.ok ? result.value : [];
+  return {
+    marketId: chosen ?? (markets.length === 1 ? markets[0]?.id : undefined),
+    several: markets.length !== 1,
+  };
 }
 
 const digitsOfList = (result: Awaited<ReturnType<typeof policySubjects>>) =>

@@ -37,8 +37,6 @@ export const bannersAr: typeof bannersEn = {
   linkNone: 'لا شيء',
   linkStore: 'متجرًا',
   linkType: 'نوع متاجر',
-  searchStore: 'ابحث عن متجر باسمه',
-  store: 'المتجر',
   storeType: 'نوع المتاجر',
   choose: 'اختر…',
   unavailable: 'لا تظهر لأحد: متوقف مؤقتًا أو مغلق أو موقوف.',

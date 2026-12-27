@@ -66,6 +66,11 @@ class FailedJobPageDto {
   @ApiProperty() offset!: number;
 }
 
+class FailedEventTypeDto {
+  @ApiProperty() eventType!: string;
+  @ApiProperty() count!: number;
+}
+
 class RetryResultDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ['PENDING'] }) status!: string;
@@ -83,6 +88,13 @@ export class FailedJobsController {
   @ApiEnvelopedResponse(FailedJobPageDto)
   list(@Query() query: FailedJobsQuery) {
     return this.jobs.list(query.limit, query.offset, query.eventType);
+  }
+
+  @Get('event-types')
+  @ApiOperation({ summary: 'The event types with failed jobs, and how many' })
+  @ApiEnvelopedResponse(FailedEventTypeDto, { isArray: true })
+  eventTypes() {
+    return this.jobs.eventTypes();
   }
 
   @Get(':jobId')

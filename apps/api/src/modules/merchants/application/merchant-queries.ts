@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { nameSpellings } from '../../../common/search/name-spellings.js';
+import { escapeLike } from '../../../common/search/search-terms.js';
 import {
   PrismaService,
   type TransactionClient,
@@ -37,6 +39,37 @@ export interface StoreSummary {
   nameAr: string | null;
   status: StoreContext['storeStatus'];
 }
+
+export interface ChoiceFilter {
+  marketId?: string;
+  /** Part of either name. */
+  q?: string;
+  /** The last row already shown. */
+  after?: string;
+  /** Only these. */
+  only?: readonly string[];
+}
+
+const inMarket = (f: ChoiceFilter) => ({
+  ...(f.marketId ? { marketId: f.marketId } : {}),
+});
+
+const namedLike = (q: string | undefined) => {
+  const typed = q?.trim();
+  if (!typed) return {};
+  return {
+    OR: nameSpellings(typed).flatMap((spelling) => {
+      const like = { contains: escapeLike(spelling), mode: 'insensitive' as const };
+      return [{ name: like }, { nameAr: like }];
+    }),
+  };
+};
+
+const pageAfter = (after: string | undefined, take: number) => ({
+  orderBy: [{ name: 'asc' as const }, { id: 'asc' as const }],
+  take,
+  ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+});
 
 @Injectable()
 export class MerchantQueries {
@@ -254,6 +287,51 @@ export class MerchantQueries {
       cityId: r.cityId,
       marketId: r.merchant.marketId,
     }));
+  }
+
+  /** One page of merchants for a staff picker, A to Z; `after` is the last one seen. */
+  async merchantChoices(filter: ChoiceFilter, take: number) {
+    return this.prisma.merchant.findMany({
+      where: {
+        ...inMarket(filter),
+        ...namedLike(filter.q),
+        ...(filter.only ? { id: { in: [...filter.only] } } : {}),
+      },
+      ...pageAfter(filter.after, take),
+      select: { id: true, name: true, nameAr: true, status: true, marketId: true },
+    });
+  }
+
+  /** One page of branches for a staff picker, A to Z, with the merchant's names. */
+  async storeChoices(filter: ChoiceFilter & { merchantId?: string }, take: number) {
+    const named = namedLike(filter.q);
+    return this.prisma.store.findMany({
+      where: {
+        merchant: { ...inMarket(filter) },
+        ...(filter.merchantId ? { merchantId: filter.merchantId } : {}),
+        ...(filter.only ? { id: { in: [...filter.only] } } : {}),
+        ...(named.OR ? { OR: [...named.OR, { merchant: { OR: named.OR } }] } : {}),
+      },
+      ...pageAfter(filter.after, take),
+      select: {
+        id: true,
+        name: true,
+        nameAr: true,
+        status: true,
+        merchant: { select: { name: true, nameAr: true, marketId: true } },
+      },
+    });
+  }
+
+  /** Both names of these merchants, for documents written in one language. */
+  async merchantBothNames(
+    merchantIds: readonly string[],
+  ): Promise<Map<string, { name: string; nameAr: string | null }>> {
+    const rows = await this.prisma.merchant.findMany({
+      where: { id: { in: [...new Set(merchantIds)] } },
+      select: { id: true, name: true, nameAr: true },
+    });
+    return new Map(rows.map((r) => [r.id, r]));
   }
 
   /** The branches of a market with their places, for the dispatch map. */

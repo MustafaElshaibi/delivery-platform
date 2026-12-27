@@ -45,6 +45,7 @@ export {
   type UnclaimedEntry,
 } from './application/ledger-settlement-reader.js';
 export { csvRow, formatMinor, moneyCells } from './domain/report-format.js';
+export { ledgerKindName } from './domain/report-words.js';
 export { validateReportRange } from './domain/ledger-report-params.js';
 export {
   type ReportScope,
@@ -53,4 +54,5 @@ export {
 } from './application/report-scope.js';
 export { AdjustmentService } from './application/adjustment.service.js';
 export { CourierDirectory, type CourierDirectoryPort } from './application/party-directory.js';
+export { LedgerParties, type MarketAccount } from './application/ledger-parties.js';
 export { PartyNames, type NamedPartyType } from './application/party-names.js';

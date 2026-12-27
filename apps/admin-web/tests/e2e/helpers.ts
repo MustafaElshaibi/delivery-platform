@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { apiTestEnv } from './env';
@@ -40,4 +40,46 @@ export async function signIn(page: Page, email: string, password: string): Promi
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+/** Links by the exact name of their page. One with waiting work carries its number after the name. */
+const linkNamed = (page: Page, name: string): Locator =>
+  page.locator('a').filter({ hasText: new RegExp(`^${name}(\\s*\\d.*)?$`) });
+
+/** The menu's link to a page; `scope` is the menu of a small screen, or the whole page. */
+export const menuLink = (page: Page, name: string, scope: Page | Locator = page): Locator =>
+  scope.getByRole('navigation', { name: /^(Pages|الصفحات)$/ }).locator(linkNamed(page, name));
+
+/**
+ * Opens a page from the menu by its exact name. Setup and Administration are folded until they are
+ * opened or hold the current page, so their title may have to be pressed first (T-WEB-018).
+ */
+export async function openPage(page: Page, name: string): Promise<void> {
+  const link = menuLink(page, name);
+  await expect(link).toHaveCount(1);
+  if (!(await link.isVisible()))
+    await page
+      .getByRole('navigation', { name: /^(Pages|الصفحات)$/ })
+      .locator('details')
+      .filter({ has: linkNamed(page, name) })
+      .locator('summary')
+      .click();
+  await link.click();
+}
+
+/**
+ * Chooses one line of a list field (T-WEB-019). The list opens by itself; `typed` narrows it where
+ * other tests may have filled it.
+ */
+export async function choose(
+  scope: Page | Locator,
+  testId: string,
+  id: string,
+  typed?: string,
+): Promise<void> {
+  const field = scope.getByTestId(testId);
+  await field.click();
+  if (typed) await field.fill(typed);
+  await scope.getByTestId(`${testId}-list`).locator(`[data-value="${id}"]`).click();
+  await expect(field).toHaveAttribute('data-value', id);
 }

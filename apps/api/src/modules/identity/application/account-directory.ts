@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { nameSpellings } from '../../../common/search/name-spellings.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { escapeLike, parseDirectorySearch } from '../domain/directory-search.js';
+import { PLATFORM_ROLES } from '../domain/permissions.js';
 import { maskEmail, maskPhone } from '../domain/identifiers.js';
 
 export interface AccountFilter {
   /** Only accounts holding this role. */
-  role?: 'CUSTOMER';
+  role?: 'CUSTOMER' | 'COURIER' | 'STAFF';
   /** Name, the end of a phone number, or (with `matchEmail`) an email. */
   q?: string;
   matchEmail?: boolean;
@@ -45,6 +47,22 @@ export class AccountDirectory {
       where: { AND: [this.where(filter), after ? { id: { lt: after } } : {}] },
       orderBy: { id: 'desc' },
       take,
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
+  /** The next matching accounts after `after`, by name, for a staff picker. */
+  async choices(
+    filter: AccountFilter & { only?: readonly string[] },
+    after: string | undefined,
+    take: number,
+  ): Promise<string[]> {
+    const rows = await this.prisma.user.findMany({
+      where: { AND: [this.where(filter), filter.only ? { id: { in: [...filter.only] } } : {}] },
+      orderBy: [{ displayName: 'asc' }, { id: 'asc' }],
+      take,
+      ...(after ? { cursor: { id: after }, skip: 1 } : {}),
       select: { id: true },
     });
     return rows.map((r) => r.id);
@@ -100,7 +118,10 @@ export class AccountDirectory {
   private where(filter: AccountFilter): NonNullable<UserWhere> {
     const search = parseDirectorySearch(filter.q);
     const and: NonNullable<UserWhere>[] = [];
-    if (filter.role) and.push({ roles: { some: { role: filter.role } } });
+    if (filter.role) {
+      const role = filter.role === 'STAFF' ? { in: [...PLATFORM_ROLES] } : filter.role;
+      and.push({ roles: { some: { role } } });
+    }
     if (filter.suspended !== undefined) {
       and.push({ status: filter.suspended ? 'SUSPENDED' : { not: 'SUSPENDED' } });
     }
@@ -108,13 +129,18 @@ export class AccountDirectory {
       and.push({ phoneVerifiedAt: filter.phoneVerified ? { not: null } : null });
     }
     if (search) {
-      const value = escapeLike(search.value);
-      if (search.kind === 'phoneSuffix') and.push({ phone: { endsWith: value } });
+      if (search.kind === 'phoneSuffix') and.push({ phone: { endsWith: search.value } });
       else {
-        const insensitive = { contains: value, mode: 'insensitive' as const };
+        const like = (text: string) => ({
+          contains: escapeLike(text),
+          mode: 'insensitive' as const,
+        });
         const matches: NonNullable<UserWhere>[] = [];
-        if (search.kind === 'text') matches.push({ displayName: insensitive });
-        if (filter.matchEmail) matches.push({ email: insensitive });
+        if (search.kind === 'text') {
+          const spellings = nameSpellings(search.value);
+          matches.push(...spellings.map((name) => ({ displayName: like(name) })));
+        }
+        if (filter.matchEmail) matches.push({ email: like(search.value) });
         // An email typed into a search without email matching finds nobody, never everybody.
         and.push(matches.length ? { OR: matches } : { id: { in: [] } });
       }

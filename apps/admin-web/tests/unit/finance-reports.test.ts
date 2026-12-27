@@ -8,6 +8,8 @@ import {
   drillDown,
   financeCsvHref,
   groupAccounts,
+  ledgerCsvHref,
+  ledgerQuestion,
   ledgerReportSearch,
   monthStart,
   todayUtc,
@@ -97,6 +99,41 @@ describe('drill-down links', () => {
     expect(financeCsvHref('payouts', { marketId: MARKET, from: 'a', to: 'b' })).toBe(
       `/api/finance-reports/csv?report=payouts&marketId=${MARKET}&from=a&to=b`,
     );
+  });
+});
+
+describe('what the ledger pages ask (T-SETTLEMENT-010)', () => {
+  const chosen = { ...period };
+
+  it('asks nothing until everything it needs is chosen', () => {
+    const none = { report: 'account' as const, from: '2026-03-01', to: '2026-03-31' };
+    expect(ledgerQuestion(none, undefined)).toBeNull();
+    expect(ledgerQuestion({ ...chosen, report: 'account' }, undefined)).toBeNull();
+    const owned = { ...chosen, report: 'account' as const, code: 'merchant_payable' };
+    expect(ledgerQuestion(owned, 'MERCHANT')).toBeNull();
+    expect(ledgerQuestion({ ...owned, ownerId: MARKET }, 'MERCHANT')).toMatchObject({
+      report: 'account-statement',
+      ownerType: 'MERCHANT',
+      ownerId: MARKET,
+      to: '2026-03-31T23:59:59.999Z',
+    });
+    expect(ledgerQuestion({ ...chosen, report: 'courier' }, undefined)).toBeNull();
+    expect(ledgerQuestion({ ...chosen, report: 'trial' }, undefined)).toEqual({
+      report: 'trial-balance',
+      marketId: MARKET,
+      asOf: '2026-03-31T23:59:59.999Z',
+    });
+  });
+
+  it('downloads the same days as CSV', () => {
+    const general = ledgerQuestion({ ...chosen, report: 'general' }, undefined)!;
+    const href = new URL(ledgerCsvHref('general', general, 'YER')!, 'http://x');
+    expect(href.pathname).toBe('/api/accounting/csv');
+    // That download ends before `to`: the last day is still in it.
+    expect(href.searchParams.get('to')).toBe('2026-04-01T00:00:00.000Z');
+    const payables = ledgerQuestion({ ...chosen, report: 'payables', zero: true }, undefined)!;
+    expect(ledgerCsvHref('payables', payables, 'YER')).toContain('report=payables');
+    expect(ledgerCsvHref('payables', payables, 'YER')).toContain('includeZero=true');
   });
 });
 

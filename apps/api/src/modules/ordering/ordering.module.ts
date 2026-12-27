@@ -40,6 +40,7 @@ import {
 import { StoreSales } from './application/store-sales.js';
 import { StoreSalesController } from './presentation/store-sales.controller.js';
 import { OrdersController } from './presentation/orders.controller.js';
+import { OrderingStaffWork } from './application/staff-work.js';
 
 /**
  * Ordering (Phase 4: T-CART-001, T-ORDER-*). Owns: carts, cart_items, orders, order_items,
@@ -87,6 +88,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     OrderCashAnswer,
     OrderRevisions,
     StaffOrders,
+    OrderingStaffWork,
     StoreSales,
     CashBlockService,
     CashOrderLimits,

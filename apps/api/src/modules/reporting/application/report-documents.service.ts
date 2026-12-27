@@ -1,0 +1,142 @@
+import { Injectable, StreamableFile } from '@nestjs/common';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import {
+  type DocumentContent,
+  type DocumentFormat,
+  type DocumentImage,
+  type DocumentLanguage,
+  FORMAT_TYPES,
+  imageSize,
+  renderDocument,
+  type ReportName,
+} from '../../../platform/documents/index.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
+import { FileQueries } from '../../files/files.public.js';
+import {
+  AccountDirectory,
+  type Principal,
+  type RequestContext,
+} from '../../identity/identity.public.js';
+import { applyReportOptions, type DesignSettings, designFor } from '../domain/report-design.js';
+import { LineBudget } from './line-budget.js';
+
+/** Builds what a report shows, reading no more lines than the budget allows. */
+export type ReportBuilder = (lines: LineBudget) => Promise<DocumentContent>;
+
+export interface ReportRequest {
+  report: ReportName;
+  language: DocumentLanguage;
+  build: ReportBuilder;
+  principal: Principal;
+  /** Settings that are not saved yet: the design page shows what they would do. */
+  draft?: DesignSettings;
+}
+export interface ReportFileRequest extends ReportRequest {
+  format: DocumentFormat;
+  /** Shown in the browser (to print) instead of saved. */
+  inline: boolean;
+  context: RequestContext;
+  /** What the audit trail says about this export. A sample holds no data and needs none. */
+  audit: null | {
+    action: string;
+    resourceType: string;
+    resourceId?: string;
+    metadata: Record<string, string | boolean | undefined>;
+  };
+}
+
+/** Logos are never changed in place (a new upload is a new file), so a few are kept in memory. */
+const KEPT_LOGOS = 4;
+
+/**
+ * Every report as a page on screen and as a file (T-SETTLEMENT-010). The module that owns a report builds
+ * its content; the design (policy `platform.report_design`) is put on here, once, for all of them.
+ * The caller has already checked the permission of the report.
+ */
+@Injectable()
+export class ReportDocuments {
+  private readonly logos = new Map<string, DocumentImage>();
+
+  constructor(
+    private readonly policies: PolicyResolver,
+    private readonly files: FileQueries,
+    private readonly accounts: AccountDirectory,
+    private readonly audit: AuditLogService,
+  ) {}
+
+  /** The first lines of the report as they will be printed. */
+  async preview(request: ReportRequest) {
+    const content = await request.build(LineBudget.preview());
+    const { design, settings, logoFileId } = await this.design(request);
+    const { logo, ...look } = design;
+    const urls = logoFileId ? await this.files.publicFiles('BRANDING_ASSET', [logoFileId]) : null;
+    return {
+      report: request.report,
+      content: applyReportOptions(content, request.report, settings),
+      design: { ...look, logoUrl: logo ? (urls?.get(logoFileId!)?.url ?? null) : null },
+    };
+  }
+
+  /** The whole report as a file. Refusals come first; an export is audited before it is sent. */
+  async file(request: ReportFileRequest): Promise<StreamableFile> {
+    const { report, format, language, context, audit } = request;
+    const content = await request.build(LineBudget.file(format));
+    const { design, settings, printedAt } = await this.design(request);
+    const bytes = await renderDocument(
+      format,
+      applyReportOptions(content, report, settings),
+      design,
+      printedAt,
+    );
+    if (audit) {
+      await this.audit.record({
+        actorType: 'USER',
+        actorId: request.principal.userId,
+        action: audit.action,
+        resourceType: audit.resourceType,
+        resourceId: audit.resourceId,
+        requestId: context.requestId ?? undefined,
+        metadata: { report, format, language, ...audit.metadata },
+      });
+    }
+    const name = `wassel-${report}-${printedAt.toISOString().slice(0, 10)}.${format}`;
+    return new StreamableFile(bytes, {
+      type: FORMAT_TYPES[format],
+      disposition: `${request.inline ? 'inline' : 'attachment'}; filename="${name}"`,
+    });
+  }
+
+  private async design({ report, language, principal, draft }: ReportRequest) {
+    const settings = draft ?? (await this.policies.require('platform.report_design', {}));
+    const brand = await this.policies.require('platform.branding', {});
+    const names = await this.accounts.displayNames([principal.userId]);
+    const logoFileId = {
+      BRAND: brand.logoLightFileId,
+      OWN: settings.logoFileId,
+      NONE: null,
+    }[settings.logoSource];
+    const printedAt = new Date();
+    const design = designFor({
+      settings,
+      brand,
+      report,
+      language,
+      logo: logoFileId ? await this.logo(logoFileId) : null,
+      printed: { at: printedAt, by: names.get(principal.userId) ?? null },
+    });
+    return { settings, design, logoFileId, printedAt };
+  }
+
+  /** Null when the file is gone or is a type Word and PDF cannot hold: the report still prints. */
+  private async logo(fileId: string): Promise<DocumentImage | null> {
+    const kept = this.logos.get(fileId);
+    if (kept) return kept;
+    const file = await this.files.publicBytes('BRANDING_ASSET', fileId);
+    const size = file && imageSize(file.bytes);
+    if (!size) return null;
+    const logo = { bytes: file.bytes, ...size };
+    if (this.logos.size >= KEPT_LOGOS) this.logos.clear();
+    this.logos.set(fileId, logo);
+    return logo;
+  }
+}

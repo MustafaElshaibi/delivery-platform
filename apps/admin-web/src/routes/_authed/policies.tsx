@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
 import { Alert, Button, TextField } from '../../components/ui';
+import { CourierField, MerchantField, StoreField } from '../../components/choices';
 import { messagesFor, useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import type { Messages } from '../../i18n/messages.en';
@@ -153,33 +154,30 @@ function SubjectPicker({
 }) {
   const t = useT();
   const describe = useDescribeError();
+  // Too many for a plain list of the page: chosen from one that goes on (T-WEB-019).
+  const people = scope === 'COURIER' || scope === 'MERCHANT' || scope === 'STORE';
   const subjectsFn = useServerFn(policySubjects);
   const subjects = useQuery({
     queryKey: ['admin-policy-subjects', scope],
     queryFn: () => subjectsFn({ data: { scope } }),
-    enabled: scope !== 'COURIER',
+    enabled: !people,
   });
-  const [courierId, setCourierId] = useState(subjectId ?? '');
-  if (scope === 'COURIER') {
+  if (people) {
+    const field = {
+      value: subjectId,
+      onChange: (id: string | undefined) => id && onPick(id),
+      'data-testid': 'policy-subject',
+    };
     return (
-      <form
-        className="flex flex-wrap items-end gap-3"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (z.uuid().safeParse(courierId.trim()).success) onPick(courierId.trim());
-        }}
-      >
-        <div className="w-96">
-          <TextField
-            label={t.policies.courierId}
-            dir="ltr"
-            value={courierId}
-            onChange={(e) => setCourierId(e.target.value)}
-          />
-        </div>
-        <Button type="submit">{t.policies.open}</Button>
-      </form>
+      <div className="max-w-xl">
+        {scope === 'COURIER' ? (
+          <CourierField {...field} />
+        ) : scope === 'MERCHANT' ? (
+          <MerchantField {...field} />
+        ) : (
+          <StoreField {...field} />
+        )}
+      </div>
     );
   }
   const list = subjects.data?.ok ? subjects.data.value : [];

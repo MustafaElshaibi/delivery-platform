@@ -1,5 +1,13 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiProduces,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -13,6 +21,7 @@ import {
   Length,
   Matches,
 } from 'class-validator';
+import { RawResponse } from '../../../platform/http/envelope.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -24,8 +33,24 @@ import {
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { MAX_ORDERS_PER_HAND_IN } from '../../payments/payments.public.js';
+import {
+  REPORT_FILE_OK,
+  REPORT_FILE_TYPES,
+  ReportDocuments,
+  ReportFileQuery,
+  ReportLanguageQuery,
+  ReportPreviewDto,
+} from '../../reporting/reporting.public.js';
+import { CashDocuments } from '../application/cash-documents.service.js';
 import { CourierCashService } from '../application/courier-cash.service.js';
 import { CoveredOrderDto } from './cash-hand-in.dto.js';
+
+class ReconciliationPreviewQuery extends ReportLanguageQuery {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() marketId!: string;
+}
+class ReconciliationFileQuery extends ReportFileQuery {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() marketId!: string;
+}
 
 class OpenCashOrderDto {
   @ApiProperty({ format: 'uuid' }) paymentId!: string;
@@ -357,7 +382,11 @@ export class AdminCourierCashController {
 @ApiErrorResponses(400, 401, 403, 404, 409, 422)
 @Controller('admin')
 export class AdminCashReconciliationController {
-  constructor(private readonly cash: CourierCashService) {}
+  constructor(
+    private readonly cash: CourierCashService,
+    private readonly content: CashDocuments,
+    private readonly documents: ReportDocuments,
+  ) {}
 
   @Get('cash-discrepancies')
   @RequirePermissions(Permission.COURIER_CASH_READ)
@@ -425,6 +454,49 @@ export class AdminCashReconciliationController {
   @ApiEnvelopedResponse(ReconciliationDto)
   reconciliation(@Query('marketId', new ParseUUIDPipe()) marketId: string) {
     return this.cash.reconciliation(marketId);
+  }
+
+  @Get('cash-reconciliation/document')
+  @RequirePermissions(Permission.COURIER_CASH_READ)
+  @ApiOperation({ summary: 'The cash reconciliation as it will be printed, in its design' })
+  @ApiEnvelopedResponse(ReportPreviewDto)
+  reconciliationPreview(
+    @Query() q: ReconciliationPreviewQuery,
+    @CurrentPrincipal() principal: Principal,
+  ) {
+    return this.documents.preview({
+      report: 'cash-reconciliation',
+      language: q.language,
+      principal,
+      build: (lines) => this.content.reconciliation(q.marketId, q.language, lines),
+    });
+  }
+
+  @Get('cash-reconciliation/document/file')
+  @RequirePermissions(Permission.COURIER_CASH_READ)
+  @RawResponse()
+  @ApiOperation({ summary: 'Audited: the cash reconciliation as an Excel, Word or PDF file' })
+  @ApiProduces(...REPORT_FILE_TYPES)
+  @ApiOkResponse(REPORT_FILE_OK)
+  reconciliationFile(
+    @Query() q: ReconciliationFileQuery,
+    @CurrentPrincipal() principal: Principal,
+    @ReqContext() context: RequestContext,
+  ) {
+    return this.documents.file({
+      report: 'cash-reconciliation',
+      language: q.language,
+      format: q.format,
+      inline: q.inline ?? false,
+      principal,
+      context,
+      build: (lines) => this.content.reconciliation(q.marketId, q.language, lines),
+      audit: {
+        action: 'courier_cash.reconciliation_exported',
+        resourceType: 'cash_reconciliation',
+        metadata: { marketId: q.marketId },
+      },
+    });
   }
 
   @Get('cash-reconciliation/days')

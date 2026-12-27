@@ -18,6 +18,7 @@ import {
   TextField,
   useFinanceAct,
 } from '../../components/finance';
+import { ReportButton } from '../../components/report';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import {
@@ -188,7 +189,7 @@ function StatementDetail() {
         )}
       </Card>
       <Related statement={s} viewerId={profile.id} />
-      <Lines statement={s} />
+      <Lines statement={s} canDesign={hasPermission(profile, 'branding.manage')} />
     </div>
   );
 }
@@ -266,7 +267,7 @@ function Related({ statement, viewerId }: { statement: Statement; viewerId: stri
   );
 }
 
-function Lines({ statement }: { statement: Statement }) {
+function Lines({ statement, canDesign }: { statement: Statement; canDesign: boolean }) {
   const t = useT();
   const locale = useLocale();
   const fetchLines = useServerFn(finStatementLines);
@@ -285,7 +286,11 @@ function Lines({ statement }: { statement: Statement }) {
   const lines = (q.data?.pages ?? []).flatMap((p) => p.lines);
   return (
     <Card title={t.finance.statements.lines}>
-      <p className="mb-3">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <ReportButton
+          question={{ report: 'settlement-statement', statementId: statement.id }}
+          canDesign={canDesign}
+        />
         <a
           className="link ws-body-sm"
           href={`/api/settlement-lines/csv?statementId=${statement.id}`}
@@ -293,7 +298,7 @@ function Lines({ statement }: { statement: Statement }) {
         >
           {t.finance.statements.csv}
         </a>
-      </p>
+      </div>
       {q.error && <Alert>{q.error.message}</Alert>}
       <div className="overflow-x-auto">
         <table className="ws-table" data-testid="lines-table">
@@ -321,7 +326,8 @@ function Lines({ statement }: { statement: Statement }) {
                   )}
                 </td>
                 <td>
-                  {t.finance.lineType[l.lineType] ?? l.lineType} · {l.kind}
+                  {t.finance.lineType[l.lineType] ?? l.lineType}
+                  {l.kind && ` · ${t.finance.ledgerKind[l.kind] ?? l.kind}`}
                 </td>
                 <td>
                   <bdi dir="ltr">{l.accountCode}</bdi> {l.side}

@@ -2,17 +2,22 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { Filter } from '../../components/directory';
+import { useKeptState } from '../../components/kept-state';
 import {
   Alert,
   Badge,
   Button,
+  buttonClass,
   Card,
   Loading,
   Notice,
+  PageHead,
   StatusTag,
   TextField,
 } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
+import { plain } from '../../lib/page-finder';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { listMarkets } from '../../server/geo.functions';
@@ -41,6 +46,16 @@ function MerchantsPage() {
   const marketList = markets.data?.ok ? markets.data.markets : [];
   const marketCode = (id: string) => marketList.find((m) => m.id === id)?.code ?? '—';
 
+  const [search, setSearch] = useKeptState('search', '');
+  const [status, setStatus] = useKeptState('status', '');
+  const all = merchants.data?.ok ? merchants.data.merchants : [];
+  const words = plain(search).split(/\s+/).filter(Boolean);
+  const shown = all.filter(
+    (m) =>
+      (!status || m.status === status) &&
+      words.every((w) => plain(`${m.name} ${m.nameAr ?? ''}`).includes(w)),
+  );
+
   const [name, setName] = useState('');
   const [nameAr, setNameAr] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -68,14 +83,43 @@ function MerchantsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="ws-title-lg">{t.merchants.title}</h1>
+      <PageHead
+        title={t.merchants.title}
+        actions={
+          <a href="#add-merchant" className={buttonClass({ variant: 'soft', size: 'sm' })}>
+            {t.merchants.addTitle}
+          </a>
+        }
+      />
       <Card title={t.merchants.organisations}>
         {merchants.isPending && <Loading>{t.common.loading}</Loading>}
         {merchants.data && !merchants.data.ok && <Alert>{describe(merchants.data.error)}</Alert>}
         {merchants.data?.ok && merchants.data.merchants.length === 0 && (
           <p className="ws-body-sm text-text-muted">{t.merchants.empty}</p>
         )}
-        {merchants.data?.ok && merchants.data.merchants.length > 0 && (
+        {all.length > 0 && (
+          <div className="mb-4 grid gap-3 sm:grid-cols-[2fr_1fr]">
+            <TextField
+              label={t.merchants.byName}
+              value={search}
+              autoComplete="off"
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Filter
+              label={t.common.status}
+              value={status}
+              onChange={setStatus}
+              options={[...new Set(all.map((m) => m.status))].map((s) => ({
+                value: s,
+                label: t.merchantStatus[s] ?? s,
+              }))}
+            />
+          </div>
+        )}
+        {all.length > 0 && shown.length === 0 && (
+          <p className="ws-body-sm text-text-muted">{t.directory.none}</p>
+        )}
+        {shown.length > 0 && (
           <div className="overflow-x-auto">
             <table className="ws-table" data-testid="merchants">
               <thead>
@@ -87,7 +131,7 @@ function MerchantsPage() {
                 </tr>
               </thead>
               <tbody>
-                {merchants.data.merchants.map((m) => (
+                {shown.map((m) => (
                   <tr key={m.id}>
                     <td>
                       <Link
@@ -123,7 +167,7 @@ function MerchantsPage() {
         )}
       </Card>
 
-      <Card title={t.merchants.addTitle}>
+      <Card title={t.merchants.addTitle} id="add-merchant" className="scroll-mt-20">
         <form
           className="grid gap-4 sm:grid-cols-2"
           noValidate

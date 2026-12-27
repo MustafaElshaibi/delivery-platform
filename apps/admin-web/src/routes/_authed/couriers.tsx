@@ -4,6 +4,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Filter } from '../../components/directory';
+import { useKeptState } from '../../components/kept-state';
 import { Alert, Badge, Button, Card, Loading, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
@@ -44,9 +45,10 @@ const couriersKey = (status: Status, kind: Kind) => ['admin-couriers', status, k
 
 function CouriersPage() {
   const t = useT();
+  const locale = useLocale();
   const describe = useDescribeError();
-  const [tab, setTab] = useState<Status>('APPLIED');
-  const [kind, setKind] = useState<Kind>('');
+  const [tab, setTab] = useKeptState<Status>('tab', 'APPLIED');
+  const [kind, setKind] = useKeptState<Kind>('kind', '');
   const listFn = useServerFn(listCouriers);
   const citiesFn = useServerFn(listCities);
   const couriers = useQuery({
@@ -57,7 +59,7 @@ function CouriersPage() {
   const cities = useQuery({ queryKey: ['admin-geo-cities'], queryFn: () => citiesFn() });
   const cityName = (id: string) => {
     const c = cities.data?.ok ? cities.data.cities.find((x) => x.id === id) : undefined;
-    return c ? `${c.nameEn} (${c.code})` : '—';
+    return c ? `${locale === 'ar' ? c.nameAr : c.nameEn} (${c.code})` : '—';
   };
 
   return (
