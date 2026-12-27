@@ -41,7 +41,10 @@ export class RouteService {
     destination: MapPoint,
     { marketId, vehicleType }: { marketId: string; vehicleType: string | null },
   ): Promise<RouteView | null> {
-    const found = await this.maps.route(origin, destination, { marketId });
+    // The city's own maps, when it lies in the delivery's market.
+    const at = await this.maps.contextAt(destination);
+    const context = at.marketId === marketId ? at : { marketId };
+    const found = await this.maps.route(origin, destination, context);
     if (found.status !== 'ok') return null;
     const { distance, durationSeconds, polyline, steps } = found.value;
     return {

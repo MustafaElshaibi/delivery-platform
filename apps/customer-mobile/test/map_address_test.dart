@@ -300,6 +300,61 @@ void main() {
     expect(canConfirm(tester), isFalse);
   });
 
+  testWidgets('my location in another city opens the map of that city', (
+    tester,
+  ) async {
+    const mukalla = GeoPoint(14.54213, 49.12487);
+    final asked = <Map<String, Object?>>[];
+    final backend = await open(
+      tester,
+      withAddress: false,
+      location: FixedLocation(mukalla),
+      before: (backend) {
+        final aden = backend.overrides['/api/v1/maps/tiles']!;
+        backend.overrides['/api/v1/maps/tiles'] = (r) {
+          asked.add(r.queryParameters);
+          if (r.queryParameters['lat'] == null) return aden(r);
+          return reply(
+            200,
+            ok({
+              'enabled': true,
+              'urlTemplate': 'https://tiles.test/mukalla/{z}/{x}/{y}.png',
+              'attribution': attribution,
+              'styledUrlTemplate': null,
+              'vectorStyleUrl': null,
+              'searchEnabled': false,
+              'cacheTtlSeconds': null,
+              'minZoom': 8,
+              'maxZoom': 16,
+              'bounds': {
+                'west': 48.9,
+                'south': 14.4,
+                'east': 49.3,
+                'north': 14.7,
+              },
+            }),
+          );
+        };
+      },
+    );
+    // Opening the form does not tell the server where the phone is.
+    expect(asked.single.values.nonNulls, isEmpty);
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-my-location');
+    expect(find.text(ar.mapLocationOutside), findsNothing);
+    expect(shown(tester), mukalla);
+    expect(asked.last, containsPair('lat', 14.54), reason: 'about 1 km');
+    expect(asked.last, containsPair('lng', 49.12));
+    expect(
+      tester.widget<TileLayer>(find.byType(TileLayer)).urlTemplate,
+      contains('/mukalla/'),
+    );
+    await tap(tester, 'map-confirm');
+    expect(find.byKey(const Key('preview-pin')), findsOneWidget);
+    final saved = (await save(tester, backend))['location']! as Map;
+    expect(saved['lat'], closeTo(mukalla.lat, 0.00001));
+  });
+
   testWidgets('layout and rotation alone choose nothing', (tester) async {
     addTearDown(tester.view.reset);
     await open(tester, withAddress: false);

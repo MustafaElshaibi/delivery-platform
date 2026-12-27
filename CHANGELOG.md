@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): a map for each city (T-MAPS-007)
+
+- The Maps page has settings for a city as well as for a market and the platform. A city's own go first, then its market's, then the platform's.
+- The customer and courier apps and the merchant portal show the map of the city they are about; before, they knew only the platform's map. "Use my location" on the address map opens the map of the city the customer is in.
+- Admin live map: a market with several cities has a city choice.
+- API: `GET /maps/tiles` takes `cityId` or `lat` and `lng`; place search, reverse search and routes use the city's settings. `cityId` added to the areas of `GET /admin/dispatch-map/places` and to both `coverage-map` answers. No migration.
+- **Release the API before the consoles and apps:** an older API refuses the new parameters, and the app then shows no map. Older apps keep the platform's map.
+
 ### Added (2026-12-27): sales page in the merchant portal (T-MERCHANT-011)
 
 - Each branch has a **Sales** page for its owner and managers: sales, delivered orders, average order and lost orders beside the period before, sales per day, busy hours, best products, what became of the orders, and how fast the store is. Periods: today, 7, 30 and 90 days.

@@ -169,7 +169,17 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
         }
       });
     }
-    final tiles = ref.watch(mapTilesProvider).value;
+    // The store and the customer are in one city.
+    final store = delivery?.pickup;
+    final tiles = store == null
+        ? null
+        : ref
+              .watch(
+                mapTilesProvider(
+                  mapAround(store.lat.toDouble(), store.lng.toDouble()),
+                ),
+              )
+              .value;
     if (delivery == null || !hasTiles(tiles)) {
       return Scaffold(appBar: AppBar(), body: const SizedBox.shrink());
     }

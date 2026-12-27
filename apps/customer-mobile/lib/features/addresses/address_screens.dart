@@ -94,6 +94,7 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
 
   /// Whether the platform delivers to [_point].
   bool _covered = true;
+  MapTilesDto? _loaded;
   GeoPoint? _point;
   bool _locating = false;
   bool _busy = false;
@@ -300,8 +301,22 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final point = _point;
+    // The map of the chosen point, else of the address in use. The device's location is not
+    // looked up for this: it leaves the phone only when the customer uses it.
+    final current = ref.watch(deliveryAddressProvider).value?.location;
+    final answer = ref.watch(
+      mapTilesProvider(
+        point != null
+            ? mapAround(point.lat, point.lng)
+            : current != null
+            ? mapAround(current.lat.toDouble(), current.lng.toDouble())
+            : anywhere,
+      ),
+    );
+    // The last map stays while that of another place is asked for.
+    if (!answer.isLoading) _loaded = answer.value;
+    final loaded = _loaded;
     // Null while unknown, off or unreachable: the screen then works without a map.
-    final loaded = ref.watch(mapTilesProvider).value;
     final tiles = hasTiles(loaded) ? loaded : null;
     return FormPage(
       title: s.newAddressTitle,

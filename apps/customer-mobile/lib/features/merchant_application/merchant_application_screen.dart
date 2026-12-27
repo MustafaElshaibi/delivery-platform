@@ -482,12 +482,17 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
   Widget _fields(List<ApplicationMarketDto> markets) {
     final s = MerchantApplicationStrings.of(context);
     final a = AppStrings.of(context);
-    final loaded = ref.watch(mapTilesProvider).value;
-    final tiles = hasTiles(loaded) ? loaded : null;
     final cities = [for (final m in markets) ...m.cities];
     if (!cities.any((c) => c.id == _city)) {
       _city = cities.length == 1 ? cities.single.id : null;
     }
+    final at = _point;
+    final place = switch (_city) {
+      final city? => mapOfCity(city),
+      null => at == null ? anywhere : mapAround(at.lat, at.lng),
+    };
+    final loaded = ref.watch(mapTilesProvider(place)).value;
+    final tiles = hasTiles(loaded) ? loaded : null;
     ApplicationMarketDto? market;
     ApplicationCityDto? city;
     for (final m in markets) {

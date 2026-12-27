@@ -44,7 +44,7 @@ Check: `curl -sI https://<FILES_DOMAIN>/map-tiles/<version>-streets-light-ar/12/
 
 ## 3. Switch on (admin, Maps page)
 
-Platform value (the customer app asks without a market):
+Platform value, for every city without its own (section 4a):
 
 | Field | Value |
 |---|---|
@@ -67,9 +67,24 @@ The zooms and area must match the build (`build.json`).
 - **Update the data:** build again (a new date gives a new version), copy, then change the version in both addresses. Keep the previous directory until you no longer want to go back.
 - **Only the design changed:** edit `style/designs.mjs`, run `style.sh`, build under a new version. The consoles need only the new style file; the apps need the pictures drawn again.
 - **Same day, changed box, zooms or style:** pass `--version <date>-2`. Never edit files under a published version: clients and caches keep them for a year.
-- **Another city:** `--bbox`, `--version <city>-<date>`. One address serves one covered area: a second city needs its own market value (the customer app reads only the platform value today), or one box holding both. If the build reports missing glyph ranges, add their sums to `fonts.sha256`. The blank-tile check expects the map data to cover the whole box.
+- **Another city:** see section 4a.
+- **If the build reports missing glyph ranges,** add their sums to `fonts.sha256`. The blank-tile check expects the map data to cover the whole box.
 - **Switch off:** turn Tiles off on the Maps page. The files can stay or be deleted.
 - **Roll back:** put the previous version back in both addresses.
+
+## 4a. A map for another city
+
+One set of files covers one city; each city can have its own (T-MAPS-007).
+
+1. Geography page: add the city and its delivery areas. The areas tell the server which city a place belongs to.
+2. Build with the city's box: `deploy/maps/build.sh --bbox W,S,E,N --version <city>-<date>`, then copy it as in section 2. Every city needs its own space: about 200 MB for one design of a box like Aden's.
+3. Maps page, **Settings for**: choose the city and enter the addresses and the covered area of its build. The form starts with the settings the city uses now, and saving copies **all** of them to the city, so check search and routes too.
+
+The city's settings go before its market's, and those before the platform's. A place outside every delivery area gets the map of the nearest active city within 50 km, else the platform's. A city that is not active yet can already be seen on its Geography page.
+
+**Search and routes have one server each**, set by `MAPS_PHOTON_URL` and `MAPS_OSRM_URL`, whatever the city. The default road data is all of Yemen. For a second country, load data that holds both countries.
+
+**Known limit:** a customer without an address who does not share their location starts on the platform's map, and cannot move from there to another city.
 
 ## 5. How it is served, and privacy
 

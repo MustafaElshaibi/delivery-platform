@@ -54,7 +54,6 @@ function CityPage() {
   const areasKey = ['admin-geo-areas', cityId];
   const areas = useQuery({ queryKey: areasKey, queryFn: () => listAreasFn({ data: { cityId } }) });
   const city = cities.data?.ok ? cities.data.cities.find((c) => c.id === cityId) : undefined;
-  const marketId = city?.marketId ?? undefined;
   const rows = areas.data?.ok ? areas.data.areas : null;
   const zones = useMemo(
     () => (rows ? zoneAreas(rows.map((a) => ({ ...a, active: a.status === 'ACTIVE' }))) : []),
@@ -87,23 +86,17 @@ function CityPage() {
           <p className="ws-body-sm text-text-muted">{t.city.noAreas}</p>
         )}
         {zones.length > 0 && (
-          <ConsoleMap marketId={marketId} className="mb-4" label={t.city.areas} areas={zones} />
+          <ConsoleMap cityId={cityId} className="mb-4" label={t.city.areas} areas={zones} />
         )}
         {areas.data?.ok && (
           <ul className="space-y-4">
             {areas.data.areas.map((area) => (
-              <AreaItem
-                key={area.id}
-                area={area}
-                cityId={cityId}
-                marketId={marketId}
-                zones={zones}
-              />
+              <AreaItem key={area.id} area={area} cityId={cityId} zones={zones} />
             ))}
           </ul>
         )}
       </Card>
-      <CreateAreaCard cityId={cityId} marketId={marketId} zones={zones} />
+      <CreateAreaCard cityId={cityId} zones={zones} />
     </div>
   );
 }
@@ -118,17 +111,7 @@ interface AreaView {
   crossMarketOverlaps: { areaId: string; areaName: string; cityCode: string; marketCode: string }[];
 }
 
-function AreaItem({
-  area,
-  cityId,
-  marketId,
-  zones,
-}: {
-  area: AreaView;
-  cityId: string;
-  marketId: string | undefined;
-  zones: MapArea[];
-}) {
+function AreaItem({ area, cityId, zones }: { area: AreaView; cityId: string; zones: MapArea[] }) {
   const t = useT();
   const describe = useDescribeError();
   const queryClient = useQueryClient();
@@ -195,7 +178,7 @@ function AreaItem({
         <BoundaryForm
           submitLabel={t.city.saveBoundary}
           initial={area.boundaryJson}
-          marketId={marketId}
+          cityId={cityId}
           neighbours={neighbours}
           busy={update.isPending}
           onSubmit={(boundary) => update.mutate({ boundary })}
@@ -205,15 +188,7 @@ function AreaItem({
   );
 }
 
-function CreateAreaCard({
-  cityId,
-  marketId,
-  zones,
-}: {
-  cityId: string;
-  marketId: string | undefined;
-  zones: MapArea[];
-}) {
+function CreateAreaCard({ cityId, zones }: { cityId: string; zones: MapArea[] }) {
   const t = useT();
   const describe = useDescribeError();
   const queryClient = useQueryClient();
@@ -252,7 +227,7 @@ function CreateAreaCard({
         <BoundaryForm
           key={created ?? ''}
           submitLabel={t.city.createArea}
-          marketId={marketId}
+          cityId={cityId}
           neighbours={zones}
           busy={create.isPending}
           disabled={name.trim().length === 0}
@@ -279,7 +254,7 @@ function BoundaryForm({
   busy,
   disabled = false,
   initial,
-  marketId,
+  cityId,
   neighbours,
   onSubmit,
 }: {
@@ -288,7 +263,7 @@ function BoundaryForm({
   disabled?: boolean;
   /** The boundary to change; none for a new area. */
   initial?: string;
-  marketId: string | undefined;
+  cityId: string;
   /** The other areas of the city. */
   neighbours: MapArea[];
   onSubmit: (boundary: BoundaryGeometry) => void;
@@ -296,7 +271,7 @@ function BoundaryForm({
   const t = useT();
   const locale = useLocale();
   const hydrated = useHydrated();
-  const { tiles, loaded } = useMapTiles(marketId);
+  const { tiles, loaded } = useMapTiles({ cityId });
   const [text, setText] = useState(initial ?? '');
   const parsed = useMemo(() => (text.trim() ? extractBoundary(text) : null), [text]);
   const geometry = parsed?.ok ? parsed.geometry : null;

@@ -59,6 +59,20 @@ bool insideTiles(MapTilesDto tiles, LatLng point) =>
 /// The zoom a map opened on a single point uses, never below what the source has.
 double pointZoom(MapTilesDto tiles) => max(16, tiles.minZoom ?? 0).toDouble();
 
+/// Whose map to ask for (`GET /maps/tiles`): that of a city, or of the city around a place.
+typedef MapPlace = ({String? cityId, double? lat, double? lng});
+
+/// The platform's map, while no place is known.
+const MapPlace anywhere = (cityId: null, lat: null, lng: null);
+
+MapPlace mapOfCity(String cityId) => (cityId: cityId, lat: null, lng: null);
+
+/// Two decimals (about 1 km) choose the city; the exact place is not sent.
+MapPlace mapAround(double lat, double lng) =>
+    (cityId: null, lat: _coarse(lat), lng: _coarse(lng));
+
+double _coarse(double degrees) => (degrees * 100).round() / 100;
+
 /// Makes the tile client of a map from the policy's cache time.
 typedef TileProviderFactory = TileProvider Function(int? cacheTtlSeconds);
 

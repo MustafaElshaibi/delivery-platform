@@ -1625,8 +1625,15 @@ export const en = {
       'Choose the provider of each map capability. Nothing is on until you choose one; switching a provider on does not buy anything.',
     appliesTo: 'Settings for',
     platform: 'Whole platform',
-    inherits: 'This market uses the platform settings. Saving gives it its own.',
-    usePlatform: 'Use the platform settings',
+    markets: 'Markets',
+    cities: 'Cities',
+    whoWins:
+      "The apps show the map of the city they are in: its own settings, else its market's, else the platform's. A city with its own settings uses all of them, so also set search and routes there.",
+    inherits: {
+      MARKET: 'This market uses the platform settings. Saving gives it its own.',
+      CITY: 'This city uses the settings of its market or the platform. Saving gives it its own.',
+    },
+    useInherited: 'Remove its own settings',
     provider: 'Provider',
     none: 'None',
     enabled: 'Switched on',

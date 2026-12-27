@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
+import { CityQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import { osrmAdapter } from '../infrastructure/osrm.adapter.js';
 import { photonAdapter } from '../infrastructure/photon.adapter.js';
 import { testMapAdapter } from '../infrastructure/test-map.adapter.js';
@@ -26,7 +27,10 @@ import { DESIGN_PLACEHOLDER, MAP_PROVIDERS } from '../domain/map-providers.js';
 import { PolicyResolver } from './policy-resolver.js';
 
 type Choice = MapProvidersValue[MapCapability];
-type MapContext = { marketId?: string };
+type MapContext = { marketId?: string; cityId?: string };
+
+/** How far outside a city's delivery areas its map is still the one to show. */
+const NEAR_CITY_METERS = 50_000;
 
 /** Deliberate no-provider outcome. */
 export const nullMapAdapter = {
@@ -60,7 +64,7 @@ export function resolveMapChoice<T>(
 
 const DEFAULT_SEARCH: GeocodeOptions = { language: 'ar', limit: 5 };
 
-/** Effective market policy overrides platform policy; no provider is selected by default. */
+/** A city's own policy goes before its market's, and that before the platform's; no provider is selected by default. */
 @Injectable()
 export class MapProviderResolver {
   private readonly logger = new Logger(MapProviderResolver.name);
@@ -68,7 +72,22 @@ export class MapProviderResolver {
   constructor(
     private readonly policies: PolicyResolver,
     @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly cities: CityQueries,
+    private readonly areas: ServiceAreaQueries,
   ) {}
+
+  /** The city (and its market) whose maps are used around a point; empty far from every city. */
+  async contextAt(point: MapPoint): Promise<MapContext> {
+    const near = await this.areas.cityNear(point, NEAR_CITY_METERS);
+    if (!near) return {};
+    return { cityId: near.cityId, ...(near.marketId ? { marketId: near.marketId } : {}) };
+  }
+
+  /** The same for a city by id, active or not, so its map can be tried before it opens. */
+  async contextOfCity(cityId: string): Promise<MapContext> {
+    const marketId = (await this.cities.get(cityId))?.marketId;
+    return { cityId, ...(marketId ? { marketId } : {}) };
+  }
 
   private async choice<K extends MapCapability>(
     capability: K,

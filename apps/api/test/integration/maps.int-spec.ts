@@ -134,4 +134,65 @@ describe('Map providers (real API + PostgreSQL)', () => {
       });
     }
   });
+
+  it('gives each city its own map, chosen by city, market or a place near it', async () => {
+    const name = (n: string) => value(`https://files.example.com/${n}/{z}/{x}/{y}.png`);
+    const asks = async (query: string) =>
+      (await http().get(`/api/v1/maps/tiles?${query}`).expect(200)).body.data.urlTemplate;
+    const put = (scope: string, subjectId: string, next: object | null, expectedRevision: number) =>
+      http()
+        .put(`/api/v1/admin/policies/maps.providers/scopes/${scope}?subjectId=${subjectId}`)
+        .set(admin)
+        .send({ value: next, reason: 'City map', expectedRevision });
+    // Its own piece of sea: areas of earlier runs lie elsewhere.
+    const lat = Math.round((-60 + Math.random() * 40) * 100) / 100;
+    const lng = Math.round((-170 + Math.random() * 60) * 100) / 100;
+    const geo = await world.geography(ops);
+    const square = (x: number, y: number) => ({
+      type: 'Polygon',
+      coordinates: [
+        [
+          [x, y],
+          [x + 0.1, y],
+          [x + 0.1, y + 0.1],
+          [x, y + 0.1],
+          [x, y],
+        ],
+      ],
+    });
+    const area = await prisma.serviceArea.findFirstOrThrow({ where: { cityId: geo.cityId } });
+    await http()
+      .patch(`/api/v1/admin/geo/service-areas/${area.id}`)
+      .set(ops)
+      .send({ boundary: square(lng, lat) })
+      .expect(200);
+    const inside = `lat=${(lat + 0.05).toFixed(2)}&lng=${(lng + 0.05).toFixed(2)}`;
+    const near = `lat=${(lat + 0.3).toFixed(2)}&lng=${lng.toFixed(2)}`;
+    const far = `lat=${(lat + 2).toFixed(2)}&lng=${lng.toFixed(2)}`;
+
+    expect((await set(admin, name('platform'))).status).toBe(200);
+    expect(await asks(inside)).toContain('/platform/');
+    await put('MARKET', geo.marketId, name('market'), 0).expect(200);
+    for (const q of [inside, near, `cityId=${geo.cityId}`, `marketId=${geo.marketId}`]) {
+      expect(await asks(q)).toContain('/market/');
+    }
+    await put('CITY', geo.cityId, name('city'), 0).expect(200);
+    for (const q of [inside, near, `cityId=${geo.cityId}`]) {
+      expect(await asks(q)).toContain('/city/');
+    }
+    // The city is not the whole market, and a place far from every city has the platform's map.
+    expect(await asks(`marketId=${geo.marketId}`)).toContain('/market/');
+    expect(await asks(far)).toContain('/platform/');
+    expect(await asks('')).toContain('/platform/');
+    // A city may have no map although its market has one.
+    const off = { ...name('city'), tiles: { ...OFF, urlTemplate: null } };
+    await put('CITY', geo.cityId, off, 1).expect(200);
+    expect(await asks(inside)).toBeNull();
+    await put('CITY', geo.cityId, null, 2).expect(200);
+    expect(await asks(inside)).toContain('/market/');
+
+    for (const bad of ['lat=12.78', 'lat=95&lng=45', 'cityId=aden']) {
+      await http().get(`/api/v1/maps/tiles?${bad}`).expect(400);
+    }
+  });
 });

@@ -48040,13 +48040,40 @@
         "operationId": "MapTiles_tiles",
         "parameters": [
           {
-            "name": "marketId",
+            "name": "cityId",
             "required": false,
             "in": "query",
-            "description": "Market-specific provider, if any",
+            "description": "The map of this city",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "The map of this market",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "lat",
+            "required": false,
+            "in": "query",
+            "description": "With lng: the map of the served city at or near this point. Two decimals (about 1 km) are enough; send no more. Without any of these: the platform map.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
             }
           }
         ],
@@ -48196,7 +48223,7 @@
             }
           }
         },
-        "summary": "Places by name, inside the area the map covers",
+        "summary": "Places by name, inside the area of the map used around the given point",
         "tags": [
           "maps"
         ]
@@ -59221,6 +59248,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "cityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whose map to draw it on (GET /maps/tiles)"
+          },
           "location": {
             "$ref": "#/components/schemas/StoreLocationDto"
           },
@@ -59239,6 +59271,7 @@
         },
         "required": [
           "storeId",
+          "cityId",
           "location",
           "maxDistanceMeters",
           "areas"
@@ -74438,6 +74471,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "name": {
             "type": "string"
           },
@@ -74452,6 +74489,7 @@
         },
         "required": [
           "id",
+          "cityId",
           "name",
           "active",
           "boundary"
