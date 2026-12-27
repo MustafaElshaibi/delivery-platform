@@ -10,7 +10,11 @@ import { PolicyAdminService } from './application/policy-admin.service.js';
 import { ConfigurationCoreModule } from './configuration-core.module.js';
 import { AdminPoliciesController } from './presentation/admin-policies.controller.js';
 import { BrandingController } from './presentation/branding.controller.js';
-import { AdminMapsController, MapTilesController } from './presentation/maps.controller.js';
+import {
+  AdminMapsController,
+  MapPlacesController,
+  MapTilesController,
+} from './presentation/maps.controller.js';
 
 /**
  * Business policies managed from the Admin Dashboard (DC-001, ADR-0012). Owns: policy_revisions.
@@ -31,6 +35,7 @@ import { AdminMapsController, MapTilesController } from './presentation/maps.con
     AdminPoliciesController,
     BrandingController,
     MapTilesController,
+    MapPlacesController,
     AdminMapsController,
   ],
   providers: [PolicyAdminService, MarketReadinessChecks],

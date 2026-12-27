@@ -70,6 +70,30 @@ class DeviceLocationSource implements LocationSource {
   }
 }
 
+/// Positions while the courier follows a route on the screen. The on-duty stream gives one every
+/// 10 seconds, which is too slow for a turn, so this asks the GPS itself, only while listened to.
+/// A failed reading is skipped: the next one follows.
+Stream<LocationFix> followDevice({
+  Duration every = const Duration(seconds: 2),
+}) async* {
+  while (true) {
+    LocationFix? fix;
+    try {
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.bestForNavigation,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      fix = LocationFix(p.latitude, p.longitude, p.timestamp.toUtc());
+    } on Exception {
+      // No permission or no signal now; the last position stays on the map.
+    }
+    if (fix != null) yield fix;
+    await Future<void>.delayed(every);
+  }
+}
+
 /// DEBUG BUILDS ONLY. A fixed point in Aden (Crater), about 150 m from the development demo store
 /// (`demo:store`), so a phone anywhere can be offered demo deliveries. The UI offers it only when
 /// `kDebugMode`; release builds always use the device GPS.

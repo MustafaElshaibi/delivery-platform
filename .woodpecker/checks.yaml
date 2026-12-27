@@ -71,6 +71,7 @@ steps:
     image: *image
     environment: *env
     commands:
+      - pnpm --filter @dp/map-web test
       - pnpm --filter @dp/admin-web test
       - pnpm --filter @dp/merchant-web test
 

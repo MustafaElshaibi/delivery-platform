@@ -544,7 +544,7 @@ Called D-068a to D-068d in commits before 2026-12-24; renumbered because D-068 i
 |---|---|---|
 | **D-073a** Look | **Approved by the owner (2026-12-23):** warm orange (`#FF5A00`, `#D13B00`), burgundy and cream, the font Readex Pro and rounded photo tiles, after the first proposal (cobalt) was rejected | The customer app uses it without a dashboard setting (T-DESIGN-002). Have the closeness to talabat's orange checked for trademark risk before launch |
 | **D-073d** Logo | **DECIDED (owner, 2026-12-23): the bag**, with the road wordmark | Trademark check before anything is printed or published (T-BRAND-003) |
-| **D-073b** New features without new money rules | Search in the app, store logo and cover, reorder, favourites, public merchant application, merchant sales summary? | **Search and store pictures: approved by the owner and built** (T-DESIGN-006, T-CATALOG-006, T-MERCHANT-008, T-MERCHANT-010). Merchant applications are built (T-MERCHANT-009); reorder and favourites are approved in D-070. Only the **merchant sales summary** is open; recommended: yes |
+| **D-073b** New features without new money rules | Search in the app, store logo and cover, reorder, favourites, public merchant application, merchant sales summary? | **Search and store pictures: approved by the owner and built** (T-DESIGN-006, T-CATALOG-006, T-MERCHANT-008, T-MERCHANT-010). Merchant applications are built (T-MERCHANT-009); reorder and favourites are approved in D-070. The **merchant sales summary** was approved by the owner on 2026-12-27 and is built (T-MERCHANT-011); a similar page for staff follows (T-WEB-020) |
 | **D-073c** New features with money or scope | Offers and vouchers (who pays), subscription, promoted stores, courier tips, more services, wallet and points? | Offers are decided in D-071 and built, more kinds of store in D-068; there is no wallet (D-070). Subscription, promoted stores, tips and points are open; recommended: after launch |
 
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
@@ -741,6 +741,15 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-160** Sign-out without a network | Signed out while offline, the server session and device token stay until the phone is online and the app opened; until then the phone can still show that person's notifications. Is that acceptable? | Accepted for now: sign-out is never blocked, the app finishes the removal later. Recommendation: keep it for the pilot. Lock-screen texts carry no names or addresses | **Approved** (owner, 2026-12-26) |
 | **D-161** Courier who refused notifications | The courier app asks when going online, as before. A courier who refused gets no offer push with the app closed. Should the app remind them? | No new prompt; the existing hint stays. Recommendation: in the pilot, turn notifications on when setting up each courier's phone | **Approved** (owner, 2026-12-26) |
 | **D-162** iPhone push | Push works on Android only; the Firebase project has no iOS app. Add iOS with the iPhone build? | Android only. Recommendation: decide with the iOS build (needs an Apple developer account and a Mac) | Open |
+
+## Our own map, routes and live map (T-MAPS-003 to 006): raised while building
+
+| ID | Question | What is built (cautious choice) | Status |
+|---|---|---|---|
+| **D-163** Who changes a branch's coverage | The merchant portal now shows where a branch delivers. May a store also change it? | Read-only for stores; Operations edits it, because coverage decides fees and who can order. Stores may not change it | **Approved** (owner, 2026-12-26) |
+| **D-164** Road distance for money | When are road routes good enough for delivery fees or courier pay? | Never used for money: every road distance is `UNVERIFIED`. Recommendation: do the check in [maps.md](maps.md) section 9 first, then decide the allowed difference | **Approved** (owner, 2026-12-26): the check first, then the owner sets the limit. Until then no road distance is used for money |
+| **D-165** Estimated time shown to customers | With routing on, the customer sees an estimated time by road without traffic, called an estimate. Is that wanted from the first day? | Shown as soon as routing and travel time are switched on, always called an estimate | **Approved** (owner, 2026-12-26): customers see it from day one |
+| **D-166** Which map design | Which of the four designs do customers see? | Streets is the default; another can be chosen in the Maps page at any time without a release | **Approved** (owner, 2026-12-26): Streets |
 
 ## Monitoring (T-OPS-002): raised while building
 

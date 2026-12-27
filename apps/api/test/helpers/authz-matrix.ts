@@ -56,6 +56,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'courier.pay.manage': ['FINANCE', 'SUPER_ADMIN'],
   'courier.pay.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'courier_cash.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'couriers.manage+deliveries.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'courier_cash.read+deliveries.manage': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'courier_cash.record': ['FINANCE', 'SUPER_ADMIN'],
   'couriers.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
@@ -120,6 +121,8 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/notification-templates/:id/versions/:version/rollback
   `),
   '-': lines(`
+    GET /maps/search
+    GET /maps/reverse
     GET /me
     PATCH /me
     GET /me/sessions
@@ -208,6 +211,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /merchant/stores/:storeId
     PATCH /merchant/stores/:storeId
     GET /merchant/stores/:storeId/coverage
+    GET /merchant/stores/:storeId/coverage-map
     POST /merchant/stores/:storeId/status
     PUT /merchant/stores/:storeId/hours
     POST /merchant/stores/:storeId/closures
@@ -226,6 +230,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /merchant/stores/:storeId/inventory
     POST /merchant/stores/:storeId/inventory/:itemId/adjust
     GET /merchant/stores/:storeId/reviews
+    GET /merchant/stores/:storeId/sales
     GET /merchant/stores/:storeId/offers
     GET /merchant/stores/:storeId/offers/:offerId
     POST /merchant/stores/:storeId/offers
@@ -281,6 +286,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /courier/offers/:offerId/accept
     POST /courier/offers/:offerId/decline
     GET /courier/deliveries/current
+    POST /courier/deliveries/:deliveryId/route
     POST /courier/deliveries/:deliveryId/arrived
     POST /courier/deliveries/:deliveryId/picked-up
     POST /courier/deliveries/:deliveryId/departed
@@ -504,6 +510,11 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/cash-reconciliation
     GET /admin/cash-reconciliation/days
   `),
+  'couriers.manage+deliveries.manage': lines(`
+    GET /admin/dispatch-map
+    GET /admin/dispatch-map/places
+    GET /admin/dispatch-map/deliveries/:deliveryId
+  `),
   'courier_cash.read+deliveries.manage': lines(`
     GET /admin/directory/couriers
     GET /admin/directory/couriers/options
@@ -575,6 +586,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/stores/:storeId/products/:productId/prescription-clearance
     POST /admin/stores/:storeId/products/:productId/picture-removal
     GET /admin/stores/:storeId/coverage
+    GET /admin/stores/:storeId/coverage-map
     PUT /admin/stores/:storeId/coverage
     GET /admin/stores/:storeId/later-orders
     POST /admin/stores/:storeId/suspension
@@ -806,6 +818,7 @@ export const STEP_UP: Record<string, StepUp> = {
   'PUT /orders/:orderId/review': no(OWN_ORDER),
 
   // Courier work.
+  'POST /courier/deliveries/:deliveryId/route': no('reads a road route; stores nothing'),
   'PUT /courier/me/availability': no(COURIER),
   'POST /courier/me/location': no(COURIER),
   'POST /courier/me/own-change': no(COURIER),

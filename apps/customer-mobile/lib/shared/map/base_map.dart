@@ -14,9 +14,19 @@ export 'package:dp_mobile_core/map.dart'
         maxTileCacheBytes,
         networkTiles,
         pointZoom,
-        roundMarker,
+        MapButton,
+        MapIcon,
+        MapPin,
+        PinShape,
+        PinTone,
+        RoadRoute,
+        GlidingPoint,
+        decodePolyline,
+        pinMarker,
+        routeLines,
         tileArea,
-        tileCache;
+        tileCache,
+        vehicleIcon;
 
 /// The tile source, if the platform switched one on. A failure means no map, only the text.
 final mapTilesProvider = FutureProvider.autoDispose<MapTilesDto>(
@@ -44,6 +54,9 @@ class BaseMap extends ConsumerWidget {
     this.onMoved,
     this.onTileFailure,
     this.markers = const [],
+    this.lines = const [],
+    this.layers = const [],
+    this.routeAttribution,
   });
 
   final MapTilesDto tiles;
@@ -55,6 +68,9 @@ class BaseMap extends ConsumerWidget {
   final void Function(LatLng center, bool byGesture)? onMoved;
   final VoidCallback? onTileFailure;
   final List<Marker> markers;
+  final List<Polyline> lines;
+  final List<Widget> layers;
+  final String? routeAttribution;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => TileMap(
@@ -69,5 +85,8 @@ class BaseMap extends ConsumerWidget {
     onMoved: onMoved,
     onTileFailure: onTileFailure,
     markers: markers,
+    lines: lines,
+    layers: layers,
+    routeAttribution: routeAttribution,
   );
 }

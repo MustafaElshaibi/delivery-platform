@@ -334,6 +334,29 @@ export class MerchantQueries {
     return new Map(rows.map((r) => [r.id, r]));
   }
 
+  /** The branches of a market with their places, for the dispatch map. */
+  async storesOnMap(marketId: string, take: number) {
+    const rows = await this.prisma.store.findMany({
+      where: { merchant: { marketId }, status: { not: 'CLOSED' } },
+      orderBy: { id: 'asc' },
+      take,
+      select: {
+        id: true,
+        name: true,
+        latitude: true,
+        longitude: true,
+        status: true,
+        storeType: { select: { icon: true } },
+      },
+    });
+    return rows.map(({ latitude, longitude, storeType, ...s }) => ({
+      ...s,
+      icon: storeType.icon,
+      lat: latitude,
+      lng: longitude,
+    }));
+  }
+
   /** Merchant names for staff finance lists (one query for a page). */
   async merchantNames(
     merchantIds: readonly string[],

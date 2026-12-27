@@ -11,12 +11,15 @@ http=${HTTP_PORT:-18080}
 tmp=$(mktemp -d)
 failed=0
 
-mkdir -p "$tmp/deploy/env" "$tmp/tiles/v1/15/1" "$tmp/tiles/.build-x/15/1"
+mkdir -p "$tmp/deploy/env" "$tmp/tiles/v1/15/1" "$tmp/tiles/v1/fonts/Noto Sans Regular" "$tmp/tiles/.build-x/15/1"
 cp "$deploy/compose.yaml" "$deploy/Caddyfile" "$tmp/deploy/"
 for service in api admin-web merchant-web migrate; do : >"$tmp/deploy/env/$service.env"; done
 printf 'not really a png' >"$tmp/tiles/v1/15/1/2.png"
 cp "$tmp/tiles/v1/15/1/2.png" "$tmp/tiles/.build-x/15/1/2.png"
 echo '{}' >"$tmp/tiles/v1/build.json"
+echo '{"version":8}' >"$tmp/tiles/v1/streets-light-ar.json"
+printf 'PMTiles-0123456789' >"$tmp/tiles/v1/city.pmtiles"
+printf 'glyphs' >"$tmp/tiles/v1/fonts/Noto Sans Regular/0-255.pbf"
 cat >"$tmp/deploy/.env" <<END
 COMPOSE_PROJECT_NAME=wassel-maps-check
 API_DOMAIN=api.localhost
@@ -91,7 +94,22 @@ done
 check 'a missing tile is 404' test "$(request /map-tiles/v1/15/1/3.png)" = 404
 check '  not from the storage' no body 'from storage'
 check '  and not cached for good' no header 'cache-control:.*immutable'
-for path in /map-tiles/ /map-tiles/v1/ /map-tiles/v1/15/1 /map-tiles/v1/build.json \
+# The vector map: a byte range of one file, read from another origin.
+check 'a range of the vector map' test \
+  "$(request /map-tiles/v1/city.pmtiles -H 'Range: bytes=0-6' -H 'Origin: https://admin.localhost')" = 206
+check '  is only that range' test "$(cat "$tmp/body")" = PMTiles
+check '  readable by the consoles' header 'access-control-allow-origin: \*'
+check '  cached for a year' header 'cache-control: public, max-age=31536000, immutable'
+check 'a browser may ask to read a range' test \
+  "$(request /map-tiles/v1/city.pmtiles -X OPTIONS -H 'Access-Control-Request-Headers: range')" = 204
+check '  and is told it can' header 'access-control-allow-headers: range'
+check 'a style is served' test "$(request /map-tiles/v1/streets-light-ar.json)" = 200
+check '  as JSON' header 'content-type: application/json'
+check 'a font range is served' test \
+  "$(request '/map-tiles/v1/fonts/Noto%20Sans%20Regular/0-255.pbf')" = 200
+check 'a missing font range is 404' test \
+  "$(request '/map-tiles/v1/fonts/Noto%20Sans%20Regular/256-511.pbf')" = 404
+for path in /map-tiles/ /map-tiles/v1/ /map-tiles/v1/fonts/ /map-tiles/v1/other.json /map-tiles/v1/15/1 /map-tiles/v1/build.json \
   /map-tiles/.build-x/15/1/2.png /map-tiles/v1/../../../etc/passwd \
   '/map-tiles/v1/%2e%2e/%2e%2e/etc/passwd' '/map-tiles/v1/15/1/..%2f..%2f..%2f..%2fetc%2fpasswd'; do
   status=$(request "$path")

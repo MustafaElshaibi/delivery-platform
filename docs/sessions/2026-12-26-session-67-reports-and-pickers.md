@@ -1,4 +1,4 @@
-# Session 65 (2026-12-26): reports to print, and lists instead of ids
+# Session 67 (2026-12-26): reports to print, and lists instead of ids
 
 T-SETTLEMENT-010 and T-WEB-019, on the branch of session 60. The owner asked for three things: check every finance page and report; show every available item wherever a page asks for an id or a search; give reports a preview, Excel, Word and PDF files, and a design that staff can change (logo and the information at the top). Money rules, posting rules, roles and the database are unchanged.
 
@@ -27,6 +27,7 @@ T-SETTLEMENT-010 and T-WEB-019, on the branch of session 60. The owner asked for
 
 - **No browser was available here.** The Playwright suites run in the checks of pull request 63. The first run stopped at the first journey: a step that opens a page from the folded menu looked in the wrong place. The journeys were then replayed in a simulated page (jsdom) against the real API, which showed four more outdated steps, all in the tests: a tab title, two CSV file names, a page the Operations role may not open, and two steps that did not wait for the page. It cannot show layout.
 - The second and third runs stopped later, after the same 16.6 minutes. Their log is only on the CI server and was not read; the timing pointed at the report journeys. Replayed with a pause before every step, the ledger report journey failed: choosing the report and then the market sent the address as it was before the first choice, which undid it. A real fault, on every finance page that keeps its choices in the address; each now adds its change to what the address holds (`search: (now) => ...`). All 48 admin journeys then passed in the simulated page on an empty database.
+- The fourth run passed (code, mobile, browser, integration). Then the merchant sales page and the maps branch went into `main` first and were merged in here on 2026-12-27: the live map has its link in the new menu (`lib/menu.ts`) and keeps the whole window. After that merge: API unit 960 passed, 3 skipped; API e2e 18; web unit 198 admin and 85 merchant; 48 integration tests of the parts that met; build, lint, format, types and OpenAPI checks.
 - The files were opened with LibreOffice and as PDF pictures, not with Microsoft Office.
 - A customer without a name shows as an id in the payables report: that report does not reveal customers' names.
 

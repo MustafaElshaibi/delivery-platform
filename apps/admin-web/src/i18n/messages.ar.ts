@@ -2,6 +2,7 @@ import { choicesAr } from './choices.ar';
 import { reportDesignAr, reportErrorsAr, reportsAr } from './reports.ar';
 import { overviewAr } from './overview.ar';
 import { laterAr } from './later.ar';
+import { liveMapAr } from './live-map.ar';
 import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
@@ -534,6 +535,7 @@ export const ar: Messages = {
   },
 
   later: laterAr,
+  liveMap: liveMapAr,
   storeTypes: {
     title: 'أنواع المتاجر',
     intro: 'أنواع المحلات في المنصة. لا يُعرض النوع إلا في الأسواق المفعّل فيها.',
@@ -1609,7 +1611,23 @@ export const ar: Messages = {
     provider: 'المزوّد',
     none: 'بدون',
     enabled: 'مفعّل',
-    urlTemplate: 'عنوان البلاطات مع {z} و{x} و{y} (دون مفتاح)',
+    design: 'تصميم الخريطة',
+    designs: {
+      wassel: { name: 'وصّل', hint: 'ألوان كريمية دافئة وطرق صفراء، بألوان هويتنا.' },
+      streets: {
+        name: 'شوارع',
+        hint: 'يشبه خرائط الشوارع المألوفة: طرق رمادية مزرقّة وأسماء أماكن كثيرة.',
+      },
+      delivery: { name: 'توصيل', hint: 'فاتح وهادئ للطلب: المتاجر وأماكن الطعام فقط.' },
+      mono: { name: 'أحادي', hint: 'رمادي وبسيط: تبرز فيه العلامات والمسارات أكثر.' },
+    },
+    designSaved: 'يظهر في التطبيقات والمواقع بعد الحفظ، عند تحميل الخريطة التالي.',
+    designIgnored:
+      'لا أثر لهذا الاختيار بعد: يجب أن يحوي العنوانان أدناه {design}، مثل ‎…/<version>-{design}-{style}/{z}/{x}/{y}.png.',
+    urlTemplate:
+      'عنوان البلاطات مع {z} و{x} و{y}، وأضف {design} و{style} لخريطتنا الخاصة (دون مفتاح)',
+    vectorStyleUrl:
+      'الخريطة المتجهة لمواقع الإدارة: عنوان ملف نمطها، ويمكن أن يحوي {design} و{style} (اختياري)',
     attribution: 'نص الإسناد الواجب عرضه',
     minZoom: 'أدنى مستوى تكبير تتوفر له البلاطات (من 0 إلى 22، فارغ: غير محدد)',
     maxZoom: 'أعلى مستوى تكبير تتوفر له البلاطات (من 0 إلى 22، فارغ: غير محدد)',

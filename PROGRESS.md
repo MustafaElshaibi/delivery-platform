@@ -1,13 +1,16 @@
 # Progress
 
-_Last updated: 2026-12-27, session 65 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-27, session 67 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
-- **65, reports and lists** (2026-12-26): sixteen reports can be previewed and kept as Excel, Word and PDF, in a design staff set themselves (T-SETTLEMENT-010); no console page asks for an internal id any more (T-WEB-019). No migration. Deploy the API before the console. Playwright runs in the checks of pull request 63, not locally (no browser). Not checked: Microsoft Office. [Note](docs/sessions/2026-12-26-session-65-reports-and-pickers.md)
+- **67, reports and lists** (2026-12-26): sixteen reports can be previewed and kept as Excel, Word and PDF, in a design staff set themselves (T-SETTLEMENT-010); no console page asks for an internal id any more (T-WEB-019). No migration. Deploy the API before the console. Playwright runs in the checks of pull request 63, not locally (no browser). Not checked: Microsoft Office. [Note](docs/sessions/2026-12-26-session-67-reports-and-pickers.md)
 - **60, admin console** (2026-12-26): the overview shows waiting work per role, the menu is shorter and carries counts, people are found by name (T-WEB-018). One new read route, no migration. Deploy the API before the console. Not checked: Playwright and the look in a browser. [Note](docs/sessions/2026-12-26-session-60-admin-console.md)
+- **66, merchant sales page** (2026-12-27): owners and managers see how each branch sells (T-MERCHANT-011). One index migration; deploy it and the API before the portal. Next: the same for staff (T-WEB-020) once pull request 63 is merged, then the missing admin screens (T-WEB-021). [Note](docs/sessions/2026-12-27-session-66-merchant-sales.md)
+- **65, four map designs** (2026-12-26, same branch as 64): Wassel, Streets (like Google Maps), Delivery and Mono, chosen by picture on the admin Maps page without a release. The owner approved D-163 to D-166: Streets is the default. [Note](docs/sessions/2026-12-26-session-65-map-designs.md)
+- **64, our own map, routes and live map** (2026-12-26, on `claude/trusting-cori-knyuni`, not merged): our own map design in light, dark, Arabic and English; a live map and zone drawing for Operations; a coverage map for stores; a route screen for couriers; road line, estimated time and address search for customers (T-MAPS-003 to 006, ADR-0053). No migration; all off until switched on in the Maps page. **Not tried on a phone, with Photon data, or with the real road data of Aden.** [Note](docs/sessions/2026-12-26-session-64-maps.md)
 - **64, monitoring** (2026-12-27): optional monitoring on the server with alerts by email, tried locally with the real API and worker (T-OPS-002, ADR-0052). Not yet on staging. D-170 (a check from outside) is open. [Runbook](docs/runbooks/monitoring.md)
 - **63, push in the mobile apps** (2026-12-26, merged to `main`): both Android apps register for push and open the right screen; a courier gets a push for each new offer (T-MOBILE-013, ADR-0051). No migration. Both apps build for Android with the settings, and the courier app without them (built on the staging server, 2026-12-26). On staging (`fed23ba8`, 2026-12-26) Firebase accepted 9 pushes for two delivered orders (6 customer, 2 courier offers, 1 cash hand-in) and the owner saw notifications on their phone. Taps, the end of an offer alert and a change of account are not confirmed on a phone. D-160 and D-161 are approved; D-162 is open. [Note](docs/sessions/2026-12-26-session-63-mobile-push.md)
 - **62, security** (2026-12-26): the application's storage and Redis logins can do only what the application needs, a document says who sees each personal field, pnpm updated for a critical advisory (T-SEC-004). An existing server needs new settings once: [deploy-vps.md](docs/runbooks/deploy-vps.md), "Storage buckets". D-061d to D-061f are open. [Note](docs/sessions/2026-12-26-session-62-security-least-privilege.md)
@@ -33,7 +36,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-188 of 226 tasks are done, 31 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+191 of 233 tasks are done, 33 in progress, 5 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -47,15 +50,17 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P4 Cart, pricing, orders | 16/17 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
-| P7 Notifications and maps | 8/9 | Real delivery tests (T-NOTIFY-007) |
+| P7 Notifications and maps | 10/13 | Real delivery tests (T-NOTIFY-007); Photon data and route check in Aden (T-MAPS-004); the new app maps on a phone (T-MAPS-006) |
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 16/20 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 17/23 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
-Session 65 (2026-12-26, T-SETTLEMENT-010 and T-WEB-019, on its branch, with `main` including push merged in): lint, format, types, build, rules and OpenAPI checks pass. API unit 950 passed, 3 skipped; API e2e 18; web unit 190 admin and 82 merchant. Integration before that merge: 1,928 passed, 2 skipped, 1 failed in a new test, fixed; after it only the changed suites, 30 passed. Not run: Playwright, the mobile journeys, the Flutter tests, schema drift.
+Session 67 (2026-12-26, T-SETTLEMENT-010 and T-WEB-019, on its branch, with `main` including push merged in): lint, format, types, build, rules and OpenAPI checks pass. API unit 950 passed, 3 skipped; API e2e 18; web unit 190 admin and 82 merchant. Integration before that merge: 1,928 passed, 2 skipped, 1 failed in a new test, fixed; after it only the changed suites, 30 passed. Not run: Playwright, the mobile journeys, the Flutter tests, schema drift.
+
+Session 64 (2026-12-26, T-MAPS-003 to 006, on its branch): lint, format, types, rules, OpenAPI and docs checks pass. API unit 931 passed, 3 skipped; API e2e 18; integration 1,913 passed, 2 skipped, 1 failed under load and passed alone (`transactional-email`, not touched here); web unit 166 admin, 82 merchant, 9 map; Flutter core 103, customer 431, courier 212; Playwright 47 admin (one live-map journey after a fix to the test) and 8 merchant. Both console images build. Not run: schema drift (no schema change), mobile journeys, app builds.
 
 Local gate of 2026-12-26 with push (session 63) and the security changes of session 62: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 925 passed, 3 skipped; API e2e 18; integration 1,900 passed, 2 skipped; web unit 159 admin and 82 merchant; Flutter core 96, customer 429, courier 204; Playwright 45/45 admin and 18/18 merchant. Release APKs of both apps built on the staging server. The mobile journeys were not run.
 
@@ -89,7 +94,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 
 - **CI runs on the owner's server only.** The last green GitHub Actions run on `main` was on 2026-12-06; later runs were refused because of the account's billing limit. The same checks run on the owner's Woodpecker server ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)); a branch made before 2026-12-23 must merge `main` first. The Android build and the image publishing workflow still need GitHub.
 - **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
-- **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 7 medium and 13 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
+- **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 7 medium and 10 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
 - **Web sessions:** token-refresh de-duplication is per process, so several instances need sticky sessions or a shared store. The merchant web server code is a copy of the admin one, so security fixes go into both.
 - **Shared Redis in tests:** realtime tests that share one Redis server can disturb each other (T-E2E-001).
@@ -120,7 +125,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
 9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
-10. **Design:** a merchant sales summary, courier tips, subscription and promoted stores (D-073b, D-073c).
+10. **Design:** courier tips, subscription and promoted stores (D-073b, D-073c).
 
 ## Next recommended tasks
 

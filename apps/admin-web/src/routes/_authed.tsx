@@ -56,6 +56,8 @@ function AuthedLayout() {
   const onOverview = useLocation({ select: (l) => l.pathname === '/' });
   const overview = useOverview(profile, attended || onOverview);
   const work = overview.data?.ok ? overview.data.value.work : [];
+  // The live map uses the whole window; every other page keeps a readable width.
+  const wide = useLocation({ select: (l) => l.pathname === '/live-map' });
   return (
     <div className="min-h-dvh lg:ps-64 print:ps-0">
       <a
@@ -146,7 +148,7 @@ function AuthedLayout() {
       <main
         id="page"
         tabIndex={-1}
-        className="mx-auto max-w-6xl scroll-mt-16 px-4 py-6 outline-none sm:px-6 sm:py-8"
+        className={`mx-auto scroll-mt-16 px-4 py-6 outline-none sm:px-6 ${wide ? '' : 'max-w-6xl sm:py-8'}`}
       >
         <ConnectionBanner />
         <Outlet />

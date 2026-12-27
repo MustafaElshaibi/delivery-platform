@@ -32,6 +32,7 @@ import { Route as AuthedDeliveryFeesRouteImport } from './routes/_authed/deliver
 import { Route as AuthedFailedJobsRouteImport } from './routes/_authed/failed-jobs'
 import { Route as AuthedFinanceRouteImport } from './routes/_authed/finance'
 import { Route as AuthedLedgerReportsRouteImport } from './routes/_authed/ledger-reports'
+import { Route as AuthedLiveMapRouteImport } from './routes/_authed/live-map'
 import { Route as AuthedMapsRouteImport } from './routes/_authed/maps'
 import { Route as AuthedNotificationTemplatesRouteImport } from './routes/_authed/notification-templates'
 import { Route as AuthedPaymentProvidersRouteImport } from './routes/_authed/payment-providers'
@@ -198,6 +199,11 @@ const AuthedFinanceRoute = AuthedFinanceRouteImport.update({
 const AuthedLedgerReportsRoute = AuthedLedgerReportsRouteImport.update({
   id: '/ledger-reports',
   path: '/ledger-reports',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedLiveMapRoute = AuthedLiveMapRouteImport.update({
+  id: '/live-map',
+  path: '/live-map',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedMapsRoute = AuthedMapsRouteImport.update({
@@ -501,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/failed-jobs': typeof AuthedFailedJobsRoute
   '/finance': typeof AuthedFinanceRouteWithChildren
   '/ledger-reports': typeof AuthedLedgerReportsRoute
+  '/live-map': typeof AuthedLiveMapRoute
   '/maps': typeof AuthedMapsRoute
   '/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/payment-providers': typeof AuthedPaymentProvidersRoute
@@ -575,6 +582,7 @@ export interface FileRoutesByTo {
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/failed-jobs': typeof AuthedFailedJobsRoute
   '/ledger-reports': typeof AuthedLedgerReportsRoute
+  '/live-map': typeof AuthedLiveMapRoute
   '/maps': typeof AuthedMapsRoute
   '/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/payment-providers': typeof AuthedPaymentProvidersRoute
@@ -653,6 +661,7 @@ export interface FileRoutesById {
   '/_authed/failed-jobs': typeof AuthedFailedJobsRoute
   '/_authed/finance': typeof AuthedFinanceRouteWithChildren
   '/_authed/ledger-reports': typeof AuthedLedgerReportsRoute
+  '/_authed/live-map': typeof AuthedLiveMapRoute
   '/_authed/maps': typeof AuthedMapsRoute
   '/_authed/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/_authed/payment-providers': typeof AuthedPaymentProvidersRoute
@@ -732,6 +741,7 @@ export interface FileRouteTypes {
     | '/failed-jobs'
     | '/finance'
     | '/ledger-reports'
+    | '/live-map'
     | '/maps'
     | '/notification-templates'
     | '/payment-providers'
@@ -806,6 +816,7 @@ export interface FileRouteTypes {
     | '/delivery-fees'
     | '/failed-jobs'
     | '/ledger-reports'
+    | '/live-map'
     | '/maps'
     | '/notification-templates'
     | '/payment-providers'
@@ -883,6 +894,7 @@ export interface FileRouteTypes {
     | '/_authed/failed-jobs'
     | '/_authed/finance'
     | '/_authed/ledger-reports'
+    | '/_authed/live-map'
     | '/_authed/maps'
     | '/_authed/notification-templates'
     | '/_authed/payment-providers'
@@ -1113,6 +1125,13 @@ declare module '@tanstack/react-router' {
       path: '/ledger-reports'
       fullPath: '/ledger-reports'
       preLoaderRoute: typeof AuthedLedgerReportsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/live-map': {
+      id: '/_authed/live-map'
+      path: '/live-map'
+      fullPath: '/live-map'
+      preLoaderRoute: typeof AuthedLiveMapRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/maps': {
@@ -1547,6 +1566,7 @@ interface AuthedRouteChildren {
   AuthedFailedJobsRoute: typeof AuthedFailedJobsRoute
   AuthedFinanceRoute: typeof AuthedFinanceRouteWithChildren
   AuthedLedgerReportsRoute: typeof AuthedLedgerReportsRoute
+  AuthedLiveMapRoute: typeof AuthedLiveMapRoute
   AuthedMapsRoute: typeof AuthedMapsRoute
   AuthedNotificationTemplatesRoute: typeof AuthedNotificationTemplatesRoute
   AuthedPaymentProvidersRoute: typeof AuthedPaymentProvidersRoute
@@ -1597,6 +1617,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedFailedJobsRoute: AuthedFailedJobsRoute,
   AuthedFinanceRoute: AuthedFinanceRouteWithChildren,
   AuthedLedgerReportsRoute: AuthedLedgerReportsRoute,
+  AuthedLiveMapRoute: AuthedLiveMapRoute,
   AuthedMapsRoute: AuthedMapsRoute,
   AuthedNotificationTemplatesRoute: AuthedNotificationTemplatesRoute,
   AuthedPaymentProvidersRoute: AuthedPaymentProvidersRoute,

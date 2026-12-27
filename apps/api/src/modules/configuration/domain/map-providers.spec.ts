@@ -62,10 +62,45 @@ describe('map providers (T-GEO-010, D-020)', () => {
     expect(tileUrlProblem('https://{s}.tiles.example.com/{z}/{x}/{y}.png?style=light')).toBeNull();
   });
 
+  it('takes one address for all styles, and a vector style of our own only', () => {
+    expect(
+      ok({ tiles: { ...TILES, urlTemplate: 'https://t.example.com/v1-{style}/{z}/{x}/{y}.png' } }),
+    ).toBe(true);
+    const vector = (vectorStyleUrl: string) => ok({ tiles: { ...TILES, vectorStyleUrl } });
+    expect(vector('https://files.example.com/map-tiles/v1/{style}.json')).toBe(true);
+    for (const bad of [
+      'http://files.example.com/{style}.json',
+      'https://files.example.com/{style}.json?key=abc',
+      'https://vector.openstreetmap.org/{style}.json',
+      '/map-tiles/v1/{style}.json',
+    ]) {
+      expect([bad, vector(bad)]).toEqual([bad, false]);
+    }
+  });
+
+  it('takes a known design, and an address that holds it', () => {
+    const tiles = (patch: object) => ok({ tiles: { ...TILES, ...patch } });
+    expect(
+      tiles({
+        design: 'streets',
+        urlTemplate: 'https://t.example.com/v1-{design}-{style}/{z}/{x}/{y}.png',
+        vectorStyleUrl: 'https://t.example.com/v1/{design}-{style}.json',
+      }),
+    ).toBe(true);
+    expect(tiles({ design: 'google' })).toBe(false);
+  });
+
   it('a tiles value stored before zooms and bounds still parses with the same meaning', () => {
     const stored = { ...NO_MAP_PROVIDERS, tiles: { ...TILES } };
     const parsed = mapProvidersSchema.parse(stored);
-    expect(parsed.tiles).toEqual({ ...TILES, minZoom: null, maxZoom: null, bounds: null });
+    expect(parsed.tiles).toEqual({
+      ...TILES,
+      vectorStyleUrl: null,
+      design: 'streets',
+      minZoom: null,
+      maxZoom: null,
+      bounds: null,
+    });
     expect({ ...parsed, tiles: TILES }).toEqual(stored);
   });
 

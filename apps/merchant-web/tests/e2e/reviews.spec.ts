@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { ENGLISH } from './env';
 import {
+  addMember,
   adminAssign,
   courierStep,
   onlineCourier,
@@ -15,7 +17,7 @@ import {
  * A branch's reviews (T-REVIEW-001): an order is delivered and reviewed through the real API, and
  * the owner reads it in the portal without learning who the customer is.
  */
-test('the owner reads a delivered order’s review on the branch page', async ({ page }) => {
+test('the owner reads a delivered order’s review on the branch page', async ({ browser, page }) => {
   test.setTimeout(120_000);
   const password = 'maple e2e passphrase 1';
   const branch = await seedOrderingBranch(password);
@@ -73,5 +75,39 @@ test('the owner reads a delivered order’s review on the branch page', async ({
     await expect(review.getByRole('img', { name: 'Rated 4 out of 5' })).toBeVisible();
     await expect(review).toContainText(await orderRefOf(orderId));
     await expect(page.getByTestId('reviews-list')).not.toContainText('Customer');
+  });
+
+  await test.step('the delivered order is a sale (T-MERCHANT-011)', async () => {
+    await page.getByRole('link', { name: 'Sales' }).click();
+    const figure = (id: string) => page.getByTestId(`figure-${id}`);
+    // One portion; the delivery fee of 500.00 is not a sale.
+    await expect(figure('sales')).toContainText('1,500.00 YER');
+    await expect(figure('delivered')).toContainText('1');
+    await expect(page.getByTestId('sales-products')).toContainText(branch.productName);
+    await expect(page.getByTestId('outcome-placed')).toContainText('1');
+    await expect(page.getByTestId('sales-service')).toContainText('4.0 out of 5 · 1 review');
+    const perDay = page.getByTestId('sales-per-day');
+    await perDay.getByRole('img').focus();
+    await page.keyboard.press('End');
+    await expect(perDay.getByRole('img')).toHaveAccessibleName(/1 delivered order, 1,500.00 YER$/);
+    await page.getByRole('button', { name: '90 days' }).click();
+    await perDay.getByText('Show the numbers').click();
+    await expect(perDay.getByRole('row')).toHaveCount(91);
+    await page.getByRole('button', { name: 'Today' }).click();
+    await expect(perDay).toBeHidden();
+    await expect(figure('sales')).toContainText('1,500.00 YER');
+  });
+
+  await test.step('staff who only handle orders do not see sales', async () => {
+    const staff = await addMember(branch, 'STAFF', password);
+    const context = await browser.newContext({ storageState: ENGLISH });
+    const own = await context.newPage();
+    await signIn(own, staff, password);
+    await own.goto(`/stores/${branch.storeId}/orders`);
+    await expect(own.getByRole('link', { name: 'Orders' })).toBeVisible();
+    await expect(own.getByRole('link', { name: 'Sales' })).toHaveCount(0);
+    await own.goto(`/stores/${branch.storeId}/sales`);
+    await expect(own.getByRole('alert')).toHaveText('Only owners and managers see the sales.');
+    await context.close();
   });
 });

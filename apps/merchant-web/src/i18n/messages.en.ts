@@ -2,16 +2,19 @@
  * English texts of the merchant portal. This file defines the shape: `messages.ar.ts` must
  * provide every key (the compiler checks it). Functions take the values a text includes.
  */
+import { coverageEn } from './coverage.en';
 import { courierErrorsEn, couriersEn } from './couriers.en';
 import { importErrorsEn, importEn } from './import.en';
 import { laterEn } from './later.en';
 import { offerErrorsEn, offersEn } from './offers.en';
 import { receiptEn } from './receipt.en';
+import { salesEn } from './sales.en';
 import { settlementsEn } from './settlements.en';
 import { supportEn, supportErrorsEn } from './support.en';
 
 export const en = {
   settlements: settlementsEn,
+  sales: salesEn,
   support: supportEn,
   reviews: {
     intro:
@@ -32,6 +35,7 @@ export const en = {
   offers: offersEn,
   receipt: receiptEn,
   later: laterEn,
+  coverage: coverageEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',

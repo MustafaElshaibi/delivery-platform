@@ -1,9 +1,11 @@
 import type { Messages } from './messages.en';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
 import { importErrorsAr, importAr } from './import.ar';
+import { coverageAr } from './coverage.ar';
 import { laterAr } from './later.ar';
 import { offerErrorsAr, offersAr } from './offers.ar';
 import { receiptAr } from './receipt.ar';
+import { salesAr } from './sales.ar';
 import { settlementsAr } from './settlements.ar';
 import { supportAr, supportErrorsAr } from './support.ar';
 
@@ -18,6 +20,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the merchant portal; the default language (NFR-13). */
 export const ar: Messages = {
   settlements: settlementsAr,
+  sales: salesAr,
   support: supportAr,
   reviews: {
     intro:
@@ -37,6 +40,7 @@ export const ar: Messages = {
   offers: offersAr,
   receipt: receiptAr,
   later: laterAr,
+  coverage: coverageAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',

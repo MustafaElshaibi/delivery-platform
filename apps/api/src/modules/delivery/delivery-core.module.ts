@@ -15,6 +15,7 @@ import { DeliveryService } from './application/delivery.service.js';
 import { DispatchService } from './application/dispatch.service.js';
 import { FulfilmentRegistry } from './application/fulfilment-port.js';
 import { PayoutResolver } from './application/payout-resolver.js';
+import { RouteService } from './application/route.service.js';
 import { StoreCouriers } from './application/store-couriers.js';
 import { TrackingService } from './application/tracking.service.js';
 import { LatestPositionRetention } from './infrastructure/latest-position-retention.js';
@@ -47,6 +48,7 @@ import { LocationPingRetention } from './infrastructure/location-ping-retention.
     CashExposureService,
     StoreCouriers,
     TrackingService,
+    RouteService,
     // Register the location purges with retention (T-OPS-006).
     LocationPingRetention,
     LatestPositionRetention,
@@ -62,6 +64,7 @@ import { LocationPingRetention } from './infrastructure/location-ping-retention.
     CashExposureService,
     StoreCouriers,
     TrackingService,
+    RouteService,
   ],
 })
 export class DeliveryCoreModule {}

@@ -28,6 +28,11 @@ export const MENU: MenuGroup[] = [
     pages: [
       { to: '/orders', label: (t) => t.nav.orders, all: ['orders.read'] },
       { to: '/deliveries', label: (t) => t.nav.deliveries, all: ['deliveries.manage'] },
+      {
+        to: '/live-map',
+        label: (t) => t.liveMap.nav,
+        all: ['deliveries.manage', 'couriers.manage'],
+      },
       { to: '/support', label: (t) => t.nav.support, all: ['support.read'] },
       { to: '/reviews', label: (t) => t.nav.reviews, all: ['reviews.read'] },
     ],

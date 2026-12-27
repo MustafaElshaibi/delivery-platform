@@ -19,6 +19,31 @@ class AddressRepository {
   /// Whether the platform delivers to [point] at all. The server decides again on every order.
   Future<bool> covers(GeoPoint point) async => (await _coverage(point)).covered;
 
+  /// Streets, areas and landmarks by name, those near [near] first. They only move the map: the
+  /// point under the pin is what is saved. Empty when the search does not answer.
+  Future<List<MapPlaceDto>> searchPlaces(
+    String query, {
+    required GeoPoint near,
+    required String language,
+  }) async => (await callApi(
+    () => _mobile.api.maps.mapPlacesSearch(
+      q: query,
+      lat: near.lat,
+      lng: near.lng,
+      language: MapPlacesSearchLanguage.fromJson(language),
+    ),
+  )).data.places;
+
+  /// What is at [point], for a line under the map; null when nothing is known.
+  Future<MapPlaceDto?> placeAt(GeoPoint point, String language) async =>
+      (await callApi(
+        () => _mobile.api.maps.mapPlacesReverse(
+          lat: point.lat,
+          lng: point.lng,
+          language: MapPlacesReverseLanguage.fromJson(language),
+        ),
+      )).data.places.firstOrNull;
+
   /// Whether the platform delivers to [point], and the typed fields of the address form there
   /// (T-GEO-009): empty where nothing delivers yet, or where the markets at the pin are in
   /// different countries.

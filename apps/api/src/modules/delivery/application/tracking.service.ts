@@ -12,6 +12,7 @@ import {
 } from '../domain/tracking.js';
 import type { DeliveryStatus } from '../domain/delivery-state.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
+import { RouteService, type RouteView } from './route.service.js';
 import {
   coarsePoint,
   HIDDEN_PICKUP_RADIUS_METERS,
@@ -26,9 +27,13 @@ interface Point {
 export interface TrackingView {
   state: TrackingState;
   position: TrackingPosition | null;
+  /** Only with a position, for its marker. */
+  vehicleType: string | null;
   destination: Point;
   store: Point | null;
   straightLineMeters: number | null;
+  /** The road from the shown (rounded) position; null without one or a routing provider. */
+  route: Omit<RouteView, 'steps'> | null;
   /** A position older than this is hidden (the policy's maxAgeSeconds). */
   staleAfterSeconds: number;
   /** Do not ask again sooner than this. */
@@ -73,6 +78,7 @@ export class TrackingService {
     private readonly fulfilment: FulfilmentRegistry,
     private readonly live: LivePublisher,
     private readonly merchants: MerchantQueries,
+    private readonly routes: RouteService,
   ) {}
 
   /** The caller has checked that the order is the customer's own. */
@@ -91,18 +97,40 @@ export class TrackingService {
     const now = new Date();
     const hidden = delivery ? await this.hidden(delivery.storeId) : false;
     const { state, position } = await this.decide(delivery, order.open, rules, now, hidden);
+    const vehicleType =
+      position && delivery?.courierId ? await this.vehicleOf(delivery.courierId) : null;
     const pickup = delivery && { lat: delivery.pickupLat, lng: delivery.pickupLng };
     return {
       state,
       position,
+      vehicleType,
       destination: order.destination,
       // Rounded for a branch whose type hides its address (D-068).
       store: pickup && hidden ? coarsePoint(pickup) : pickup,
       straightLineMeters: position ? straightLineMetersTo(position, order.destination) : null,
+      route: position
+        ? await this.routeTo(position, order.destination, order.marketId, vehicleType)
+        : null,
       staleAfterSeconds: rules.maxAgeSeconds,
       minIntervalSeconds: rules.minIntervalSeconds,
       asOf: now,
     };
+  }
+
+  private async vehicleOf(courierId: string): Promise<string | null> {
+    const courier = await this.prisma.courierProfile.findUnique({
+      where: { userId: courierId },
+      select: { vehicleType: true },
+    });
+    return courier?.vehicleType ?? null;
+  }
+
+  /** From the rounded position, so the line reveals nothing more precise than the marker. */
+  private async routeTo(from: Point, to: Point, marketId: string, vehicleType: string | null) {
+    const route = await this.routes.between(from, to, { marketId, vehicleType });
+    if (!route) return null;
+    const { steps: _steps, ...line } = route;
+    return line;
   }
 
   /** Whether this branch's place must be kept from the customer; any doubt says yes. */

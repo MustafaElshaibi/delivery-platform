@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
+import { DesignPicker } from '../../components/design-picker';
 import { Alert, Button, Card, Loading, Notice, TextField } from '../../components/ui';
 import { useFormatTime } from '../../components/support';
 import { useDescribeError, useT } from '../../i18n/i18n';
@@ -166,12 +167,21 @@ function MapsForm({ marketId }: { marketId: string }) {
                 {t.maps.enabled}
               </label>
               {c === 'tiles' && (
-                <TextField
-                  label={t.maps.urlTemplate}
-                  dir="ltr"
-                  value={rows[c].urlTemplate}
-                  onChange={(e) => set(c, { urlTemplate: e.target.value })}
-                />
+                <>
+                  <DesignPicker row={rows[c]} onChange={(design) => set(c, { design })} />
+                  <TextField
+                    label={t.maps.urlTemplate}
+                    dir="ltr"
+                    value={rows[c].urlTemplate}
+                    onChange={(e) => set(c, { urlTemplate: e.target.value })}
+                  />
+                  <TextField
+                    label={t.maps.vectorStyleUrl}
+                    dir="ltr"
+                    value={rows[c].vectorStyleUrl}
+                    onChange={(e) => set(c, { vectorStyleUrl: e.target.value })}
+                  />
+                </>
               )}
               <TextField
                 label={t.maps.attribution}

@@ -11,6 +11,8 @@ export type {
   TravelTimeEstimator,
   MapOutcome,
   MapPoint,
+  Route,
+  RouteStep,
   StraightLineDistance,
   RoadDistance,
   VerifiedRoadDistance,

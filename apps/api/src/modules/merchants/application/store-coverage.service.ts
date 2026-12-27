@@ -5,7 +5,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import { ServiceAreaQueries } from '../../geo/geo.public.js';
+import { type AreaShape, ServiceAreaQueries } from '../../geo/geo.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import {
   type CoverageMode,
@@ -22,6 +22,14 @@ export interface StoreCoverageView extends StoreCoverage {
   areas: { id: string; name: string; active: boolean; kind: 'INCLUDE' | 'EXCLUDE' }[];
   /** False when the branch serves nobody (it cannot be opened). */
   servesAnyone: boolean;
+}
+
+export interface StoreCoverageMapView {
+  storeId: string;
+  location: { lat: number; lng: number };
+  maxDistanceMeters: number | null;
+  /** Largest first, so that drawing them in order keeps the small ones on top. */
+  areas: { id: string; name: string; active: boolean; served: boolean; boundary: AreaShape }[];
 }
 
 export interface SetCoverageInput {
@@ -136,6 +144,28 @@ export class StoreCoverageService {
         .map((a) => ({ id: a.id, name: a.name, active: a.active, kind: kinds.get(a.id)! }))
         .sort((x, y) => x.name.localeCompare(y.name)),
       servesAnyone: hasCoverage(store),
+    };
+  }
+
+  /** The branch and its city's areas with their shapes, for a map of where it delivers. */
+  async map(storeId: string): Promise<StoreCoverageMapView> {
+    const store = (await this.load([storeId], this.prisma)).get(storeId);
+    if (!store) throw storeNotFound();
+    const areas = await this.areas.shapesInCities([store.cityId]);
+    const chosen = new Set(
+      store.mode === 'CITY_WIDE' ? store.excludedAreaIds : store.includedAreaIds,
+    );
+    return {
+      storeId,
+      location: store.location,
+      maxDistanceMeters: store.maxDistanceMeters,
+      areas: areas.map(({ id, name, active, boundary }) => ({
+        id,
+        name,
+        active,
+        boundary,
+        served: active && chosen.has(id) === (store.mode === 'SELECTED_AREAS'),
+      })),
     };
   }
 

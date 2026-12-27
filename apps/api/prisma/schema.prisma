@@ -1479,6 +1479,7 @@ model Order {
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
   @@index([storeId, status])
+  @@index([storeId, placedAt])
   @@index([status, acceptanceDeadline])
   @@index([marketId, customerId])
   @@map("orders")
