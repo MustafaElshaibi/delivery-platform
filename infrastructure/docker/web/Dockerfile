@@ -34,8 +34,10 @@ COPY packages/api-client-ts packages/api-client-ts
 COPY packages/design-system packages/design-system
 COPY packages/map-web packages/map-web
 COPY apps/${APP} apps/${APP}
+COPY infrastructure/docker/web/check-assets.mjs /tmp/check-assets.mjs
 RUN pnpm --filter @dp/api-client build \
  && pnpm --filter "@dp/${APP}" build \
+ && node /tmp/check-assets.mjs "apps/${APP}/dist" \
  && pnpm --filter "@dp/${APP}" deploy --prod --legacy /out \
  && rm -rf /out/src /out/tests /out/public \
  && cp -r "apps/${APP}/dist" /out/dist

@@ -6,6 +6,10 @@
 @import '@dp/design-system/components.css' layer(components);
 @import '@dp/map-web/map.css' layer(components);
 
+/* Not the build output: the server build would find other classes there than the client build, and link
+   a stylesheet that does not exist. .gitignore hides it from Tailwind, but the image has no .gitignore. */
+@source not '../dist';
+
 @layer components {
   /* A link inside text or a list: coloured, and underlined where colour alone would not do. */
   .link {
