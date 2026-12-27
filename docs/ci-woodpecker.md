@@ -1,6 +1,6 @@
 # CI on the owner's server (Woodpecker)
 
-GitHub Actions has refused to start jobs since 2026-12-06 (billing). The same checks run on the owner's Woodpecker server for every pull request, every push to `main`, and by hand. `.github/workflows/ci.yml` stays; keep both in step.
+The same checks as `.github/workflows/ci.yml` run on the owner's Woodpecker server for every pull request, every push to `main`, and by hand. Keep both in step. GitHub Actions was blocked by billing from 2026-12-06 and is on again since 2026-12-27, because runners are free for a public repository; whether Woodpecker stays is the owner's decision.
 
 | Pipeline (`.woodpecker/`) | Checks | Starts after |
 |---|---|---|
@@ -19,5 +19,5 @@ A pull request is checked with the pipeline files of its own branch: a branch ma
 ## On the server
 
 - The toolchain images are built there from `infrastructure/docker/ci/Dockerfile` and never pushed. After a change to that file, raise the tag there and in `.woodpecker/`, then rebuild. A new pnpm version alone does not need this: Corepack fetches the version in `package.json` in each step. Rebuilding saves that download.
-- `image` runs its own Docker daemon and needs **Trusted → Security** for this repository. Keep the repository private, and approval required for pull requests from forks: a privileged step can take over the server.
+- `image` runs its own Docker daemon and needs **Trusted → Security** for this repository. The repository is public, so anyone can open a pull request from a fork: **approval must be required for those**, because a privileged step can take over the server, and staging runs on it.
 - Set `WOODPECKER_HOST` to the address people open. With `localhost` the links on GitHub do not work.
