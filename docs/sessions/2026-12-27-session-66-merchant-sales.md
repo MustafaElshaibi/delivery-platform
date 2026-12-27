@@ -21,7 +21,12 @@ Compared every admin and merchant route with the console code. Five admin functi
 
 ## Checks
 
-CHECKS
+On the code before `main` was merged in (the merge brought only monitoring files and notes, and its own unit test was run again):
+
+- Lint, format, types, rules, docs coverage, OpenAPI lint and export, schema drift: clean.
+- API: 928 unit (3 skipped), 18 e2e, 1,909 integration (2 skipped).
+- Merchant portal: 85 unit, 18 browser journeys. Admin console: 159 unit; its browser journeys were not run, as nothing it uses changed.
+- Mobile: both apps analyse clean with the regenerated client; customer 429 tests, courier 204 tests.
 
 ## Not checked
 
