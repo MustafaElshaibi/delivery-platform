@@ -13,9 +13,9 @@ The owner asked whether any city in Yemen or the other supported countries can b
 ## Checks
 
 - Lint, format, types, rules, docs coverage, OpenAPI lint and export: clean.
-- API: 935 unit (3 skipped); the maps, live map and tracking integration tests pass, with a new one for the order of the settings and for places inside, near and far from a city.
+- API: 935 unit (3 skipped), 18 e2e, 1,925 integration (2 skipped; all 126 files, one process each over two test databases). New: the order of the settings, and places inside, near and far from a city.
 - Web unit: admin 168, merchant 85. Mobile: core 103, customer 432, courier 212; all analyse clean.
-- **Still running when this was committed:** all browser journeys of both consoles and the full API integration suite.
+- Browser journeys: admin 48, merchant 18, all pass.
 
 ## Known limits
 
