@@ -1,12 +1,13 @@
 # Progress
 
-_Last updated: 2026-12-27, session 71 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-27, session 72 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
-- **71, Insights page** (2026-12-27): staff see how a market sells and delivers, and keep it as Excel, Word or PDF (T-WEB-020). No migration. Deploy the API before the consoles. Next: the admin screens that are still missing (T-WEB-021). D-171 is open. [Note](docs/sessions/2026-12-27-session-71-insights-page.md)
+- **72, missing admin screens** (2026-12-27): staff set who delivers for a branch and whether its stock is counted, remove a merchant's team member, and see whether file storage works (T-WEB-021). Admin console only. What a market still needs comes with pull request 67. [Note](docs/sessions/2026-12-27-session-72-admin-screens.md)
+- **71, Insights page** (2026-12-27): staff see how a market sells and delivers, and keep it as Excel, Word or PDF (T-WEB-020). No migration. Deploy the API before the consoles. D-171 is open. [Note](docs/sessions/2026-12-27-session-71-insights-page.md)
 - **69, insights for staff, API** (2026-12-27): sales, stores, products, customers, delivery times and couriers of a market (T-WEB-020). One index migration. D-171 is open. [Note](docs/sessions/2026-12-27-session-69-insights-api.md)
 - **68, reports and lists** (2026-12-26): sixteen reports can be previewed and kept as Excel, Word and PDF, in a design staff set themselves (T-SETTLEMENT-010); no console page asks for an internal id any more (T-WEB-019). No migration. Deploy the API before the console. Playwright runs in the checks of pull request 63, not locally (no browser). Not checked: Microsoft Office. [Note](docs/sessions/2026-12-26-session-68-reports-and-pickers.md)
 - **60, admin console** (2026-12-26): the overview shows waiting work per role, the menu is shorter and carries counts, people are found by name (T-WEB-018). One new read route, no migration. Deploy the API before the console. Not checked: Playwright and the look in a browser. [Note](docs/sessions/2026-12-26-session-60-admin-console.md)
@@ -39,7 +40,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-192 of 233 tasks are done, 33 in progress, 4 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+192 of 233 tasks are done, 34 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|

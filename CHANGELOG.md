@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): admin screens for functions that had none (T-WEB-021)
+
+- **Merchants**, a branch's **Settings**: who delivers its orders, and whether its stock is counted. Each choice says what it changes for customers and the store.
+- **Merchants**, **Members**: remove a person after a question. The last owner stays.
+- **Administration, File storage** (`audit.read`): whether files can be uploaded and opened.
+- Fixed: on a phone, the email field of an invitation was too narrow to use.
+- Admin console only: no API change and no migration.
+
 ### Added (2026-12-27): Insights page for staff (T-WEB-020)
 
 - Admin console, **Insights**: sales, orders, customers, best and losing stores, best products, delivery times and couriers of a market, city or store over 7, 30 or 90 days or chosen dates (92 days at most), beside the period before.

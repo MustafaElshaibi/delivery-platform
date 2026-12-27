@@ -42,6 +42,7 @@ import { Route as AuthedReportDesignRouteImport } from './routes/_authed/report-
 import { Route as AuthedRetentionRouteImport } from './routes/_authed/retention'
 import { Route as AuthedReviewsRouteImport } from './routes/_authed/reviews'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
+import { Route as AuthedStorageRouteImport } from './routes/_authed/storage'
 import { Route as AuthedStoreOffersRouteImport } from './routes/_authed/store-offers'
 import { Route as AuthedStoreTypesRouteImport } from './routes/_authed/store-types'
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
@@ -251,6 +252,11 @@ const AuthedReviewsRoute = AuthedReviewsRouteImport.update({
 const AuthedStaffRoute = AuthedStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedStorageRoute = AuthedStorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedStoreOffersRoute = AuthedStoreOffersRouteImport.update({
@@ -523,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/retention': typeof AuthedRetentionRoute
   '/reviews': typeof AuthedReviewsRoute
   '/staff': typeof AuthedStaffRoute
+  '/storage': typeof AuthedStorageRoute
   '/store-offers': typeof AuthedStoreOffersRoute
   '/store-types': typeof AuthedStoreTypesRoute
   '/users': typeof AuthedUsersRoute
@@ -599,6 +606,7 @@ export interface FileRoutesByTo {
   '/retention': typeof AuthedRetentionRoute
   '/reviews': typeof AuthedReviewsRoute
   '/staff': typeof AuthedStaffRoute
+  '/storage': typeof AuthedStorageRoute
   '/store-offers': typeof AuthedStoreOffersRoute
   '/store-types': typeof AuthedStoreTypesRoute
   '/users': typeof AuthedUsersRoute
@@ -679,6 +687,7 @@ export interface FileRoutesById {
   '/_authed/retention': typeof AuthedRetentionRoute
   '/_authed/reviews': typeof AuthedReviewsRoute
   '/_authed/staff': typeof AuthedStaffRoute
+  '/_authed/storage': typeof AuthedStorageRoute
   '/_authed/store-offers': typeof AuthedStoreOffersRoute
   '/_authed/store-types': typeof AuthedStoreTypesRoute
   '/_authed/users': typeof AuthedUsersRoute
@@ -760,6 +769,7 @@ export interface FileRouteTypes {
     | '/retention'
     | '/reviews'
     | '/staff'
+    | '/storage'
     | '/store-offers'
     | '/store-types'
     | '/users'
@@ -836,6 +846,7 @@ export interface FileRouteTypes {
     | '/retention'
     | '/reviews'
     | '/staff'
+    | '/storage'
     | '/store-offers'
     | '/store-types'
     | '/users'
@@ -915,6 +926,7 @@ export interface FileRouteTypes {
     | '/_authed/retention'
     | '/_authed/reviews'
     | '/_authed/staff'
+    | '/_authed/storage'
     | '/_authed/store-offers'
     | '/_authed/store-types'
     | '/_authed/users'
@@ -1207,6 +1219,13 @@ declare module '@tanstack/react-router' {
       path: '/staff'
       fullPath: '/staff'
       preLoaderRoute: typeof AuthedStaffRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/storage': {
+      id: '/_authed/storage'
+      path: '/storage'
+      fullPath: '/storage'
+      preLoaderRoute: typeof AuthedStorageRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/store-offers': {
@@ -1595,6 +1614,7 @@ interface AuthedRouteChildren {
   AuthedRetentionRoute: typeof AuthedRetentionRoute
   AuthedReviewsRoute: typeof AuthedReviewsRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
+  AuthedStorageRoute: typeof AuthedStorageRoute
   AuthedStoreOffersRoute: typeof AuthedStoreOffersRoute
   AuthedStoreTypesRoute: typeof AuthedStoreTypesRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
@@ -1647,6 +1667,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedRetentionRoute: AuthedRetentionRoute,
   AuthedReviewsRoute: AuthedReviewsRoute,
   AuthedStaffRoute: AuthedStaffRoute,
+  AuthedStorageRoute: AuthedStorageRoute,
   AuthedStoreOffersRoute: AuthedStoreOffersRoute,
   AuthedStoreTypesRoute: AuthedStoreTypesRoute,
   AuthedUsersRoute: AuthedUsersRoute,

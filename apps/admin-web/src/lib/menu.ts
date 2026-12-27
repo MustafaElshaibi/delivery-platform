@@ -118,6 +118,7 @@ export const MENU: MenuGroup[] = [
       { to: '/users', label: (t) => t.nav.users },
       { to: '/staff', label: (t) => t.nav.staff, all: ['roles.platform.manage'] },
       { to: '/audit-log', label: (t) => t.nav.auditLog, all: ['audit.read'] },
+      { to: '/storage', label: (t) => t.storage.title, all: ['audit.read'] },
       { to: '/retention', label: (t) => t.nav.retention, all: ['retention.read'] },
       { to: '/failed-jobs', label: (t) => t.nav.failedJobs, all: ['operations.failed_jobs'] },
       { to: '/account', label: (t) => t.account.title },
