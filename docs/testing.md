@@ -17,7 +17,7 @@
 | Flutter integration | `integration_test` on the Linux desktop | `apps/*-mobile/integration_test` | the full local stack, `xvfb` and GTK | Implemented, not in CI. **Not a device test** ([below](#mobile-integration-journeys)) |
 | Load | k6 | none | a staging environment | **Missing** |
 
-CI (`.github/workflows/ci.yml`) runs lint, format, typecheck, the schema drift check, the API unit, e2e and integration suites, both web unit and browser suites, the OpenAPI lint, the dependency audit and the Flutter analysis and tests. It does not run the mobile integration journeys or the disk-full drill.
+CI (`.github/workflows/ci.yml`) runs lint, format, typecheck, the schema drift check, the API unit, e2e and integration suites, both web unit and browser suites (in parallel jobs, each suite with its own database), the OpenAPI lint, the dependency audit and the Flutter analysis and tests. It does not run the mobile integration journeys or the disk-full drill.
 
 ## Running
 
