@@ -193,6 +193,12 @@ export class MerchantQueries {
     return s?.storeType.hidesAddress ?? true;
   }
 
+  /** Every branch of a city, closed ones included, for figures about the past. */
+  async storeIdsOfCity(cityId: string): Promise<string[]> {
+    const rows = await this.prisma.store.findMany({ where: { cityId }, select: { id: true } });
+    return rows.map((r) => r.id);
+  }
+
   /** A merchant's branches (id order), with what a courier's branch scope needs. */
   async branches(
     merchantId: string,

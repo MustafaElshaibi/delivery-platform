@@ -6,6 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
+- **69, insights for staff, API** (2026-12-27): sales, stores, products, customers, delivery times and couriers of a market (T-WEB-020). The page and the download wait for pull request 63. One index migration. D-171 is open. [Note](docs/sessions/2026-12-27-session-69-insights-api.md)
 - **68, reports and lists** (2026-12-26): sixteen reports can be previewed and kept as Excel, Word and PDF, in a design staff set themselves (T-SETTLEMENT-010); no console page asks for an internal id any more (T-WEB-019). No migration. Deploy the API before the console. Playwright runs in the checks of pull request 63, not locally (no browser). Not checked: Microsoft Office. [Note](docs/sessions/2026-12-26-session-68-reports-and-pickers.md)
 - **60, admin console** (2026-12-26): the overview shows waiting work per role, the menu is shorter and carries counts, people are found by name (T-WEB-018). One new read route, no migration. Deploy the API before the console. Not checked: Playwright and the look in a browser. [Note](docs/sessions/2026-12-26-session-60-admin-console.md)
 - **67, stylesheet link of the consoles** (2026-12-27): the Docker images linked a stylesheet that does not exist, so pages opened unstyled for a moment; fixed, and the image build now checks it. Both images were built and opened locally. Not yet on staging.
@@ -37,7 +38,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-191 of 233 tasks are done, 33 in progress, 5 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+191 of 233 tasks are done, 34 in progress, 4 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|

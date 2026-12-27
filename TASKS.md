@@ -21,11 +21,11 @@ _Last updated: 2026-12-27 (session 66: T-MERCHANT-011 done, T-WEB-020 and 021 ad
 | P5 Merchant ops                     | 7       | 7       | 0         | 0           | 0       | 0     |
 | P6 Dispatch & delivery | 22 | 20 | 0 | 2 | 0 | 0 |
 | P7 Notifications and maps | 13 | 10 | 0 | 3 | 0 | 0 |
-| P8 Payments & settlements | 19 | 14 | 0 | 3 | 2 | 0 |
-| P9 Applications | 24 | 20 | 0 | 4 | 0 | 0 |
+| P8 Payments & settlements | 20 | 14 | 0 | 4 | 2 | 0 |
+| P9 Applications | 26 | 20 | 0 | 6 | 0 | 0 |
 | P10 Perf, security, pilot | 12 | 2 | 0 | 9 | 1 | 0 |
-| P11 Growth | 23 | 17 | 0 | 3 | 1 | 2 |
-| **Total** | **230** | **191** | **0** | **30** | **4** | **5** |
+| P11 Growth | 23 | 17 | 0 | 4 | 1 | 1 |
+| **Total** | **233** | **191** | **0** | **34** | **4** | **4** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -538,7 +538,7 @@ Approved 2026-12-23 (D-068 to D-070). Order and reasons: [`docs/growth-plan.md`]
 | T-MERCHANT-008 | Store logo and cover picture | D-070 | P2 | T-STORAGE-001 | DONE | Uploaded by the merchant through the existing checked upload; shown on cards and the store page. Evidence (branch `claude/t-merchant-008-store-pictures`): `store-pictures.int-spec.ts` 9, `merchant-web` unit `picture.test.ts`, merchant-portal journey step (6 passed), customer-mobile `store_pictures_test.dart` 7 |
 | T-MERCHANT-010 | Operations remove unsuitable product pictures | D-070 | P1 | T-MERCHANT-008 | DONE | Staff with `merchants.manage` delete a product's picture in the admin console with a reason, as they do a logo or cover (T-MERCHANT-008); it leaves every product that shows it and is audited. **Evidence 2026-12-23:** `product-images.int-spec.ts` (three new cases: roles and every product, a picture replaced meanwhile, two staff at once), a new admin Playwright journey |
 | T-MERCHANT-011 | Sales page for merchants | D-073b | P1 | T-ORDER-004 | DONE | Owners and managers see a branch's sales, delivered orders, average order and lost orders beside the period before, sales per day, busy hours, best products, outcomes and reaction times; staff do not. **Evidence 2026-12-27:** `store-sales.int-spec.ts` (7), `authorization-ownership.int-spec.ts`, `sales-period.spec.ts`, merchant `sales.test.ts`, the reviews journey. Looked at in Arabic, English, dark and phone width. 40,000 orders in one branch: 30 days in 0.5 s, 90 days in 1.3 to 1.7 s on a busy machine. [Note](docs/sessions/2026-12-27-session-66-merchant-sales.md) |
-| T-WEB-020 | Insights page for staff | §18.3 | P1 | T-MERCHANT-011, T-WEB-018 | TODO | Sales trend, average order, cancellation reasons, delivery times, best stores and products, courier performance, new and returning customers; by period, market or city and store, with a download. Waits for pull request 63 (T-WEB-018), which changes the same pages |
+| T-WEB-020 | Insights page for staff | §18.3 | P1 | T-MERCHANT-011, T-WEB-018 | IN PROGRESS | Sales trend, average order, cancellation reasons, delivery times, best stores and products, courier performance, new and returning customers; by period, market or city and store, with a download. **Session 67:** the API is built: `GET /admin/insights/sales` and `/delivery`, permission `insights.read` (D-171), `insights.int-spec.ts` (9). 40,000 orders in one market: a month in 0.6 s, 92 days in 1.5 s. **Left:** the page and the download, after pull request 63 (T-WEB-018), whose pages and report files they use |
 | T-WEB-021 | Admin screens for API functions that have none | §18.3 | P2 | T-WEB-018 | TODO | A branch's delivery mode and inventory mode, removing a merchant's team member, what a market still needs before opening, file storage status |
 | T-MOBILE-011 | Favourite stores and order again | D-070 | P2 | T-MOBILE-010 | DONE | Order again fills the cart at today's prices and says what is no longer available. **Session 59:** API and customer app in Arabic and English; favourites-reorder.int-spec.ts (12), reorder.spec.ts, favourites_reorder_test.dart, authorization matrix and ownership cases. Not seen on a phone; no mobile journey opens these screens. Small product choices are open in `docs/open-decisions.md` |
 | T-MOBILE-012 | Map improvements in both apps | T-MOBILE-009, D-020 | P2 | T-MOBILE-011 | DONE | The address map says when nothing delivers to the pin and does not take it; a hint when the address is far from the customer; the address on a map at checkout, with a way to change it; the store and the customer on a map in the courier's delivery. No map without a tile source, no road distance shown. **Session 60:** map_address_test.dart, checkout_map_test.dart (customer), route_map_test.dart (courier). Not seen on a phone or with real tiles; the 2 km limit is approved (D-122) |

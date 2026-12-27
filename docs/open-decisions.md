@@ -756,3 +756,4 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | ID | Question | What is built (cautious choice) | Status |
 |---|---|---|---|
 | **D-170** A check from outside the server | Monitoring runs on the server it watches, so it says nothing when that server stops. What notices then? | Nothing yet. Recommendation: an AWS CloudWatch alarm on `StatusCheckFailed` with an email, since the server is already on AWS; before the pilot also an uptime check that opens the API's address | Open |
+| **D-171** Who among the staff sees business figures | Sales, best stores and couriers by name are useful to run the business, but support does not need them for its work. | Operations, Finance and the super admin; not Support. Courier ratings only for those who may read reviews. Recommendation: keep | OPEN |

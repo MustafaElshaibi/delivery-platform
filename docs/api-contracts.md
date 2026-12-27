@@ -748,6 +748,20 @@ All routes need `orders.own` and act only on the signed-in customer.
 - `previous` has as many days and stops at the same time of day.
 - `rejections` holds only the store's own reasons. Why others cancelled is not told, and no answer carries customer data.
 
+## Insights for staff (T-WEB-020) [Implemented]
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/admin/insights/sales` | `insights.read` | `marketId, from, to` (dates, both included), `cityId?, storeId?`. `{from, to, days, timezone, currency, current, previous, byDay[], byHour[24], products[≤ 10], bestStores[≤ 10], lostStores[≤ 10], closures[], customers}` |
+| GET | `/admin/insights/delivery` | `insights.read` | Same query. `{current, previous, courierCount, couriers[≤ 50]}`: outcomes, offers, and how long each part took (median and ninth decile, seconds) |
+
+- What an order and a sale are: [store sales](#store-sales-t-merchant-011-implemented), from the same queries, so staff and stores see the same figures.
+- Days follow the clock of the city, or the one most cities of the market use. `to` is today or earlier (400 `INSIGHTS_PERIOD_INVALID`), at most 92 days (400 `INSIGHTS_PERIOD_TOO_LONG`). A city or branch of another market is 404.
+- `closures` gives every reason, staff reasons included. `lostStores`: orders the store rejected or did not answer.
+- `customers.new`: the first order **in the selection** falls in the period; `repeat`: more than one order in it. Customers are counted, never named.
+- A delivery counts from when the store accepted the order. `doorToDoor` runs from placing, by the day of placing, without orders for a later time.
+- A courier's `rating` is absent unless the caller also has `reviews.read`.
+
 ## Admin directories (T-WEB-006, ADR-0030)
 
 Read-only. Pages of 25, newest account first; `cursor` = the last `nextCursor` (a page may be short while it is set). `q`: a name, an email (customers), or at least the last 4 digits of a phone; shorter is 400 `INVALID_SEARCH`. Boolean filters take `true`/`false`.

@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): business figures for staff, API only (T-WEB-020)
+
+- `GET /admin/insights/sales` and `GET /admin/insights/delivery`: a market, city or branch over up to 92 days, beside the period before. No screen yet.
+- New staff permission `insights.read` for Operations, Finance and the super admin.
+- Migration `20270221100000_insights_indexes` adds an index on `orders` and one on `deliveries`; writes to each table wait while its index is built.
+
 ### Added (2026-12-26): reports to print, and lists instead of ids (T-SETTLEMENT-010, T-WEB-019)
 
 - Every finance report has a preview and can be downloaded as Excel, Word or PDF, in Arabic and English. The figures are those of the page; the CSV downloads stay.
