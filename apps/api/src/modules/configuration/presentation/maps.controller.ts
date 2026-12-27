@@ -28,11 +28,40 @@ import {
   STYLE_PLACEHOLDER,
 } from '../domain/map-providers.js';
 
+const degrees = (limit: number) =>
+  applyDecorators(
+    Type(() => Number),
+    IsNumber({ allowNaN: false, allowInfinity: false }),
+    Min(-limit),
+    Max(limit),
+  );
+const Latitude = () => degrees(90);
+const Longitude = () => degrees(180);
+
+const oneOfPoint = (o: { lat?: number; lng?: number }) =>
+  o.lat !== undefined || o.lng !== undefined;
+
+/** Each city may have its own map. The first of city, market and point that is given counts. */
 class MapTilesQueryDto {
-  @ApiPropertyOptional({ format: 'uuid', description: 'Market-specific provider, if any' })
+  @ApiPropertyOptional({ format: 'uuid', description: 'The map of this city' })
+  @IsOptional()
+  @IsUUID()
+  cityId?: string;
+  @ApiPropertyOptional({ format: 'uuid', description: 'The map of this market' })
   @IsOptional()
   @IsUUID()
   marketId?: string;
+  @ApiPropertyOptional({
+    description:
+      'With lng: the map of the served city at or near this point. Two decimals (about 1 km) are enough; send no more. Without any of these: the platform map.',
+  })
+  @ValidateIf(oneOfPoint)
+  @Latitude()
+  lat?: number;
+  @ApiPropertyOptional()
+  @ValidateIf(oneOfPoint)
+  @Longitude()
+  lng?: number;
 }
 
 export class MapBoundsDto {
@@ -91,7 +120,14 @@ export class MapTilesController {
   @ApiOperation({ summary: 'The active map tile source, if any; no sign-in needed' })
   @ApiEnvelopedResponse(MapTilesDto)
   async tiles(@Query() query: MapTilesQueryDto): Promise<MapTilesDto> {
-    const context = query.marketId ? { marketId: query.marketId } : {};
+    const { cityId, marketId, lat, lng } = query;
+    const context = cityId
+      ? await this.maps.contextOfCity(cityId)
+      : marketId
+        ? { marketId }
+        : lat !== undefined && lng !== undefined
+          ? await this.maps.contextAt({ lat, lng })
+          : {};
     const result = await this.maps.tiles(context);
     if (result.status !== 'ok') {
       return {
@@ -126,16 +162,6 @@ export class MapTilesController {
 const LANGUAGES = ['ar', 'en'] as const;
 type Language = (typeof LANGUAGES)[number];
 
-const degrees = (limit: number) =>
-  applyDecorators(
-    Type(() => Number),
-    IsNumber({ allowNaN: false, allowInfinity: false }),
-    Min(-limit),
-    Max(limit),
-  );
-const Latitude = () => degrees(90);
-const Longitude = () => degrees(180);
-
 export class MapSearchQueryDto {
   @ApiProperty({ minLength: 2, maxLength: 120, description: 'A street, neighbourhood or landmark' })
   @IsString()
@@ -153,11 +179,11 @@ export class MapSearchQueryDto {
   @Max(10)
   limit?: number;
   @ApiPropertyOptional({ description: 'With lng: places near this point come first' })
-  @ValidateIf((o: MapSearchQueryDto) => o.lat !== undefined || o.lng !== undefined)
+  @ValidateIf(oneOfPoint)
   @Latitude()
   lat?: number;
   @ApiPropertyOptional()
-  @ValidateIf((o: MapSearchQueryDto) => o.lat !== undefined || o.lng !== undefined)
+  @ValidateIf(oneOfPoint)
   @Longitude()
   lng?: number;
 }
@@ -203,18 +229,26 @@ export class MapPlacesController {
 
   @Get('search')
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Places by name, inside the area the map covers' })
+  @ApiOperation({
+    summary: 'Places by name, inside the area of the map used around the given point',
+  })
   @ApiEnvelopedResponse(MapSearchDto)
   async search(@Query() query: MapSearchQueryDto): Promise<MapSearchDto> {
-    const tiles = await this.maps.tiles();
     const { lat, lng } = query;
+    const near = lat !== undefined && lng !== undefined ? { lat, lng } : null;
+    const context = near ? await this.maps.contextAt(near) : {};
+    const tiles = await this.maps.tiles(context);
     return this.answer(
-      await this.maps.geocode(query.q.trim(), {
-        language: query.language ?? 'ar',
-        limit: query.limit ?? 6,
-        ...(lat !== undefined && lng !== undefined ? { near: { lat, lng } } : {}),
-        ...(tiles.status === 'ok' ? { within: tiles.value.bounds } : {}),
-      }),
+      await this.maps.geocode(
+        query.q.trim(),
+        {
+          language: query.language ?? 'ar',
+          limit: query.limit ?? 6,
+          ...(near ? { near } : {}),
+          ...(tiles.status === 'ok' ? { within: tiles.value.bounds } : {}),
+        },
+        context,
+      ),
     );
   }
 
@@ -223,7 +257,9 @@ export class MapPlacesController {
   @ApiOperation({ summary: 'What is at a point: at most one place' })
   @ApiEnvelopedResponse(MapSearchDto)
   async reverse(@Query() { lat, lng, language }: MapReverseQueryDto): Promise<MapSearchDto> {
-    const found = await this.maps.reverseGeocode({ lat, lng }, language ?? 'ar');
+    const point = { lat, lng };
+    const context = await this.maps.contextAt(point);
+    const found = await this.maps.reverseGeocode(point, language ?? 'ar', context);
     if (found.status !== 'ok') return this.answer(found);
     return this.answer({ ...found, value: found.value ? [found.value] : [] });
   }

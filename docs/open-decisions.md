@@ -750,10 +750,11 @@ Raised by the [rules proposal](scheduled-orders-proposal.md), which gives the op
 | **D-164** Road distance for money | When are road routes good enough for delivery fees or courier pay? | Never used for money: every road distance is `UNVERIFIED`. Recommendation: do the check in [maps.md](maps.md) section 9 first, then decide the allowed difference | **Approved** (owner, 2026-12-26): the check first, then the owner sets the limit. Until then no road distance is used for money |
 | **D-165** Estimated time shown to customers | With routing on, the customer sees an estimated time by road without traffic, called an estimate. Is that wanted from the first day? | Shown as soon as routing and travel time are switched on, always called an estimate | **Approved** (owner, 2026-12-26): customers see it from day one |
 | **D-166** Which map design | Which of the four designs do customers see? | Streets is the default; another can be chosen in the Maps page at any time without a release | **Approved** (owner, 2026-12-26): Streets |
+| **D-167** Countries beyond Yemen and the GCC | D-004 names Yemen and six GCC countries. May any other country be added? | Yes, from the console. Nothing else changes: a new country starts inactive, and only a super admin activates it, after the readiness checks (D-004) | **Approved** (owner, 2026-12-27) |
 
 ## Monitoring (T-OPS-002): raised while building
 
 | ID | Question | What is built (cautious choice) | Status |
 |---|---|---|---|
 | **D-170** A check from outside the server | Monitoring runs on the server it watches, so it says nothing when that server stops. What notices then? | Nothing yet. Recommendation: an AWS CloudWatch alarm on `StatusCheckFailed` with an email, since the server is already on AWS; before the pilot also an uptime check that opens the API's address | Open |
-| **D-171** Who among the staff sees business figures | Sales, best stores and couriers by name are useful to run the business, but support does not need them for its work. | Operations, Finance and the super admin; not Support. Courier ratings only for those who may read reviews. Recommendation: keep | OPEN |
+| **D-171** Who among the staff sees business figures | Sales, best stores and couriers by name are useful to run the business, but support does not need them for its work. | Operations, Finance and the super admin; not Support. Courier ratings only for those who may read reviews. | **Approved** (owner, 2026-12-27): keep it that way |

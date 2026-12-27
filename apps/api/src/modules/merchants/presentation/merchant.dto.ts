@@ -196,6 +196,8 @@ export class CoverageMapAreaDto {
 
 export class StoreCoverageMapDto {
   @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ format: 'uuid', description: 'Whose map to draw it on (GET /maps/tiles)' })
+  cityId!: string;
   @ApiProperty({ type: StoreLocationDto }) location!: StoreLocationDto;
   @ApiProperty({ type: Number, nullable: true, description: 'Straight line from the branch' })
   maxDistanceMeters!: number | null;

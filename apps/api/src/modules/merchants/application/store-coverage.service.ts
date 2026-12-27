@@ -26,6 +26,7 @@ export interface StoreCoverageView extends StoreCoverage {
 
 export interface StoreCoverageMapView {
   storeId: string;
+  cityId: string;
   location: { lat: number; lng: number };
   maxDistanceMeters: number | null;
   /** Largest first, so that drawing them in order keeps the small ones on top. */
@@ -157,6 +158,7 @@ export class StoreCoverageService {
     );
     return {
       storeId,
+      cityId: store.cityId,
       location: store.location,
       maxDistanceMeters: store.maxDistanceMeters,
       areas: areas.map(({ id, name, active, boundary }) => ({

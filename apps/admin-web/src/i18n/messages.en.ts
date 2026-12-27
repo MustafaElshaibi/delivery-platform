@@ -272,6 +272,7 @@ export const en = {
     INVALID_LOCATION: 'The map location is not valid.',
     MARKET_CODE_TAKEN: 'A market with this code already exists.',
     UNSUPPORTED_CURRENCY: 'This currency is not supported.',
+    COUNTRY_EXISTS: 'This country has already been added.',
     INVALID_CASH_ROUNDING: 'Cash rounding must be a whole number of minor units (1–1000000).',
     INVALID_BOUNDARY: 'The boundary is not a valid shape.',
     SERVICE_AREA_NAME_TAKEN: 'Another area in this city already has that name.',
@@ -1621,8 +1622,15 @@ export const en = {
       'Choose the provider of each map capability. Nothing is on until you choose one; switching a provider on does not buy anything.',
     appliesTo: 'Settings for',
     platform: 'Whole platform',
-    inherits: 'This market uses the platform settings. Saving gives it its own.',
-    usePlatform: 'Use the platform settings',
+    markets: 'Markets',
+    cities: 'Cities',
+    whoWins:
+      "The apps show the map of the city they are in: its own settings, else its market's, else the platform's. A city with its own settings uses all of them, so also set search and routes there.",
+    inherits: {
+      MARKET: 'This market uses the platform settings. Saving gives it its own.',
+      CITY: 'This city uses the settings of its market or the platform. Saving gives it its own.',
+    },
+    useInherited: 'Remove its own settings',
     provider: 'Provider',
     none: 'None',
     enabled: 'Switched on',
@@ -1847,7 +1855,64 @@ export const en = {
     enterEnglishName: 'Enter the English name',
     enterArabicName: 'Enter the Arabic name',
     enterName: 'Enter a name',
-    currencyHint: 'Three-letter ISO code, e.g. YER',
+    chooseCurrency: 'Choose a currency',
+    chooseCurrencyOption: 'Choose a currency…',
+    roundingAmount: (amount: string) => `Cash amounts are rounded to ${amount}.`,
+    rename: 'Rename',
+    renameTitle: (code: string) => `Correct the name of ${code}`,
+    renameFailed: 'The name could not be saved. Try again.',
+    readiness: {
+      button: 'What is missing?',
+      title: (code: string) => `Before ${code} can open`,
+      failed: 'This could not be loaded. Try again.',
+      ready: 'Everything is in place. A super administrator can activate this market.',
+      notReady: (n: number) =>
+        n === 1
+          ? 'One thing is missing before it can open.'
+          : `${n} things are missing before it can open.`,
+      done: 'Done',
+      missing: 'Missing',
+      open: 'Set it up',
+      items: {
+        country: {
+          ok: 'Its country is active',
+          missing: 'Its country is inactive: a super administrator activates it, on this page',
+        },
+        paymentMethods: {
+          ok: 'Customers can pay',
+          missing: 'No way to pay: turn on cash on delivery or card payment (Policies)',
+        },
+        cashLimit: {
+          ok: 'How much cash a courier may carry is set',
+          missing: 'Finance sets how much cash a courier may carry (Policies)',
+        },
+        deliveryFee: {
+          ok: 'A delivery fee is set',
+          missing: 'Finance sets a delivery fee for the whole market (Delivery fees)',
+        },
+        commission: {
+          ok: 'A commission is set',
+          missing: 'Finance sets a commission for the whole market (Commission)',
+        },
+        courierPayout: {
+          ok: 'Courier pay is set',
+          missing: 'Finance sets courier pay for the whole market (Courier pay)',
+        },
+        verificationProvider: {
+          ok: 'Sign-in codes can be sent to this country',
+          missing: 'No SMS provider reaches this country, so nobody can sign up (Messaging)',
+        },
+      },
+    },
+    chooseTimezoneOption: 'Choose a time zone…',
+    addCountry: 'Add a country',
+    newCountry: 'New country',
+    countryNameEn: 'Country name (English)',
+    countryNameAr: 'Country name (Arabic)',
+    mainLanguage: 'Main language',
+    languageName: { ar: 'Arabic', en: 'English' },
+    countryCreated: (name: string) =>
+      `${name} added (inactive). Next: add its regions above, then a market and cities.`,
     chooseCountry: 'Choose a country',
     roundingHint: 'Whole number of minor units, e.g. 100',
     enterTimezone: 'Enter a time zone',

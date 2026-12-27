@@ -4,6 +4,8 @@ export const liveMapEn = {
   title: 'Live map',
   intro: 'Couriers on duty and open deliveries, refreshed every 10 seconds.',
   market: 'Market',
+  city: 'City',
+  allCities: 'All cities',
   mapLabel: 'Map of couriers, stores and deliveries. The lists beside it show the same.',
   updated: (time: string) => `Updated ${time}`,
   refreshFailed: 'The map could not be refreshed. What you see may be old.',

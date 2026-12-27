@@ -18,6 +18,9 @@ export const getCoverageMap = createServerFn({ method: 'GET' })
     return { ok: true as const, value: { ...result.value, areas } };
   });
 
-export const getMapTiles = createServerFn({ method: 'GET' }).handler(async () =>
-  callApi((api) => api.GET('/api/v1/maps/tiles', { params: { query: {} } })),
-);
+/** The map of a city: its own, else its market's, else the platform's. */
+export const getMapTiles = createServerFn({ method: 'GET' })
+  .validator(z.object({ cityId: z.uuid() }))
+  .handler(async ({ data }) =>
+    callApi((api) => api.GET('/api/v1/maps/tiles', { params: { query: data } })),
+  );

@@ -55,7 +55,12 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
   /// The pin rests this long before the server is asked about it.
   static const _rest = Duration(milliseconds: 400);
 
-  final _controller = MapController();
+  /// One for each map: a camera cannot leave the area it was made for.
+  var _controller = MapController();
+
+  /// The map shown; another city's when the customer turns out to be there.
+  late MapTilesDto _tiles = widget.tiles;
+  late GeoPoint _start = widget.start;
   late GeoPoint _center = widget.start;
   late bool _chosen = widget.startIsChoice;
   bool _locating = false;
@@ -80,7 +85,7 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
     _ask?.cancel();
     _ask = Timer(_rest, () {
       unawaited(_askCoverage());
-      if (widget.tiles.searchEnabled) unawaited(_askName());
+      if (_tiles.searchEnabled) unawaited(_askName());
     });
   }
 
@@ -112,8 +117,8 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
   }
 
   void _goTo(GeoPoint point) {
-    if (!insideTileArea(widget.tiles, point)) return;
-    _controller.move(LatLng(point.lat, point.lng), pointZoom(widget.tiles));
+    if (!insideTileArea(_tiles, point)) return;
+    _controller.move(LatLng(point.lat, point.lng), pointZoom(_tiles));
     setState(() {
       _chosen = true;
       _error = null;
@@ -131,6 +136,18 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
   void _zoom(double by) =>
       _controller.move(_controller.camera.center, _controller.camera.zoom + by);
 
+  /// The map of the city around [point], when it covers the point.
+  Future<MapTilesDto?> _mapThere(GeoPoint point) async {
+    try {
+      final tiles = await ref
+          .read(orderRepositoryProvider)
+          .mapTiles(mapAround(point.lat, point.lng));
+      return hasTiles(tiles) && insideTileArea(tiles, point) ? tiles : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _locate() async {
     final s = AppStrings.of(context);
     setState(() {
@@ -140,12 +157,29 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
     try {
       final point = await ref.read(locationSourceProvider).current();
       if (!mounted) return;
-      // Moving there would stop at the edge of the map and look like the customer's place.
-      if (!insideTileArea(widget.tiles, point)) {
-        setState(() => _error = s.mapLocationOutside);
+      if (!insideTileArea(_tiles, point)) {
+        final other = await _mapThere(point);
+        if (!mounted) return;
+        // Moving there would stop at the edge of the map and look like the customer's place.
+        if (other == null) {
+          setState(() => _error = s.mapLocationOutside);
+          return;
+        }
+        final last = _controller;
+        WidgetsBinding.instance.addPostFrameCallback((_) => last.dispose());
+        setState(() {
+          _controller = MapController();
+          _tiles = other;
+          _start = _center = point;
+          _chosen = true;
+          _covered = null;
+          _near = null;
+          _tilesFailed = false;
+        });
+        _askAboutPin();
         return;
       }
-      _controller.move(LatLng(point.lat, point.lng), pointZoom(widget.tiles));
+      _controller.move(LatLng(point.lat, point.lng), pointZoom(_tiles));
       setState(() => _chosen = true);
     } on LocationUnavailable catch (e) {
       if (mounted) setState(() => _error = s.locationProblem(e.problem));
@@ -180,12 +214,10 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
                     fit: StackFit.expand,
                     children: [
                       BaseMap(
-                        tiles: widget.tiles,
+                        key: ValueKey(_tiles),
+                        tiles: _tiles,
                         controller: _controller,
-                        initialCenter: LatLng(
-                          widget.start.lat,
-                          widget.start.lng,
-                        ),
+                        initialCenter: LatLng(_start.lat, _start.lng),
                         keepInArea: true,
                         interaction: const InteractionOptions(
                           flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
@@ -241,7 +273,7 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
                           ],
                         ),
                       ),
-                      if (widget.tiles.searchEnabled)
+                      if (_tiles.searchEnabled)
                         Align(
                           alignment: Alignment.topCenter,
                           child: PlaceSearch(

@@ -211,12 +211,96 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'SUPER_ADMIN');
   });
 
+  await test.step('adds a country, then its region, market and city (T-GEO-013)', async () => {
+    const code = `nc-${randomInt(0, 1e9)}`;
+    await openPage(page, 'Geography');
+    const form = page.getByTestId('add-country');
+    const country = form.getByLabel('New country');
+    await expect(country.locator('option').nth(1)).toBeAttached();
+    // The next country nobody added yet, with one time zone: this database is reused.
+    const iso = await country.evaluate((el: HTMLSelectElement) => {
+      const oneZone = ['EG', 'JO', 'IQ', 'LB', 'DJ', 'ET', 'SD', 'TR', 'PK', 'IN', 'KE', 'SO'];
+      const left = [...el.options].map((o) => o.value).filter(Boolean);
+      return oneZone.find((c) => left.includes(c)) ?? null;
+    });
+    if (iso) {
+      await country.selectOption(iso);
+      await expect(form.getByLabel('Country name (Arabic)')).not.toHaveValue('');
+      await form.getByRole('button', { name: 'Add a country' }).click();
+      await expect(form.getByRole('status')).toContainText('added (inactive)');
+      // A long Geography page (a reused test database holds many markets) can be slow.
+      await expect(page.getByTestId(`country-${iso}`)).toBeVisible({ timeout: 30_000 });
+      await expect(country.locator(`option[value="${iso}"]`)).toHaveCount(0);
+    } else {
+      await page.getByTestId('country-EG').getByRole('button', { name: 'Regions' }).click();
+    }
+    const added = iso ?? 'EG';
+    const regions = page.getByTestId(`regions-${added}`);
+    await regions.getByLabel('Region code').fill(code);
+    await regions.getByLabel('Region name (English)').fill('Capital');
+    await regions.getByLabel('Region name (Arabic)').fill('العاصمة');
+    await regions.getByRole('button', { name: 'Add region' }).click();
+    await expect(regions.getByTestId(`region-${code}`)).toBeVisible({ timeout: 30_000 });
+
+    await page.getByLabel('Market code').fill(code);
+    await page.getByLabel('Market name').fill('New country (E2E)');
+    await page.getByLabel('Currency', { exact: true }).selectOption('JOD');
+    await expect(page.getByText('Cash amounts are rounded to 0.100 JOD.')).toBeVisible();
+    await page.getByLabel('Country', { exact: true }).selectOption(added);
+    await page.getByRole('button', { name: 'Create market' }).click();
+    await expect(page.getByTestId(`market-${code}`)).toBeVisible({ timeout: 30_000 });
+
+    await page.getByLabel('City code').fill(code);
+    await page.getByLabel('English name', { exact: true }).fill('Capital');
+    await page.getByLabel('Arabic name', { exact: true }).fill('العاصمة');
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code} (JOD)` });
+    // The country's only time zone is filled in.
+    await expect(page.getByLabel('Time zone', { exact: true })).not.toHaveValue('');
+    await page
+      .getByLabel('Region', { exact: true })
+      .selectOption({ label: `Capital (${code}) (inactive)` });
+    await page.getByRole('button', { name: 'Create city' }).click();
+    const city = page.getByTestId(`city-${code}`);
+    await expect(city).toBeVisible({ timeout: 30_000 });
+
+    // Misspelt names are corrected in place; the codes stay (T-GEO-014).
+    const rename = page.getByTestId('rename-form');
+    await city.getByRole('button', { name: 'Rename' }).click();
+    await expect(rename.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await rename.getByLabel('English name').fill('Capital City');
+    await rename.getByLabel('Arabic name').fill('مدينة العاصمة');
+    await rename.getByRole('button', { name: 'Save' }).click();
+    await expect(rename).toHaveCount(0, { timeout: 30_000 });
+    await expect(city).toContainText('Capital City');
+    await expect(city).toContainText('مدينة العاصمة');
+    await regions.getByTestId(`region-${code}`).getByRole('button', { name: 'Rename' }).click();
+    await rename.getByLabel('English name').fill('Capital Region');
+    await rename.getByRole('button', { name: 'Save' }).click();
+    await expect(regions.getByTestId(`region-${code}`)).toContainText('Capital Region', {
+      timeout: 30_000,
+    });
+    const countryRow = page.getByTestId(`country-${added}`);
+    await countryRow.getByRole('button', { name: 'Rename' }).click();
+    const named = await rename.getByLabel('English name').inputValue();
+    for (const name of [`Country ${code}`, named]) {
+      if ((await rename.count()) === 0) {
+        await countryRow.getByRole('button', { name: 'Rename' }).click();
+      }
+      await rename.getByLabel('English name').fill(name);
+      await rename.getByRole('button', { name: 'Save' }).click();
+      await expect(rename).toHaveCount(0, { timeout: 30_000 });
+      await expect(countryRow).toContainText(name);
+    }
+  });
+
   await test.step('activation asks for a reason and checks readiness (D-004, session 28)', async () => {
     const marketCode = `sa-${randomInt(0, 1e9)}`;
     await openPage(page, 'Geography');
     await expect(page.getByRole('button', { name: 'Create market' })).toBeEnabled();
     await page.getByLabel('Market code').fill(marketCode);
     await page.getByLabel('Market name').fill('Readiness (E2E)');
+    await page.getByLabel('Currency', { exact: true }).selectOption('YER');
+    await expect(page.getByText('Cash amounts are rounded to 1.00 YER.')).toBeVisible();
     await page.getByLabel('Country', { exact: true }).selectOption('YE');
     await page.getByRole('button', { name: 'Create market' }).click();
     const market = page.getByTestId(`market-${marketCode}`);
@@ -230,7 +314,41 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await expect(page.getByRole('alert')).toContainText('The market is not ready to be activated');
     await expect(page.getByRole('alert')).toContainText('courier cash limit');
     await expect(market.getByTestId('market-status')).toHaveAttribute('data-status', 'INACTIVE');
-    // Leaving a long Geography page (a reused test database holds many markets) can be slow.
+    // What is missing, and where to set it (T-WEB-021).
+    await market.getByRole('button', { name: 'What is missing?' }).click();
+    const readiness = page.getByTestId('market-readiness');
+    await expect(readiness.getByTestId('readiness-country')).toHaveAttribute('data-ok', 'true');
+    for (const key of ['cashLimit', 'deliveryFee', 'commission', 'courierPayout']) {
+      await expect(readiness.getByTestId(`readiness-${key}`)).toHaveAttribute('data-ok', 'false');
+    }
+    await expect(
+      readiness.getByTestId('readiness-deliveryFee').getByRole('link', { name: 'Set it up' }),
+    ).toHaveAttribute('href', /\/delivery-fees\?marketId=/);
+    // On a phone the table scrolls sideways, but the list stays inside the screen.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(async () => {
+      const box = (await readiness.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }).toPass({ timeout: 10_000 });
+    await page.setViewportSize(size);
+    // The name replaces the list under the row.
+    await market.getByRole('button', { name: 'Rename' }).click();
+    await expect(readiness).toHaveCount(0);
+    await page.getByTestId('rename-form').getByLabel('Name', { exact: true }).fill('Renamed (E2E)');
+    await page.getByTestId('rename-form').getByRole('button', { name: 'Save' }).click();
+    await expect(market).toContainText('Renamed (E2E)', { timeout: 30_000 });
+    await market.getByRole('button', { name: 'What is missing?' }).click();
+    await readiness
+      .getByTestId('readiness-cashLimit')
+      .getByRole('link', { name: 'Set it up' })
+      .click();
+    await expect(page).toHaveURL(/\/policies\?.*subjectId=/, { timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Policies', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    // Leaving a long page can be slow.
     await openPage(page, 'Staff');
     await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible({
       timeout: 30_000,
@@ -437,6 +555,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
   await test.step('creates a market (D-004) for the city', async () => {
     await page.getByLabel('Market code').fill(`${code}-yer`);
     await page.getByLabel('Market name').fill('Aden (E2E)');
+    await page.getByLabel('Currency', { exact: true }).selectOption('YER');
     await page.getByLabel('Country', { exact: true }).selectOption('YE');
     await page.getByRole('button', { name: 'Create market' }).click();
     await expect(page.getByRole('status')).toHaveText(`Market ${code}-yer created (inactive).`);
@@ -452,19 +571,14 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(market.getByRole('button', { name: 'Activate' })).toHaveCount(0);
   });
 
-  await test.step('creates a city; bad time zone and duplicate code are explained', async () => {
+  await test.step('creates a city in the time zone of its country; a duplicate code is explained', async () => {
     await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code}-yer (YER)` });
     await page.getByLabel('Region', { exact: true }).selectOption({ label: `Aden (${code})` });
     await page.getByLabel('City code').fill(code);
     await page.getByLabel('English name').fill('Aden');
     await page.getByLabel('Arabic name').fill('عدن');
-    await page.getByLabel('Time zone').fill('asia/aden');
-    await page.getByRole('button', { name: 'Create city' }).click();
-    await expect(page.getByRole('alert')).toHaveText(
-      'Use an exact IANA time zone name, for example Asia/Aden.',
-    );
-
-    await page.getByLabel('Time zone').fill('Asia/Aden');
+    // Yemen has one time zone, so it is filled in.
+    await expect(page.getByLabel('Time zone')).toHaveValue('Asia/Aden');
     await page.getByRole('button', { name: 'Create city' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'City ' })).toHaveText(
       `City ${code} created (inactive).`,
@@ -546,6 +660,19 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     // 0.05° × 0.05° at ~12.8°N ≈ 5.4 km × 5.5 km ≈ 30 km².
     await expect(area).toContainText(/Area: (29|30|31)\.\d+ km²/);
     await expect(area.getByTestId('boundary-preview')).toBeVisible();
+
+    // Its name can be corrected, and put back (T-GEO-014).
+    for (const [from, to] of [
+      ['Crater', 'Kraytar'],
+      ['Kraytar', 'Crater'],
+    ] as const) {
+      const row = page.getByTestId(`area-${from}`);
+      await row.getByRole('button', { name: 'Rename' }).click();
+      await row.getByLabel('Name', { exact: true }).fill(to);
+      await row.getByTestId('rename-form').getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByTestId(`area-${to}`)).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('rename-form')).toHaveCount(0);
+    }
 
     await area.getByRole('button', { name: 'Deactivate' }).click();
     await expect(area.getByTestId('area-status')).toHaveAttribute('data-status', 'INACTIVE');

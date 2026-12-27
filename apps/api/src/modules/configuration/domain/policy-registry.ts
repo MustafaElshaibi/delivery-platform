@@ -2196,8 +2196,8 @@ export const POLICIES = {
     family: 'platform',
     title: 'Map providers',
     description:
-      'The provider of each map capability (tiles, geocoding, reverse geocoding, routing, travel time), its attribution and how long results may be stored (D-020). Nothing is on until a provider is chosen.',
-    scopes: ['PLATFORM', 'MARKET'],
+      'The provider of each map capability (tiles, geocoding, reverse geocoding, routing, travel time), its attribution and how long results may be stored (D-020). Nothing is on until a provider is chosen. A city or market with its own value uses all of it, not parts.',
+    scopes: ['PLATFORM', 'MARKET', 'CITY'],
     permission: 'maps.manage',
     schema: mapProvidersSchema,
     editor: 'maps',

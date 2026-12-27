@@ -11,6 +11,10 @@ import '../../features/shop_providers.dart';
 export 'package:dp_mobile_core/map.dart'
     show
         hasTiles,
+        anywhere,
+        mapAround,
+        mapOfCity,
+        MapPlace,
         maxTileCacheBytes,
         networkTiles,
         pointZoom,
@@ -28,11 +32,12 @@ export 'package:dp_mobile_core/map.dart'
         tileCache,
         vehicleIcon;
 
-/// The tile source, if the platform switched one on. A failure means no map, only the text.
-final mapTilesProvider = FutureProvider.autoDispose<MapTilesDto>(
-  (ref) => ref.watch(orderRepositoryProvider).mapTiles(),
-  retry: noRetry,
-);
+/// The map of a place, if one is switched on. A failure means no map, only the text.
+final mapTilesProvider = FutureProvider.autoDispose
+    .family<MapTilesDto, MapPlace>(
+      (ref, place) => ref.watch(orderRepositoryProvider).mapTiles(place),
+      retry: noRetry,
+    );
 
 /// Where map tiles come from; replaced in tests.
 final mapTileProvider = Provider<TileProviderFactory>((ref) => networkTiles);

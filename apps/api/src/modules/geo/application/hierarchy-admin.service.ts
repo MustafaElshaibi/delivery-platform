@@ -5,7 +5,13 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
+import {
+  Permission,
+  PHONE_COUNTRIES,
+  type Principal,
+  type RequestContext,
+} from '../../identity/identity.public.js';
+import { timeZonesOf } from '../domain/country-choices.js';
 import { assertActivationAllowed } from '../domain/activation.js';
 import { cleanName, validateCityCode } from '../domain/geo-rules.js';
 import type { GeoStatusValue } from './geo-admin.service.js';
@@ -107,6 +113,16 @@ export class HierarchyAdminService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
   ) {}
+
+  /** What a new country, market or city can be made of. Names are suggestions, open to change. */
+  async choices() {
+    const currencies = await this.prisma.currency.findMany({
+      select: { code: true, exponent: true, name: true },
+      orderBy: { code: 'asc' },
+    });
+    const countries = PHONE_COUNTRIES.map((c) => ({ ...c, timeZones: timeZonesOf(c.code) }));
+    return { countries, currencies };
+  }
 
   async listCountries(): Promise<CountryView[]> {
     const rows = await this.prisma.country.findMany({

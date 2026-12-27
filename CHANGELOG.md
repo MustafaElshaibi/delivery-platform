@@ -4,6 +4,31 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-27): sales charts in Arabic on a phone
+
+- The day names under a week of sales ran into each other, in the merchant portal and on the Insights page. They are dates now.
+
+### Added (2026-12-27): correct names, and see what a market still needs (T-GEO-014, T-WEB-021)
+
+- Geography page: **Rename** on every country, region, market and city, and on each delivery area of a city. The codes never change.
+- **What is missing?** on every market: what is set and what is not before it can be activated, each with a link to the page where it is set, for staff who may open that page.
+- Console only. No API change, no migration.
+
+### Added (2026-12-27): add any country in the console (T-GEO-013)
+
+- Geography page: **Add a country** offers every country of the world and fills in its names and dialling code. Before, only the seven seeded countries could be used from the console.
+- Markets can use every ISO 4217 currency in use (155). The form shows a list instead of a text field, nothing is chosen in advance, and it says what the cash rounding means in that currency.
+- Cities: the time zones of the market's country are offered, and a single one is filled in. Changing the market clears the region.
+- API: `GET /admin/geo/choices`. Migration `20270221100000_iso_currencies` (adds rows only).
+
+### Added (2026-12-27): a map for each city (T-MAPS-007)
+
+- The Maps page has settings for a city as well as for a market and the platform. A city's own go first, then its market's, then the platform's.
+- The customer and courier apps and the merchant portal show the map of the city they are about; before, they knew only the platform's map. "Use my location" on the address map opens the map of the city the customer is in.
+- Admin live map: a market with several cities has a city choice.
+- API: `GET /maps/tiles` takes `cityId` or `lat` and `lng`; place search, reverse search and routes use the city's settings. `cityId` added to the areas of `GET /admin/dispatch-map/places` and to both `coverage-map` answers. No migration.
+- **Release the API before the consoles and apps:** an older API refuses the new parameters, and the app then shows no map. Older apps keep the platform's map.
+
 ### Added (2026-12-27): Insights page for staff (T-WEB-020)
 
 - Admin console, **Insights**: sales, orders, customers, best and losing stores, best products, delivery times and couriers of a market, city or store over 7, 30 or 90 days or chosen dates (92 days at most), beside the period before.

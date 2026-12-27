@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   byUrgency,
+  cityAt,
+  cityBounds,
   countUp,
   courierPins,
   courierTone,
@@ -109,5 +111,34 @@ describe('live map', () => {
     expect(matches('x', 'Salem')).toBe(false);
     expect(storeIcon('grocery')).toBe('grocery');
     expect(storeIcon('something new')).toBe('shop');
+  });
+});
+
+describe('cities on the live map', () => {
+  const zone = (cityId: string, west: number, south: number) => ({
+    cityId,
+    boundaryJson: JSON.stringify({
+      type: 'Polygon',
+      coordinates: [
+        [
+          [west, south],
+          [west + 1, south],
+          [west + 1, south + 1],
+          [west, south],
+        ],
+      ],
+    }),
+  });
+
+  it('takes all zones of a city together and finds the city of a place', () => {
+    const cities = cityBounds([
+      zone('aden', 44, 12),
+      zone('aden', 45, 12),
+      zone('mukalla', 49, 14),
+    ]);
+    expect(cities.get('aden')).toEqual([44, 12, 46, 13]);
+    expect(cityAt(cities, [45.5, 12.5])).toBe('aden');
+    expect(cityAt(cities, [49.5, 14.5])).toBe('mukalla');
+    expect(cityAt(cities, [47, 13])).toBeUndefined();
   });
 });

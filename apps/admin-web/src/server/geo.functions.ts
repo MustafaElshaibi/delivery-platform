@@ -206,6 +206,86 @@ export const createMarket = createServerFn({ method: 'POST' })
     ),
   );
 
+/** What a market still needs before it can be activated. */
+export const marketReadiness = createServerFn({ method: 'GET' })
+  .validator(z.object({ marketId: z.uuid() }))
+  .handler(async ({ data }) =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.GET('/api/v1/admin/geo/markets/{marketId}/readiness', {
+          params: { path: { marketId: data.marketId } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false as const, error: failureFrom(res.error) };
+        }
+        return { ok: true as const, ready: res.data.data.ready, items: res.data.data.items };
+      }),
+    ),
+  );
+
+const placeName = z.string().trim().min(1).max(100);
+const twoNames = z.strictObject({ nameEn: placeName, nameAr: placeName });
+const oneName = z.strictObject({ name: placeName });
+
+const placeRename = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('country'),
+    id: z.string().regex(/^[A-Z]{2}$/),
+    names: twoNames,
+  }),
+  z.object({ kind: z.literal('region'), id: z.uuid(), names: twoNames }),
+  z.object({ kind: z.literal('city'), id: z.uuid(), names: twoNames }),
+  z.object({ kind: z.literal('market'), id: z.uuid(), names: oneName }),
+  z.object({ kind: z.literal('area'), id: z.uuid(), names: oneName }),
+]);
+export type PlaceRename = z.infer<typeof placeRename>;
+
+/** Corrects the name of a place. Nothing else about it can change here. */
+export const renamePlace = createServerFn({ method: 'POST' })
+  .validator(placeRename)
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const send = () => {
+          switch (data.kind) {
+            case 'country':
+              return api.PATCH('/api/v1/admin/geo/countries/{code}', {
+                params: { path: { code: data.id } },
+                body: data.names,
+              });
+            case 'region':
+              return api.PATCH('/api/v1/admin/geo/regions/{regionId}', {
+                params: { path: { regionId: data.id } },
+                body: data.names,
+              });
+            case 'city':
+              return api.PATCH('/api/v1/admin/geo/cities/{cityId}', {
+                params: { path: { cityId: data.id } },
+                body: data.names,
+              });
+            case 'market':
+              return api.PATCH('/api/v1/admin/geo/markets/{marketId}', {
+                params: { path: { marketId: data.id } },
+                body: data.names,
+              });
+            case 'area':
+              return api.PATCH('/api/v1/admin/geo/service-areas/{areaId}', {
+                params: { path: { areaId: data.id } },
+                body: data.names,
+              });
+          }
+        };
+        const res = await send();
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
 export const setMarketStatus = createServerFn({ method: 'POST' })
   .validator(z.object({ marketId: z.uuid(), status, reason: z.string().trim().min(3).max(500) }))
   .handler(async ({ data }): Promise<Result<object>> =>
@@ -261,6 +341,43 @@ export const listCountries = createServerFn({ method: 'GET' }).handler(async () 
     }),
   ),
 );
+
+/** Every country and currency that can be added, with each country's time zones. */
+export const listGeoChoices = createServerFn({ method: 'GET' }).handler(async () =>
+  authenticated(() =>
+    withApi(async (api) => {
+      const res = await api.GET('/api/v1/admin/geo/choices');
+      if (!res.data) {
+        handleUnauthorized(res.response.status);
+        return { ok: false as const, error: failureFrom(res.error) };
+      }
+      return { ok: true as const, choices: res.data.data };
+    }),
+  ),
+);
+
+export const createCountry = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      code: z.string().regex(/^[A-Z]{2}$/),
+      nameEn: z.string().trim().min(1).max(100),
+      nameAr: z.string().trim().min(1).max(100),
+      dialCode: z.string().regex(/^[1-9][0-9]{0,3}$/),
+      defaultLanguage: z.enum(['ar', 'en']),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/geo/countries', { body: data });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
 
 export const setCountryStatus = createServerFn({ method: 'POST' })
   .validator(

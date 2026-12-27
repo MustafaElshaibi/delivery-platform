@@ -1,4 +1,4 @@
-import type { MapPin } from '@dp/map-web';
+import type { MapPin, MapViewProps } from '@dp/map-web';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
@@ -12,6 +12,8 @@ import type { Messages } from '../../i18n/messages.en';
 import { formatAge, formatDistance, orderRef } from '../../lib/delivery-labels';
 import {
   byUrgency,
+  cityAt,
+  cityBounds,
   countUp,
   courierPins,
   deliveryPins,
@@ -26,7 +28,7 @@ import {
   zoneAreas,
 } from '../../lib/live-map';
 import { hasPermission } from '../../lib/permissions';
-import { listMarkets } from '../../server/geo.functions';
+import { listCities, listMarkets } from '../../server/geo.functions';
 import { dispatchMap, dispatchMapDelivery, dispatchMapPlaces } from '../../server/maps.functions';
 
 /**
@@ -119,7 +121,8 @@ function MarketMap({ marketId }: { marketId: string }) {
     showZones: true,
   });
   const [selected, setSelected] = useState<Selection>(null);
-  const [focus, setFocus] = useState<{ at: [number, number] } | null>(null);
+  const [focus, setFocus] = useState<MapViewProps['focus']>(null);
+  const [chosenCity, setChosenCity] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 
   const now = live.data?.ok ? live.data.value : null;
@@ -151,8 +154,16 @@ function MarketMap({ marketId }: { marketId: string }) {
   const exact = delivery && detail.data?.ok ? detail.data.value : null;
 
   const stores = places.data?.ok ? places.data.value.stores : null;
+  const citiesFn = useServerFn(listCities);
+  const cities = useQuery({ queryKey: ['admin-geo-cities'], queryFn: () => citiesFn() });
+  const ownCities = cities.data?.ok
+    ? cities.data.cities.filter((c) => c.marketId === marketId)
+    : [];
+  // Each city may have its own map; with one city there is nothing to choose.
+  const cityId = ownCities.length === 1 ? ownCities[0]!.id : chosenCity;
   const areaRows = places.data?.ok ? places.data.value.areas : null;
   const zones = useMemo(() => (areaRows ? zoneAreas(areaRows) : []), [areaRows]);
+  const boxes = useMemo(() => cityBounds(areaRows ?? []), [areaRows]);
   const pins = useMemo<MapPin[]>(
     () => [
       ...(layers.showStores && stores ? storePins(stores) : []),
@@ -171,7 +182,11 @@ function MarketMap({ marketId }: { marketId: string }) {
       next.type === 'courier'
         ? couriers.find((c) => c.courierId === next.id)?.position
         : deliveries.find((d) => d.deliveryId === next.id)?.dropoffArea;
-    if (at) setFocus({ at: [at.lng, at.lat] });
+    if (!at) return;
+    const place: [number, number] = [at.lng, at.lat];
+    setFocus({ at: place });
+    const city = cityAt(boxes, place);
+    if (chosenCity && city) setChosenCity(city);
   };
 
   const counts = countUp(couriers, deliveries);
@@ -205,18 +220,41 @@ function MarketMap({ marketId }: { marketId: string }) {
         <div className="space-y-2">
           <ConsoleMap
             marketId={marketId}
+            cityId={cityId || undefined}
             label={t.liveMap.mapLabel}
             className="h-[60vh]! lg:h-[calc(100dvh-19rem)]! lg:min-h-96"
             areas={layers.showZones ? zones : []}
             pins={pins}
             route={route}
             focus={focus}
+            fitKey={cityId}
             onPin={(id) => {
               const next = selectionOf(id);
               if (next) open(next);
             }}
           />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {ownCities.length > 1 && (
+              <label className="flex items-center gap-2 ws-body-sm">
+                {t.liveMap.city}
+                <select
+                  className="ws-input w-auto"
+                  value={chosenCity}
+                  onChange={(e) => {
+                    setChosenCity(e.target.value);
+                    const bounds = boxes.get(e.target.value);
+                    setFocus(bounds ? { bounds } : null);
+                  }}
+                >
+                  <option value="">{t.liveMap.allCities}</option>
+                  {ownCities.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {locale === 'ar' ? c.nameAr : c.nameEn}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <fieldset className="flex flex-wrap items-center gap-x-4">
               <legend className="sr-only">{t.liveMap.show}</legend>
               {LAYERS.map((layer) => (

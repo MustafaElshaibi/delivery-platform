@@ -236,6 +236,100 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     ).rejects.toThrow(/cities_(market|region)_required/);
   });
 
+  it('any country can be added and served, not only the seeded ones (T-GEO-013)', async () => {
+    const choices = (await http().get('/api/v1/admin/geo/choices').set(admin).expect(200)).body
+      .data as {
+      countries: {
+        code: string;
+        nameEn: string;
+        nameAr: string;
+        dialCode: string;
+        timeZones: string[];
+      }[];
+      currencies: { code: string; exponent: number }[];
+    };
+    const digits = new Map(choices.currencies.map((c) => [c.code, c.exponent]));
+    for (const [code, exponent] of Object.entries({
+      EGP: 2,
+      JOD: 3,
+      IQD: 3,
+      DJF: 0,
+      INR: 2,
+      EUR: 2,
+    })) {
+      expect([code, digits.get(code)]).toEqual([code, exponent]);
+    }
+    expect(choices.countries.length).toBeGreaterThan(200);
+    expect(choices.countries.find((c) => c.code === 'EG')).toMatchObject({
+      nameEn: 'Egypt',
+      dialCode: '20',
+      timeZones: ['Africa/Cairo'],
+    });
+    // Every suggested zone must be one the database accepts for a city.
+    const zones = [...new Set(choices.countries.flatMap((c) => c.timeZones))];
+    const unknown = await prisma.$queryRaw`
+      SELECT z FROM unnest(${zones}::text[]) z
+       WHERE z NOT IN (SELECT name FROM pg_timezone_names)`;
+    expect(unknown).toEqual([]);
+
+    const add = (c: (typeof choices.countries)[number]) =>
+      http().post('/api/v1/admin/geo/countries').set(admin).send({
+        code: c.code,
+        nameEn: c.nameEn,
+        nameAr: c.nameAr,
+        dialCode: c.dialCode,
+        defaultLanguage: 'en',
+      });
+    const added = new Set((await prisma.country.findMany()).map((c) => c.code));
+    const fresh = choices.countries.find((c) => !added.has(c.code) && c.code !== 'EG')!;
+    const first = await add(fresh);
+    expect([first.status, first.body.data.status]).toEqual([201, 'INACTIVE']);
+    const again = await add(fresh);
+    expect([again.status, again.body.error.code]).toEqual([409, 'COUNTRY_EXISTS']);
+    await prisma.country.delete({ where: { code: fresh.code } });
+
+    // Egypt from nothing to an area where customers can order. Earlier runs may have added it.
+    expect([201, 409]).toContain(
+      (await add(choices.countries.find((c) => c.code === 'EG')!)).status,
+    );
+    const code = `eg-${randomInt(0, 1e9)}`;
+    const post = async (path: string, body: object) =>
+      (await http().post(`/api/v1/admin/geo/${path}`).set(admin).send(body).expect(201)).body.data;
+    const on = (path: string) =>
+      http()
+        .patch(`/api/v1/admin/geo/${path}`)
+        .set(admin)
+        .send({ status: 'ACTIVE', ...(path.startsWith('countries') ? { reason: 'Launch' } : {}) })
+        .expect(200);
+    await on('countries/EG');
+    const region = await post('countries/EG/regions', { code, nameEn: 'Cairo', nameAr: 'القاهرة' });
+    await on(`regions/${region.id}`);
+    const market = await post('markets', {
+      code,
+      name: 'Egypt',
+      currencyCode: 'EGP',
+      countryCode: 'EG',
+      cashRoundingMinor: '100',
+    });
+    expect(market).toMatchObject({ currencyCode: 'EGP', currencyExponent: 2 });
+    const city = await post('cities', {
+      code,
+      nameEn: 'Cairo',
+      nameAr: 'القاهرة',
+      timezone: 'Africa/Cairo',
+      marketId: market.id,
+      regionId: region.id,
+    });
+    await on(`cities/${city.id}`);
+    const area = await post(`cities/${city.id}/service-areas`, {
+      name: 'Downtown',
+      boundary: polygon(box(31.23, 30.04, 31.26, 30.06)),
+    });
+    await on(`service-areas/${area.id}`);
+    const near = await prisma.serviceArea.findUniqueOrThrow({ where: { id: area.id } });
+    expect(near.status).toBe('ACTIVE');
+  });
+
   it('country → region → city: seeded countries, top-down activation, consistent countries (D-004)', async () => {
     const countries = await http().get('/api/v1/admin/geo/countries').set(admin).expect(200);
     const codes = countries.body.data.map((c: { code: string }) => c.code);
