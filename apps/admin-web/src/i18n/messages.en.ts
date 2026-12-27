@@ -1863,6 +1863,52 @@ export const en = {
     chooseCurrency: 'Choose a currency',
     chooseCurrencyOption: 'Choose a currency…',
     roundingAmount: (amount: string) => `Cash amounts are rounded to ${amount}.`,
+    rename: 'Rename',
+    renameTitle: (code: string) => `Correct the name of ${code}`,
+    renameFailed: 'The name could not be saved. Try again.',
+    readiness: {
+      button: 'What is missing?',
+      title: (code: string) => `Before ${code} can open`,
+      failed: 'This could not be loaded. Try again.',
+      ready: 'Everything is in place. A super administrator can activate this market.',
+      notReady: (n: number) =>
+        n === 1
+          ? 'One thing is missing before it can open.'
+          : `${n} things are missing before it can open.`,
+      done: 'Done',
+      missing: 'Missing',
+      open: 'Set it up',
+      items: {
+        country: {
+          ok: 'Its country is active',
+          missing: 'Its country is inactive: a super administrator activates it, on this page',
+        },
+        paymentMethods: {
+          ok: 'Customers can pay',
+          missing: 'No way to pay: turn on cash on delivery or card payment (Policies)',
+        },
+        cashLimit: {
+          ok: 'How much cash a courier may carry is set',
+          missing: 'Finance sets how much cash a courier may carry (Policies)',
+        },
+        deliveryFee: {
+          ok: 'A delivery fee is set',
+          missing: 'Finance sets a delivery fee for the whole market (Delivery fees)',
+        },
+        commission: {
+          ok: 'A commission is set',
+          missing: 'Finance sets a commission for the whole market (Commission)',
+        },
+        courierPayout: {
+          ok: 'Courier pay is set',
+          missing: 'Finance sets courier pay for the whole market (Courier pay)',
+        },
+        verificationProvider: {
+          ok: 'Sign-in codes can be sent to this country',
+          missing: 'No SMS provider reaches this country, so nobody can sign up (Messaging)',
+        },
+      },
+    },
     chooseTimezoneOption: 'Choose a time zone…',
     addCountry: 'Add a country',
     newCountry: 'New country',

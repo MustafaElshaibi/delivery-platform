@@ -2,8 +2,10 @@ import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { z } from '../../lib/zod';
+import { MarketReadinessPanel } from '../../components/market-readiness';
+import { RenameForm } from '../../components/rename-form';
 import {
   Alert,
   Button,
@@ -119,6 +121,7 @@ function GeographyPage() {
   const cities = useQuery({ queryKey: CITIES_KEY, queryFn: () => listFn() });
   const markets = useQuery({ queryKey: MARKETS_KEY, queryFn: () => listMarketsFn() });
   const marketList = markets.data?.ok ? markets.data.markets : [];
+  const [renaming, setRenaming] = useState<string | null>(null);
   const marketCode = (id: string | null) => marketList.find((m) => m.id === id)?.code ?? '—';
   const toggle = useMutation({
     mutationFn: (input: { cityId: string; status: 'ACTIVE' | 'INACTIVE' }) =>
@@ -134,6 +137,7 @@ function GeographyPage() {
       <p className="ws-body-sm text-text-muted">{t.geo.intro}</p>
       <CountriesCard canActivate={canActivate} />
       <MarketsCard
+        profile={profile}
         canActivate={canActivate}
         markets={marketList}
         loading={markets.isPending}
@@ -149,7 +153,7 @@ function GeographyPage() {
           <p className="ws-body-sm text-text-muted">{t.geo.noCities}</p>
         )}
         {cities.data?.ok && cities.data.cities.length > 0 && (
-          <div className="overflow-x-auto">
+          <div className="@container overflow-x-auto">
             <table className="ws-table" data-testid="cities">
               <thead>
                 <tr>
@@ -163,38 +167,62 @@ function GeographyPage() {
               </thead>
               <tbody>
                 {cities.data.cities.map((city) => (
-                  <tr key={city.id} data-testid={`city-${city.code}`}>
-                    <td className="font-mono">
-                      <Link to="/geo/$cityId" params={{ cityId: city.id }} className="link">
-                        {city.code}
-                      </Link>
-                    </td>
-                    <td>
-                      <bdi>{city.nameEn}</bdi> · <bdi dir="rtl">{city.nameAr}</bdi>
-                    </td>
-                    <td>
-                      <bdi>{city.timezone}</bdi>
-                    </td>
-                    <td className="font-mono">{marketCode(city.marketId)}</td>
-                    <td>
-                      <Status testId="city-status" status={city.status} />
-                    </td>
-                    <td className="ws-end whitespace-nowrap">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={toggle.isPending}
-                        onClick={() =>
-                          toggle.mutate({
-                            cityId: city.id,
-                            status: city.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                          })
-                        }
-                      >
-                        {city.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
-                      </Button>
-                    </td>
-                  </tr>
+                  <Fragment key={city.id}>
+                    <tr data-testid={`city-${city.code}`}>
+                      <td className="font-mono">
+                        <Link to="/geo/$cityId" params={{ cityId: city.id }} className="link">
+                          {city.code}
+                        </Link>
+                      </td>
+                      <td>
+                        <bdi>{city.nameEn}</bdi> · <bdi dir="rtl">{city.nameAr}</bdi>
+                      </td>
+                      <td>
+                        <bdi>{city.timezone}</bdi>
+                      </td>
+                      <td className="font-mono">{marketCode(city.marketId)}</td>
+                      <td>
+                        <Status testId="city-status" status={city.status} />
+                      </td>
+                      <td className="ws-end whitespace-nowrap">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={toggle.isPending}
+                          onClick={() =>
+                            toggle.mutate({
+                              cityId: city.id,
+                              status: city.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                            })
+                          }
+                        >
+                          {city.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-expanded={renaming === city.id}
+                          onClick={() => setRenaming(renaming === city.id ? null : city.id)}
+                        >
+                          {t.geo.rename}
+                        </Button>
+                      </td>
+                    </tr>
+                    {renaming === city.id && (
+                      <tr>
+                        <PanelCell columns={6}>
+                          <RenameForm
+                            kind="city"
+                            id={city.id}
+                            code={city.code}
+                            names={{ nameEn: city.nameEn, nameAr: city.nameAr }}
+                            onDone={() => setRenaming(null)}
+                            onSaved={() => queryClient.invalidateQueries({ queryKey: CITIES_KEY })}
+                          />
+                        </PanelCell>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -240,6 +268,18 @@ function useGeoChoices() {
   return { query: q, choices: q.data?.ok ? q.data.choices : { countries: [], currencies: [] } };
 }
 
+/**
+ * A panel under a table row. It is as wide as the visible part of the table and stays in view, so
+ * that nothing in it is cut off where the table scrolls sideways (a small screen).
+ */
+function PanelCell({ columns, children }: { columns: number; children: ReactNode }) {
+  return (
+    <td colSpan={columns}>
+      <div className="sticky start-3 w-[calc(100cqi-1.5rem)]">{children}</div>
+    </td>
+  );
+}
+
 /** Countries and the regions of the one being edited. */
 function CountriesCard({ canActivate }: { canActivate: boolean }) {
   const t = useT();
@@ -248,11 +288,15 @@ function CountriesCard({ canActivate }: { canActivate: boolean }) {
   const { query, list } = useCountries();
   const statusFn = useServerFn(setCountryStatus);
   const [open, setOpen] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const toggle = useMutation({
     mutationFn: (input: { code: string; status: 'ACTIVE' | 'INACTIVE'; reason: string }) =>
       statusFn({ data: input }),
     onSuccess: async (result) => {
-      if (result.ok) await queryClient.invalidateQueries({ queryKey: COUNTRIES_KEY });
+      if (!result.ok) return;
+      await queryClient.invalidateQueries({ queryKey: COUNTRIES_KEY });
+      // An open list of what a market still needs names its country.
+      void queryClient.invalidateQueries({ queryKey: ['admin-geo-readiness'] });
     },
   });
   return (
@@ -261,7 +305,7 @@ function CountriesCard({ canActivate }: { canActivate: boolean }) {
       {query.data && !query.data.ok && <Alert>{describe(query.data.error)}</Alert>}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
       {list.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="@container overflow-x-auto">
           <table className="ws-table" data-testid="countries">
             <thead>
               <tr>
@@ -275,46 +319,70 @@ function CountriesCard({ canActivate }: { canActivate: boolean }) {
             </thead>
             <tbody>
               {list.map((c) => (
-                <tr key={c.code} data-testid={`country-${c.code}`}>
-                  <td className="font-mono">{c.code}</td>
-                  <td>
-                    <bdi>{c.nameEn}</bdi> · <bdi dir="rtl">{c.nameAr}</bdi>
-                  </td>
-                  <td>
-                    <bdi dir="ltr">+{c.dialCode}</bdi>
-                  </td>
-                  <td>{c.regionCount}</td>
-                  <td>
-                    <Status testId="country-status" status={c.status} />
-                  </td>
-                  <td className="ws-end whitespace-nowrap">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setOpen(open === c.code ? null : c.code)}
-                    >
-                      {open === c.code ? t.geo.hideRegions : t.geo.regions}
-                    </Button>
-                    {canActivate && (
+                <Fragment key={c.code}>
+                  <tr data-testid={`country-${c.code}`}>
+                    <td className="font-mono">{c.code}</td>
+                    <td>
+                      <bdi>{c.nameEn}</bdi> · <bdi dir="rtl">{c.nameAr}</bdi>
+                    </td>
+                    <td>
+                      <bdi dir="ltr">+{c.dialCode}</bdi>
+                    </td>
+                    <td>{c.regionCount}</td>
+                    <td>
+                      <Status testId="country-status" status={c.status} />
+                    </td>
+                    <td className="ws-end whitespace-nowrap">
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={toggle.isPending}
-                        onClick={() => {
-                          const reason = askReason(t.geo.activationReason);
-                          if (!reason) return;
-                          toggle.mutate({
-                            code: c.code,
-                            status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                            reason,
-                          });
-                        }}
+                        onClick={() => setOpen(open === c.code ? null : c.code)}
                       >
-                        {c.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                        {open === c.code ? t.geo.hideRegions : t.geo.regions}
                       </Button>
-                    )}
-                  </td>
-                </tr>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-expanded={renaming === c.code}
+                        onClick={() => setRenaming(renaming === c.code ? null : c.code)}
+                      >
+                        {t.geo.rename}
+                      </Button>
+                      {canActivate && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={toggle.isPending}
+                          onClick={() => {
+                            const reason = askReason(t.geo.activationReason);
+                            if (!reason) return;
+                            toggle.mutate({
+                              code: c.code,
+                              status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                              reason,
+                            });
+                          }}
+                        >
+                          {c.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                  {renaming === c.code && (
+                    <tr>
+                      <PanelCell columns={6}>
+                        <RenameForm
+                          kind="country"
+                          id={c.code}
+                          code={c.code}
+                          names={{ nameEn: c.nameEn, nameAr: c.nameAr }}
+                          onDone={() => setRenaming(null)}
+                          onSaved={() => queryClient.invalidateQueries({ queryKey: COUNTRIES_KEY })}
+                        />
+                      </PanelCell>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -468,6 +536,7 @@ function RegionsPanel({ countryCode }: { countryCode: string }) {
   const listFn = useServerFn(listRegions);
   const createFn = useServerFn(createRegion);
   const statusFn = useServerFn(setRegionStatus);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const regions = useQuery({
     queryKey: regionsKey(countryCode),
     queryFn: () => listFn({ data: { code: countryCode } }),
@@ -510,7 +579,11 @@ function RegionsPanel({ countryCode }: { countryCode: string }) {
       {list.length === 0 && <p className="ws-body-sm text-text-muted">{t.geo.noRegions}</p>}
       <ul className="divide-y divide-border ws-body-sm">
         {list.map((r) => (
-          <li key={r.id} className="flex items-center gap-3 py-2" data-testid={`region-${r.code}`}>
+          <li
+            key={r.id}
+            className="flex flex-wrap items-center gap-3 py-2"
+            data-testid={`region-${r.code}`}
+          >
             <span className="font-mono">{r.code}</span>
             <span>
               <bdi>{r.nameEn}</bdi> · <bdi dir="rtl">{r.nameAr}</bdi>
@@ -530,6 +603,25 @@ function RegionsPanel({ countryCode }: { countryCode: string }) {
             >
               {r.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
             </Button>
+            <Button
+              variant="ghost"
+              aria-expanded={renaming === r.id}
+              onClick={() => setRenaming(renaming === r.id ? null : r.id)}
+            >
+              {t.geo.rename}
+            </Button>
+            {renaming === r.id && (
+              <div className="basis-full">
+                <RenameForm
+                  kind="region"
+                  id={r.id}
+                  code={r.code}
+                  names={{ nameEn: r.nameEn, nameAr: r.nameAr }}
+                  onDone={() => setRenaming(null)}
+                  onSaved={refresh}
+                />
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -593,12 +685,14 @@ const languageChoice = (m: MarketRow): LanguageChoice => {
 };
 
 function MarketsCard({
+  profile,
   canActivate,
   markets,
   loading,
   failure,
   onChanged,
 }: {
+  profile: Parameters<typeof hasPermission>[0];
   canActivate: boolean;
   markets: MarketRow[];
   loading: boolean;
@@ -620,6 +714,10 @@ function MarketsCard({
     },
   });
   const countries = useCountries().list;
+  /** The market with something open under its row. */
+  const [opened, setOpened] = useState<{ id: string; what: 'name' | 'readiness' } | null>(null);
+  const toggleOpened = (id: string, what: 'name' | 'readiness') =>
+    setOpened(opened?.id === id && opened.what === what ? null : { id, what });
   const { currencies } = useGeoChoices().choices;
   const currencyNames = new Intl.DisplayNames([useLocale()], { type: 'currency' });
   const hydrated = useHydrated();
@@ -681,7 +779,7 @@ function MarketsCard({
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
       {offer.data && !offer.data.ok && <Alert>{describe(offer.data.error)}</Alert>}
       {markets.length > 0 && (
-        <div className="overflow-x-auto mb-6">
+        <div className="@container overflow-x-auto mb-6">
           <table className="ws-table" data-testid="markets">
             <thead>
               <tr>
@@ -697,55 +795,93 @@ function MarketsCard({
             </thead>
             <tbody>
               {markets.map((m) => (
-                <tr key={m.id} data-testid={`market-${m.code}`}>
-                  <td className="font-mono">{m.code}</td>
-                  <td>
-                    <bdi>{m.name}</bdi>
-                  </td>
-                  <td className="font-mono">{m.countryCode ?? '—'}</td>
-                  <td>{m.currencyCode}</td>
-                  <td>{t.geo.minorUnits(m.cashRoundingMinor)}</td>
-                  <td>
-                    <select
-                      aria-label={t.geo.languagesOf(m.code)}
-                      className="ws-input min-w-36"
-                      value={languageChoice(m)}
-                      disabled={offer.isPending}
-                      onChange={(e) =>
-                        offer.mutate({ marketId: m.id, choice: e.target.value as LanguageChoice })
-                      }
-                    >
-                      {LANGUAGE_CHOICES.map((c) => (
-                        <option key={c} value={c}>
-                          {t.geo.languageChoice[c]}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <Status testId="market-status" status={m.status} />
-                  </td>
-                  <td className="ws-end whitespace-nowrap">
-                    {canActivate && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={toggle.isPending}
-                        onClick={() => {
-                          const reason = askReason(t.geo.activationReason);
-                          if (!reason) return;
-                          toggle.mutate({
-                            marketId: m.id,
-                            status: m.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                            reason,
-                          });
-                        }}
+                <Fragment key={m.id}>
+                  <tr data-testid={`market-${m.code}`}>
+                    <td className="font-mono">{m.code}</td>
+                    <td>
+                      <bdi>{m.name}</bdi>
+                    </td>
+                    <td className="font-mono">{m.countryCode ?? '—'}</td>
+                    <td>{m.currencyCode}</td>
+                    <td>{t.geo.minorUnits(m.cashRoundingMinor)}</td>
+                    <td>
+                      <select
+                        aria-label={t.geo.languagesOf(m.code)}
+                        className="ws-input min-w-36"
+                        value={languageChoice(m)}
+                        disabled={offer.isPending}
+                        onChange={(e) =>
+                          offer.mutate({ marketId: m.id, choice: e.target.value as LanguageChoice })
+                        }
                       >
-                        {m.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
+                        {LANGUAGE_CHOICES.map((c) => (
+                          <option key={c} value={c}>
+                            {t.geo.languageChoice[c]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <Status testId="market-status" status={m.status} />
+                    </td>
+                    <td className="ws-end">
+                      <div className="flex flex-wrap justify-end gap-y-2">
+                        {canActivate && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={toggle.isPending}
+                            onClick={() => {
+                              const reason = askReason(t.geo.activationReason);
+                              if (!reason) return;
+                              toggle.mutate({
+                                marketId: m.id,
+                                status: m.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                                reason,
+                              });
+                            }}
+                          >
+                            {m.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-expanded={opened?.id === m.id && opened.what === 'readiness'}
+                          onClick={() => toggleOpened(m.id, 'readiness')}
+                        >
+                          {t.geo.readiness.button}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-expanded={opened?.id === m.id && opened.what === 'name'}
+                          onClick={() => toggleOpened(m.id, 'name')}
+                        >
+                          {t.geo.rename}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                  {opened?.id === m.id && (
+                    <tr>
+                      <PanelCell columns={8}>
+                        {opened.what === 'readiness' ? (
+                          <MarketReadinessPanel market={m} profile={profile} />
+                        ) : (
+                          <RenameForm
+                            kind="market"
+                            id={m.id}
+                            code={m.code}
+                            names={{ name: m.name }}
+                            onDone={() => setOpened(null)}
+                            onSaved={onChanged}
+                          />
+                        )}
+                      </PanelCell>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

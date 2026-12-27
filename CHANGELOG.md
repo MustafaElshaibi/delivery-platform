@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): correct names, and see what a market still needs (T-GEO-014, T-WEB-021)
+
+- Geography page: **Rename** on every country, region, market and city, and on each delivery area of a city. The codes never change.
+- **What is missing?** on every market: what is set and what is not before it can be activated, each with a link to the page where it is set, for staff who may open that page.
+- Console only. No API change, no migration.
+
 ### Added (2026-12-27): add any country in the console (T-GEO-013)
 
 - Geography page: **Add a country** offers every country of the world and fills in its names and dialling code. Before, only the seven seeded countries could be used from the console.

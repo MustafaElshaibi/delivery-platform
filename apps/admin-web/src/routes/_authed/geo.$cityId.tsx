@@ -4,6 +4,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useMemo, useState } from 'react';
 import { ConsoleMap, useMapTiles } from '../../components/console-map';
+import { RenameForm } from '../../components/rename-form';
 import {
   Alert,
   BackLink,
@@ -117,6 +118,7 @@ function AreaItem({ area, cityId, zones }: { area: AreaView; cityId: string; zon
   const queryClient = useQueryClient();
   const updateFn = useServerFn(updateArea);
   const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const update = useMutation({
     mutationFn: (input: { status?: 'ACTIVE' | 'INACTIVE'; boundary?: BoundaryGeometry }) =>
       updateFn({ data: { areaId: area.id, ...input } }),
@@ -171,9 +173,24 @@ function AreaItem({ area, cityId, zones }: { area: AreaView; cityId: string; zon
             <Button variant="ghost" onClick={() => setEditing((v) => !v)}>
               {editing ? t.common.cancel : t.city.replaceBoundary}
             </Button>
+            <Button variant="ghost" aria-expanded={renaming} onClick={() => setRenaming((v) => !v)}>
+              {t.geo.rename}
+            </Button>
           </div>
         </div>
       </div>
+      {renaming && (
+        <div className="mt-4">
+          <RenameForm
+            kind="area"
+            id={area.id}
+            code={area.name}
+            names={{ name: area.name }}
+            onDone={() => setRenaming(false)}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ['admin-geo-areas', cityId] })}
+          />
+        </div>
+      )}
       {editing && (
         <BoundaryForm
           submitLabel={t.city.saveBoundary}

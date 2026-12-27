@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-27, session 68 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-27, session 70 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **70, names and what a market still needs** (2026-12-27, on `claude/trusting-cori-knyuni`, not merged): the Geography page corrects misspelt names (T-GEO-014) and lists what each market is missing before it can open, with links to where it is set (part of T-WEB-021). Console only: no API change, no migration. [Note](docs/sessions/2026-12-27-session-70-names-and-readiness.md)
 - **68, any country** (2026-12-27, on `claude/trusting-cori-knyuni`, not merged): the console can add any country, with every ISO currency and the country's time zones (T-GEO-013). Migration `20270221100000_iso_currencies` adds rows only. [Note](docs/sessions/2026-12-27-session-68-any-country.md)
 - **67, a map for each city** (2026-12-27, on `claude/trusting-cori-knyuni`, not merged): map settings per city, used by both apps and both consoles (T-MAPS-007). No migration. Release the API before the consoles and apps. [Note](docs/sessions/2026-12-27-session-67-city-maps.md)
 - **67, stylesheet link of the consoles** (2026-12-27): the Docker images linked a stylesheet that does not exist, so pages opened unstyled for a moment; fixed, and the image build now checks it. Both images were built and opened locally. Not yet on staging.
@@ -37,7 +38,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-193 of 232 tasks are done, 30 in progress, 5 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+194 of 233 tasks are done, 31 in progress, 4 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -47,7 +48,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 24/25 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
-| P3 Geography, merchants, catalog | 23/23 | – |
+| P3 Geography, merchants, catalog | 24/24 | – |
 | P4 Cart, pricing, orders | 16/17 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
