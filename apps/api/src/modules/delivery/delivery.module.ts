@@ -19,6 +19,7 @@ import { CourierDeliveryService } from './application/courier-delivery.service.j
 import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
 import { CustodyTransferService } from './application/custody-transfer.service.js';
+import { DispatchMapService } from './application/dispatch-map.service.js';
 import { IncidentEvidenceService } from './application/incident-evidence.service.js';
 import { IncidentService } from './application/incident.service.js';
 import { LedgerCourierDirectory } from './application/ledger-courier-directory.js';
@@ -42,6 +43,7 @@ import {
   CourierNominationsController,
   MerchantCouriersController,
 } from './presentation/merchant-couriers.controller.js';
+import { AdminDispatchMapController } from './presentation/dispatch-map.controller.js';
 import { AdminPayoutRulesController } from './presentation/admin-payout-rules.controller.js';
 import {
   AdminCashReconciliationController,
@@ -93,6 +95,7 @@ import {
     CourierEarningsController,
     CourierDeliveriesController,
     AdminDeliveriesController,
+    AdminDispatchMapController,
     MerchantReturnsController,
     AdminCourierCashController,
     AdminOwnChangeController,
@@ -116,6 +119,7 @@ import {
     IncidentService,
     IncidentEvidenceService,
     CustodyTransferService,
+    DispatchMapService,
     CourierCashService,
     CashHandInsService,
     PayoutRulesService,

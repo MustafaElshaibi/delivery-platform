@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
+import { createFileRoute, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { BrandMark } from '../components/brand-mark';
@@ -32,6 +32,8 @@ function AuthedLayout() {
   const logoutFn = useServerFn(logout);
   const hydrated = useHydrated();
   const [menuOpen, setMenuOpen] = useState(false);
+  // The live map uses the whole window; every other page keeps a readable width.
+  const wide = useLocation({ select: (l) => l.pathname === '/live-map' });
   return (
     <div className="min-h-dvh lg:ps-64 print:ps-0">
       <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 lg:-ms-64 print:hidden">
@@ -87,7 +89,7 @@ function AuthedLayout() {
         </Dialog>
       )}
       <StepUpDialog />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <main className={`mx-auto px-4 py-6 sm:px-6 ${wide ? '' : 'max-w-6xl sm:py-8'}`}>
         <Outlet />
       </main>
     </div>

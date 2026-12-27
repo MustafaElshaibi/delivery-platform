@@ -49,6 +49,7 @@ import {
   MerchantSummaryDto,
   SetStoreCoverageDto,
   StoreCoverageDto,
+  StoreCoverageMapDto,
   StoreDto,
   StorePictureRemovalDto,
   StoreSuspensionDto,
@@ -188,6 +189,13 @@ export class AdminMerchantsController {
   @ApiEnvelopedResponse(StoreCoverageDto)
   coverageView(@Param('storeId', new ParseUUIDPipe()) storeId: string) {
     return this.coverage.view(storeId);
+  }
+
+  @Get('stores/:storeId/coverage-map')
+  @ApiOperation({ summary: 'A branch and the areas of its city, to draw on a map' })
+  @ApiEnvelopedResponse(StoreCoverageMapDto)
+  coverageMap(@Param('storeId', new ParseUUIDPipe()) storeId: string) {
+    return this.coverage.map(storeId);
   }
 
   @Put('stores/:storeId/coverage')

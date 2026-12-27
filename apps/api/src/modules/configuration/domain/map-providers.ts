@@ -17,7 +17,14 @@ export const MAP_CAPABILITIES = [
 ] as const;
 export type MapCapability = (typeof MAP_CAPABILITIES)[number];
 
-export const MAP_PROVIDER_IDS = ['google', 'mapbox', 'maptiler', 'osrm', 'self_hosted'] as const;
+export const MAP_PROVIDER_IDS = [
+  'google',
+  'mapbox',
+  'maptiler',
+  'osrm',
+  'photon',
+  'self_hosted',
+] as const;
 /** Hidden from the admin provider catalogue; only fixtures may select it. */
 export const MAP_TEST_PROVIDER_ID = 'test' as const;
 export type MapProviderId = (typeof MAP_PROVIDER_IDS)[number] | typeof MAP_TEST_PROVIDER_ID;
@@ -34,6 +41,7 @@ export const MAP_PROVIDERS: Record<
   mapbox: { name: 'Mapbox', capabilities: MAP_CAPABILITIES },
   maptiler: { name: 'MapTiler', capabilities: ['tiles', 'geocoding', 'reverseGeocoding'] },
   osrm: { name: 'OSRM', capabilities: ['routing', 'travelTime'] },
+  photon: { name: 'Photon', capabilities: ['geocoding', 'reverseGeocoding'] },
   self_hosted: { name: 'Self-hosted (OSM data)', capabilities: MAP_CAPABILITIES },
   test: { name: 'Test adapter (non-production only)', capabilities: MAP_CAPABILITIES },
 };
@@ -43,18 +51,27 @@ const FORBIDDEN_HOSTS = ['openstreetmap.org', 'osm.org'];
 /** A policy value is kept in revisions and the audit log, so it must never carry a key. */
 const CREDENTIAL_PARAMETER = /key|token|secret|signature|password|auth/i;
 
-/** Why a tile URL template cannot be used, or null. */
-export function tileUrlProblem(template: string): string | null {
+/** The looks a map comes in: a theme and a label language (deploy/maps/style). */
+export const MAP_STYLES = ['light-ar', 'light-en', 'dark-ar', 'dark-en'] as const;
+export const DEFAULT_MAP_STYLE = MAP_STYLES[0];
+/** The designs a built map holds (deploy/maps/style/designs.mjs); chosen by the operator. */
+export const MAP_DESIGNS = ['streets', 'wassel', 'delivery', 'mono'] as const;
+export type MapDesign = (typeof MAP_DESIGNS)[number];
+/** `{design}` in an address stands for the chosen design; clients never see the placeholder. */
+export const DESIGN_PLACEHOLDER = '{design}';
+/** `{style}` in a tile or style address stands for one of {@link MAP_STYLES}. */
+export const STYLE_PLACEHOLDER = '{style}';
+
+/** Why an address given to every client cannot be used, or null. */
+export function mapUrlProblem(template: string): string | null {
   let url: URL;
   try {
     // `{s}`-style host placeholders are replaced so that the rest can be parsed.
     url = new URL(template.replace(/\{[a-z]+\}/g, 'a'));
   } catch {
-    return 'an https:// address with {z}, {x} and {y}';
+    return 'must be an https:// address';
   }
-  if (url.protocol !== 'https:' || /\s/.test(template)) return 'an https:// address';
-  if (!['{z}', '{x}', '{y}'].every((p) => template.includes(p)))
-    return 'must contain {z}, {x}, {y}';
+  if (url.protocol !== 'https:' || /\s/.test(template)) return 'must be an https:// address';
   const host = url.hostname.replace(/\.$/, '');
   if (FORBIDDEN_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
     return 'the public OpenStreetMap servers may not be used';
@@ -67,6 +84,15 @@ export function tileUrlProblem(template: string): string | null {
     return 'must not contain a key or password';
   }
   return null;
+}
+
+/** Why a tile URL template cannot be used, or null. */
+export function tileUrlProblem(template: string): string | null {
+  const problem = mapUrlProblem(template);
+  if (problem) return problem;
+  return ['{z}', '{x}', '{y}'].every((p) => template.includes(p))
+    ? null
+    : 'must contain {z}, {x}, {y}';
 }
 
 const MAX_CACHE_SECONDS = 365 * 24 * 3600;
@@ -117,6 +143,10 @@ const tiles = z
   .object({
     ...common,
     urlTemplate: z.string().trim().max(500).nullable(),
+    /** The MapLibre style for the web consoles (vector map); null = they draw the images. */
+    vectorStyleUrl: z.string().trim().max(500).nullable().default(null),
+    /** Fills `{design}` in both addresses; without the placeholder it changes nothing. */
+    design: z.enum(MAP_DESIGNS).default('streets'),
     // Added by T-MOBILE-009: absent in values stored earlier, which then mean "not stated".
     minZoom: zoom,
     maxZoom: zoom,
@@ -130,6 +160,10 @@ const tiles = z
     }
     const problem = v.urlTemplate ? tileUrlProblem(v.urlTemplate) : null;
     if (problem) ctx.addIssue({ code: 'custom', path: ['urlTemplate'], message: problem });
+    const styleProblem = v.vectorStyleUrl ? mapUrlProblem(v.vectorStyleUrl) : null;
+    if (styleProblem) {
+      ctx.addIssue({ code: 'custom', path: ['vectorStyleUrl'], message: styleProblem });
+    }
     if (v.enabled && !v.urlTemplate) {
       ctx.addIssue({ code: 'custom', path: ['urlTemplate'], message: 'enter the tile address' });
     }
@@ -150,7 +184,15 @@ export type MapProvidersValue = z.infer<typeof mapProvidersSchema>;
 const OFF = { provider: null, enabled: false, attribution: null, cacheTtlSeconds: null };
 
 export const NO_MAP_PROVIDERS: MapProvidersValue = {
-  tiles: { ...OFF, urlTemplate: null, minZoom: null, maxZoom: null, bounds: null },
+  tiles: {
+    ...OFF,
+    urlTemplate: null,
+    vectorStyleUrl: null,
+    design: 'streets',
+    minZoom: null,
+    maxZoom: null,
+    bounds: null,
+  },
   geocoding: OFF,
   reverseGeocoding: OFF,
   routing: OFF,

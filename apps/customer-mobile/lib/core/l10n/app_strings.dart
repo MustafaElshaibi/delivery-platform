@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/later/later_strings.dart';
@@ -272,6 +274,24 @@ class AppStrings {
       : _t(_K.trackingKilometersTpl)
             .replaceAll('{n}', (meters / 1000).toStringAsFixed(1));
 
+  /// When the courier should be here, by the road estimate.
+  String trackingEta(Duration left) =>
+      _t(_K.trackingEtaTpl)
+          .replaceAll('{n}', '${max(1, (left.inSeconds / 60).ceil())}');
+
+  /// What is left of the road, rounded to 50 m so that it does not look more exact than it is.
+  String trackingRoad(double meters) => meters < 950
+      ? _t(_K.trackingRoadMetersTpl)
+            .replaceAll('{n}', '${max(1, (meters / 50).round()) * 50}')
+      : _t(_K.trackingRoadKilometersTpl)
+            .replaceAll('{n}', (meters / 1000).toStringAsFixed(1));
+  String get mapZoomIn => _t(_K.mapZoomIn);
+  String get mapZoomOut => _t(_K.mapZoomOut);
+  String get mapSearch => _t(_K.mapSearch);
+  String get mapSearchNone => _t(_K.mapSearchNone);
+  String get mapSearchClear => _t(_K.mapSearchClear);
+  String mapNear(String place) =>
+      _t(_K.mapNearTpl).replaceAll('{place}', place);
   String trackingUpdated(Duration age) => age.inSeconds < 60
       ? _t(_K.trackingSecondsTpl).replaceAll('{n}', '${age.inSeconds}')
       : _t(_K.trackingMinutesTpl).replaceAll('{n}', '${age.inMinutes}');
@@ -861,6 +881,15 @@ enum _K {
   trackingMetersTpl,
   trackingKilometersTpl,
   trackingSecondsTpl,
+  trackingEtaTpl,
+  trackingRoadMetersTpl,
+  trackingRoadKilometersTpl,
+  mapZoomIn,
+  mapZoomOut,
+  mapSearch,
+  mapSearchNone,
+  mapSearchClear,
+  mapNearTpl,
   trackingMinutesTpl,
   subtotal,
   discount,
@@ -1292,6 +1321,15 @@ const _ar = <_K, String>{
   _K.trackingMapLabel: 'خريطة تبيّن موقع المندوب وعنوانك',
   _K.trackingMetersTpl: 'على بعد نحو {n} م في خط مستقيم',
   _K.trackingKilometersTpl: 'على بعد نحو {n} كم في خط مستقيم',
+  _K.trackingEtaTpl: 'يصل خلال نحو {n} دقيقة',
+  _K.trackingRoadMetersTpl: 'بقي نحو {n} م على الطريق',
+  _K.trackingRoadKilometersTpl: 'بقي نحو {n} كم على الطريق',
+  _K.mapZoomIn: 'تكبير الخريطة',
+  _K.mapZoomOut: 'تصغير الخريطة',
+  _K.mapSearch: 'ابحث عن شارع أو حي أو معلم',
+  _K.mapSearchNone: 'لا نتائج. حرّك الخريطة إلى مكانك.',
+  _K.mapSearchClear: 'مسح البحث',
+  _K.mapNearTpl: 'قرب {place}',
   _K.trackingSecondsTpl: 'آخر تحديث قبل {n} ثانية',
   _K.trackingMinutesTpl: 'آخر تحديث قبل {n} دقيقة',
   _K.subtotal: 'المجموع الفرعي',
@@ -1719,6 +1757,15 @@ const _en = <_K, String>{
   _K.trackingMapLabel: 'Map showing the courier and your address',
   _K.trackingMetersTpl: 'About {n} m away in a straight line',
   _K.trackingKilometersTpl: 'About {n} km away in a straight line',
+  _K.trackingEtaTpl: 'Arrives in about {n} min',
+  _K.trackingRoadMetersTpl: 'About {n} m of road left',
+  _K.trackingRoadKilometersTpl: 'About {n} km of road left',
+  _K.mapZoomIn: 'Zoom in',
+  _K.mapZoomOut: 'Zoom out',
+  _K.mapSearch: 'Search for a street, area or landmark',
+  _K.mapSearchNone: 'Nothing found. Move the map to your place.',
+  _K.mapSearchClear: 'Clear the search',
+  _K.mapNearTpl: 'Near {place}',
   _K.trackingSecondsTpl: 'Updated {n} s ago',
   _K.trackingMinutesTpl: 'Updated {n} min ago',
   _K.subtotal: 'Subtotal',

@@ -1,0 +1,63 @@
+# Optional: our own routing and place search (ADR-0053, docs/maps.md section 8). Add it to the
+# files of deploy/compose.yaml:
+#
+#   docker compose -f compose.yaml [-f compose.data.yaml] -f compose.maps.yaml up -d
+#   ... --profile place-search up -d     also the place search
+#
+# Neither publishes a port or is reachable through the proxy: only the API asks them. They hold
+# public map data and no secret; if one is down, the apps show a straight line or no search.
+x-map-service: &map-service
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  networks: [maps]
+  logging:
+    # Requests name coordinates and search words: nothing of them is kept.
+    driver: none
+
+services:
+  api:
+    networks: [edge, backend, maps]
+
+  routing:
+    <<: *map-service
+    image: osrm/osrm-backend:v5.25.0@sha256:bdfa60e64ae1376bff6ff5605991be50600132a27469a4a9e77c23afd3a6d555
+    command: ['osrm-routed', '--algorithm', 'mld', '/data/roads.osrm']
+    user: '65534:65534'
+    volumes:
+      # Made by maps/routing.sh; the version is a directory under map-routing.
+      - ${MAP_ROUTING_DIR:-./map-routing}/${MAP_ROUTING_VERSION:?MAP_ROUTING_VERSION must be set in .env}:/data:ro
+    deploy:
+      resources: { limits: { cpus: '1', memory: 512M } }
+
+  # Photon has no official image: a plain Java runtime runs the official jar. Put photon.jar and
+  # the imported photon_data directory (languages ar and en) into MAP_SEARCH_DIR.
+  place-search:
+    <<: *map-service
+    profiles: [place-search]
+    image: ${PHOTON_JAVA_IMAGE:-eclipse-temurin:21-jre}
+    command:
+      [
+        'java',
+        '-Xmx512m',
+        '-jar',
+        '/photon/photon.jar',
+        'serve',
+        '-data-dir',
+        '/photon',
+        '-listen-ip',
+        '0.0.0.0',
+      ]
+    user: '${MAP_SEARCH_USER:-1000:1000}'
+    tmpfs: ['/tmp']
+    volumes:
+      # Writable: its search index keeps a lock file beside the data.
+      - ${MAP_SEARCH_DIR:-./map-search}:/photon
+    deploy:
+      resources: { limits: { cpus: '1', memory: 1G } }
+
+networks:
+  # No way out to the internet for either service.
+  maps:
+    internal: true

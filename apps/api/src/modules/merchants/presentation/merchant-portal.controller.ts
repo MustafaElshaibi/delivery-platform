@@ -40,6 +40,7 @@ import {
   MembershipDto,
   MerchantStoreSettingsDto,
   StoreCoverageDto,
+  StoreCoverageMapDto,
   StoreDto,
   StoreStatusChangeDto,
 } from './merchant.dto.js';
@@ -108,6 +109,17 @@ export class MerchantPortalController {
   ) {
     await this.access.forStore(p, storeId, 'merchant.view', { write: false });
     return this.coverage.view(storeId);
+  }
+
+  @Get('stores/:storeId/coverage-map')
+  @ApiOperation({ summary: 'This branch and the areas of its city, to draw on a map' })
+  @ApiEnvelopedResponse(StoreCoverageMapDto)
+  async coverageMap(
+    @CurrentPrincipal() p: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+  ) {
+    await this.access.forStore(p, storeId, 'merchant.view', { write: false });
+    return this.coverage.map(storeId);
   }
 
   @Patch('stores/:storeId')

@@ -46,6 +46,8 @@ void main() {
             'recordedAt': (recordedAt ?? now).toIso8601String(),
           },
     'destination': {'lat': 12.7797, 'lng': 45.0367},
+    'vehicleType': lat == null ? null : 'CAR',
+    'route': null,
     'store': null,
     'straightLineMeters': lat == null ? null : 111,
     'staleAfterSeconds': 60,
@@ -79,6 +81,9 @@ void main() {
         'enabled': tiles,
         'urlTemplate': tiles ? 'https://tiles.test/{z}/{x}/{y}.png' : null,
         'attribution': tiles ? '© Test tiles' : null,
+        'styledUrlTemplate': null,
+        'vectorStyleUrl': null,
+        'searchEnabled': false,
         'cacheTtlSeconds': null,
         'minZoom': null,
         'maxZoom': null,
@@ -138,6 +143,47 @@ void main() {
     semantics.dispose();
     await close(tester);
   });
+
+  testWidgets(
+    'with a road route: the arrival time and what is left of the road',
+    (tester) async {
+      // 12.7807 to 12.7797 on one meridian: the live event moves the courier half way.
+      tracking = {
+        ...view('ON_THE_WAY', lat: 12.7807),
+        'route': {
+          'distanceMeters': 1400,
+          'durationSeconds': 240,
+          'polyline': 'kf_mAkf{qGfE?',
+          'attribution': '© Test roads',
+        },
+      };
+      await open(tester);
+      expect(
+        find.text(ar.trackingEta(const Duration(minutes: 4))),
+        findsOneWidget,
+      );
+      expect(find.text(ar.trackingRoad(1400)), findsOneWidget);
+      expect(find.text('© Test tiles · © Test roads'), findsOneWidget);
+      expect(find.byType(PolylineLayer), findsOneWidget);
+
+      realtime.emit('delivery.location_updated', {
+        'orderId': orderId,
+        'lat': 12.7802,
+        'lng': 45.0367,
+        'recordedAt': now.add(const Duration(seconds: 1)).toIso8601String(),
+      });
+      await settle(tester);
+      expect(
+        find.text(ar.trackingEta(const Duration(minutes: 2))),
+        findsOneWidget,
+      );
+
+      // An old position promises nothing.
+      await pass(tester, 40);
+      expect(find.byKey(const Key('tracking-eta')), findsNothing);
+      await close(tester);
+    },
+  );
 
   testWidgets('a screen reader hears state changes, not the passing time', (
     tester,

@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { AffectedOrdersDialog, useAffectedCheck } from '../../components/affected-orders';
+import { CoverageCard } from '../../components/coverage-card';
 import { LaterOrdersCard } from '../../components/later-orders-card';
 import { StorePicturesCard } from '../../components/store-pictures-card';
 import {
@@ -86,6 +87,7 @@ function BranchPage() {
           awaitingApproval={awaitingApproval}
         />
       )}
+      <CoverageCard storeId={s.id} storeName={s.name} />
       <HoursCard store={s} canEdit={can('store.hours')} />
       <ClosuresCard store={s} canEdit={can('store.hours')} />
     </div>

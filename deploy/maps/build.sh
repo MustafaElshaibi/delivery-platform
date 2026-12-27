@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Renders the map of one city into static PNG tiles (docs/maps.md). Needs bash and Docker only.
+# Builds the map of one city (docs/maps.md): the vector map for the web consoles and the same map
+# drawn as PNG tiles for the apps. Needs bash and Docker only.
 #
 #   deploy/maps/build.sh [--bbox W,S,E,N] [--minzoom N] [--maxzoom N] [--date YYYYMMDD]
-#                        [--version NAME] [--out DIR]
+#                        [--version NAME] [--out DIR] [--designs LIST]
 #
 # Every option can also be set as an environment variable (BBOX, MINZOOM, MAXZOOM, BUILD_DATE,
-# VERSION, OUT_DIR). The result is <out>/<version>/<z>/<x>/<y>.png. It appears only when every
-# tile is good, and an existing version is never overwritten.
+# VERSION, OUT_DIR, DESIGNS). The result, which appears only when every tile is good:
+#   <out>/<version>/                      city.pmtiles, <style>.json, fonts/ (vector)
+#   <out>/<version>-<style>/<z>/<x>/<y>.png  one set of pictures per style
+# A style is <design>-<light|dark>-<ar|en>; the designs are in style/designs.mjs.
+# An existing version is never overwritten.
 set -euo pipefail
 
 PMTILES_IMAGE='protomaps/go-pmtiles:v1.31.2@sha256:06574f01f55a78f78f887bc7ebf729a5c093c0d6e17d9876300cfcb0758b59d3'
@@ -19,6 +23,7 @@ maxzoom=${MAXZOOM:-16}
 date=${BUILD_DATE:-}
 version=${VERSION:-}
 out=${OUT_DIR:-$dir/../map-tiles}
+designs=${DESIGNS:-streets,wassel,delivery,mono}
 
 die() {
   echo "build.sh: $*" >&2
@@ -34,6 +39,7 @@ while [ $# -gt 0 ]; do
     --date) date=$2 ;;
     --version) version=$2 ;;
     --out) out=$2 ;;
+    --designs) designs=$2 ;;
     *) die "unknown option $1" ;;
   esac
   shift 2
@@ -45,6 +51,17 @@ number='-?[0-9]+(\.[0-9]+)?'
 ((minzoom <= maxzoom && maxzoom <= 18)) || die 'zooms must satisfy minzoom <= maxzoom <= 18'
 [[ -z $date || $date =~ ^[0-9]{8}$ ]] || die "date must be YYYYMMDD: $date"
 [[ -z $version || $version =~ ^[0-9A-Za-z_-]+$ ]] || die 'version: letters, digits, - and _ only'
+IFS=, read -ra design_list <<<"$designs"
+[ ${#design_list[@]} -gt 0 ] || die 'at least one design is needed'
+style_list=()
+for design in "${design_list[@]}"; do
+  [[ $design =~ ^[a-z]+$ && -f $dir/style/$design-light-ar.json ]] || die "unknown design: $design"
+  style_list+=("$design-light-ar" "$design-light-en" "$design-dark-ar" "$design-dark-en")
+done
+styles=$(
+  IFS=,
+  echo "${style_list[*]}"
+)
 command -v docker >/dev/null || die 'Docker is required'
 
 # Downloads pass the proxy variables on when they are set. A proxy on this machine's loopback is
@@ -83,8 +100,9 @@ fetch() {
 started=$(date +%s)
 [ -n "$date" ] || date=$(fetch newest)
 version=${version:-$date}
-[ ! -e "$out/$version" ] ||
-  die "$out/$version exists already; a new map needs a new name (--version $version-2)"
+for taken in "$out/$version" "${style_list[@]/#/$out/$version-}"; do
+  [ ! -e "$taken" ] || die "$taken exists already; a new map needs a new name (--version $version-2)"
+done
 
 echo "map build $version: bbox $bbox, zooms $minzoom-$maxzoom, data of $date"
 echo '1/3 extracting the city from the daily build'
@@ -96,14 +114,27 @@ fetch fonts /scripts/fonts.sha256 /data/fonts
 
 echo '3/3 rendering'
 mkdir "$work/styles" "$work/tiles"
-cp "$dir/style/ar.json" "$work/styles/ar.json"
-cp "$dir/tileserver.json" "$work/config.json"
+# The published styles use addresses relative to themselves; the renderer has its own form.
+for style in "${style_list[@]}"; do
+  sed -e 's#pmtiles://city\.pmtiles#pmtiles://{city}#' -e 's#"fonts/{fontstack}#"{fontstack}#' \
+    "$dir/style/$style.json" >"$work/styles/$style.json"
+done
+{
+  printf '{"options":{"paths":{"root":"/data","fonts":"fonts","styles":"styles","pmtiles":"/data"}},'
+  printf '"data":{"city":{"pmtiles":"city.pmtiles"}},"styles":{'
+  separator=''
+  for style in "${style_list[@]}"; do
+    printf '%s"%s":{"style":"%s.json"}' "$separator" "$style" "$style"
+    separator=','
+  done
+  printf '}}\n'
+} >"$work/config.json"
 cp "$dir/render.mjs" "$work/render.mjs"
 # No network at all: the renderer is reached only from inside its own container.
 docker run -d --name "$id-render" "${user[@]}" --network none -e HOME=/tmp \
   -v "$work:/data" "$RENDER_IMAGE" --config /data/config.json >/dev/null
 if ! docker exec -e BBOX="$bbox" -e MINZOOM="$minzoom" -e MAXZOOM="$maxzoom" \
-  -e BUILD_DATE="$date" "$id-render" node /data/render.mjs; then
+  -e BUILD_DATE="$date" -e STYLES="$styles" "$id-render" node /data/render.mjs; then
   docker logs --tail 40 "$id-render" >&2
   die 'rendering failed; nothing was published'
 fi
@@ -114,7 +145,13 @@ if grep -q 'Font not found' "$work/server.log"; then
   die 'the labels need glyph ranges missing from fonts.sha256; nothing was published'
 fi
 
+mkdir "$work/vector"
+mv "$work/city.pmtiles" "$work/fonts" "$work/vector/"
+for style in "${style_list[@]}"; do cp "$dir/style/$style.json" "$work/vector/"; done
+chmod -R a+rX "$work/vector" "$work/tiles"
 # -T: never move into an existing directory (a build of the same version that finished first).
-mv -T "$work/tiles" "$out/$version"
+# The vector directory goes last: when it is there, the build is complete.
+for style in "${style_list[@]}"; do mv -T "$work/tiles/$style" "$out/$version-$style"; done
+mv -T "$work/vector" "$out/$version"
 echo "done in $(($(date +%s) - started)) s: $out/$version"
-du -sh "$out/$version"
+du -sh "$out/$version" "${style_list[@]/#/$out/$version-}"

@@ -1,6 +1,7 @@
 import type { Messages } from './messages.en';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
 import { importErrorsAr, importAr } from './import.ar';
+import { coverageAr } from './coverage.ar';
 import { laterAr } from './later.ar';
 import { offerErrorsAr, offersAr } from './offers.ar';
 import { receiptAr } from './receipt.ar';
@@ -39,6 +40,7 @@ export const ar: Messages = {
   offers: offersAr,
   receipt: receiptAr,
   later: laterAr,
+  coverage: coverageAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',

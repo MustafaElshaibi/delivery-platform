@@ -13,6 +13,7 @@ import '../../shared/map/base_map.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../shop_providers.dart';
 import 'far_away.dart';
+import 'place_search.dart';
 
 /// Coordinates as shown to the customer. Never logged.
 String formatPoint(GeoPoint p) =>
@@ -48,7 +49,8 @@ class MapPickerPage extends ConsumerStatefulWidget {
 }
 
 class _MapPickerPageState extends ConsumerState<MapPickerPage> {
-  static const _pinSize = 48.0;
+  /// From the middle of the pin's drawing (54 high) to its tip (at 50).
+  static const _pinTip = 23.0;
 
   /// The pin rests this long before the server is asked about it.
   static const _rest = Duration(milliseconds: 400);
@@ -65,24 +67,56 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
   bool? _covered;
   Timer? _ask;
 
+  /// The name of what is under the pin, when the platform knows one.
+  String? _near;
+
   @override
   void initState() {
     super.initState();
-    if (_chosen) _askCoverage();
+    if (_chosen) _askAboutPin();
   }
 
-  void _askCoverage() {
+  void _askAboutPin() {
     _ask?.cancel();
+    _ask = Timer(_rest, () {
+      unawaited(_askCoverage());
+      if (widget.tiles.searchEnabled) unawaited(_askName());
+    });
+  }
+
+  Future<void> _askName() async {
+    final point = _center;
+    String? name;
+    try {
+      name =
+          (await ref
+                  .read(addressRepositoryProvider)
+                  .placeAt(point, Localizations.localeOf(context).languageCode))
+              ?.label;
+    } catch (_) {
+      // The name is only a help.
+    }
+    if (mounted && point == _center) setState(() => _near = name);
+  }
+
+  Future<void> _askCoverage() async {
     if (!widget.forDelivery) return;
-    _ask = Timer(_rest, () async {
-      final point = _center;
-      bool? covered;
-      try {
-        covered = await ref.read(addressRepositoryProvider).covers(point);
-      } catch (_) {
-        // Offline or refused: the form says so if it stays that way.
-      }
-      if (mounted && point == _center) setState(() => _covered = covered);
+    final point = _center;
+    bool? covered;
+    try {
+      covered = await ref.read(addressRepositoryProvider).covers(point);
+    } catch (_) {
+      // Offline or refused: the form says so if it stays that way.
+    }
+    if (mounted && point == _center) setState(() => _covered = covered);
+  }
+
+  void _goTo(GeoPoint point) {
+    if (!insideTileArea(widget.tiles, point)) return;
+    _controller.move(LatLng(point.lat, point.lng), pointZoom(widget.tiles));
+    setState(() {
+      _chosen = true;
+      _error = null;
     });
   }
 
@@ -92,6 +126,10 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
     _controller.dispose();
     super.dispose();
   }
+
+  /// Zooming around the pin chooses nothing: the point under it stays.
+  void _zoom(double by) =>
+      _controller.move(_controller.camera.center, _controller.camera.zoom + by);
 
   Future<void> _locate() async {
     final s = AppStrings.of(context);
@@ -159,7 +197,8 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
                           if (next == _center) return;
                           _center = next;
                           _covered = null;
-                          _askCoverage();
+                          _near = null;
+                          _askAboutPin();
                         }),
                         onTileFailure: () {
                           if (!_tilesFailed) {
@@ -171,16 +210,50 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
                       IgnorePointer(
                         child: Center(
                           child: Transform.translate(
-                            offset: const Offset(0, -_pinSize * 5 / 12),
-                            child: Icon(
-                              Icons.location_pin,
-                              key: const Key('picker-pin'),
-                              size: _pinSize,
-                              color: theme.colorScheme.error,
+                            offset: const Offset(0, -_pinTip),
+                            child: const MapPin(
+                              key: Key('picker-pin'),
+                              shape: PinShape.customer,
+                              icon: MapIcon.home,
+                              tone: PinTone.customer,
                             ),
                           ),
                         ),
                       ),
+                      PositionedDirectional(
+                        end: WasselSpace.s3,
+                        bottom: WasselSpace.s6,
+                        child: Column(
+                          children: [
+                            MapButton(
+                              key: const Key('map-zoom-in'),
+                              icon: Icons.add_rounded,
+                              label: s.mapZoomIn,
+                              onPressed: () => _zoom(1),
+                            ),
+                            const SizedBox(height: WasselSpace.s2),
+                            MapButton(
+                              key: const Key('map-zoom-out'),
+                              icon: Icons.remove_rounded,
+                              label: s.mapZoomOut,
+                              onPressed: () => _zoom(-1),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (widget.tiles.searchEnabled)
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: PlaceSearch(
+                            near: () => _center,
+                            onChosen: (place) => _goTo(
+                              GeoPoint(
+                                place.lat.toDouble(),
+                                place.lng.toDouble(),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -234,6 +307,12 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
                         label: Text(s.useMyLocation),
                       ),
                       const SizedBox(height: 8),
+                      if (_near case final near? when _chosen)
+                        Text(
+                          s.mapNear(near),
+                          key: const Key('map-near'),
+                          style: theme.textTheme.titleSmall,
+                        ),
                       if (_chosen) Text(s.mapHint),
                       Text(
                         formatPoint(_center),
@@ -282,17 +361,12 @@ class PointPreview extends StatelessWidget {
               tiles: tiles,
               initialCenter: at,
               markers: [
-                Marker(
+                pinMarker(
+                  key: const Key('preview-pin'),
                   point: at,
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.topCenter,
-                  child: Icon(
-                    Icons.location_pin,
-                    key: const Key('preview-pin'),
-                    size: 40,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                  shape: PinShape.customer,
+                  icon: MapIcon.home,
+                  tone: PinTone.customer,
                 ),
               ],
             ),

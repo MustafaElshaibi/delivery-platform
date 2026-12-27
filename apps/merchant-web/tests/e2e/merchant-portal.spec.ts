@@ -104,6 +104,14 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await expect(openNow).toHaveText('Outside opening hours');
   });
 
+  await test.step('sees where the branch delivers, and that it cannot change it (ADR-0053)', async () => {
+    const coverage = page.getByTestId('coverage-card');
+    await expect(coverage).toContainText('set by the platform');
+    await expect(coverage.getByRole('link', { name: 'Ask support' })).toBeVisible();
+    // No map provider is on in this run: the branch and zones still show, on a plain ground.
+    await expect(coverage.locator('.ws-map')).toHaveAttribute('data-map-source', 'none');
+  });
+
   await test.step('sets whole-day hours for today and tomorrow (Asia/Aden)', async () => {
     await expect(
       page.getByRole('heading', { name: 'Opening hours (Asia/Aden time)' }),

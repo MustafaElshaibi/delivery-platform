@@ -19,6 +19,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Length,
@@ -41,7 +42,9 @@ import {
 } from '../application/courier-delivery.service.js';
 import { PIN_PATTERN } from '../domain/delivery-pin.js';
 import { DELIVERY_STATUSES, type DeliveryStatus } from '../domain/delivery-state.js';
+import { RouteService } from '../application/route.service.js';
 import { PointDto } from './point.dto.js';
+import { RoadRouteDto } from './route.dto.js';
 
 const IDEMPOTENCY = { name: 'Idempotency-Key', required: true, description: '8–128 chars' };
 const MINOR = /^[0-9]{1,16}$/;
@@ -180,6 +183,30 @@ export class CurrentDeliveryDto {
   deliveryWindow!: DeliveryWindowDto | null;
 }
 
+export class RouteFromDto {
+  @ApiProperty({ example: 12.7797 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  lat!: number;
+  @ApiProperty({ example: 45.0367 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  lng!: number;
+}
+
+export class CourierRouteDto {
+  @ApiProperty({ enum: ['STORE', 'CUSTOMER'] }) target!: string;
+  @ApiProperty({ type: PointDto }) destination!: PointDto;
+  @ApiProperty({
+    type: RoadRouteDto,
+    nullable: true,
+    description: "null: no road route now; open the phone's maps app",
+  })
+  route!: RoadRouteDto | null;
+}
+
 export class DeliveryActionResultDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ enum: DELIVERY_STATUSES }) from!: string;
@@ -198,13 +225,31 @@ export class DeliveryActionResultDto {
 @Controller('courier/deliveries')
 @RequirePermissions(Permission.COURIER_WORK)
 export class CourierDeliveriesController {
-  constructor(private readonly deliveries: CourierDeliveryService) {}
+  constructor(
+    private readonly deliveries: CourierDeliveryService,
+    private readonly routes: RouteService,
+  ) {}
 
   @Get('current')
   @ApiOperation({ summary: 'My active delivery with the handover details, or null' })
   @ApiEnvelopedResponse(CurrentDeliveryDto, { nullable: true })
   current(@CurrentPrincipal() p: Principal) {
     return this.deliveries.current(p.userId);
+  }
+
+  // POST, so that the courier's position is in no address and no log.
+  @Post(':deliveryId/route')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'The road from where I am to the store, or to the customer after pickup',
+  })
+  @ApiEnvelopedResponse(CourierRouteDto)
+  route(
+    @CurrentPrincipal() p: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) id: string,
+    @Body() body: RouteFromDto,
+  ) {
+    return this.routes.forCourier(p.userId, id, { lat: body.lat, lng: body.lng });
   }
 
   @Post(':deliveryId/arrived')

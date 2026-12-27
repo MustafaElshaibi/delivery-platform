@@ -57,6 +57,8 @@ describe('map provider resolution (D-020)', () => {
       tiles: {
         ...choice('test'),
         urlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
+        vectorStyleUrl: null,
+        design: 'wassel',
         minZoom: null,
         maxZoom: null,
         bounds: null,
