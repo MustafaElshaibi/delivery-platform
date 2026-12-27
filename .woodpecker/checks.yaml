@@ -1,4 +1,4 @@
-# First part of the `backend` job of .github/workflows/ci.yml on Woodpecker: everything that needs no
+# The `checks` job of .github/workflows/ci.yml on Woodpecker: everything that needs no
 # database. The job is split so that the status on GitHub names the part that failed and no part
 # comes near the server's time limit. All credentials below are CI-only values.
 when:

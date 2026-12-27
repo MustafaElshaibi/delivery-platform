@@ -1,4 +1,4 @@
-# Second part of the `backend` job: HTTP and integration tests against real PostgreSQL, Redis and
+# The `integration` job of ci.yml: HTTP and integration tests against real PostgreSQL, Redis and
 # object storage. They are services, reached by name instead of 127.0.0.1. CI-only credentials.
 when:
   - event: pull_request

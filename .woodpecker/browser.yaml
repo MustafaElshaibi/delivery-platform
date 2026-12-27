@@ -1,4 +1,4 @@
-# Third part of the `backend` job: the browser suites of both consoles against the real API, worker,
+# The `browser` job of ci.yml: the browser suites of both consoles against the real API, worker,
 # PostgreSQL, Redis and object storage. CI-only credentials.
 when:
   - event: pull_request
