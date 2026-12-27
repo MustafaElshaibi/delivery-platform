@@ -62,6 +62,9 @@ function applicationMetrics(): Set<string> {
 
 /** From Prometheus and from the optional exporters of deploy/monitoring/README.md. */
 const EXTERNAL = new Set([
+  'up',
+  'node_memory_MemAvailable_bytes',
+  'node_memory_MemTotal_bytes',
   'probe_success',
   'probe_ssl_earliest_cert_expiry',
   'node_filesystem_avail_bytes',
