@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-27, session 66 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-27, session 67 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **67, insights for staff, API** (2026-12-27): sales, stores, products, customers, delivery times and couriers of a market (T-WEB-020). The page and the download wait for pull request 63. One index migration. D-171 is open. [Note](docs/sessions/2026-12-27-session-67-insights-api.md)
 - **66, merchant sales page** (2026-12-27): owners and managers see how each branch sells (T-MERCHANT-011). One index migration; deploy it and the API before the portal. Next: the same for staff (T-WEB-020) once pull request 63 is merged, then the missing admin screens (T-WEB-021). [Note](docs/sessions/2026-12-27-session-66-merchant-sales.md)
 - **64, monitoring** (2026-12-27): optional monitoring on the server with alerts by email, tried locally with the real API and worker (T-OPS-002, ADR-0052). Not yet on staging. D-170 (a check from outside) is open. [Runbook](docs/runbooks/monitoring.md)
 - **63, push in the mobile apps** (2026-12-26, merged to `main`): both Android apps register for push and open the right screen; a courier gets a push for each new offer (T-MOBILE-013, ADR-0051). No migration. Both apps build for Android with the settings, and the courier app without them (built on the staging server, 2026-12-26). On staging (`fed23ba8`, 2026-12-26) Firebase accepted 9 pushes for two delivered orders (6 customer, 2 courier offers, 1 cash hand-in) and the owner saw notifications on their phone. Taps, the end of an offer alert and a change of account are not confirmed on a phone. D-160 and D-161 are approved; D-162 is open. [Note](docs/sessions/2026-12-26-session-63-mobile-push.md)
@@ -32,7 +33,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-189 of 226 tasks are done, 28 in progress, 5 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+189 of 226 tasks are done, 29 in progress, 4 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|

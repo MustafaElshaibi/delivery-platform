@@ -37,6 +37,7 @@ import {
   CustomerOrderActionsController,
   MerchantOrdersController,
 } from './presentation/order-actions.controller.js';
+import { SalesQueries } from './application/sales-queries.js';
 import { StoreSales } from './application/store-sales.js';
 import { StoreSalesController } from './presentation/store-sales.controller.js';
 import { OrdersController } from './presentation/orders.controller.js';
@@ -87,6 +88,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     OrderCashAnswer,
     OrderRevisions,
     StaffOrders,
+    SalesQueries,
     StoreSales,
     CashBlockService,
     CashOrderLimits,

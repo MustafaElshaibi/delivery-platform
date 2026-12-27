@@ -43,6 +43,7 @@ import {
  * Global guards run in this order: rate limit → authentication → permissions.
  */
 import { CommunicationsAdminModule } from './modules/communications/communications-admin.module.js';
+import { InsightsModule } from './modules/insights/insights.module.js';
 import { FilesModule } from './modules/files/files.module.js';
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { FilesModule } from './modules/files/files.module.js';
     RetentionModule,
     SupportModule,
     ReviewsModule,
+    InsightsModule,
     AuditLogModule,
     FavouriteStoresModule,
   ],

@@ -239,6 +239,14 @@ export class MarketQueries {
     }));
   }
 
+  /** The clock a market's business days follow: the zone most of its cities are in, else UTC. */
+  async timezoneOf(marketId: string): Promise<string> {
+    const [row] = await this.prisma.$queryRaw<{ timezone: string }[]>`
+      SELECT timezone FROM cities WHERE market_id = ${marketId}::uuid
+       GROUP BY timezone ORDER BY count(*) DESC, timezone LIMIT 1`;
+    return row?.timezone ?? 'UTC';
+  }
+
   /** Every market with the country it settles in, in code order (one query). */
   async listWithCountry(): Promise<{ id: string; code: string; countryCode: string | null }[]> {
     return this.prisma.market.findMany({

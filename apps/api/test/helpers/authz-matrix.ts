@@ -64,6 +64,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'merchants.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'store_types.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'banners.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'insights.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.cancel': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read+users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -588,6 +589,7 @@ export const ROUTES: Record<string, string[]> = {
     'GET /admin/orders/later-attention',
     'GET /admin/orders/:orderId',
   ],
+  'insights.read': ['GET /admin/insights/sales', 'GET /admin/insights/delivery'],
   'orders.cancel': ['POST /admin/orders/:orderId/cancel'],
   'policies.read': lines(`
     GET /admin/policies

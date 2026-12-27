@@ -122,6 +122,12 @@ export const Permission = {
   COURIER_CASH_RECORD: 'courier_cash.record',
   /** The order monitor: any order, with its customer contact (viewing one is audited, D-023). */
   ORDERS_READ: 'orders.read',
+  /**
+   * Business figures of a market: sales, best stores and products, delivery times and couriers
+   * by name (T-WEB-020). Operations, Finance and SUPER_ADMIN; not Support, whose work does not
+   * need them.
+   */
+  INSIGHTS_READ: 'insights.read',
   /** Lift a customer's no-show block on cash orders after review (D-021). Operations. */
   CASH_BLOCK_LIFT: 'customers.cash_block.lift',
   /** Cancel an order before pickup, also after the store accepted it (D-007). */
@@ -188,6 +194,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.POLICIES_OPERATIONS_MANAGE,
     Permission.COURIER_CASH_READ,
     Permission.ORDERS_READ,
+    Permission.INSIGHTS_READ,
     Permission.ORDERS_CANCEL,
     Permission.PAYMENTS_READ,
     Permission.PAYMENTS_OUTGOING_HOLD,
@@ -231,6 +238,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COURIER_CASH_READ,
     Permission.COURIER_CASH_RECORD,
     Permission.ORDERS_READ,
+    Permission.INSIGHTS_READ,
     Permission.COMPENSATION_READ,
     Permission.COMPENSATION_MANAGE,
     Permission.COURIER_PAY_READ,

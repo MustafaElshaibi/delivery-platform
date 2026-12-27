@@ -52932,6 +52932,270 @@
         ]
       }
     },
+    "/api/v1/admin/insights/sales": {
+      "get": {
+        "operationId": "Insights_sales",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "description": "One market: its amounts share a currency",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "First day, on the clock of the market or city",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Last day, today or earlier; at most 92 days",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": false,
+            "in": "query",
+            "description": "Only the branches in this city",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "storeId",
+            "required": false,
+            "in": "query",
+            "description": "Only this branch",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/InsightsSalesDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sales, orders, stores, products and customers of a period, beside the one before",
+        "tags": [
+          "admin-insights"
+        ]
+      }
+    },
+    "/api/v1/admin/insights/delivery": {
+      "get": {
+        "operationId": "Insights_delivery",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "description": "One market: its amounts share a currency",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "First day, on the clock of the market or city",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Last day, today or earlier; at most 92 days",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": false,
+            "in": "query",
+            "description": "Only the branches in this city",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "storeId",
+            "required": false,
+            "in": "query",
+            "description": "Only this branch",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/InsightsDeliveryDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delivery times and couriers of a period, beside the one before",
+        "tags": [
+          "admin-insights"
+        ]
+      }
+    },
     "/api/v1/admin/audit-logs": {
       "get": {
         "operationId": "AuditLog_list",
@@ -69532,7 +69796,7 @@
           "date": {
             "type": "string",
             "format": "date",
-            "description": "A calendar day on the branch’s clock"
+            "description": "A calendar day on the clock the answer names"
           },
           "placed": {
             "type": "integer"
@@ -78906,6 +79170,479 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "InsightsProductDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Units in delivered orders"
+          },
+          "salesMinor": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "nameAr",
+          "quantity",
+          "salesMinor",
+          "storeId",
+          "storeName",
+          "storeNameAr"
+        ]
+      },
+      "InsightsStoreDto": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "placed": {
+            "type": "integer"
+          },
+          "delivered": {
+            "type": "integer"
+          },
+          "lost": {
+            "type": "integer",
+            "description": "Rejected, or not answered in time"
+          },
+          "salesMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "storeId",
+          "storeName",
+          "storeNameAr",
+          "placed",
+          "delivered",
+          "lost",
+          "salesMinor"
+        ]
+      },
+      "InsightsClosureDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "example": "OUT_OF_STOCK"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "count"
+        ]
+      },
+      "InsightsCustomersDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Customers who placed an order"
+          },
+          "new": {
+            "type": "integer",
+            "description": "Their first order in this market, city or branch falls in the period"
+          },
+          "returning": {
+            "type": "integer",
+            "description": "They had ordered there before"
+          },
+          "repeat": {
+            "type": "integer",
+            "description": "More than one order in the period"
+          }
+        },
+        "required": [
+          "total",
+          "new",
+          "returning",
+          "repeat"
+        ]
+      },
+      "InsightsCustomersBesideDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/InsightsCustomersDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/InsightsCustomersDto"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ]
+      },
+      "InsightsSalesDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Aden",
+            "description": "The clock the days follow"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/SalesCurrencyDto"
+          },
+          "current": {
+            "$ref": "#/components/schemas/SalesTotalsDto"
+          },
+          "previous": {
+            "description": "As many days before, up to the same time of day",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesTotalsDto"
+              }
+            ]
+          },
+          "byDay": {
+            "description": "Every day of the period, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesDayDto"
+            }
+          },
+          "byHour": {
+            "description": "All 24 hours of the day",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesHourDto"
+            }
+          },
+          "products": {
+            "description": "At most ten, most units first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsProductDto"
+            }
+          },
+          "bestStores": {
+            "description": "At most ten, most sales first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsStoreDto"
+            }
+          },
+          "lostStores": {
+            "description": "At most ten, most lost orders first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsStoreDto"
+            }
+          },
+          "closures": {
+            "description": "Why orders ended without delivery",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsClosureDto"
+            }
+          },
+          "customers": {
+            "$ref": "#/components/schemas/InsightsCustomersBesideDto"
+          }
+        },
+        "required": [
+          "marketId",
+          "from",
+          "to",
+          "days",
+          "timezone",
+          "currency",
+          "current",
+          "previous",
+          "byDay",
+          "byHour",
+          "products",
+          "bestStores",
+          "lostStores",
+          "closures",
+          "customers"
+        ]
+      },
+      "InsightsDurationDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "How many were measured"
+          },
+          "medianSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Half took no longer"
+          },
+          "p90Seconds": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Nine of ten took no longer"
+          }
+        },
+        "required": [
+          "count",
+          "medianSeconds",
+          "p90Seconds"
+        ]
+      },
+      "InsightsDeliveryTotalsDto": {
+        "type": "object",
+        "properties": {
+          "deliveries": {
+            "type": "integer",
+            "description": "Created when the store accepted the order"
+          },
+          "delivered": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "cancelled": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "integer"
+          },
+          "escalated": {
+            "type": "integer",
+            "description": "No courier took it in time; staff were asked"
+          },
+          "offers": {
+            "type": "integer",
+            "description": "Offers made to couriers"
+          },
+          "accepted": {
+            "type": "integer"
+          },
+          "doorToDoor": {
+            "description": "Placed to delivered, by the day it was placed; without orders for a later time",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InsightsDurationDto"
+              }
+            ]
+          },
+          "search": {
+            "description": "Search started to courier found",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InsightsDurationDto"
+              }
+            ]
+          },
+          "storeWait": {
+            "description": "Courier at the store to picked up",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InsightsDurationDto"
+              }
+            ]
+          },
+          "ride": {
+            "description": "Picked up to delivered",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InsightsDurationDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "deliveries",
+          "delivered",
+          "failed",
+          "cancelled",
+          "open",
+          "escalated",
+          "offers",
+          "accepted",
+          "doorToDoor",
+          "search",
+          "storeWait",
+          "ride"
+        ]
+      },
+      "InsightsRatingDto": {
+        "type": "object",
+        "properties": {
+          "average": {
+            "type": "number",
+            "example": 4.6
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "average",
+          "count"
+        ]
+      },
+      "InsightsCourierDto": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "delivered": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "offers": {
+            "type": "integer"
+          },
+          "accepted": {
+            "type": "integer"
+          },
+          "declined": {
+            "type": "integer"
+          },
+          "unanswered": {
+            "type": "integer",
+            "description": "The offer ran out without an answer"
+          },
+          "rideMedianSeconds": {
+            "type": "integer",
+            "nullable": true
+          },
+          "rating": {
+            "nullable": true,
+            "description": "Reviews written in the period; absent unless the caller has `reviews.read`",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InsightsRatingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "courierId",
+          "displayName",
+          "delivered",
+          "failed",
+          "offers",
+          "accepted",
+          "declined",
+          "unanswered",
+          "rideMedianSeconds"
+        ]
+      },
+      "InsightsDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Aden",
+            "description": "The clock the days follow"
+          },
+          "current": {
+            "$ref": "#/components/schemas/InsightsDeliveryTotalsDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/InsightsDeliveryTotalsDto"
+          },
+          "courierCount": {
+            "type": "integer",
+            "description": "Couriers with an offer or a delivery"
+          },
+          "couriers": {
+            "description": "At most fifty, most deliveries first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsCourierDto"
+            }
+          }
+        },
+        "required": [
+          "marketId",
+          "from",
+          "to",
+          "days",
+          "timezone",
+          "current",
+          "previous",
+          "courierCount",
+          "couriers"
         ]
       },
       "AuditLogEntryDto": {

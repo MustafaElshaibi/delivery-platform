@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): business figures for staff, API only (T-WEB-020)
+
+- `GET /admin/insights/sales` and `GET /admin/insights/delivery`: a market, city or branch over up to 92 days, beside the period before. No screen yet.
+- New staff permission `insights.read` for Operations, Finance and the super admin.
+- Migration `20270221100000_insights_indexes` adds an index on `orders` and one on `deliveries`; writes to each table wait while its index is built.
+
 ### Added (2026-12-27): sales page in the merchant portal (T-MERCHANT-011)
 
 - Each branch has a **Sales** page for its owner and managers: sales, delivered orders, average order and lost orders beside the period before, sales per day, busy hours, best products, what became of the orders, and how fast the store is. Periods: today, 7, 30 and 90 days.
