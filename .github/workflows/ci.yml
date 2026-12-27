@@ -15,33 +15,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend (lint, test, build)
+  # The backend checks are four jobs: a failure names its part, and no part comes near its limit.
+  # Each job with a database has its own, so the suites do not wait for each other's lock.
+  checks:
+    name: Checks (lint, types, unit, build)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-
-    services:
-      postgres:
-        image: postgis/postgis:18-3.6
-        env:
-          POSTGRES_USER: dp
-          POSTGRES_PASSWORD: ci-only-password
-          # Not delivery_test: the image's init script installs PostGIS into public of
-          # POSTGRES_DB, and the geo_core migration needs it in the `extensions` schema
-          # (ADR-0010). delivery_test is created empty in "Provision the test database".
-          POSTGRES_DB: postgres
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U dp -d postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:8.10.3-trixie
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-
-    env:
+    env: &test-env
       NODE_ENV: test
       APP_PORT: '0'
       LOG_LEVEL: silent
@@ -97,6 +77,78 @@ jobs:
       - name: Unit tests
         run: pnpm test:unit
 
+      - name: Build
+        run: pnpm build
+
+      - name: Design system tests (contrast, generated files up to date)
+        run: pnpm --filter @dp/design-system test
+
+      - name: Shared console map tests
+        run: pnpm --filter @dp/map-web test
+
+      - name: admin-web unit tests
+        run: pnpm --filter @dp/admin-web test
+
+      - name: merchant-web unit tests
+        run: pnpm --filter @dp/merchant-web test
+
+      - name: OpenAPI contract is up to date
+        run: |
+          pnpm openapi:export
+          git diff --exit-code -- packages/api-spec/openapi.json \
+            || (echo "::error::openapi.json is stale. Run 'pnpm openapi:export' and commit." && exit 1)
+
+      - name: OpenAPI contract lint
+        run: pnpm openapi:lint
+
+      - name: Alert rules and dashboard queries (promtool, needs Docker)
+        run: pnpm monitoring:check
+
+      - name: Load scripts (target guard and syntax; no load is run)
+        run: pnpm load:check
+
+      - name: Dependency audit (production deps, report only)
+        run: pnpm audit --prod --audit-level high
+        continue-on-error: true
+
+  integration:
+    name: Integration (HTTP and real services)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services: &test-services
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_USER: dp
+          POSTGRES_PASSWORD: ci-only-password
+          # Not delivery_test: the image's init script installs PostGIS into public of
+          # POSTGRES_DB, and the geo_core migration needs it in the `extensions` schema
+          # (ADR-0010). delivery_test is created empty in "Provision the test database".
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U dp -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:8.10.3-trixie
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env: *test-env
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6 # version comes from package.json "packageManager"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
       - name: Provision the test database and the restricted runtime role
         env:
           PGPASSWORD: ci-only-password
@@ -119,63 +171,88 @@ jobs:
       # service containers cannot override. Same image and flags as compose.yaml.
       - name: Start object storage (SeaweedFS, as in compose.yaml)
         run: |
-          docker run -d --name storage -p 127.0.0.1:8333:8333             -e STORAGE_ACCESS_KEY -e STORAGE_SECRET_KEY --entrypoint /bin/sh             chrislusf/seaweedfs:4.55 -c 'printf "{\"identities\":[{\"name\":\"app\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\"]}]}" "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=256 -volume.max=0'
+          docker run -d --name storage -p 127.0.0.1:8333:8333 -e STORAGE_ACCESS_KEY -e STORAGE_SECRET_KEY --entrypoint /bin/sh chrislusf/seaweedfs:4.55 -c 'printf "{\"identities\":[{\"name\":\"app\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\"]}]}" "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=256 -volume.max=0'
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8333/healthz && break; sleep 2; done
           curl -sf http://127.0.0.1:8333/healthz
 
       - name: Integration tests (real PostgreSQL + Redis + object storage)
         run: pnpm test:integration
 
+  browser:
+    name: Browser tests (${{ matrix.app }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [admin-web, merchant-web]
+    services: *test-services
+    env: *test-env
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6 # version comes from package.json "packageManager"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Provision the test database and the restricted runtime role
+        env:
+          PGPASSWORD: ci-only-password
+        run: |
+          psql -h 127.0.0.1 -U dp -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE delivery_test OWNER dp" \
+            -c "CREATE ROLE app_runtime NOLOGIN" \
+            -c "CREATE ROLE dp_app LOGIN PASSWORD 'ci-only-app-password' IN ROLE app_runtime"
+
+      - name: Apply migrations to the test database
+        run: pnpm --filter @dp/api exec prisma migrate deploy
+
+      # Not a service container: the S3 credentials file is written by the start command, which
+      # service containers cannot override. Same image and flags as compose.yaml.
+      - name: Start object storage (SeaweedFS, as in compose.yaml)
+        run: |
+          docker run -d --name storage -p 127.0.0.1:8333:8333 -e STORAGE_ACCESS_KEY -e STORAGE_SECRET_KEY --entrypoint /bin/sh chrislusf/seaweedfs:4.55 -c 'printf "{\"identities\":[{\"name\":\"app\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\"]}]}" "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=256 -volume.max=0'
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8333/healthz && break; sleep 2; done
+          curl -sf http://127.0.0.1:8333/healthz
+
+      # The production build behind its real server (docs/testing.md); NODE_ENV=test would give the
+      # console a development build.
       - name: Build
-        run: pnpm build
-
-      - name: Design system tests (contrast, generated files up to date)
-        run: pnpm --filter @dp/design-system test
-
-      - name: Shared console map tests
-        run: pnpm --filter @dp/map-web test
-
-      - name: admin-web unit tests
-        run: pnpm --filter @dp/admin-web test
-
-      - name: admin-web end-to-end tests (Playwright, real API + test DB)
         run: |
-          cp apps/admin-web/.env.example apps/admin-web/.env
-          pnpm --filter @dp/admin-web exec playwright install --with-deps chromium
-          pnpm --filter @dp/admin-web exec playwright test
+          NODE_ENV=production pnpm build
+          cp "apps/$APP/.env.example" "apps/$APP/.env"
+          cp infrastructure/docker/web/serve.mjs "apps/$APP/dist/serve.mjs"
+        env:
+          APP: ${{ matrix.app }}
 
-      - name: merchant-web unit tests
-        run: pnpm --filter @dp/merchant-web test
-
-      # Runs after admin-web: both suites hold the shared test-database lock.
-      - name: merchant-web end-to-end tests (Playwright, real API + test DB)
+      - name: End-to-end tests (Playwright, real API + test DB)
         run: |
-          cp apps/merchant-web/.env.example apps/merchant-web/.env
-          pnpm --filter @dp/merchant-web exec playwright test
+          pnpm --filter "@dp/$APP" exec playwright install --with-deps chromium
+          pnpm --filter "@dp/$APP" exec playwright test --trace off
+        env:
+          APP: ${{ matrix.app }}
+          E2E_WEB_BUILT: 'true'
 
-      - name: OpenAPI contract is up to date
-        run: |
-          pnpm openapi:export
-          git diff --exit-code -- packages/api-spec/openapi.json \
-            || (echo "::error::openapi.json is stale. Run 'pnpm openapi:export' and commit." && exit 1)
-
-      - name: OpenAPI contract lint
-        run: pnpm openapi:lint
-
-      - name: Alert rules and dashboard queries (promtool, needs Docker)
-        run: pnpm monitoring:check
-
-      - name: Load scripts (target guard and syntax; no load is run)
-        run: pnpm load:check
-
-      - name: Dependency audit (production deps, report only)
-        run: pnpm audit --prod --audit-level high
-        continue-on-error: true
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-${{ matrix.app }}
+          path: |
+            apps/${{ matrix.app }}/playwright-report
+            apps/${{ matrix.app }}/test-results
+          retention-days: 7
 
   image:
     name: Docker image
     runs-on: ubuntu-24.04
-    needs: backend
+    needs: [checks, integration, browser]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -238,7 +315,7 @@ jobs:
       - name: Resolve the Dart workspace (locked)
         run: flutter pub get --enforce-lockfile
 
-      # Generated from the committed contract; the backend job fails when that contract is
+      # Generated from the committed contract; the checks job fails when that contract is
       # stale, and analysis below fails when the apps no longer match it.
       - name: Generate the Dart API client from openapi.json
         working-directory: packages/api-client-dart

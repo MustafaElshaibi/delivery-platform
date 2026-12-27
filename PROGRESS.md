@@ -91,7 +91,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 
 ## Open issues
 
-- **CI runs on the owner's server only.** The last green GitHub Actions run on `main` was on 2026-12-06; later runs were refused because of the account's billing limit. The same checks run on the owner's Woodpecker server ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)); a branch made before 2026-12-23 must merge `main` first. The Android build and the image publishing workflow still need GitHub.
+- **CI runs in two places since 2026-12-27.** GitHub Actions is on again (the repository is public, so its runners are free) and the owner's Woodpecker server still runs the same checks ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)). A branch made before 2026-12-23 must merge `main` first.
 - **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
 - **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 7 medium and 10 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
