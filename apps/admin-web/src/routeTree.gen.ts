@@ -37,6 +37,7 @@ import { Route as AuthedMapsRouteImport } from './routes/_authed/maps'
 import { Route as AuthedNotificationTemplatesRouteImport } from './routes/_authed/notification-templates'
 import { Route as AuthedPaymentProvidersRouteImport } from './routes/_authed/payment-providers'
 import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
+import { Route as AuthedReportDesignRouteImport } from './routes/_authed/report-design'
 import { Route as AuthedRetentionRouteImport } from './routes/_authed/retention'
 import { Route as AuthedReviewsRouteImport } from './routes/_authed/reviews'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
@@ -75,6 +76,8 @@ import { Route as AuthedSupportTicketIdRouteImport } from './routes/_authed/supp
 import { Route as ApiAccountingCsvRouteImport } from './routes/api.accounting.csv'
 import { Route as ApiFinanceReportsCsvRouteImport } from './routes/api.finance-reports.csv'
 import { Route as ApiLedgerReportsCsvRouteImport } from './routes/api.ledger-reports.csv'
+import { Route as ApiReportsFileRouteImport } from './routes/api.reports.file'
+import { Route as ApiReportsSampleRouteImport } from './routes/api.reports.sample'
 import { Route as ApiSettlementLinesCsvRouteImport } from './routes/api.settlement-lines.csv'
 import { Route as AuthedFinancePaymentCasesIndexRouteImport } from './routes/_authed/finance.payment-cases.index'
 import { Route as AuthedFinancePaymentCasesCaseIdRouteImport } from './routes/_authed/finance.payment-cases.$caseId'
@@ -222,6 +225,11 @@ const AuthedPaymentProvidersRoute = AuthedPaymentProvidersRouteImport.update({
 const AuthedPoliciesRoute = AuthedPoliciesRouteImport.update({
   id: '/policies',
   path: '/policies',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedReportDesignRoute = AuthedReportDesignRouteImport.update({
+  id: '/report-design',
+  path: '/report-design',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedRetentionRoute = AuthedRetentionRouteImport.update({
@@ -424,6 +432,16 @@ const ApiLedgerReportsCsvRoute = ApiLedgerReportsCsvRouteImport.update({
   path: '/api/ledger-reports/csv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReportsFileRoute = ApiReportsFileRouteImport.update({
+  id: '/api/reports/file',
+  path: '/api/reports/file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportsSampleRoute = ApiReportsSampleRouteImport.update({
+  id: '/api/reports/sample',
+  path: '/api/reports/sample',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSettlementLinesCsvRoute = ApiSettlementLinesCsvRouteImport.update({
   id: '/api/settlement-lines/csv',
   path: '/api/settlement-lines/csv',
@@ -494,6 +512,7 @@ export interface FileRoutesByFullPath {
   '/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/payment-providers': typeof AuthedPaymentProvidersRoute
   '/policies': typeof AuthedPoliciesRoute
+  '/report-design': typeof AuthedReportDesignRoute
   '/retention': typeof AuthedRetentionRoute
   '/reviews': typeof AuthedReviewsRoute
   '/staff': typeof AuthedStaffRoute
@@ -523,6 +542,8 @@ export interface FileRoutesByFullPath {
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
+  '/api/reports/file': typeof ApiReportsFileRoute
+  '/api/reports/sample': typeof ApiReportsSampleRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
   '/applications/': typeof AuthedApplicationsIndexRoute
   '/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
@@ -566,6 +587,7 @@ export interface FileRoutesByTo {
   '/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/payment-providers': typeof AuthedPaymentProvidersRoute
   '/policies': typeof AuthedPoliciesRoute
+  '/report-design': typeof AuthedReportDesignRoute
   '/retention': typeof AuthedRetentionRoute
   '/reviews': typeof AuthedReviewsRoute
   '/staff': typeof AuthedStaffRoute
@@ -596,6 +618,8 @@ export interface FileRoutesByTo {
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
+  '/api/reports/file': typeof ApiReportsFileRoute
+  '/api/reports/sample': typeof ApiReportsSampleRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
   '/applications': typeof AuthedApplicationsIndexRoute
   '/courier-directory': typeof AuthedCourierDirectoryIndexRoute
@@ -642,6 +666,7 @@ export interface FileRoutesById {
   '/_authed/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/_authed/payment-providers': typeof AuthedPaymentProvidersRoute
   '/_authed/policies': typeof AuthedPoliciesRoute
+  '/_authed/report-design': typeof AuthedReportDesignRoute
   '/_authed/retention': typeof AuthedRetentionRoute
   '/_authed/reviews': typeof AuthedReviewsRoute
   '/_authed/staff': typeof AuthedStaffRoute
@@ -672,6 +697,8 @@ export interface FileRoutesById {
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
+  '/api/reports/file': typeof ApiReportsFileRoute
+  '/api/reports/sample': typeof ApiReportsSampleRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
   '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
@@ -719,6 +746,7 @@ export interface FileRouteTypes {
     | '/notification-templates'
     | '/payment-providers'
     | '/policies'
+    | '/report-design'
     | '/retention'
     | '/reviews'
     | '/staff'
@@ -748,6 +776,8 @@ export interface FileRouteTypes {
     | '/api/accounting/csv'
     | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
+    | '/api/reports/file'
+    | '/api/reports/sample'
     | '/api/settlement-lines/csv'
     | '/applications/'
     | '/courier-directory/'
@@ -791,6 +821,7 @@ export interface FileRouteTypes {
     | '/notification-templates'
     | '/payment-providers'
     | '/policies'
+    | '/report-design'
     | '/retention'
     | '/reviews'
     | '/staff'
@@ -821,6 +852,8 @@ export interface FileRouteTypes {
     | '/api/accounting/csv'
     | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
+    | '/api/reports/file'
+    | '/api/reports/sample'
     | '/api/settlement-lines/csv'
     | '/applications'
     | '/courier-directory'
@@ -866,6 +899,7 @@ export interface FileRouteTypes {
     | '/_authed/notification-templates'
     | '/_authed/payment-providers'
     | '/_authed/policies'
+    | '/_authed/report-design'
     | '/_authed/retention'
     | '/_authed/reviews'
     | '/_authed/staff'
@@ -896,6 +930,8 @@ export interface FileRouteTypes {
     | '/api/accounting/csv'
     | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
+    | '/api/reports/file'
+    | '/api/reports/sample'
     | '/api/settlement-lines/csv'
     | '/_authed/applications/'
     | '/_authed/courier-directory/'
@@ -923,6 +959,8 @@ export interface RootRouteChildren {
   ApiAccountingCsvRoute: typeof ApiAccountingCsvRoute
   ApiFinanceReportsCsvRoute: typeof ApiFinanceReportsCsvRoute
   ApiLedgerReportsCsvRoute: typeof ApiLedgerReportsCsvRoute
+  ApiReportsFileRoute: typeof ApiReportsFileRoute
+  ApiReportsSampleRoute: typeof ApiReportsSampleRoute
   ApiSettlementLinesCsvRoute: typeof ApiSettlementLinesCsvRoute
 }
 
@@ -1122,6 +1160,13 @@ declare module '@tanstack/react-router' {
       path: '/policies'
       fullPath: '/policies'
       preLoaderRoute: typeof AuthedPoliciesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/report-design': {
+      id: '/_authed/report-design'
+      path: '/report-design'
+      fullPath: '/report-design'
+      preLoaderRoute: typeof AuthedReportDesignRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/retention': {
@@ -1390,6 +1435,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLedgerReportsCsvRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/reports/file': {
+      id: '/api/reports/file'
+      path: '/api/reports/file'
+      fullPath: '/api/reports/file'
+      preLoaderRoute: typeof ApiReportsFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reports/sample': {
+      id: '/api/reports/sample'
+      path: '/api/reports/sample'
+      fullPath: '/api/reports/sample'
+      preLoaderRoute: typeof ApiReportsSampleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/settlement-lines/csv': {
       id: '/api/settlement-lines/csv'
       path: '/api/settlement-lines/csv'
@@ -1512,6 +1571,7 @@ interface AuthedRouteChildren {
   AuthedNotificationTemplatesRoute: typeof AuthedNotificationTemplatesRoute
   AuthedPaymentProvidersRoute: typeof AuthedPaymentProvidersRoute
   AuthedPoliciesRoute: typeof AuthedPoliciesRoute
+  AuthedReportDesignRoute: typeof AuthedReportDesignRoute
   AuthedRetentionRoute: typeof AuthedRetentionRoute
   AuthedReviewsRoute: typeof AuthedReviewsRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
@@ -1562,6 +1622,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedNotificationTemplatesRoute: AuthedNotificationTemplatesRoute,
   AuthedPaymentProvidersRoute: AuthedPaymentProvidersRoute,
   AuthedPoliciesRoute: AuthedPoliciesRoute,
+  AuthedReportDesignRoute: AuthedReportDesignRoute,
   AuthedRetentionRoute: AuthedRetentionRoute,
   AuthedReviewsRoute: AuthedReviewsRoute,
   AuthedStaffRoute: AuthedStaffRoute,
@@ -1599,6 +1660,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAccountingCsvRoute: ApiAccountingCsvRoute,
   ApiFinanceReportsCsvRoute: ApiFinanceReportsCsvRoute,
   ApiLedgerReportsCsvRoute: ApiLedgerReportsCsvRoute,
+  ApiReportsFileRoute: ApiReportsFileRoute,
+  ApiReportsSampleRoute: ApiReportsSampleRoute,
   ApiSettlementLinesCsvRoute: ApiSettlementLinesCsvRoute,
 }
 export const routeTree = rootRouteImport

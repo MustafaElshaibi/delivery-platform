@@ -50,6 +50,8 @@ class FieldSpecDto {
   kind!: string;
   @ApiProperty({ required: false, type: [String] }) options?: string[];
   @ApiProperty({ required: false, enum: ['BRANDING_ASSET'] }) filePurpose?: string;
+  @ApiProperty({ required: false, type: [String], description: 'file only: accepted types' })
+  fileTypes?: string[];
   @ApiProperty({ required: false }) min?: number;
   @ApiProperty({ required: false }) max?: number;
   @ApiProperty({ required: false }) minItems?: number;

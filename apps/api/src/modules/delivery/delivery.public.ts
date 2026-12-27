@@ -29,5 +29,8 @@ export type { DeliveryStatus } from './domain/delivery-state.js';
   exports: [CourierAssignmentQueries, DeliveryFigures],
 })
 export class DeliveryQueriesModule {}
-export { CourierAssignmentQueries } from './application/courier-assignment-queries.js';
+export {
+  CourierAssignmentQueries,
+  type CourierFacts,
+} from './application/courier-assignment-queries.js';
 export { DeliveryFigures, type DeliveryTotals } from './application/delivery-figures.js';

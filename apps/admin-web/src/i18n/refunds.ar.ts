@@ -120,10 +120,6 @@ export const refundsAr: typeof refundsEn = {
     requestsMarketNote: 'لا تُصفّى الاقتراحات حسب السوق.',
     cashTitle: 'الردود النقدية',
     cashEmpty: 'لا توجد ردود نقدية مطابقة.',
-    orderFilter: 'معرّف الطلب (للاقتراحات فقط)',
-    orderFilterInvalid: 'الصق معرّف الطلب كاملًا.',
-    applyFilter: 'تطبيق',
-    clearFilter: 'مسح',
     onlineOutcome:
       'تظهر نتيجة المزوّد في صفحة الطلب. لا تخبر العميل بأن المبلغ دُفع قبل أن تظهر «تم ردّ المبلغ».',
     seeCashRefunds: 'يُتابَع السداد ضمن «الردود النقدية».',

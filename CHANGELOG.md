@@ -10,6 +10,23 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - New staff permission `insights.read` for Operations, Finance and the super admin.
 - Migration `20270221100000_insights_indexes` adds an index on `orders` and one on `deliveries`; writes to each table wait while its index is built.
 
+### Added (2026-12-26): reports to print, and lists instead of ids (T-SETTLEMENT-010, T-WEB-019)
+
+- Every finance report has a preview and can be downloaded as Excel, Word or PDF, in Arabic and English. The figures are those of the page; the CSV downloads stay.
+- **Report design** (Setup, `branding.manage`): logo, company details, header, footer, colour, paper, signatures, and what each report shows, with a live sample. Nothing is printed for an empty field.
+- Wherever the console asked for an internal ID, a country code or an event type, it now shows the list to choose from.
+- Fixed: courier cash and cash reconciliation no longer show amounts with the wrong number of decimals while, or when, the currency cannot be read.
+- Fixed: on the finance and ledger pages, a second choice made quickly no longer undoes the first one.
+- API: `GET /admin/choices/*`, `GET /admin/accounting/report-documents/{report}`, document routes for statements, payouts, money under way and cash reconciliation, `/admin/report-design/*`, `GET /admin/audit-logs/terms`, `GET /admin/failed-jobs/event-types`. New policy `platform.report_design`. No migration, no new package.
+
+### Changed (2026-12-26): easier admin console (T-WEB-018)
+
+- The overview shows the work waiting for the signed-in role, each count leading to its page, then today's orders and the last 7 days per market. It showed three delivery counts before, and nothing to Finance.
+- The menu puts daily work first, folds setup and administration, and shows how much waits behind each link. "Go to…" (Ctrl+K) opens a page by name or an order by number.
+- Courier cash and Users find people by name; an internal ID is no longer needed. Merchants can be searched and filtered. Finance pages are grouped.
+- Filters survive Back. Market pages open by themselves when there is one market. A lost connection says so instead of showing an empty list. Browser tabs carry the name of their page.
+- API: `GET /admin/overview` (`orders.read`). No migration.
+
 ### Added (2026-12-27): sales page in the merchant portal (T-MERCHANT-011)
 
 - Each branch has a **Sales** page for its owner and managers: sales, delivered orders, average order and lost orders beside the period before, sales per day, busy hours, best products, what became of the orders, and how fast the store is. Periods: today, 7, 30 and 90 days.

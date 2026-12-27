@@ -8,6 +8,7 @@ import { OutboxWriter } from './messaging/outbox.writer.js';
 import { TelemetryLifecycle } from './observability/telemetry-lifecycle.js';
 import { RedisService } from './redis/redis.service.js';
 import { RetentionTargetRegistry } from './retention/retention-targets.js';
+import { StaffWorkRegistry } from './staff-work/staff-work.registry.js';
 import { OBJECT_STORAGE } from './storage/object-storage.js';
 import { S3ObjectStorage } from './storage/s3-object-storage.js';
 
@@ -25,6 +26,7 @@ import { S3ObjectStorage } from './storage/s3-object-storage.js';
     AuditLogService,
     AuditLogReader,
     RetentionTargetRegistry,
+    StaffWorkRegistry,
     // Registers the audit purge with retention (T-OPS-006).
     AuditLogRetention,
     TelemetryLifecycle,
@@ -39,6 +41,7 @@ import { S3ObjectStorage } from './storage/s3-object-storage.js';
     AuditLogService,
     AuditLogReader,
     RetentionTargetRegistry,
+    StaffWorkRegistry,
     OBJECT_STORAGE,
   ],
 })

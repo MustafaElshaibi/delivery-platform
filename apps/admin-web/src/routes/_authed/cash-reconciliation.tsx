@@ -5,6 +5,8 @@ import { z } from '../../lib/zod';
 import { CashAttentionCard } from '../../components/cash-attention';
 import { CashAnswers } from '../../components/cash-answers';
 import { CashReview } from '../../components/cash-review';
+import { useMarketChoice } from '../../components/finance';
+import { ReportButton } from '../../components/report';
 import { Alert, Card, Loading, StatusTag } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatAge } from '../../lib/delivery-labels';
@@ -29,7 +31,7 @@ export const Route = createFileRoute('/_authed/cash-reconciliation')({
 function CashReconciliationPage() {
   const t = useT();
   const describe = useDescribeError();
-  const { marketId } = Route.useSearch();
+  const { marketId } = useMarketChoice(Route.useSearch().marketId);
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
   const subjectsFn = useServerFn(policySubjects);
@@ -70,6 +72,7 @@ function CashReconciliationPage() {
         <MarketCash
           marketId={marketId}
           canDecide={hasPermission(profile, 'courier_cash.record')}
+          canDesign={hasPermission(profile, 'branding.manage')}
           viewerId={profile.id}
         />
       )}
@@ -80,10 +83,12 @@ function CashReconciliationPage() {
 function MarketCash({
   marketId,
   canDecide,
+  canDesign,
   viewerId,
 }: {
   marketId: string;
   canDecide: boolean;
+  canDesign: boolean;
   viewerId: string;
 }) {
   const t = useT();
@@ -101,12 +106,14 @@ function MarketCash({
     queryFn: () =>
       viewFn({ data: { key: 'courier.cash_limit', scope: 'MARKET', subjectId: marketId } }),
   });
-  const exponent = limit.data?.ok ? (limit.data.value.currencyExponent ?? 0) : 0;
   if (report.isPending || limit.isPending) {
     return <Loading>{t.common.loading}</Loading>;
   }
   if (report.data && !report.data.ok) return <Alert>{describe(report.data.error)}</Alert>;
-  if (!report.data?.ok) return null;
+  // Without the currency's digits every amount would read a hundred times too big.
+  if (limit.data && !limit.data.ok) return <Alert>{describe(limit.data.error)}</Alert>;
+  if (!report.data?.ok || !limit.data?.ok) return null;
+  const exponent = limit.data.value.currencyExponent ?? 0;
   const r = report.data.value;
   const money = (minor: string) => (
     <bdi dir="ltr">
@@ -116,7 +123,15 @@ function MarketCash({
 
   return (
     <>
-      <Card title={t.recon.couriers}>
+      <Card
+        title={t.recon.couriers}
+        actions={
+          <ReportButton
+            question={{ report: 'cash-reconciliation', marketId }}
+            canDesign={canDesign}
+          />
+        }
+      >
         <p className="mb-3 ws-body-sm text-text-muted" data-testid="recon-policy">
           {t.recon.dueAfter(r.dueAfterHours)}
         </p>

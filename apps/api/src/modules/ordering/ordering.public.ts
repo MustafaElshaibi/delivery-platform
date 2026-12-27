@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MarketSales } from './application/market-sales.js';
+import { OrderFigures } from './application/order-figures.js';
 import { OrderParties } from './application/order-parties.js';
 import { SalesQueries } from './application/sales-queries.js';
 
@@ -8,11 +9,16 @@ import { SalesQueries } from './application/sales-queries.js';
  * Importing this module never pulls in the ordering use cases.
  */
 @Module({
-  providers: [OrderParties, SalesQueries, MarketSales],
-  exports: [OrderParties, MarketSales],
+  providers: [OrderParties, OrderFigures, SalesQueries, MarketSales],
+  exports: [OrderParties, OrderFigures, MarketSales],
 })
 export class OrderingQueriesModule {}
 
+export {
+  type MarketOrderFigures,
+  type OrderDay,
+  OrderFigures,
+} from './application/order-figures.js';
 export {
   type Numbered,
   OrderParties,

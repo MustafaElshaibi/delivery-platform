@@ -1,6 +1,6 @@
 import type { components } from '@dp/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { AssignForm } from '../../components/assign-form';
@@ -94,6 +94,20 @@ function DeliveriesPage() {
   );
 }
 
+/** The order behind a delivery, with its history, customer and actions. */
+function OrderLink({ orderId, number }: { orderId: string; number: string }) {
+  return (
+    <Link
+      to="/orders/$orderId"
+      params={{ orderId }}
+      className="link ws-num font-semibold"
+      dir="ltr"
+    >
+      {orderRef(number)}
+    </Link>
+  );
+}
+
 /** D-025 support fallback: handovers waiting for the customer's code, locked first. */
 function HandoversCard() {
   const t = useT();
@@ -147,9 +161,7 @@ function HandoverRow({
   return (
     <li className="space-y-3 py-4 ws-body-sm" data-testid={`handover-${handover.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span dir="ltr" className="ws-num font-semibold">
-          {orderRef(handover.orderNumber)}
-        </span>
+        <OrderLink orderId={handover.orderId} number={handover.orderNumber} />
         <bdi>{handover.storeName}</bdi>
         <span data-status={handover.state}>
           <StatusTag status={handover.state}>
@@ -201,9 +213,7 @@ function EscalatedRow({
   return (
     <li className="space-y-3 py-4 ws-body-sm" data-testid={`escalated-${delivery.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span dir="ltr" className="ws-num font-semibold">
-          {orderRef(delivery.orderNumber)}
-        </span>
+        <OrderLink orderId={delivery.orderId} number={delivery.orderNumber} />
         <bdi>{delivery.storeName}</bdi>
         <span data-testid="delivery-leg" data-leg={delivery.leg} className="font-medium">
           {t.merchantCouriers.leg[delivery.leg] ?? delivery.leg}
@@ -327,9 +337,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
   return (
     <li className="space-y-3 py-4 ws-body-sm" data-testid={`incident-${incident.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span dir="ltr" className="ws-num font-semibold">
-          {orderRef(incident.orderNumber)}
-        </span>
+        <OrderLink orderId={incident.orderId} number={incident.orderNumber} />
         <bdi>{incident.storeName}</bdi>
         <span className="font-medium text-danger">{label(t.deliveries.cause, incident.cause)}</span>
         <span className="text-text-muted">

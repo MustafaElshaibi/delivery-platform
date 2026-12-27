@@ -924,6 +924,142 @@ describe('Finance reports (real PostgreSQL)', () => {
     expect(audit?.metadata).toMatchObject({ report: 'payouts', marketId: golden.marketId });
   });
 
+  const DOCUMENTS = '/api/v1/admin/accounting/report-documents';
+  interface Paper {
+    title: string;
+    warnings: string[];
+    tables: {
+      columns: { key: string; kind: string }[];
+      rows: { role: string; cells: (string | null)[] }[];
+    }[];
+  }
+  const paper = async (path: string, query: Record<string, string>, language = 'en') =>
+    (await data(path, { ...query, language })).content as Paper;
+  /** YER has two decimals: "38703200" is written "387032.00". */
+  const written = (minor: string) => {
+    const digits = minor.replace('-', '').padStart(3, '0');
+    return `${minor.startsWith('-') ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+  };
+
+  it('prints the figures of the reports, in both languages, and says they are a draft', async () => {
+    const query = range(golden.marketId, golden.start, golden.end);
+    const at = { marketId: golden.marketId, asOf: golden.end.toISOString() };
+    const trial = await data(TRIAL, { ...at, currency: 'YER' });
+    for (const language of ['en', 'ar']) {
+      const income = await paper(`${DOCUMENTS}/income-summary`, query, language);
+      const printed = income.tables.flatMap((t) => t.rows).flatMap((r) => r.cells);
+      for (const minor of ['387032', '139800', '247232', '146972']) {
+        expect(printed).toContain(written(minor));
+      }
+      expect(income.warnings.join(' ')).toMatch(language === 'ar' ? /محاسب/ : /accountant/);
+
+      const balance = await paper(`${DOCUMENTS}/trial-balance`, at, language);
+      expect(balance.tables[0]!.rows.filter((r) => r.role === 'line')).toHaveLength(
+        (trial.accounts as unknown[]).length,
+      );
+      const total = balance.tables[0]!.rows.at(-1)!;
+      expect(total.role).toBe('total');
+      const [debit, credit] = total.cells.filter((c) => /\.\d\d$/.test(c ?? ''));
+      expect(debit).toBe(credit);
+      expect(/[\u0600-\u06ff]/.test(balance.title)).toBe(language === 'ar');
+    }
+    const statement = await paper(`${DOCUMENTS}/merchant-statement`, {
+      ...query,
+      partyId: golden.merchant,
+    });
+    const direct = await data(`${REPORTS}/merchants/${golden.merchant}/statement`, query);
+    const closing = JSON.stringify(direct).match(/"closingMinor":"(-?\d+)"/)![1]!;
+    expect(statement.tables.flatMap((t) => t.rows.flatMap((r) => r.cells))).toContain(
+      written(closing),
+    );
+    const payouts = await paper(`${SETTLEMENT}/payouts/document`, query);
+    expect(payouts.tables.flatMap((t) => t.rows.flatMap((r) => r.cells))).toEqual(
+      expect.arrayContaining(['3000.00', '5.00', '1000.00', '217.93']),
+    );
+  });
+
+  it('keeps every ledger report in three formats, and audits each file', async () => {
+    const query = range(golden.marketId, golden.start, golden.end);
+    const at = { marketId: golden.marketId, asOf: golden.end.toISOString() };
+    const asked: [string, Record<string, string>][] = [
+      ['movements', query],
+      ['general-ledger', query],
+      ['suspense', query],
+      ['financial-position', at],
+      ['payables', at],
+    ];
+    for (const [report, q] of asked) {
+      for (const format of ['xlsx', 'docx', 'pdf']) {
+        const file = await get(`${DOCUMENTS}/${report}/file`, { ...q, language: 'ar', format })
+          .buffer()
+          .parse((res, done) => {
+            const parts: Buffer[] = [];
+            res.on('data', (part: Buffer) => parts.push(part));
+            res.on('end', () => done(null, Buffer.concat(parts)));
+          })
+          .expect(200);
+        const bytes = file.body as Buffer;
+        expect(bytes.toString('latin1', 0, 4)).toBe(format === 'pdf' ? '%PDF' : 'PK\u0003\u0004');
+        expect(file.headers['content-disposition']).toMatch(
+          new RegExp(`^attachment; filename="wassel-${report}-\\d{4}-\\d\\d-\\d\\d\\.${format}"$`),
+        );
+      }
+      const audits = await prisma.auditLog.findMany({
+        where: {
+          action: 'accounting.ledger_report_exported',
+          metadata: { path: ['report'], equals: report },
+        },
+        orderBy: { occurredAt: 'desc' },
+        take: 3,
+      });
+      expect(audits.map((a) => (a.metadata as { format?: string }).format).sort()).toEqual([
+        'docx',
+        'pdf',
+        'xlsx',
+      ]);
+    }
+    // A look on screen is not an export; a look at another role's report is refused.
+    const before = await prisma.auditLog.count({
+      where: { action: 'accounting.ledger_report_exported' },
+    });
+    await get(`${DOCUMENTS}/movements`, { ...query, language: 'en' }).expect(200);
+    expect(
+      await prisma.auditLog.count({ where: { action: 'accounting.ledger_report_exported' } }),
+    ).toBe(before);
+    for (const auth of [ops, support]) {
+      await get(`${DOCUMENTS}/movements`, { ...query, language: 'en' }, auth).expect(403);
+      await get(
+        `${DOCUMENTS}/movements/file`,
+        { ...query, language: 'en', format: 'pdf' },
+        auth,
+      ).expect(403);
+    }
+    await get(`${DOCUMENTS}/account-statement`, { ...query, language: 'en' }).expect(400);
+    await get(`${DOCUMENTS}/nothing`, { ...query, language: 'en' }).expect(400);
+  });
+
+  it('names who has an account in the market, so nobody types an id', async () => {
+    const accounts = (await data('/api/v1/admin/choices/ledger-accounts', {
+      marketId: golden.marketId,
+    })) as { code: string; ownerType: string; accounts: number; nameAr: string }[];
+    expect(accounts.find((a) => a.code === 'merchant_payable')).toMatchObject({
+      ownerType: 'MERCHANT',
+      accounts: 2,
+      nameAr: expect.stringMatching(/[\u0600-\u06ff]/) as string,
+    });
+    const parties = await data('/api/v1/admin/choices/ledger-parties', {
+      marketId: golden.marketId,
+      ownerType: 'MERCHANT',
+      code: 'merchant_payable',
+    });
+    expect((parties.items as { id: string }[]).every((p) => p.id === golden.merchant)).toBe(true);
+    await get(
+      '/api/v1/admin/choices/ledger-parties',
+      { marketId: golden.marketId, ownerType: 'MERCHANT' },
+      support,
+    ).expect(403);
+  });
+
   it('is for Finance only and validates its input', async () => {
     const query = range(golden.marketId, golden.start, golden.end);
     const paths = [

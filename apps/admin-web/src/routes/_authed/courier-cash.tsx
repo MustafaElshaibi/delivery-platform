@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
 import { CashHandInForm, HandInList } from '../../components/cash-hand-in';
 import { CourierOwnChange } from '../../components/cash-answers';
+import { CourierCashPicker } from '../../components/courier-cash-picker';
 import { CashReview } from '../../components/cash-review';
 import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
@@ -31,35 +32,15 @@ function CourierCashPage() {
   const t = useT();
   const { id } = Route.useSearch();
   const { profile } = Route.useRouteContext();
-  const navigate = useNavigate({ from: Route.fullPath });
-  const [courierId, setCourierId] = useState(id ?? '');
   return (
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.cash.title}</h1>
       <Card title={t.cash.find}>
-        <form
-          className="flex flex-wrap items-end gap-3"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (z.uuid().safeParse(courierId.trim()).success) {
-              void navigate({ search: { id: courierId.trim() } });
-            }
-          }}
-        >
-          <div className="w-96">
-            <TextField
-              label={t.cash.courierId}
-              dir="ltr"
-              value={courierId}
-              onChange={(e) => setCourierId(e.target.value)}
-            />
-          </div>
-          <Button type="submit">{t.cash.lookUp}</Button>
-        </form>
+        <CourierCashPicker current={id} />
       </Card>
       {id && (
         <CourierCashCard
+          key={id}
           courierId={id}
           canRecord={hasPermission(profile, 'courier_cash.record')}
           viewerId={profile.id}
@@ -94,11 +75,13 @@ function CourierCashCard({
       viewFn({ data: { key: 'courier.cash_limit', scope: 'COURIER', subjectId: courierId } }),
     staleTime: 0,
   });
-  const exponent = limit.data?.ok ? (limit.data.value.currencyExponent ?? 0) : 0;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  if (cash.isPending) return <Loading>{t.common.loading}</Loading>;
+  if (cash.isPending || limit.isPending) return <Loading>{t.common.loading}</Loading>;
   if (cash.data && !cash.data.ok) return <Alert>{describe(cash.data.error)}</Alert>;
-  if (!cash.data?.ok) return null;
+  // Without the currency's digits every amount would read a hundred times too big.
+  if (limit.data && !limit.data.ok) return <Alert>{describe(limit.data.error)}</Alert>;
+  if (!cash.data?.ok || !limit.data?.ok) return null;
+  const exponent = limit.data.value.currencyExponent ?? 0;
   const c = cash.data.value;
   const merchant = c.kind === 'MERCHANT';
   const employer = c.employerName ?? t.merchantCouriers.theStore;
@@ -260,6 +243,7 @@ function CloseCash({
       }
       await queryClient.invalidateQueries({ queryKey: ['admin-courier-cash', courierId] });
       await queryClient.invalidateQueries({ queryKey: ['admin-cash-discrepancies'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin-cash-reconciliation'] });
     },
   });
   const minor = toMinor(counted, exponent);

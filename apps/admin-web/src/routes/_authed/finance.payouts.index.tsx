@@ -10,6 +10,7 @@ import {
   StatusBadge,
   useFinList,
 } from '../../components/finance';
+import { PartyField } from '../../components/choices';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { finPayouts } from '../../server/finance.functions';
@@ -31,6 +32,7 @@ export const Route = createFileRoute('/_authed/finance/payouts/')({
   validateSearch: z.object({
     marketId: z.uuid().optional(),
     status: z.enum(STATUSES).optional(),
+    partyId: z.uuid().optional(),
   }),
   beforeLoad: ({ context }) => {
     if (!hasPermission(context.profile, 'settlements.read')) throw redirect({ to: '/' });
@@ -48,6 +50,7 @@ function PayoutsPage() {
       data: {
         ...(search.marketId ? { marketId: search.marketId } : {}),
         ...(search.status ? { status: search.status } : {}),
+        ...(search.partyId ? { partyId: search.partyId } : {}),
         ...(cursor ? { cursor } : {}),
       },
     }),
@@ -59,7 +62,7 @@ function PayoutsPage() {
           <MarketSelect
             value={search.marketId}
             optional={t.finance.payouts.allMarkets}
-            onChange={(id) => void navigate({ search: { ...search, marketId: id } })}
+            onChange={(id) => void navigate({ search: (now) => ({ ...now, marketId: id }) })}
           />
           <label className="ws-field">
             <span className="ws-field__label">{t.finance.common.status}</span>
@@ -67,10 +70,10 @@ function PayoutsPage() {
               value={search.status ?? ''}
               onChange={(e) =>
                 void navigate({
-                  search: {
-                    ...search,
+                  search: (now) => ({
+                    ...now,
                     status: (e.target.value || undefined) as (typeof STATUSES)[number],
-                  },
+                  }),
                 })
               }
               className="ws-input"
@@ -83,6 +86,13 @@ function PayoutsPage() {
               ))}
             </select>
           </label>
+          <PartyField
+            marketId={search.marketId}
+            empty={t.choices.all}
+            data-testid="payout-filter"
+            value={search.partyId}
+            onChange={(id) => void navigate({ search: (now) => ({ ...now, partyId: id }) })}
+          />
         </div>
       </Card>
       <Card>

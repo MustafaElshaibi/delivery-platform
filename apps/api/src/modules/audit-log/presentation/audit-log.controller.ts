@@ -105,6 +105,11 @@ export class AuditLogPageDto {
   from!: string | null;
 }
 
+export class AuditTermsDto {
+  @ApiProperty({ type: [String], example: ['user.role_granted'] }) actions!: string[];
+  @ApiProperty({ type: [String], example: ['user'] }) resourceTypes!: string[];
+}
+
 /** The audit trail for staff (T-WEB-009). Read-only: no route writes, edits or deletes. */
 @ApiTags('admin-audit')
 @ApiErrorResponses(400, 401, 403)
@@ -118,5 +123,13 @@ export class AuditLogController {
   @ApiEnvelopedResponse(AuditLogPageDto)
   list(@Query() query: AuditLogQueryDto) {
     return this.view.list(query);
+  }
+
+  @Get('terms')
+  @RequirePermissions(Permission.AUDIT_READ)
+  @ApiOperation({ summary: 'The actions and record types of the latest entries, for the filters' })
+  @ApiEnvelopedResponse(AuditTermsDto)
+  terms() {
+    return this.view.terms();
   }
 }

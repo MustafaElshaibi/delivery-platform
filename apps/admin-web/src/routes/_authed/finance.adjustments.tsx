@@ -14,14 +14,19 @@ import {
   MarketSelect,
   EvidenceUpload,
   Money,
+  useCurrencyExponents,
   StatusBadge,
   TextField,
   useFinanceAct,
   useFinList,
   useMarketMoney,
 } from '../../components/finance';
-import { useT } from '../../i18n/i18n';
+import { ChoiceField, type ChoiceSource } from '../../components/choice-field';
+import { CourierField, MerchantField, PartyField } from '../../components/choices';
+import { useLocale, useT } from '../../i18n/i18n';
+import { intlLocale } from '../../i18n/locale';
 import { hasPermission } from '../../lib/permissions';
+import { moneyText } from '../../lib/finance';
 import { toMinor } from '../../lib/money';
 import { finAdjustments } from '../../server/finance.functions';
 
@@ -39,6 +44,7 @@ export const Route = createFileRoute('/_authed/finance/adjustments')({
   validateSearch: z.object({
     marketId: z.uuid().optional(),
     status: z.enum(STATUSES).optional(),
+    partyId: z.uuid().optional(),
   }),
   beforeLoad: ({ context }) => {
     if (!hasPermission(context.profile, 'accounting.read')) throw redirect({ to: '/' });
@@ -63,7 +69,7 @@ function AdjustmentsPage() {
           <MarketSelect
             value={search.marketId}
             optional={t.finance.payouts.allMarkets}
-            onChange={(id) => void navigate({ search: { ...search, marketId: id } })}
+            onChange={(id) => void navigate({ search: (now) => ({ ...now, marketId: id }) })}
           />
           <label className="ws-field">
             <span className="ws-field__label">{t.finance.adjustments.filterStatus}</span>
@@ -71,10 +77,10 @@ function AdjustmentsPage() {
               value={search.status ?? ''}
               onChange={(e) =>
                 void navigate({
-                  search: {
-                    ...search,
+                  search: (now) => ({
+                    ...now,
                     status: (e.target.value || undefined) as (typeof STATUSES)[number],
-                  },
+                  }),
                 })
               }
               className="ws-input"
@@ -87,6 +93,13 @@ function AdjustmentsPage() {
               ))}
             </select>
           </label>
+          <PartyField
+            marketId={search.marketId}
+            empty={t.choices.all}
+            data-testid="adjustment-filter"
+            value={search.partyId}
+            onChange={(id) => void navigate({ search: (now) => ({ ...now, partyId: id }) })}
+          />
         </div>
       </Card>
       <Card>
@@ -178,6 +191,51 @@ function AdjustmentsPage() {
   );
 }
 
+const forCourier = (kind: (typeof TEMPLATES)[number]) => kind.startsWith('COURIER_');
+
+/** The approved adjustments that were posted; a reversal undoes the posting of one of them. */
+function PostedAdjustmentField(props: {
+  value: string | undefined;
+  onChange: (id: string | undefined) => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const fetchFn = useServerFn(finAdjustments);
+  const digits = useCurrencyExponents();
+  const day = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'medium' });
+  const source: ChoiceSource = {
+    key: ['posted-adjustments', locale],
+    // The server lists them; it does not search.
+    asks: () => false,
+    load: async ({ cursor }) => {
+      const page = await fetchFn({ data: { status: 'APPROVED', ...(cursor ? { cursor } : {}) } });
+      if (!page.ok) return page;
+      const items = page.value.items
+        .filter((a) => a.ledgerTransactionId && a.kind !== 'REVERSAL')
+        .map((a) => ({
+          id: a.ledgerTransactionId!,
+          name: [t.finance.adjustmentKind[a.kind] ?? a.kind, a.partyName]
+            .filter(Boolean)
+            .join(' · '),
+          detail: [
+            moneyText(a.amountMinor, a.currency, digits.get(a.currency)),
+            day.format(new Date(a.createdAt)),
+            a.reason,
+          ].join(' · '),
+        }));
+      return { ok: true, value: { items, nextCursor: page.value.nextCursor ?? null } };
+    },
+  };
+  return (
+    <ChoiceField
+      label={t.finance.adjustments.reversesLabel}
+      source={source}
+      data-testid="adjustment-reverses"
+      {...props}
+    />
+  );
+}
+
 function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -218,6 +276,13 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
     );
   }
   const reversal = kind === 'REVERSAL';
+  const party = {
+    value: partyId || undefined,
+    onChange: (id: string | undefined) => setPartyId(id ?? ''),
+    disabled: !marketId,
+    ...(marketId ? { marketId } : { hint: t.choices.marketFirst }),
+    'data-testid': 'adjustment-party',
+  };
   return (
     <Card title={t.finance.adjustments.proposeTitle}>
       <form
@@ -228,27 +293,23 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
           setLocalError('');
           if (reason.trim().length < 3) return setLocalError(t.finance.adjustments.reasonLabel);
           if (reversal) {
-            if (!/^[0-9a-f-]{36}$/i.test(reverses.trim())) {
-              return setLocalError(t.finance.adjustments.reversesLabel);
-            }
+            if (!reverses) return setLocalError(t.finance.adjustments.reversesMissing);
             return act.run('adjustment.propose', undefined, {
               kind,
               reason: reason.trim(),
-              reversesTransactionId: reverses.trim(),
+              reversesTransactionId: reverses,
               ...(evidenceFileId ? { evidenceFileId } : {}),
             });
           }
           const minor = money ? toMinor(amount, money.exponent) : null;
-          if (!marketId || !money) return setLocalError(t.finance.common.pickMarketFirst);
+          if (!marketId || !money) return setLocalError(t.choices.marketFirst);
+          if (!partyId) return setLocalError(t.finance.common.partyMissing);
           if (!minor || minor === '0') return setLocalError(t.finance.payouts.amountInvalid);
-          if (!/^[0-9a-f-]{36}$/i.test(partyId.trim())) {
-            return setLocalError(t.finance.adjustments.partyLabel);
-          }
           act.run('adjustment.propose', undefined, {
             kind,
             reason: reason.trim(),
             marketId,
-            partyId: partyId.trim(),
+            partyId,
             amountMinor: minor,
             ...(evidenceFileId ? { evidenceFileId } : {}),
           });
@@ -258,7 +319,11 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
           <span className="ws-field__label">{t.finance.adjustments.kind}</span>
           <select
             value={kind}
-            onChange={(e) => setKind(e.target.value as (typeof TEMPLATES)[number])}
+            onChange={(e) => {
+              const next = e.target.value as (typeof TEMPLATES)[number];
+              if (forCourier(next) !== forCourier(kind)) setPartyId('');
+              setKind(next);
+            }}
             className="ws-input"
             data-testid="adjustment-kind"
           >
@@ -270,22 +335,20 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
           </select>
         </label>
         {reversal ? (
-          <TextField
-            label={t.finance.adjustments.reversesLabel}
-            dir="ltr"
-            value={reverses}
-            onChange={(e) => setReverses(e.target.value)}
+          <PostedAdjustmentField
+            value={reverses || undefined}
+            onChange={(id) => setReverses(id ?? '')}
           />
         ) : (
           <>
-            <MarketSelect value={marketId} onChange={setMarketId} />
-            <TextField
-              label={t.finance.adjustments.partyLabel}
-              dir="ltr"
-              value={partyId}
-              onChange={(e) => setPartyId(e.target.value)}
-              data-testid="adjustment-party"
+            <MarketSelect
+              value={marketId}
+              onChange={(id) => {
+                setMarketId(id);
+                setPartyId('');
+              }}
             />
+            {forCourier(kind) ? <CourierField {...party} /> : <MerchantField {...party} />}
             <TextField
               label={`${t.finance.adjustments.amountLabel}${money ? ` (${money.currency})` : ''}`}
               inputMode="decimal"

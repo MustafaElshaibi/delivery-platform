@@ -207,6 +207,13 @@ const AR: Record<string, PolicyTexts> = {
       companyLegalName: 'الاسم القانوني للشركة',
     },
   },
+  'platform.report_design': {
+    title: 'تصميم التقارير',
+    description:
+      'شكل التقارير على الشاشة وعلى الورق وفي ملفات Excel وWord وPDF: الشعار وبيانات الشركة وأعلى الصفحة وأسفلها والتوقيعات، وما يعرضه كل تقرير. لا يغيّر أي رقم.',
+    appliesTo: 'كل تقرير يُعاين أو يُطبع أو يُنزَّل بعد التغيير.',
+    fields: { logoFileId: 'الشعار' },
+  },
   'courier.cash_limit': {
     title: 'حد النقد لدى المندوب',
     description:

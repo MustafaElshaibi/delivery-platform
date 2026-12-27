@@ -65,6 +65,9 @@ import {
   AdminIncidentEvidenceController,
   CourierIncidentEvidenceController,
 } from './presentation/incident-evidence.controller.js';
+import { ReportingModule } from '../reporting/reporting.module.js';
+import { CashDocuments } from './application/cash-documents.service.js';
+import { DeliveryStaffWork } from './application/staff-work.js';
 
 /**
  * Delivery (Phase 6: T-DELIVERY-*, D-008, D-009, D-014, D-022, D-023). Owns: courier_profiles,
@@ -83,6 +86,7 @@ import {
     OrderingQueriesModule,
     DeliveryCoreModule,
     ConfigurationCoreModule,
+    ReportingModule,
   ],
   controllers: [
     CourierApplicationController,
@@ -110,6 +114,7 @@ import {
     AdminIncidentEvidenceController,
   ],
   providers: [
+    CashDocuments,
     AccrualPostingService,
     AccrualBackfillService,
     CourierService,
@@ -129,6 +134,7 @@ import {
     CourierAdditionsService,
     CourierDirectoryService,
     LedgerCourierDirectory,
+    DeliveryStaffWork,
   ],
   exports: [CourierService],
 })

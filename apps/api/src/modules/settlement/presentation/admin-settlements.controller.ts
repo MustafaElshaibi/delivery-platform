@@ -23,6 +23,15 @@ import {
   RequirePermissions,
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
+import {
+  REPORT_FILE_OK,
+  REPORT_FILE_TYPES,
+  ReportDocuments,
+  ReportFileQuery,
+  ReportLanguageQuery,
+  ReportPreviewDto,
+} from '../../reporting/reporting.public.js';
+import { SettlementDocuments } from '../application/settlement-documents.service.js';
 import { SettlementReadService } from '../application/settlement-read.service.js';
 import { StatementApprovalService } from '../application/statement-approval.service.js';
 import { StatementBuilderService } from '../application/statement-builder.service.js';
@@ -67,6 +76,8 @@ export class AdminSettlementsController {
     private readonly audit: AuditLogService,
     private readonly builder: StatementBuilderService,
     private readonly approvals: StatementApprovalService,
+    private readonly content: SettlementDocuments,
+    private readonly documents: ReportDocuments,
   ) {}
 
   @Post('runs')
@@ -187,6 +198,50 @@ export class AdminSettlementsController {
   @ApiEnvelopedResponse(StatementLinePageDto)
   lines(@Param('statementId', ParseUUIDPipe) statementId: string, @Query() query: LinesQuery) {
     return this.reads.lines(statementId, query);
+  }
+
+  @Get('statements/:statementId/document')
+  @ApiOperation({ summary: 'A statement with its lines as it will be printed, in its design' })
+  @ApiEnvelopedResponse(ReportPreviewDto)
+  statementPreview(
+    @Param('statementId', ParseUUIDPipe) statementId: string,
+    @Query() { language }: ReportLanguageQuery,
+    @CurrentPrincipal() principal: Principal,
+  ) {
+    return this.documents.preview({
+      report: 'settlement-statement',
+      language,
+      principal,
+      build: (lines) => this.content.statement(statementId, language, lines),
+    });
+  }
+
+  @Get('statements/:statementId/document/file')
+  @RawResponse()
+  @ApiOperation({ summary: 'Audited: a statement with its lines as an Excel, Word or PDF file' })
+  @ApiProduces(...REPORT_FILE_TYPES)
+  @ApiOkResponse(REPORT_FILE_OK)
+  statementFile(
+    @Param('statementId', ParseUUIDPipe) statementId: string,
+    @Query() { language, format, inline }: ReportFileQuery,
+    @CurrentPrincipal() principal: Principal,
+    @ReqContext() context: RequestContext,
+  ) {
+    return this.documents.file({
+      report: 'settlement-statement',
+      language,
+      format,
+      inline: inline ?? false,
+      principal,
+      context,
+      build: (lines) => this.content.statement(statementId, language, lines),
+      audit: {
+        action: 'settlement.statement_exported',
+        resourceType: 'settlement_statement',
+        resourceId: statementId,
+        metadata: {},
+      },
+    });
   }
 
   @Get('statements/:statementId/lines.csv')

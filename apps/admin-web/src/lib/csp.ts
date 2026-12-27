@@ -15,6 +15,13 @@ export function contentSecurityPolicy(nonce: string, dev: boolean): string {
   ].join('; ');
 }
 
+/**
+ * A report opened to be printed. Browsers show a PDF through their own viewer, which counts as a
+ * plugin of the page, so `object-src 'none'` would leave it blank. The file is written by the API
+ * and holds no script; none could run.
+ */
+export const PDF_POLICY = "script-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
 export function newNonce(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
 }

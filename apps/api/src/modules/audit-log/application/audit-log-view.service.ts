@@ -6,6 +6,8 @@ import { AccountDirectory } from '../../identity/identity.public.js';
 
 /** The window applied when the caller names no start and no single resource or request. */
 export const DEFAULT_RANGE_DAYS = 7;
+/** How far back the terms to choose from are looked for. */
+const TERMS_FROM_LATEST = 20_000;
 
 export interface AuditLogQuery {
   actorId?: string | undefined;
@@ -79,6 +81,10 @@ export class AuditLogView {
     private readonly reader: AuditLogReader,
     private readonly directory: AccountDirectory,
   ) {}
+
+  terms() {
+    return this.reader.recentTerms(TERMS_FROM_LATEST);
+  }
 
   async list(query: AuditLogQuery) {
     const limit = query.limit ?? 50;

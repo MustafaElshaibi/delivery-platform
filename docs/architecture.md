@@ -96,6 +96,11 @@ Each module owns its tables. Other modules are meant to use its public contract 
 | **retention** | Legal holds, purge runs | `retention_holds`, `retention_runs` | – |
 | **audit-log** | Read-only audit log search | – | – |
 | **realtime** | Socket.IO gateway and fan-out | – | – |
+| **staff-overview** | The staff home page: waiting work and the week's orders, `GET /admin/overview` (T-WEB-018). Asks the other modules' public ports; owns nothing | – | `staff-overview` |
+| **staff-choices** | The lists staff choose from instead of typing ids, `GET /admin/choices/*` (T-WEB-019). Asks the other modules' public ports; owns nothing | – | `staff-choices` |
+| **reporting** | Puts the report design on a report and gives it as a preview or a file (T-SETTLEMENT-010). The module that owns a report builds its content | – | `reporting.public.ts` |
+| *platform/documents* | Writes a report as Excel, Word and PDF, Arabic included, without a library (session 67) | – | `platform/documents` |
+| *platform/staff-work* | Registry where each module registers its counts of waiting work and the permission to do it, so no module reads another's tables | – | `platform/staff-work` |
 | *platform/audit* | Append-only audit trail | `audit_logs` | `platform/audit` |
 | *platform/messaging* | Outbox, relay, consumer de-duplication | `outbox_messages`, `processed_messages` | `platform/messaging` |
 | *platform/idempotency* | Idempotency keys | `idempotency_records` | `platform/idempotency` |

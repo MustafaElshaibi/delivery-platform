@@ -1,0 +1,92 @@
+import type { DocumentLanguage } from '../../../platform/documents/index.js';
+
+type Words = Readonly<Record<DocumentLanguage, string>>;
+const w = (ar: string, en: string): Words => ({ ar, en });
+
+/** What each kind of ledger transaction is called in a report. */
+export const KIND_WORDS: Readonly<Record<string, Words>> = {
+  'cash.delivery_collected': w('نقد محصّل عند التسليم', 'Cash collected on delivery'),
+  'cash.handover_received': w('استلام نقد من المندوب', 'Cash handover'),
+  'cash.remittance_shortage': w('عجز في التوريد', 'Remittance shortage'),
+  'cash.discrepancy_resolved': w('معالجة فرق', 'Discrepancy resolved'),
+  'online.captured': w('دفعة إلكترونية محصّلة', 'Online payment captured'),
+  'online.order_completed': w('إتمام طلب مدفوع إلكترونيًا', 'Online order completed'),
+  'online.provider_fee': w('رسوم مزود الدفع', 'Payment provider fee'),
+  'online.unapplied_capture': w('تحصيل غير مطبّق', 'Unapplied capture'),
+  'online.unapplied_receipt': w('مقبوض غير مطبّق', 'Unapplied receipt'),
+  'provider.payout_settled': w('تسوية مزود الدفع', 'Payment provider settlement'),
+  'refund.liability': w('استرداد مستحق', 'Refund owed'),
+  'refund.disbursed': w('استرداد مدفوع', 'Refund paid'),
+  'courier.payout_accrued': w('أجر مندوب مستحق', 'Courier pay earned'),
+  'courier.addition_accrued': w('أجر إضافي للمندوب', 'Courier extra pay'),
+  'compensation.accrued': w('تعويض', 'Compensation'),
+  'settlement.normalised': w('مقاصة الكشف', 'Statement offset'),
+  'settlement.collection_received': w('تحصيل مستلم', 'Collection received'),
+  'payout.settled': w('صرف مكتمل', 'Payout settled'),
+  'payout.fee': w('رسوم صرف', 'Payout fee'),
+};
+
+/** A kind without words (an old or a new one) is shown as it is stored. */
+export const ledgerKindName = (kind: string, language: DocumentLanguage): string =>
+  KIND_WORDS[kind]?.[language] ?? kind;
+
+export const OWNER_WORDS: Readonly<Record<string, Words>> = {
+  PLATFORM: w('المنصة', 'Platform'),
+  MERCHANT: w('تاجر', 'Merchant'),
+  COURIER: w('مندوب', 'Courier'),
+  CUSTOMER: w('عميل', 'Customer'),
+};
+
+export const ACCOUNT_TYPE_WORDS: Readonly<Record<string, Words>> = {
+  ASSET: w('أصول', 'Assets'),
+  LIABILITY: w('التزامات', 'Liabilities'),
+  EQUITY: w('حقوق الملكية', 'Equity'),
+  REVENUE: w('إيرادات', 'Revenue'),
+  EXPENSE: w('مصروفات', 'Expenses'),
+};
+
+/** The texts of the ledger reports. */
+export const LEDGER_WORDS = {
+  account: w('الحساب', 'Account'),
+  party: w('الطرف', 'Party'),
+  ownerType: w('نوع الطرف', 'Party type'),
+  type: w('النوع', 'Type'),
+  date: w('التاريخ', 'Date'),
+  kind: w('نوع الحركة', 'Kind'),
+  opening: w('الرصيد الافتتاحي', 'Opening balance'),
+  debit: w('مدين', 'Debit'),
+  credit: w('دائن', 'Credit'),
+  balance: w('الرصيد', 'Balance'),
+  closing: w('الرصيد الختامي', 'Closing balance'),
+  net: w('الصافي', 'Net'),
+  opposite: w('أرصدة في الجانب المعاكس', 'Balances on the other side'),
+  total: w('الإجمالي', 'Total'),
+  periodTotal: w('مجموع الفترة والرصيد الختامي', 'Period total and closing balance'),
+  position: w('صافي المركز', 'Net position'),
+  owesPlatform: w('مدين للمنصة', 'Owes the platform'),
+  owedByPlatform: w('دائن على المنصة', 'The platform owes'),
+  accounts: w('الحسابات', 'Accounts'),
+  entries: w('القيود', 'Entries'),
+  reversal: w('عكس قيد', 'reversal'),
+  unclassified: w('حساب خارج دليل الحسابات', 'Not in the chart of accounts'),
+  totalRevenue: w('إجمالي الإيرادات', 'Total revenue'),
+  totalExpense: w('إجمالي المصروفات', 'Total expense'),
+  operatingResult: w('النتيجة التشغيلية', 'Operating result'),
+  otherAccounts: w(
+    'حركة جميع الحسابات الأخرى (صافي المدين)',
+    'Movement of all other accounts (net debit)',
+  ),
+  totalAssets: w('إجمالي الأصول', 'Total assets'),
+  totalLiabilities: w('إجمالي الالتزامات', 'Total liabilities'),
+  totalEquity: w('إجمالي حقوق الملكية', 'Total equity'),
+  cumulativeResult: w('النتيجة المتراكمة', 'Result to date'),
+  nothing: w('لم يُرحّل شيء يطابق هذا التقرير.', 'Nothing was posted for this report.'),
+  development: w(
+    'تستند هذه الأرقام إلى قواعد ترحيل تطويرية لم يراجعها محاسب ولم يعتمدها.',
+    'These figures follow development posting rules that no accountant has reviewed or approved.',
+  ),
+  notBalanced: w(
+    'هذا التقرير غير متوازن: لا تعتمد على أرقامه قبل مراجعته.',
+    'This report does not balance: do not rely on its figures before it is checked.',
+  ),
+} as const;

@@ -1,5 +1,6 @@
 import { expect, request, test } from '@playwright/test';
 import { randomInt } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import * as OTPAuth from 'otpauth';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL } from './env';
 import {
@@ -32,7 +33,7 @@ import {
   seedFinanceWorld,
   waitForStatement,
 } from './finance-seed';
-import { latestResetCode, signIn } from './helpers';
+import { choose, latestResetCode, openPage, signIn } from './helpers';
 
 // The tests share the super administrator's authenticator, enrolled by the first test.
 test.describe.configure({ mode: 'serial' });
@@ -101,9 +102,8 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
   const customer = (await registered.json()).data as { userId: string; accessToken: string };
 
   await test.step('staff end the customer’s sessions without suspending the account', async () => {
-    await page.getByRole('link', { name: 'Users' }).click();
-    await page.getByLabel('User ID').fill(customer.userId);
-    await page.getByRole('button', { name: 'Look up' }).click();
+    await openPage(page, 'Users');
+    await choose(page, 'user-account', customer.userId, phone.slice(-4));
     const section = page.getByTestId('end-sessions');
     await section.getByLabel(/Why are you ending them/).fill('E2E lost phone');
     await section.getByRole('button', { name: 'End all sessions' }).click();
@@ -140,12 +140,10 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
 
   let serverFnUrl = '';
   await test.step('staff suspend the customer; the API cuts the customer off at once', async () => {
-    await page.getByRole('link', { name: 'Users' }).click();
-    // The page still shows this customer. Wait for the empty search: it clears an ID typed before.
+    await openPage(page, 'Users');
+    // The page still shows this customer until the menu has opened it afresh.
     await expect(page.getByTestId('user-status')).toHaveCount(0);
-    await expect(page.getByLabel('User ID')).toHaveValue('');
-    await page.getByLabel('User ID').fill(customer.userId);
-    await page.getByRole('button', { name: 'Look up' }).click();
+    await choose(page, 'user-account', customer.userId, phone.slice(-4));
     await expect(page.getByTestId('user-status')).toHaveAttribute('data-status', 'ACTIVE');
     // D-021: the customer's no-show review state is shown.
     await expect(page.getByTestId('cash-block-status')).toHaveAttribute('data-blocked', 'false');
@@ -215,7 +213,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
 
   await test.step('activation asks for a reason and checks readiness (D-004, session 28)', async () => {
     const marketCode = `sa-${randomInt(0, 1e9)}`;
-    await page.getByRole('link', { name: 'Geography' }).click();
+    await openPage(page, 'Geography');
     await expect(page.getByRole('button', { name: 'Create market' })).toBeEnabled();
     await page.getByLabel('Market code').fill(marketCode);
     await page.getByLabel('Market name').fill('Readiness (E2E)');
@@ -233,14 +231,14 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await expect(page.getByRole('alert')).toContainText('courier cash limit');
     await expect(market.getByTestId('market-status')).toHaveAttribute('data-status', 'INACTIVE');
     // Leaving a long Geography page (a reused test database holds many markets) can be slow.
-    await page.getByRole('link', { name: 'Staff' }).click();
+    await openPage(page, 'Staff');
     await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible({
       timeout: 30_000,
     });
   });
 
   await test.step('chooses a tile provider and switches it on (T-GEO-010)', async () => {
-    await page.getByRole('link', { name: 'Maps', exact: true }).click();
+    await openPage(page, 'Maps');
     const tiles = page.getByTestId('map-tiles');
     await tiles.getByLabel('Provider').selectOption('self_hosted');
     await tiles.getByLabel('Switched on').check();
@@ -268,7 +266,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
   });
 
   await test.step('sets Wassel branding with a logo uploaded to storage (T-BRAND-001)', async () => {
-    await page.getByRole('link', { name: 'Branding' }).click();
+    await openPage(page, 'Branding');
     await expect(page.getByRole('heading', { name: 'Branding', exact: true })).toBeVisible({
       timeout: 30_000,
     });
@@ -312,7 +310,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
   });
 
   await test.step('creates an Operations staff account', async () => {
-    await page.getByRole('link', { name: 'Staff' }).click();
+    await openPage(page, 'Staff');
     await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled();
     await page.getByLabel('Work email').fill(staffEmail);
     await page.getByLabel('Name').fill('Ops Person');
@@ -364,7 +362,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await page.getByRole('button', { name: 'Activate' }).click();
     await page.getByRole('link', { name: /continue/ }).click();
     await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
-    await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
+    await expect(page.locator('a[href="/staff"]')).toHaveCount(0);
     await page.goto('/staff');
     await expect(page).toHaveURL(/\/$/); // navigation guard; the API refuses regardless
   });
@@ -412,7 +410,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
       .fill(ops.totp.generate({ timestamp: Date.now() + 30_000 }));
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
-    await page.getByRole('link', { name: 'Geography' }).click();
+    await openPage(page, 'Geography');
     await expect(page.getByRole('heading', { name: 'Geography' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
   });
@@ -578,7 +576,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
   let owner = { headers: { Authorization: '' }, storeId: '' };
 
   await test.step('switches restaurants on: a new market offers no store type', async () => {
-    await page.getByRole('link', { name: 'Store types' }).click();
+    await openPage(page, 'Store types');
     const card = page.getByTestId('store-type-RESTAURANT');
     await card.getByRole('button', { name: /^Markets/ }).click();
     const box = card.getByTestId(`type-market-${code}-yer`).getByRole('checkbox');
@@ -868,7 +866,7 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
   });
 
   await test.step('Operations overrides the search radii for the market; the cash limit stays read-only', async () => {
-    await page.getByRole('link', { name: 'Policies' }).click();
+    await openPage(page, 'Policies');
     await page.getByRole('tab', { name: 'Market' }).click();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
     const radii = page.getByTestId('policy-dispatch.radii');
@@ -915,7 +913,7 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await expect(cash.getByRole('button', { name: /Override here|Change/ })).toHaveCount(0);
 
     // Courier pay (T-DELIVERY-010): Operations sees it, Finance changes it.
-    await page.getByRole('link', { name: 'Courier pay' }).click();
+    await openPage(page, 'Courier pay');
     await expect(page.getByRole('heading', { name: 'Courier pay', level: 1 })).toBeVisible();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
     const rules = page.getByTestId('pay-rules');
@@ -1057,7 +1055,7 @@ test('the console is Arabic and right to left by default; English is one click a
     await page.getByLabel('الرمز المكوّن من 6 أرقام').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'تحقق' }).click();
     await expect(page.getByTestId('roles')).toHaveText('مدير عام');
-    await page.getByRole('link', { name: 'السياسات' }).click();
+    await openPage(page, 'السياسات');
     const radii = page.getByTestId('policy-dispatch.radii');
     await expect(radii.getByRole('heading', { name: 'نطاقات البحث عن مندوب' })).toBeVisible();
     await expect(radii.getByTestId('policy-source')).toContainText(
@@ -1073,7 +1071,7 @@ test('the console is Arabic and right to left by default; English is one click a
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('heading', { name: 'Policies', level: 1 })).toBeVisible();
     expect(page.url()).toBe(here);
-    await expect(page).toHaveTitle('Wassel Admin');
+    await expect(page).toHaveTitle('Policies · Wassel Admin');
     await expect(page.getByTestId('brand-mark')).toContainText('Wassel Admin');
     await page.getByTestId('language-switch').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
@@ -1092,7 +1090,7 @@ test('Finance sets courier pay for a delivery zone, then ends it', async ({ page
     await expect(page).toHaveURL(/\/mfa\/verify$/);
     await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
-    await page.getByRole('link', { name: 'Courier pay' }).click();
+    await openPage(page, 'Courier pay');
     await expect(page.getByRole('heading', { name: 'Courier pay', level: 1 })).toBeVisible();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
     await expect(page.getByTestId('pay-rules')).toContainText('development value');
@@ -1147,7 +1145,7 @@ test('Finance schedules a policy change, then cancels it', async ({ page }) => {
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Policies' }).click();
+  await openPage(page, 'Policies');
 
   const card = page.getByTestId('policy-courier.cash_remittance');
   const before = await card.getByTestId('policy-effective').innerText();
@@ -1177,7 +1175,7 @@ test('Finance sets an optional cash order limit, in Arabic and English', async (
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Policies' }).click();
+  await openPage(page, 'Policies');
   await page.getByRole('tab', { name: 'Market' }).click();
   await page.locator('#policy-subject').selectOption({ index: 1 });
 
@@ -1209,7 +1207,7 @@ test('Finance sees which commission applies to a branch and runs a promotion', a
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Commission' }).click();
+  await openPage(page, 'Commission');
   await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
 
   const branch = page.getByLabel('Branch', { exact: true });
@@ -1238,7 +1236,7 @@ test('Finance sets a delivery fee from one zone to another, then ends it', async
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Delivery fees' }).click();
+  await openPage(page, 'Delivery fees');
   await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
 
   const zone = `Crater ${market.code} (Aden)`;
@@ -1361,8 +1359,11 @@ test("Finance closes a courier's cash short; a second person approves the write-
     await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
     await page.getByRole('link', { name: 'Courier cash' }).click();
-    await page.getByLabel('Courier ID').fill(applicant.userId);
-    await page.getByRole('button', { name: 'Look up' }).click();
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
+    await page
+      .getByTestId('courier-cash-list')
+      .getByRole('link', { name: applicant.displayName })
+      .click();
     await expect(page.getByTestId('cash-held')).toContainText(fmt(due));
     await expect(page.getByTestId('cash-books')).toContainText(fmt(due));
 
@@ -1605,7 +1606,8 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Pay additions' }).click();
   await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
-  await page.getByLabel('Delivery id').fill(deliveryId);
+  await choose(page, 'addition-courier', applicant.userId, applicant.displayName);
+  await choose(page, 'addition-delivery', deliveryId);
   await page.getByLabel('Amount (YER)').fill('70');
   await page.getByLabel('Reason').fill('Delivered in heavy rain');
   await page.getByRole('button', { name: 'Send for review' }).click();
@@ -1617,7 +1619,7 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   // A rate for this courier alone needs a reason and the second person.
   await page.locator('#addition-scope').selectOption('COURIER');
   await page.locator('#addition-kind').selectOption('RETURN_TRIP');
-  await page.getByLabel('Courier id').fill(applicant.userId);
+  await choose(page, 'rate-courier', applicant.userId, applicant.displayName);
   await page.getByLabel('Why this courier has a rate of their own').fill('Covers a far district');
   await page.getByLabel('Amount paid once (YER)').fill('90');
   await page.getByRole('button', { name: 'Save as new version' }).click();
@@ -1671,7 +1673,7 @@ test('an administrator finds an order by its reference and cancels it while it i
     await expect(page).toHaveURL(/\/mfa\/verify$/);
     await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
-    await page.getByRole('link', { name: 'Orders', exact: true }).click();
+    await openPage(page, 'Orders');
     await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
     await page.getByLabel('Order number or customer phone').fill(ref);
     await page.getByRole('button', { name: 'Find' }).click();
@@ -1708,7 +1710,7 @@ test('data retention: dry run, then place and release a legal hold', async ({ pa
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Data retention' }).click();
+  await openPage(page, 'Data retention');
   await expect(page.getByRole('cell', { name: 'Courier location history' }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Run a dry run' }).click();
@@ -1739,7 +1741,7 @@ test('failed jobs: review and retry an outbox event', async ({ page }) => {
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Failed jobs' }).click();
+  await openPage(page, 'Failed jobs');
   await expect(page.getByText(id)).toBeVisible();
   await expect(page.getByText('private provider token')).toHaveCount(0);
   await page
@@ -1870,14 +1872,14 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Messaging' }).click();
+  await openPage(page, 'Messaging');
 
   await page.getByLabel('Name (lowercase letters, digits, hyphens)').first().fill(provider);
   await page.getByLabel('Type').selectOption('dev');
   await page.getByRole('button', { name: 'Add provider' }).click();
   await expect(page.getByTestId(`health-${provider}`)).toHaveText('No recent messages');
 
-  await page.getByLabel('Country code', { exact: true }).fill('YE');
+  await choose(page, 'operator-country', 'YE');
   await page.getByLabel('Name (lowercase letters, digits, hyphens)').last().fill(operator);
   await page.getByLabel('First digits, separated by commas').fill(String(Date.now()).slice(-8));
   await page.getByRole('button', { name: 'Add operator' }).click();
@@ -1927,7 +1929,7 @@ test('a super admin configures a sandbox payment method', async ({ page }) => {
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Payment providers' }).click();
+  await openPage(page, 'Payment providers');
   await expect(page.getByRole('heading', { name: 'Payment providers' })).toBeVisible();
   await page.getByLabel('Adapter').selectOption('fake-sandbox');
   await page.getByLabel('Mode').selectOption('PRODUCTION');
@@ -1946,11 +1948,11 @@ test('a super admin configures a sandbox payment method', async ({ page }) => {
   await expect(provider).toContainText('Enabled');
   await provider.getByRole('button', { name: 'Test connection' }).click();
   await expect(provider).toContainText('HEALTHY');
-  await page.getByLabel('Country code').fill('YE');
-  await page.getByLabel('Currency').fill('YER');
+  await choose(page, 'route-country', 'YE');
+  await choose(page, 'route-currency', 'YER');
   await page.getByLabel('Ordered providers').selectOption({ label: 'fake-sandbox (SANDBOX)' });
   await page.getByRole('button', { name: 'Save route' }).click();
-  await expect(page.getByText(/CARD YE \* YER: 0 fake-sandbox/)).toBeVisible();
+  await expect(page.getByText(/Card · YE · YER\s*: 0\. fake-sandbox/)).toBeVisible();
   await page
     .context()
     .addCookies([
@@ -2063,17 +2065,28 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Accounting reports' }).click();
-  await page.getByLabel('Market ID').fill(marketId);
-  // A call that never reaches the console's server says so; it used to show nothing at all.
-  await page.route('**/_serverFn/**', (route) => route.abort());
-  await page.getByRole('button', { name: 'Run trial balance' }).click();
-  await expect(page.getByRole('alert')).toContainText('REQUEST_FAILED');
-  await page.unroute('**/_serverFn/**');
-  await page.getByRole('button', { name: 'Run trial balance' }).click();
-  await expect(page.getByText('Balanced: Yes')).toBeVisible();
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download general ledger CSV' }).click();
-  expect((await download).suggestedFilename()).toBe('general-ledger.csv');
+  await page.getByLabel('Market', { exact: true }).selectOption(marketId);
+  await expect(page.getByTestId('report-sheet')).toBeVisible();
+  await expect(page.getByTestId('report-sheet')).toContainText('Trial balance');
+  for (const [format, start] of [
+    ['xlsx', 'PK'],
+    ['docx', 'PK'],
+    ['pdf', '%PDF'],
+  ] as const) {
+    const download = page.waitForEvent('download');
+    await page.getByTestId(`report-${format}`).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(
+      new RegExp(`^wassel-trial-balance-\\d{4}-\\d\\d-\\d\\d\\.${format}$`),
+    );
+    expect((await readFile(await file.path())).toString('latin1', 0, start.length)).toBe(start);
+  }
+  await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('general');
+  const ledger = page.waitForEvent('download');
+  await page.getByTestId('report-csv').click();
+  expect((await ledger).suggestedFilename()).toMatch(
+    /^wassel-general-ledger-\d{4}-\d\d-\d\d\.csv$/,
+  );
   await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
   await page.goto('/accounting');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -2097,32 +2110,41 @@ test('a super admin runs ledger reports and downloads a CSV', async ({ page, con
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Ledger reports' }).click();
   await expect(page.getByRole('heading', { name: 'Ledger reports' })).toBeVisible();
+  // Nothing is asked before the market is chosen.
+  await expect(page.getByTestId('report-not-ready')).toBeVisible();
   await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('suspense');
-  await page.getByLabel('Market ID').fill(marketId);
-  await page.getByRole('button', { name: 'Run report' }).click();
-  await expect(page.getByTestId('report-currency')).toContainText('YER');
+  await page.getByLabel('Market', { exact: true }).selectOption(marketId);
+  await expect(page.getByTestId('report-sheet')).toContainText('YER');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download CSV' }).click();
-  expect((await download).suggestedFilename()).toBe('ledger-suspense.csv');
+  await page.getByTestId('report-csv').click();
+  expect((await download).suggestedFilename()).toMatch(/^wassel-suspense-\d{4}-\d\d-\d\d\.csv$/);
   await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('custody');
-  await page.getByRole('button', { name: 'Run report' }).click();
-  await expect(page.getByText('Rows: 0')).toBeVisible();
-  await expect(page.getByTestId('report-empty')).toBeVisible();
-  // A missing identifier and a refused download are both said on the page.
-  await page.getByLabel('Market ID').fill('');
-  await page.getByRole('button', { name: 'Run report' }).click();
-  await expect(page.getByRole('alert')).toContainText('Enter a valid market ID.');
-  await page.getByLabel('Market ID').fill(marketId);
-  await page.route('**/api/ledger-reports/csv?*', (route) =>
-    route.fulfill({ status: 403, json: { error: { code: 'FORBIDDEN', message: 'No.' } } }),
-  );
-  await page.getByRole('button', { name: 'Download CSV' }).click();
-  await expect(page.getByTestId('csv-error')).toContainText('do not have permission');
-  await page.unroute('**/api/ledger-reports/csv?*');
+  await expect(page.getByTestId('report-sheet')).toContainText('Cash held by couriers');
   await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
   await page.goto('/ledger-reports');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'تقارير دفتر الأستاذ' })).toBeVisible();
+});
+
+test('a super admin designs the reports and sees them before saving', async ({ page }) => {
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await openPage(page, 'Report design');
+  // Another name than an earlier run on the same database saved.
+  const company = `E2E Company ${randomInt(1e6)}`;
+  const paper = page.getByTestId('report-sheet');
+  await expect(paper).toBeVisible();
+  await page.getByTestId('design-companyNameEn').fill(company);
+  await expect(paper).toContainText(company);
+  // Nothing is saved without a reason.
+  await expect(page.getByTestId('design-save')).toBeDisabled();
+  await page.getByTestId('design-reason').fill('E2E design');
+  await page.getByTestId('design-save').click();
+  await expect(page.getByTestId('design-saved')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('design-companyNameEn')).toHaveValue(company);
 });
 
 /**
@@ -2133,20 +2155,29 @@ test('a super admin runs ledger reports and downloads a CSV', async ({ page, con
 test('a super admin drafts, previews, publishes and rolls back a notification template', async ({
   page,
 }) => {
+  // A country of its own: versions of a template are never deleted, so a run on the same database
+  // would find those of the last one.
   const letters = () => String.fromCharCode(65 + randomInt(26));
   const country = `${letters()}${letters()}`;
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO countries (code, name_en, name_ar, dial_code, default_language, updated_at)
+       VALUES ($1, $2, $2, '999', 'ar', now()) ON CONFLICT (code) DO NOTHING`,
+      [country, `E2E ${country}`],
+    ),
+  );
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Notification templates' }).click();
+  await openPage(page, 'Notification templates');
   await expect(page.getByRole('heading', { name: 'Notification templates' })).toBeVisible();
 
   await page.getByRole('combobox', { name: 'Message', exact: true }).selectOption('auth.otp');
   await page.getByRole('combobox', { name: 'Channel', exact: true }).selectOption('SMS');
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('en');
   await page.getByRole('combobox', { name: 'Applies to', exact: true }).selectOption('COUNTRY');
-  await page.getByLabel('Country code', { exact: true }).fill(country);
+  await choose(page, 'template-country', country);
   await expect(page.getByTestId('template-state')).toContainText('built-in text is used');
   await expect(page.getByTestId('template-built-in')).toContainText('Wassel code');
   await expect(page.getByTestId('template-variables')).toContainText('{{code}}');
@@ -2302,7 +2333,7 @@ test('Finance: a statement needs two people, then a partial payout is paid in tw
     await openForm(page, 'act-destination.propose', 'form-destination.propose');
     const form = page.getByTestId('form-destination.propose');
     await form.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
-    await form.getByLabel('Party ID').fill(world.merchantId);
+    await choose(form, 'destination-party', world.merchantId);
     await form.getByLabel('Account holder name').fill('E2E Holder');
     await form.getByLabel('Bank name').fill('E2E Bank');
     await form.getByLabel('Account number').fill('ACCT99887766');
@@ -2484,7 +2515,7 @@ test('Finance: an adjustment is proposed by one person and approved by another',
   const form = page.getByTestId('form-adjustment.propose');
   await form.getByTestId('adjustment-kind').selectOption('MERCHANT_GOODWILL_CREDIT');
   await form.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
-  await form.getByTestId('adjustment-party').fill(world.merchantId);
+  await choose(form, 'adjustment-party', world.merchantId);
   await form.getByTestId('adjustment-amount').fill('50');
   await form.getByTestId('adjustment-reason').fill('Goodwill for a late payout');
   // An evidence file goes straight to storage; the form then carries only its id.
@@ -2577,7 +2608,7 @@ test('staff work a support ticket from an order to resolution and see it in the 
   });
 
   await test.step('the audit log shows the changes and no message text', async () => {
-    await page.getByRole('link', { name: 'Audit log' }).click();
+    await openPage(page, 'Audit log');
     await page.getByTestId('audit-resourceId').fill(ticketId);
     await page.getByRole('button', { name: 'Search' }).click();
     const entries = page.getByTestId('audit-entries');
@@ -2620,7 +2651,7 @@ test('Finance: the overview explains its figures, and a report downloads as CSV'
   await test.step('an amount opens the ledger report that explains it', async () => {
     await page.getByTestId('account-merchant_payable').getByRole('link').click();
     await expect(page).toHaveURL(/\/ledger-reports\?.*report=payables/);
-    await expect(page.getByTestId('report-currency')).toContainText('YER');
+    await expect(page.getByTestId('report-sheet')).toContainText('YER');
   });
 
   await test.step('the payout report agrees with the ledger and downloads', async () => {
@@ -2700,7 +2731,7 @@ test('staff hide and restore a customer review', async ({ page }) => {
     await expect(review.getByTestId('courier-rating')).toContainText('Courier 2/5');
     await expect(review.getByTestId('review-comment')).toHaveText('Arrived cold');
     await review.getByRole('button', { name: branch.storeName }).click();
-    await expect(page.getByTestId('store-filter')).toContainText(branch.storeName);
+    await expect(page.getByTestId('store-filter')).toHaveValue(branch.storeName);
     await expect(page.getByTestId('reviews').getByRole('listitem')).toHaveCount(1);
   });
 

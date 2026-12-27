@@ -5,7 +5,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
-import { DOWNLOAD_URL_SECONDS, type FilePurposeValue } from '../domain/file-rules.js';
+import { DOWNLOAD_URL_SECONDS, type FilePurposeValue, PURPOSES } from '../domain/file-rules.js';
 
 export interface PublicFileRef {
   url: string;
@@ -47,6 +47,21 @@ export class FileQueries {
         { url: this.storage.publicUrl(r.objectKey), contentType: r.contentType },
       ]),
     );
+  }
+
+  /** The bytes of a READY public file, or null when there is no such file (any more). */
+  async publicBytes(
+    purpose: FilePurposeValue,
+    fileId: string,
+  ): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+    if (!this.storage.configured) return null;
+    const file = await this.prisma.storedFile.findFirst({
+      where: { id: fileId, purpose, isPublic: true, status: 'READY' },
+      select: { objectKey: true, contentType: true },
+    });
+    if (!file) return null;
+    const bytes = await this.storage.getBytes('public', file.objectKey, PURPOSES[purpose].maxBytes);
+    return bytes && { bytes, contentType: file.contentType };
   }
 
   /** Name, type and size of files of a purpose, for the module that owns the link to them. */
