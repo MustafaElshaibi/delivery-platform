@@ -22,13 +22,7 @@ export interface MenuGroup {
 
 /** Every link of the menu: daily work first, what is set up once last. */
 export const MENU: MenuGroup[] = [
-  {
-    title: null,
-    pages: [
-      { to: '/', label: (t) => t.nav.overview },
-      { to: '/insights', label: (t) => t.insights.nav, all: ['insights.read'] },
-    ],
-  },
+  { title: null, pages: [{ to: '/', label: (t) => t.nav.overview }] },
   {
     title: 'operations',
     pages: [

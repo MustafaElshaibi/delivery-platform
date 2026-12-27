@@ -16,7 +16,5 @@ export const REPORT_NAMES = [
   'in-flight',
   'settlement-statement',
   'cash-reconciliation',
-  'insights-sales',
-  'insights-delivery',
 ] as const;
 export type ReportName = (typeof REPORT_NAMES)[number];

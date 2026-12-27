@@ -137,7 +137,7 @@ export function ledgerCsvHref(
     Object.entries(asked).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])),
   );
   if (report !== 'general') return `/api/ledger-reports/csv?report=${report}&${params}`;
-  if (!currency || !('to' in question) || !question.to) return undefined;
+  if (!currency || !('to' in question)) return undefined;
   // This download ends before `to`; the page's last day is included.
   params.set('to', new Date(Date.parse(question.to) + 1).toISOString());
   return `/api/accounting/csv?${params}&currency=${currency}`;

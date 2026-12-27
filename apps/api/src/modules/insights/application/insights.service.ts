@@ -18,11 +18,9 @@ export const MAX_DAYS = 92;
 
 export interface InsightsFilter {
   marketId: string;
-  /** The last so many days, today included. */
-  days?: number;
-  /** Without `days`: calendar days `YYYY-MM-DD`, both included. */
-  from?: string;
-  to?: string;
+  /** Calendar days `YYYY-MM-DD`, both included. */
+  from: string;
+  to: string;
   cityId?: string;
   storeId?: string;
 }
@@ -127,7 +125,7 @@ export class InsightsService {
       throw new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'No such city in this market.');
     }
     const timezone = city?.timezone ?? (await this.markets.timezoneOf(market.id));
-    const period = await this.period(timezone, f);
+    const period = await this.period(timezone, f.from, f.to);
     const storeIds = store
       ? [store.storeId]
       : city
@@ -140,19 +138,15 @@ export class InsightsService {
     };
   }
 
-  private async period(timezone: string, f: InsightsFilter): Promise<CalendarPeriod> {
-    const invalid = (message: string) =>
-      new DomainError('INVALID_INPUT', 'INSIGHTS_PERIOD_INVALID', message);
-    const { today, before } = await calendarToday(this.prisma, timezone, (f.days ?? 1) - 1);
-    if (f.days !== undefined) {
-      if (f.from || f.to) throw invalid('Send either days, or from and to.');
-      return calendarPeriod(this.prisma, timezone, before, today);
-    }
-    const { from, to } = f;
-    if (!from || !to) throw invalid('Send either days, or from and to.');
+  private async period(timezone: string, from: string, to: string): Promise<CalendarPeriod> {
+    const { today } = await calendarToday(this.prisma, timezone);
     // ISO dates compare as text.
     if (from > to || to > today) {
-      throw invalid('The period must end today or earlier, and not before it starts.');
+      throw new DomainError(
+        'INVALID_INPUT',
+        'INSIGHTS_PERIOD_INVALID',
+        'The period must end today or earlier, and not before it starts.',
+      );
     }
     const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
     if (days > MAX_DAYS) {

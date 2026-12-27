@@ -753,7 +753,7 @@ All routes need `orders.own` and act only on the signed-in customer.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/admin/insights/sales` | `insights.read` | `marketId`, then `days` (1 to 92, today included) or `from, to` (dates, both included), `cityId?, storeId?`. `{from, to, days, timezone, currency, current, previous, byDay[], byHour[24], products[≤ 10], bestStores[≤ 10], lostStores[≤ 10], closures[], customers}` |
+| GET | `/admin/insights/sales` | `insights.read` | `marketId, from, to` (dates, both included), `cityId?, storeId?`. `{from, to, days, timezone, currency, current, previous, byDay[], byHour[24], products[≤ 10], bestStores[≤ 10], lostStores[≤ 10], closures[], customers}` |
 | GET | `/admin/insights/delivery` | `insights.read` | Same query. `{current, previous, courierCount, couriers[≤ 50]}`: outcomes, offers, and how long each part took (median and ninth decile, seconds) |
 
 - What an order and a sale are: [store sales](#store-sales-t-merchant-011-implemented), from the same queries, so staff and stores see the same figures.
@@ -882,7 +882,7 @@ Under `/api/v1/admin/settlements/reports` (`settlements.read`):
 
 ### Reports as documents **[Implemented, T-SETTLEMENT-010]**
 
-Eighteen reports can be looked at as they will be printed and kept as Excel, Word or PDF. Each has a preview route, and the same path with `/file`. Both need the permission of the report itself and take `language=ar|en`.
+Sixteen reports can be looked at as they will be printed and kept as Excel, Word or PDF. Each has a preview route, and the same path with `/file`. Both need the permission of the report itself and take `language=ar|en`.
 
 - **Preview:** `{report, content, design}`: `content` is title, facts, warnings and tables of text cells (exact decimals such as `-1234.50`), at most 200 lines (`more: true` when there are others). Not audited.
 - **File:** also `format=xlsx|docx|pdf` and `inline=true` to open it in the browser. It holds every line or is refused with 422 `REPORT_TOO_LONG` (xlsx 50,000 lines, pdf 10,000, docx 5,000), never cut short. Audited like the CSV of the same report, with format and language.
@@ -895,8 +895,6 @@ Eighteen reports can be looked at as they will be printed and kept as Excel, Wor
 | `GET /admin/settlements/reports/payouts/document`, `GET /admin/settlements/reports/payouts/document/file` | `settlements.read` | `marketId, from, to` |
 | `GET /admin/settlements/reports/in-flight/document`, `GET /admin/settlements/reports/in-flight/document/file` | `settlements.read` | `marketId` |
 | `GET /admin/cash-reconciliation/document`, `GET /admin/cash-reconciliation/document/file` | `courier_cash.read` | `marketId` |
-| `GET /admin/insights/sales/document`, `GET /admin/insights/sales/document/file` | `insights.read` | As `GET /admin/insights/sales`; its days follow the market's clock, not UTC. Audited as `insights.report_exported` |
-| `GET /admin/insights/delivery/document`, `GET /admin/insights/delivery/document/file` | `insights.read` | As `GET /admin/insights/delivery` |
 
 ### Lists to choose from **[Implemented, T-WEB-019]**
 

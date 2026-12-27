@@ -1,7 +1,5 @@
-import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsDateString, IsInt, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
-import { MAX_DAYS } from '../application/insights.service.js';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsDateString, IsOptional, IsUUID, Matches } from 'class-validator';
 import {
   SalesCurrencyDto,
   SalesDayDto,
@@ -9,7 +7,6 @@ import {
   SalesProductDto,
   SalesTotalsDto,
 } from '../../ordering/ordering.public.js';
-import { ReportFileQuery, ReportLanguageQuery } from '../../reporting/reporting.public.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -18,33 +15,15 @@ export class InsightsQueryDto {
   @IsUUID()
   marketId!: string;
 
-  @ApiPropertyOptional({
-    type: 'integer',
-    minimum: 1,
-    maximum: MAX_DAYS,
-    description: 'The last so many days, today included, on the clock of the market or city',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(MAX_DAYS)
-  days?: number;
-
-  @ApiPropertyOptional({ format: 'date', description: 'Without `days`: the first day' })
-  @IsOptional()
+  @ApiProperty({ format: 'date', description: 'First day, on the clock of the market or city' })
   @Matches(DATE)
   @IsDateString({ strict: true })
-  from?: string;
+  from!: string;
 
-  @ApiPropertyOptional({
-    format: 'date',
-    description: 'Without `days`: the last day, today or earlier; at most 92 days',
-  })
-  @IsOptional()
+  @ApiProperty({ format: 'date', description: 'Last day, today or earlier; at most 92 days' })
   @Matches(DATE)
   @IsDateString({ strict: true })
-  to?: string;
+  to!: string;
 
   @ApiPropertyOptional({ format: 'uuid', description: 'Only the branches in this city' })
   @IsOptional()
@@ -56,13 +35,6 @@ export class InsightsQueryDto {
   @IsUUID()
   storeId?: string;
 }
-
-/** The same question, with the language of the report and, for a file, its format. */
-export class InsightsPreviewQueryDto extends IntersectionType(
-  InsightsQueryDto,
-  ReportLanguageQuery,
-) {}
-export class InsightsFileQueryDto extends IntersectionType(InsightsQueryDto, ReportFileQuery) {}
 
 class InsightsHeadDto {
   @ApiProperty({ format: 'uuid' }) marketId!: string;

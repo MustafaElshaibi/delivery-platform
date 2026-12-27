@@ -1,6 +1,5 @@
 import { choicesAr } from './choices.ar';
 import { reportDesignAr, reportErrorsAr, reportsAr } from './reports.ar';
-import { insightsAr } from './insights.ar';
 import { overviewAr } from './overview.ar';
 import { laterAr } from './later.ar';
 import { liveMapAr } from './live-map.ar';
@@ -257,8 +256,6 @@ export const ar: Messages = {
     INVALID_CITY: 'استخدم رمزًا من حروف لاتينية صغيرة أو أرقام أو شرطات (مثل sanaa).',
     INVALID_TIMEZONE: 'استخدم اسم منطقة زمنية IANA دقيقًا، مثل Asia/Aden.',
     CITY_NOT_FOUND: 'هذه المدينة لم تعد موجودة.',
-    INSIGHTS_PERIOD_INVALID: 'يجب أن تنتهي الفترة اليوم أو قبله، وأن تبدأ قبل نهايتها.',
-    INSIGHTS_PERIOD_TOO_LONG: 'اختر 92 يومًا على الأكثر.',
     MARKET_NOT_FOUND: 'هذا السوق لم يعد موجودًا.',
     MERCHANT_NOT_FOUND: 'هذا التاجر لم يعد موجودًا.',
     MERCHANT_STATE_CONFLICT: 'لا يمكن نقل التاجر إلى هذه الحالة من حالته الحالية.',
@@ -2087,6 +2084,5 @@ export const ar: Messages = {
   choices: choicesAr,
   reportFiles: reportsAr,
   reportDesign: reportDesignAr,
-  insights: insightsAr,
   overview: overviewAr,
 };

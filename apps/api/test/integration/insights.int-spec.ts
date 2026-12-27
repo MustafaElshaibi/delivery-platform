@@ -43,14 +43,7 @@ describe('Insights for staff (real API + PostgreSQL)', () => {
     world
       .http()
       .get(`/api/v1/admin/insights/${report}`)
-      .query(
-        // An empty value leaves the usual one out.
-        Object.fromEntries(
-          Object.entries({ marketId: market, from: day(6), to: day(0), ...query }).filter(
-            ([, value]) => value !== '',
-          ),
-        ),
-      )
+      .query({ marketId: market, from: day(6), to: day(0), ...query })
       .set(auth);
   const data = async (...args: Parameters<typeof read>) =>
     (await read(...args).expect(200)).body.data;
@@ -346,75 +339,6 @@ describe('Insights for staff (real API + PostgreSQL)', () => {
     for (const from of ['yesterday', '2026-02-30', '2026-01-01T00:00:00Z']) {
       expect((await read('delivery', { from })).status).toBe(400);
     }
-  });
-
-  it('takes the last days on the market’s clock instead of dates', async () => {
-    const week = await data('sales');
-    const last = await data('sales', { from: '', to: '', days: '7' });
-    expect(last).toMatchObject({ from: day(6), to: day(0), days: 7 });
-    expect(last.current).toEqual(week.current);
-    const status = async (query: Record<string, string>) => (await read('sales', query)).status;
-    expect(await status({ days: '7' })).toBe(400);
-    expect(await status({ from: '', to: '' })).toBe(400);
-    expect(await status({ from: '', to: '', days: '0' })).toBe(400);
-    expect(await status({ from: '', to: '', days: '93' })).toBe(400);
-  });
-
-  it('prints the same figures, and records who took a file', async () => {
-    const preview = async (report: 'sales' | 'delivery', query = {}, auth = ops) =>
-      (
-        await world
-          .http()
-          .get(`/api/v1/admin/insights/${report}/document`)
-          .query({ marketId: market, days: 7, language: 'en', ...query })
-          .set(auth)
-          .expect(200)
-      ).body.data.content;
-    const table = (content: { tables: { title: string }[] }, title: string) =>
-      content.tables.find((t) => t.title === title) as unknown as {
-        columns: { key: string }[];
-        rows: { cells: (string | null)[] }[];
-      };
-    const sales = await preview('sales');
-    expect(table(sales, 'Sales').rows[0]!.cells).toEqual(['Sales', '6000.00', '1200.00']);
-    expect(table(sales, 'Orders').rows[0]!.cells).toEqual(['All orders placed', '6', '1']);
-    expect(table(sales, 'Per day').rows).toHaveLength(7);
-    expect(table(sales, 'Why orders were not completed').rows.map((r) => r.cells)).toEqual([
-      ['Cancelled', 'Suspected fraud', '1'],
-      ['Rejected by the store', 'The store was too busy', '1'],
-    ]);
-    const arabic = await preview('sales', { cityId: cityB, language: 'ar' });
-    expect(arabic.facts).toContainEqual({ label: 'المدينة', value: 'المكلا', kind: 'text' });
-
-    const delivery = await preview('delivery');
-    expect(table(delivery, 'How long deliveries took (minutes)').rows[0]!.cells).toEqual([
-      'Order placed to delivered',
-      '30',
-      '38',
-      '30',
-      '3',
-    ]);
-    const keys = (c: Parameters<typeof table>[0]) => table(c, 'Couriers').columns.map((k) => k.key);
-    expect(keys(delivery)).toContain('rating');
-    expect(keys(await preview('delivery', {}, finance))).not.toContain('rating');
-
-    const file = await world
-      .http()
-      .get('/api/v1/admin/insights/sales/document/file')
-      .query({ marketId: market, days: 7, storeId: a.storeId, format: 'pdf', language: 'ar' })
-      .set(ops)
-      .expect(200);
-    expect(file.headers['content-type']).toBe('application/pdf');
-    const [kept] = await prisma.auditLog.findMany({
-      where: { action: 'insights.report_exported', resourceId: market },
-    });
-    expect(kept?.metadata).toMatchObject({
-      report: 'insights-sales',
-      format: 'pdf',
-      language: 'ar',
-      days: '7',
-      storeId: a.storeId,
-    });
   });
 
   it('knows only cities and branches of the chosen market', async () => {

@@ -96,10 +96,6 @@ export const REPORT_CATALOGUE: Readonly<Record<ReportName, ReportEntry>> = {
   'cash-reconciliation': entry(words('مطابقة نقد المندوبين', 'Courier cash reconciliation'), [], {
     wide: true,
   }),
-  'insights-sales': entry(words('المبيعات والطلبات', 'Sales and orders')),
-  'insights-delivery': entry(words('التوصيل والمندوبون', 'Delivery and couriers'), [], {
-    wide: true,
-  }),
 };
 
 /** The label of an optional column, as its report prints it. */
