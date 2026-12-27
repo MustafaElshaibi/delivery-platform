@@ -1,4 +1,4 @@
-# Session 67: business figures for staff, API
+# Session 69: business figures for staff, API
 
 2026-12-27, T-WEB-020, the server part. The page waits for pull request 63, which changes the same console pages.
 
