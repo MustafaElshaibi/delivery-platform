@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): sales page in the merchant portal (T-MERCHANT-011)
+
+- Each branch has a **Sales** page for its owner and managers: sales, delivered orders, average order and lost orders beside the period before, sales per day, busy hours, best products, what became of the orders, and how fast the store is. Periods: today, 7, 30 and 90 days.
+- API: `GET /merchant/stores/:storeId/sales`, merchant capability `sales.view`.
+- Migration `20270220100000_orders_store_placed_index` adds an index on `orders`; writes to the table wait while it is built. Deploy the migration and the API before the portal.
+
 ### Added (2026-12-27): monitoring with email alerts, optional (T-OPS-002)
 
 - `deploy/compose.monitoring.yaml` watches the sites, server, database, Redis, queues, money and dispatch, and sends an email when something breaks and when it is solved. Setup: [monitoring runbook](docs/runbooks/monitoring.md). Not started unless added.

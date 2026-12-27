@@ -35212,6 +35212,111 @@
         ]
       }
     },
+    "/api/v1/merchant/stores/{storeId}/sales": {
+      "get": {
+        "operationId": "StoreSales_get",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "description": "Calendar days of the branch, today included",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                7,
+                30,
+                90
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreSalesDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sales, orders, best products and busy hours of one of my branches, beside the period before",
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
     "/api/v1/admin/orders": {
       "get": {
         "operationId": "AdminOrders_list",
@@ -69335,6 +69440,249 @@
         },
         "required": [
           "reasonCode"
+        ]
+      },
+      "SalesCurrencyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "YER"
+          },
+          "exponent": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "exponent"
+        ]
+      },
+      "SalesTotalsDto": {
+        "type": "object",
+        "properties": {
+          "placed": {
+            "type": "integer",
+            "description": "Orders placed, whatever became of them"
+          },
+          "delivered": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer",
+            "description": "The store said no"
+          },
+          "unanswered": {
+            "type": "integer",
+            "description": "The store did not answer in time"
+          },
+          "cancelled": {
+            "type": "integer"
+          },
+          "notDelivered": {
+            "type": "integer",
+            "description": "The courier could not deliver it"
+          },
+          "open": {
+            "type": "integer",
+            "description": "Still under way"
+          },
+          "salesMinor": {
+            "type": "string",
+            "description": "Goods of delivered orders after the store’s own offers; without delivery fees, commission and later refunds"
+          },
+          "averageOrderMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null without a delivered order"
+          },
+          "ownOffersMinor": {
+            "type": "string",
+            "description": "What the store’s own offers took off delivered orders"
+          },
+          "answerSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Average, placed to accepted"
+          },
+          "prepareSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Average, started to ready"
+          }
+        },
+        "required": [
+          "placed",
+          "delivered",
+          "rejected",
+          "unanswered",
+          "cancelled",
+          "notDelivered",
+          "open",
+          "salesMinor",
+          "averageOrderMinor",
+          "ownOffersMinor",
+          "answerSeconds",
+          "prepareSeconds"
+        ]
+      },
+      "SalesDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "A calendar day on the branch’s clock"
+          },
+          "placed": {
+            "type": "integer"
+          },
+          "delivered": {
+            "type": "integer"
+          },
+          "salesMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "placed",
+          "delivered",
+          "salesMinor"
+        ]
+      },
+      "SalesHourDto": {
+        "type": "object",
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "placed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hour",
+          "placed"
+        ]
+      },
+      "SalesProductDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Units in delivered orders"
+          },
+          "salesMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "nameAr",
+          "quantity",
+          "salesMinor"
+        ]
+      },
+      "SalesRejectionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "OUT_OF_STOCK",
+              "TOO_BUSY",
+              "CLOSING",
+              "CANNOT_PREPARE",
+              "OTHER"
+            ]
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ]
+      },
+      "StoreSalesDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "enum": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Aden"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/SalesCurrencyDto"
+          },
+          "current": {
+            "$ref": "#/components/schemas/SalesTotalsDto"
+          },
+          "previous": {
+            "description": "As many days before, up to the same time of day",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesTotalsDto"
+              }
+            ]
+          },
+          "byDay": {
+            "description": "Oldest first; the last one is today",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesDayDto"
+            }
+          },
+          "byHour": {
+            "description": "All 24 hours of the day",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesHourDto"
+            }
+          },
+          "products": {
+            "description": "At most ten, most units first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesProductDto"
+            }
+          },
+          "rejections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesRejectionDto"
+            }
+          }
+        },
+        "required": [
+          "days",
+          "timezone",
+          "currency",
+          "current",
+          "previous",
+          "byDay",
+          "byHour",
+          "products",
+          "rejections"
         ]
       },
       "StaffOrderRowDto": {

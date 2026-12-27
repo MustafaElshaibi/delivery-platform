@@ -63,6 +63,12 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - **Status colours:** `src/lib/status-tone.ts` decides the colour of a status code: green is settled, yellow waits for a person, red failed, blue is under way, and anything else stays plain. Use `StatusTag` instead of choosing a colour on a page.
 - **Red buttons** only on the step that does it, in the form that asks for the reason. In lists the same action is an outlined button.
 
+## Charts
+
+- `column-chart.tsx` (merchant portal) draws one series as columns in the primary colour, in the reading direction. No chart package. Two series of different size are two charts, never two scales.
+- A pointer or the arrow keys show a column's exact value, and "Show the numbers" gives the same figures as a table.
+- A change is green or red by whether it is good for the reader, with its sign: fewer lost orders are green.
+
 ## Where it came from
 
 - **Figma file** "Talabat Mobile UI Design System, Starter Kit (ICA Lab 03, GIU)": the three wireframes (home, food delivery, store page) set the screen structure. Its pictures and brand logos are not used: they have no known owner or licence.
@@ -78,5 +84,5 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 | Store logo and cover                                                          | Both, set by the merchant (T-MERCHANT-008) | Built |
 | Reorder, favourites                                                           | None                                                                   | Reorder re-checks price and stock                         |
 | Merchant sign-up                                                              | Application in the customer app, reviewed by staff (T-MERCHANT-009) | Built |
-| Merchant sales summary                                                        | Orders and statements                                                  | Daily sales, top items, rejections                        |
+| Merchant sales summary | Sales page per branch: daily sales, best products, busy hours, rejections (T-MERCHANT-011) | Built |
 | Offers, subscription, promoted stores, tips, more services, wallet and points | None                                                                   | Owner decision first (D-073): each changes money or scope |

@@ -68,6 +68,12 @@ function BranchLayout() {
           <Icon name="clock" small />
           {t.branch.branchAndHours}
         </Link>
+        {can('sales.view') && (
+          <Link to="/stores/$storeId/sales" params={{ storeId }} className="tab">
+            <Icon name="chart" small />
+            {t.sales.tab}
+          </Link>
+        )}
         {can('reviews.view') && (
           <Link to="/stores/$storeId/reviews" params={{ storeId }} className="tab">
             <Icon name="star" small />

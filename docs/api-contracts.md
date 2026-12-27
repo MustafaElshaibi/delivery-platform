@@ -718,6 +718,17 @@ All routes need `orders.own` and act only on the signed-in customer.
 | GET | `/admin/reviews` | `reviews.read` | `storeId, marketId, rating, hidden, cursor, limit (≤ 50)`; newest first, with courier rating, names and moderation state |
 | POST | `/admin/reviews/:id/hide`, `/admin/reviews/:id/restore` | `reviews.moderate` | `{reason}` (3–500), audited; 404 `REVIEW_NOT_FOUND`, 409 `REVIEW_ALREADY_HIDDEN` / `REVIEW_NOT_HIDDEN` |
 
+### Store sales (T-MERCHANT-011) [Implemented]
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/merchant/stores/:storeId/sales` | `sales.view` (branch scope; owners and managers, STAFF 403) | `days` = 1, 7, 30 or 90 calendar days of the branch, today included; anything else is 400. `{days, timezone, currency, current, previous, byDay[], byHour[24], products[≤ 10], rejections[]}` |
+
+- An order belongs to the day it was **placed**; `placed` = `delivered` + `rejected` + `unanswered` + `cancelled` + `notDelivered` + `open`. Unpaid online orders do not count.
+- `salesMinor`: goods of delivered orders after the last revision and the store's own offers. A platform code does not lower it. Delivery fees, commission and later refunds are not in it: a business figure, never a statement.
+- `previous` has as many days and stops at the same time of day.
+- `rejections` holds only the store's own reasons. Why others cancelled is not told, and no answer carries customer data.
+
 ## Admin directories (T-WEB-006, ADR-0030)
 
 Read-only. Pages of 25, newest account first; `cursor` = the last `nextCursor` (a page may be short while it is set). `q`: a name, an email (customers), or at least the last 4 digits of a phone; shorter is 400 `INVALID_SEARCH`. Boolean filters take `true`/`false`.
