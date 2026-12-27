@@ -26,6 +26,7 @@
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19zM12 10v4.500M12 17.200v.1" /></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8v.1" /></symbol>
   <symbol id="i-cash" viewBox="0 0 24 24"><path d="M3 6h18v12H3z" /><circle cx="12" cy="12" r="2.5" /></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M12 16V5M17 16V9" /></symbol>
   <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5" /></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4h8l8.500 8.500-8 8L4 12z" /><circle cx="8.500" cy="8.500" r="1.200" /></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></symbol>

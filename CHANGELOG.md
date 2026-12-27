@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): sales page in the merchant portal (T-MERCHANT-011)
+
+- Each branch has a **Sales** page for its owner and managers: sales, delivered orders, average order and lost orders beside the period before, sales per day, busy hours, best products, what became of the orders, and how fast the store is. Periods: today, 7, 30 and 90 days.
+- API: `GET /merchant/stores/:storeId/sales`, merchant capability `sales.view`.
+- Migration `20270220100000_orders_store_placed_index` adds an index on `orders`; writes to the table wait while it is built. Deploy the migration and the API before the portal.
+
 ### Added (2026-12-26): push notifications in the apps, and for new delivery offers (T-MOBILE-013)
 
 - Customer and courier Android apps, when built with the Firebase settings: they register the device, open the right screen on a tap and remove the device at sign-out. Without the settings nothing changes.

@@ -18,6 +18,7 @@ export type Capability =
   | 'orders.handle'
   | 'reviews.view'
   | 'settlements.view'
+  | 'sales.view'
   | 'couriers.manage'
   | 'offers.manage';
 

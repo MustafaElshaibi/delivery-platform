@@ -32,6 +32,7 @@ import { Route as AuthedStoresStoreIdImportRouteImport } from './routes/_authed/
 import { Route as AuthedStoresStoreIdOffersRouteImport } from './routes/_authed/stores.$storeId.offers'
 import { Route as AuthedStoresStoreIdOrdersRouteImport } from './routes/_authed/stores.$storeId.orders'
 import { Route as AuthedStoresStoreIdReviewsRouteImport } from './routes/_authed/stores.$storeId.reviews'
+import { Route as AuthedStoresStoreIdSalesRouteImport } from './routes/_authed/stores.$storeId.sales'
 import { Route as AuthedStoresStoreIdStockRouteImport } from './routes/_authed/stores.$storeId.stock'
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -158,6 +159,12 @@ const AuthedStoresStoreIdReviewsRoute =
     path: '/reviews',
     getParentRoute: () => AuthedStoresStoreIdRoute,
   } as any)
+const AuthedStoresStoreIdSalesRoute =
+  AuthedStoresStoreIdSalesRouteImport.update({
+    id: '/sales',
+    path: '/sales',
+    getParentRoute: () => AuthedStoresStoreIdRoute,
+  } as any)
 const AuthedStoresStoreIdStockRoute =
   AuthedStoresStoreIdStockRouteImport.update({
     id: '/stock',
@@ -186,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/offers': typeof AuthedStoresStoreIdOffersRoute
   '/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
   '/stores/$storeId/reviews': typeof AuthedStoresStoreIdReviewsRoute
+  '/stores/$storeId/sales': typeof AuthedStoresStoreIdSalesRoute
   '/stores/$storeId/stock': typeof AuthedStoresStoreIdStockRoute
   '/settlements/$merchantId/': typeof AuthedSettlementsMerchantIdIndexRoute
   '/stores/$storeId/': typeof AuthedStoresStoreIdIndexRoute
@@ -210,6 +218,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/offers': typeof AuthedStoresStoreIdOffersRoute
   '/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
   '/stores/$storeId/reviews': typeof AuthedStoresStoreIdReviewsRoute
+  '/stores/$storeId/sales': typeof AuthedStoresStoreIdSalesRoute
   '/stores/$storeId/stock': typeof AuthedStoresStoreIdStockRoute
   '/settlements/$merchantId': typeof AuthedSettlementsMerchantIdIndexRoute
   '/stores/$storeId': typeof AuthedStoresStoreIdIndexRoute
@@ -237,6 +246,7 @@ export interface FileRoutesById {
   '/_authed/stores/$storeId/offers': typeof AuthedStoresStoreIdOffersRoute
   '/_authed/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
   '/_authed/stores/$storeId/reviews': typeof AuthedStoresStoreIdReviewsRoute
+  '/_authed/stores/$storeId/sales': typeof AuthedStoresStoreIdSalesRoute
   '/_authed/stores/$storeId/stock': typeof AuthedStoresStoreIdStockRoute
   '/_authed/settlements/$merchantId/': typeof AuthedSettlementsMerchantIdIndexRoute
   '/_authed/stores/$storeId/': typeof AuthedStoresStoreIdIndexRoute
@@ -264,6 +274,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/offers'
     | '/stores/$storeId/orders'
     | '/stores/$storeId/reviews'
+    | '/stores/$storeId/sales'
     | '/stores/$storeId/stock'
     | '/settlements/$merchantId/'
     | '/stores/$storeId/'
@@ -288,6 +299,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/offers'
     | '/stores/$storeId/orders'
     | '/stores/$storeId/reviews'
+    | '/stores/$storeId/sales'
     | '/stores/$storeId/stock'
     | '/settlements/$merchantId'
     | '/stores/$storeId'
@@ -314,6 +326,7 @@ export interface FileRouteTypes {
     | '/_authed/stores/$storeId/offers'
     | '/_authed/stores/$storeId/orders'
     | '/_authed/stores/$storeId/reviews'
+    | '/_authed/stores/$storeId/sales'
     | '/_authed/stores/$storeId/stock'
     | '/_authed/settlements/$merchantId/'
     | '/_authed/stores/$storeId/'
@@ -491,6 +504,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStoresStoreIdReviewsRouteImport
       parentRoute: typeof AuthedStoresStoreIdRoute
     }
+    '/_authed/stores/$storeId/sales': {
+      id: '/_authed/stores/$storeId/sales'
+      path: '/sales'
+      fullPath: '/stores/$storeId/sales'
+      preLoaderRoute: typeof AuthedStoresStoreIdSalesRouteImport
+      parentRoute: typeof AuthedStoresStoreIdRoute
+    }
     '/_authed/stores/$storeId/stock': {
       id: '/_authed/stores/$storeId/stock'
       path: '/stock'
@@ -507,6 +527,7 @@ interface AuthedStoresStoreIdRouteChildren {
   AuthedStoresStoreIdOffersRoute: typeof AuthedStoresStoreIdOffersRoute
   AuthedStoresStoreIdOrdersRoute: typeof AuthedStoresStoreIdOrdersRoute
   AuthedStoresStoreIdReviewsRoute: typeof AuthedStoresStoreIdReviewsRoute
+  AuthedStoresStoreIdSalesRoute: typeof AuthedStoresStoreIdSalesRoute
   AuthedStoresStoreIdStockRoute: typeof AuthedStoresStoreIdStockRoute
   AuthedStoresStoreIdIndexRoute: typeof AuthedStoresStoreIdIndexRoute
 }
@@ -517,6 +538,7 @@ const AuthedStoresStoreIdRouteChildren: AuthedStoresStoreIdRouteChildren = {
   AuthedStoresStoreIdOffersRoute: AuthedStoresStoreIdOffersRoute,
   AuthedStoresStoreIdOrdersRoute: AuthedStoresStoreIdOrdersRoute,
   AuthedStoresStoreIdReviewsRoute: AuthedStoresStoreIdReviewsRoute,
+  AuthedStoresStoreIdSalesRoute: AuthedStoresStoreIdSalesRoute,
   AuthedStoresStoreIdStockRoute: AuthedStoresStoreIdStockRoute,
   AuthedStoresStoreIdIndexRoute: AuthedStoresStoreIdIndexRoute,
 }
