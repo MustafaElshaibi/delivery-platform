@@ -49,13 +49,9 @@ const withText = <T extends { boundary: unknown }>({ boundary, ...area }: T) => 
 });
 
 export const mapTiles = createServerFn({ method: 'GET' })
-  .validator(z.object({ marketId: z.uuid().optional() }))
+  .validator(z.object({ marketId: z.uuid().optional(), cityId: z.uuid().optional() }))
   .handler(async ({ data }) =>
-    call((api) =>
-      api.GET('/api/v1/maps/tiles', {
-        params: { query: data.marketId ? { marketId: data.marketId } : {} },
-      }),
-    ),
+    call((api) => api.GET('/api/v1/maps/tiles', { params: { query: data } })),
   );
 
 export const dispatchMap = createServerFn({ method: 'GET' })

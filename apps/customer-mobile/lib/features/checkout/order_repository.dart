@@ -1,5 +1,6 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
+import 'package:dp_mobile_core/map.dart' show MapPlace;
 
 /// Quotes and cash orders. Prices, fees, rounding and totals all come from the server
 /// (plan §19.4); the app never adds anything up.
@@ -153,9 +154,14 @@ class OrderRepository {
       (await callApi(() => _mobile.api.orders.ordersTracking(orderId: orderId)))
           .data;
 
-  /// The map tile source, if one is switched on.
-  Future<MapTilesDto> mapTiles() async =>
-      (await callApi(() => _mobile.api.maps.mapTilesTiles())).data;
+  /// The map of a place, if one is switched on.
+  Future<MapTilesDto> mapTiles(MapPlace place) async => (await callApi(
+    () => _mobile.api.maps.mapTilesTiles(
+      cityId: place.cityId,
+      lat: place.lat,
+      lng: place.lng,
+    ),
+  )).data;
 
   Future<List<OrderSummaryDto>> orders() async =>
       (await callApi(() => _mobile.api.orders.ordersList())).data;

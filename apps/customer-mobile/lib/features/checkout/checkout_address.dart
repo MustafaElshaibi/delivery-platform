@@ -29,7 +29,9 @@ class CheckoutAddress extends ConsumerWidget {
       address.location.lat.toDouble(),
       address.location.lng.toDouble(),
     );
-    final tiles = ref.watch(mapTilesProvider).value;
+    final tiles = ref
+        .watch(mapTilesProvider(mapAround(point.lat, point.lng)))
+        .value;
     final far = isFarAway(ref.watch(hereProvider).value, point);
     const gap = SizedBox(height: WasselSpace.s3);
     return Panel(

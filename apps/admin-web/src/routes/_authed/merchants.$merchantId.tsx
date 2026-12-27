@@ -823,6 +823,7 @@ function CoverageMap({
         { id: storeId, shape: 'store', icon: 'shop', tone: 'store', at, label: storeName },
       ] satisfies MapPin[],
       reach: meters === null ? null : { at, radiusMeters: meters },
+      cityId: saved.cityId,
     };
   }, [saved, chosen, mode, meters, storeId, storeName]);
   if (!content) return null;

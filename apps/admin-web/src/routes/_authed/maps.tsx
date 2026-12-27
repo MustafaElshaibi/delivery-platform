@@ -28,7 +28,7 @@ import {
 /**
  * Map providers (T-GEO-010, D-020): the `maps.providers` policy edited on its own page. Each
  * capability has its own provider, switch, attribution and caching time, for the whole platform
- * or one market. The API validates every value and audits the change.
+ * one market or one city. The API validates every value and audits the change.
  */
 export const Route = createFileRoute('/_authed/maps')({
   beforeLoad: ({ context }) => {
@@ -46,7 +46,14 @@ function MapsPage() {
     queryKey: ['admin-policy-subjects', 'MARKET'],
     queryFn: () => subjectsFn({ data: { scope: 'MARKET' } }),
   });
-  const [marketId, setMarketId] = useState('');
+  const cities = useQuery({
+    queryKey: ['admin-policy-subjects', 'CITY'],
+    queryFn: () => subjectsFn({ data: { scope: 'CITY' } }),
+  });
+  const failed = [markets.data, cities.data].find((d) => d && !d.ok);
+  /** Empty: the platform; else the scope and the id of a market or city. */
+  const [owner, setOwner] = useState('');
+  const [scope, subjectId = ''] = owner.split(' ');
   return (
     <div className="space-y-6">
       <div>
@@ -55,23 +62,36 @@ function MapsPage() {
       </div>
       <label className="block max-w-md ws-body-sm">
         <span className="ws-field__label">{t.maps.appliesTo}</span>
-        <select className="ws-input" value={marketId} onChange={(e) => setMarketId(e.target.value)}>
+        <select className="ws-input" value={owner} onChange={(e) => setOwner(e.target.value)}>
           <option value="">{t.maps.platform}</option>
-          {markets.data?.ok &&
-            (markets.data.value as { id: string; label: string }[]).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
+          {(
+            [
+              ['MARKET', t.maps.markets, markets.data],
+              ['CITY', t.maps.cities, cities.data],
+            ] as const
+          ).map(
+            ([kind, label, list]) =>
+              list?.ok && (
+                <optgroup key={kind} label={label}>
+                  {(list.value as { id: string; label: string }[]).map((o) => (
+                    <option key={o.id} value={`${kind} ${o.id}`}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ),
+          )}
         </select>
       </label>
-      {markets.data && !markets.data.ok && <Alert>{describe(markets.data.error)}</Alert>}
-      <MapsForm key={marketId} marketId={marketId} />
+      <p className="ws-body-sm text-text-muted">{t.maps.whoWins}</p>
+      {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
+      <MapsForm key={owner} scope={scope === 'CITY' ? 'CITY' : 'MARKET'} subjectId={subjectId} />
     </div>
   );
 }
 
-function MapsForm({ marketId }: { marketId: string }) {
+/** Without a subject: the platform's own settings. */
+function MapsForm({ scope, subjectId }: { scope: 'MARKET' | 'CITY'; subjectId: string }) {
   const formatTime = useFormatTime();
   const t = useT();
   const describe = useDescribeError();
@@ -81,10 +101,10 @@ function MapsForm({ marketId }: { marketId: string }) {
   const historyFn = useServerFn(policyHistory);
   const changeFn = useServerFn(changePolicy);
   const providersFn = useServerFn(mapProviders);
-  const target = marketId
-    ? { key: KEY, scope: 'MARKET' as const, subjectId: marketId }
+  const target = subjectId
+    ? { key: KEY, scope, subjectId }
     : { key: KEY, scope: 'PLATFORM' as const };
-  const queryKey = ['admin-policy', KEY, marketId || 'PLATFORM'];
+  const queryKey = ['admin-policy', KEY, subjectId || 'PLATFORM'];
   const view = useQuery({ queryKey, queryFn: () => viewFn({ data: target }) });
   const history = useQuery({
     queryKey: [...queryKey, 'history'],
@@ -135,8 +155,8 @@ function MapsForm({ marketId }: { marketId: string }) {
           change.mutate(toValue(rows));
         }}
       >
-        {marketId && current.override === null && (
-          <p className="ws-body-sm text-text-muted">{t.maps.inherits}</p>
+        {subjectId && current.override === null && (
+          <p className="ws-body-sm text-text-muted">{t.maps.inherits[scope]}</p>
         )}
         {CAPABILITIES.map((c) => (
           <Card key={c} title={t.maps.capabilities[c]}>
@@ -241,14 +261,14 @@ function MapsForm({ marketId }: { marketId: string }) {
           <Button type="submit" disabled={!ready}>
             {t.common.save}
           </Button>
-          {marketId && current.override !== null && (
+          {subjectId && current.override !== null && (
             <Button
               type="button"
               variant="ghost"
               disabled={!ready}
               onClick={() => change.mutate(null)}
             >
-              {t.maps.usePlatform}
+              {t.maps.useInherited}
             </Button>
           )}
         </div>

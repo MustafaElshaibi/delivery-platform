@@ -58,7 +58,7 @@ export interface DispatchMapView {
 }
 
 export interface MapPlacesView {
-  areas: { id: string; name: string; active: boolean; boundary: AreaShape }[];
+  areas: { id: string; cityId: string; name: string; active: boolean; boundary: AreaShape }[];
   stores: { id: string; name: string; status: string; icon: string; lat: number; lng: number }[];
 }
 
@@ -175,7 +175,13 @@ export class DispatchMapService {
       this.merchants.storesOnMap(marketId, 1000),
     ]);
     return {
-      areas: areas.map(({ id, name, active, boundary }) => ({ id, name, active, boundary })),
+      areas: areas.map(({ id, cityId, name, active, boundary }) => ({
+        id,
+        cityId,
+        name,
+        active,
+        boundary,
+      })),
       stores,
     };
   }

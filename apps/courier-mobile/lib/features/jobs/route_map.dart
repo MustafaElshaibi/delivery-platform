@@ -11,11 +11,18 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
 import 'route_screen.dart';
 
-/// The platform's tile source, if one is on. A failure means no map; the card works without it.
-final mapTilesProvider = FutureProvider.autoDispose<MapTilesDto>((ref) async {
-  final api = ref.watch(mobileApiProvider);
-  return (await callApi(() => api.api.maps.mapTilesTiles())).data;
-}, retry: (_, _) => null);
+/// The map of a place, if one is on. A failure means no map; the card works without it.
+final mapTilesProvider = FutureProvider.autoDispose
+    .family<MapTilesDto, MapPlace>((ref, place) async {
+      final api = ref.watch(mobileApiProvider);
+      return (await callApi(
+        () => api.api.maps.mapTilesTiles(
+          cityId: place.cityId,
+          lat: place.lat,
+          lng: place.lng,
+        ),
+      )).data;
+    }, retry: (_, _) => null);
 
 /// Where map tiles come from; replaced in tests.
 final mapTileProvider = Provider<TileProviderFactory>((ref) => networkTiles);
@@ -31,7 +38,9 @@ class RouteMap extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tiles = ref.watch(mapTilesProvider).value;
+    final tiles = ref
+        .watch(mapTilesProvider(mapAround(pickup.latitude, pickup.longitude)))
+        .value;
     if (!hasTiles(tiles) ||
         !insideTiles(tiles!, pickup) ||
         !insideTiles(tiles, dropoff)) {

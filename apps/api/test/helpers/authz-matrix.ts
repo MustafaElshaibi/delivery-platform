@@ -564,6 +564,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/geo/markets
     GET /admin/geo/markets/:marketId/readiness
     PATCH /admin/geo/markets/:marketId
+    GET /admin/geo/choices
     GET /admin/geo/cities
     POST /admin/geo/cities
     PATCH /admin/geo/cities/:cityId

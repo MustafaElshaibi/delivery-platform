@@ -66,6 +66,7 @@ export class DispatchMapDto {
 
 export class MapAreaDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) cityId!: string;
   @ApiProperty() name!: string;
   @ApiProperty() active!: boolean;
   @ApiProperty({

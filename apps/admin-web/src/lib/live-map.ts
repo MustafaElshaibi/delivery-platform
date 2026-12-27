@@ -1,12 +1,16 @@
 import type { components } from '@dp/api-client';
 import {
   type BoundaryGeometry,
+  type Bounds,
+  boundsOf,
   decodePolyline,
   type MapArea,
   type MapPin,
   type MapRoute,
   type PinIcon,
   type PinTone,
+  pointsOf,
+  type Position,
 } from '@dp/map-web';
 
 /** Turns the live-map answers of the API into what is drawn and listed (ADR-0053). */
@@ -89,6 +93,25 @@ export const storePins = (stores: MapStore[]): MapPin[] =>
     at: [s.lng, s.lat],
     label: s.name,
   }));
+
+/** The part of the map each city's zones take up. */
+export function cityBounds(areas: { cityId: string; boundaryJson: string }[]): Map<string, Bounds> {
+  const corners = new Map<string, Position[]>();
+  for (const { cityId, boundaryJson } of areas) {
+    const points = pointsOf(JSON.parse(boundaryJson) as BoundaryGeometry);
+    corners.set(cityId, [...(corners.get(cityId) ?? []), ...points]);
+  }
+  return new Map(
+    [...corners].flatMap(([id, points]) => {
+      const bounds = boundsOf(points);
+      return bounds ? [[id, bounds] as const] : [];
+    }),
+  );
+}
+
+/** The city a place is in, by those bounds. */
+export const cityAt = (cities: Map<string, Bounds>, [x, y]: Position): string | undefined =>
+  [...cities].find(([, [w, s, e, n]]) => x >= w && x <= e && y >= s && y <= n)?.[0];
 
 export const zoneAreas = (
   areas: { id: string; name: string; active: boolean; boundaryJson: string }[],

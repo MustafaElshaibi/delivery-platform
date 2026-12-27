@@ -21,12 +21,14 @@ export function CoverageCard({ storeId, storeName }: { storeId: string; storeNam
     queryKey: ['coverage-map', storeId],
     queryFn: () => coverageFn({ data: { storeId } }),
   });
+  const value = coverage.data?.ok ? coverage.data.value : null;
+  const cityId = value?.cityId;
   const tiles = useQuery({
-    queryKey: ['map-tiles'],
-    queryFn: () => tilesFn(),
+    queryKey: ['map-tiles', cityId],
+    queryFn: () => tilesFn({ data: { cityId: cityId! } }),
+    enabled: cityId !== undefined,
     staleTime: 10 * 60_000,
   });
-  const value = coverage.data?.ok ? coverage.data.value : null;
   const content = useMemo(() => {
     if (!value) return null;
     const at: [number, number] = [value.location.lng, value.location.lat];

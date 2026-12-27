@@ -238,8 +238,19 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
       }
     });
     // Watched even before there is a position, so the map is ready with the first one.
-    final tiles = ref.watch(mapTilesProvider).value;
     final view = _view;
+    final tiles = view == null
+        ? null
+        : ref
+              .watch(
+                mapTilesProvider(
+                  mapAround(
+                    view.destination.lat.toDouble(),
+                    view.destination.lng.toDouble(),
+                  ),
+                ),
+              )
+              .value;
     if (view == null || view.state == TrackingDtoState.ended) {
       return const SizedBox.shrink();
     }

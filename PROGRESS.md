@@ -6,15 +6,18 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **72, missing admin screens** (2026-12-27): staff set who delivers for a branch and whether its stock is counted, remove a merchant's team member, and see whether file storage works (T-WEB-021). Admin console only. What a market still needs comes with pull request 67. [Note](docs/sessions/2026-12-27-session-72-admin-screens.md)
-- **71, Insights page** (2026-12-27): staff see how a market sells and delivers, and keep it as Excel, Word or PDF (T-WEB-020). No migration. Deploy the API before the consoles. D-171 is open. [Note](docs/sessions/2026-12-27-session-71-insights-page.md)
-- **69, insights for staff, API** (2026-12-27): sales, stores, products, customers, delivery times and couriers of a market (T-WEB-020). One index migration. D-171 is open. [Note](docs/sessions/2026-12-27-session-69-insights-api.md)
+- **72, missing admin screens** (2026-12-27): staff set who delivers for a branch and whether its stock is counted, remove a merchant's team member, and see whether file storage works (T-WEB-021). Admin console only. [Note](docs/sessions/2026-12-27-session-72-admin-screens.md)
+- **71, Insights page** (2026-12-27): staff see how a market sells and delivers, and keep it as Excel, Word or PDF (T-WEB-020). No migration. Deploy the API before the consoles. D-171 is approved: not Support. [Note](docs/sessions/2026-12-27-session-71-insights-page.md)
+- **70, names and what a market still needs** (2026-12-27, merged to `main`): the Geography page corrects misspelt names (T-GEO-014) and lists what each market is missing before it can open, with links to where it is set (part of T-WEB-021). Console only: no API change, no migration. [Note](docs/sessions/2026-12-27-session-70-names-and-readiness.md)
+- **68, any country** (2026-12-27, merged to `main`): the console can add any country, with every ISO currency and the country's time zones (T-GEO-013). Migration `20270221100000_iso_currencies` adds rows only. [Note](docs/sessions/2026-12-27-session-68-any-country.md)
+- **67, a map for each city** (2026-12-27, merged to `main`): map settings per city, used by both apps and both consoles (T-MAPS-007). No migration. Release the API before the consoles and apps. [Note](docs/sessions/2026-12-27-session-67-city-maps.md)
+- **69, insights for staff, API** (2026-12-27): sales, stores, products, customers, delivery times and couriers of a market (T-WEB-020). One index migration. D-171 is approved: not Support. [Note](docs/sessions/2026-12-27-session-69-insights-api.md)
 - **68, reports and lists** (2026-12-26): sixteen reports can be previewed and kept as Excel, Word and PDF, in a design staff set themselves (T-SETTLEMENT-010); no console page asks for an internal id any more (T-WEB-019). No migration. Deploy the API before the console. Playwright runs in the checks of pull request 63, not locally (no browser). Not checked: Microsoft Office. [Note](docs/sessions/2026-12-26-session-68-reports-and-pickers.md)
 - **60, admin console** (2026-12-26): the overview shows waiting work per role, the menu is shorter and carries counts, people are found by name (T-WEB-018). One new read route, no migration. Deploy the API before the console. Not checked: Playwright and the look in a browser. [Note](docs/sessions/2026-12-26-session-60-admin-console.md)
 - **67, stylesheet link of the consoles** (2026-12-27): the Docker images linked a stylesheet that does not exist, so pages opened unstyled for a moment; fixed, and the image build now checks it. Both images were built and opened locally. Not yet on staging.
 - **66, merchant sales page** (2026-12-27): owners and managers see how each branch sells (T-MERCHANT-011). One index migration; deploy it and the API before the portal. Next: the same for staff (T-WEB-020) once pull request 63 is merged, then the missing admin screens (T-WEB-021). [Note](docs/sessions/2026-12-27-session-66-merchant-sales.md)
 - **65, four map designs** (2026-12-26, same branch as 64): Wassel, Streets (like Google Maps), Delivery and Mono, chosen by picture on the admin Maps page without a release. The owner approved D-163 to D-166: Streets is the default. [Note](docs/sessions/2026-12-26-session-65-map-designs.md)
-- **64, our own map, routes and live map** (2026-12-26, on `claude/trusting-cori-knyuni`, not merged): our own map design in light, dark, Arabic and English; a live map and zone drawing for Operations; a coverage map for stores; a route screen for couriers; road line, estimated time and address search for customers (T-MAPS-003 to 006, ADR-0053). No migration; all off until switched on in the Maps page. **Not tried on a phone, with Photon data, or with the real road data of Aden.** [Note](docs/sessions/2026-12-26-session-64-maps.md)
+- **64, our own map, routes and live map** (2026-12-26, merged to `main` 2026-12-27): our own map design in light, dark, Arabic and English; a live map and zone drawing for Operations; a coverage map for stores; a route screen for couriers; road line, estimated time and address search for customers (T-MAPS-003 to 006, ADR-0053). No migration; all off until switched on in the Maps page. **Not tried on a phone, with Photon data, or with the real road data of Aden.** [Note](docs/sessions/2026-12-26-session-64-maps.md)
 - **64, monitoring** (2026-12-27): optional monitoring on the server with alerts by email, tried locally with the real API and worker (T-OPS-002, ADR-0052). Not yet on staging. D-170 (a check from outside) is open. [Runbook](docs/runbooks/monitoring.md)
 - **63, push in the mobile apps** (2026-12-26, merged to `main`): both Android apps register for push and open the right screen; a courier gets a push for each new offer (T-MOBILE-013, ADR-0051). No migration. Both apps build for Android with the settings, and the courier app without them (built on the staging server, 2026-12-26). On staging (`fed23ba8`, 2026-12-26) Firebase accepted 9 pushes for two delivered orders (6 customer, 2 courier offers, 1 cash hand-in) and the owner saw notifications on their phone. Taps, the end of an offer alert and a change of account are not confirmed on a phone. D-160 and D-161 are approved; D-162 is open. [Note](docs/sessions/2026-12-26-session-63-mobile-push.md)
 - **62, security** (2026-12-26): the application's storage and Redis logins can do only what the application needs, a document says who sees each personal field, pnpm updated for a critical advisory (T-SEC-004). An existing server needs new settings once: [deploy-vps.md](docs/runbooks/deploy-vps.md), "Storage buckets". D-061d to D-061f are open. [Note](docs/sessions/2026-12-26-session-62-security-least-privilege.md)
@@ -40,7 +43,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-192 of 233 tasks are done, 34 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+196 of 236 tasks are done, 33 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -50,11 +53,11 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 24/25 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
-| P3 Geography, merchants, catalog | 22/22 | – |
+| P3 Geography, merchants, catalog | 24/24 | – |
 | P4 Cart, pricing, orders | 16/17 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
-| P7 Notifications and maps | 10/13 | Real delivery tests (T-NOTIFY-007); Photon data and route check in Aden (T-MAPS-004); the new app maps on a phone (T-MAPS-006) |
+| P7 Notifications and maps | 11/14 | Real delivery tests (T-NOTIFY-007); Photon data and route check in Aden (T-MAPS-004); the new app maps on a phone (T-MAPS-006) |
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |

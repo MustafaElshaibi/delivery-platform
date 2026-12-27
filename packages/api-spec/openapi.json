@@ -2868,6 +2868,97 @@
         "security": []
       }
     },
+    "/api/v1/admin/geo/choices": {
+      "get": {
+        "operationId": "AdminGeo_choices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GeoChoicesDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every country and currency that can be added, with time zones",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/geo/countries": {
       "get": {
         "operationId": "AdminGeo_listCountries",
@@ -49848,13 +49939,40 @@
         "operationId": "MapTiles_tiles",
         "parameters": [
           {
-            "name": "marketId",
+            "name": "cityId",
             "required": false,
             "in": "query",
-            "description": "Market-specific provider, if any",
+            "description": "The map of this city",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "The map of this market",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "lat",
+            "required": false,
+            "in": "query",
+            "description": "With lng: the map of the served city at or near this point. Two decimals (about 1 km) are enough; send no more. Without any of these: the platform map.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
             }
           }
         ],
@@ -50004,7 +50122,7 @@
             }
           }
         },
-        "summary": "Places by name, inside the area the map covers",
+        "summary": "Places by name, inside the area of the map used around the given point",
         "tags": [
           "maps"
         ]
@@ -58670,6 +58788,84 @@
           "nameAr"
         ]
       },
+      "CountryChoiceDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "EG"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "dialCode": {
+            "type": "string",
+            "example": "20"
+          },
+          "timeZones": {
+            "example": [
+              "Africa/Cairo"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "dialCode",
+          "timeZones"
+        ]
+      },
+      "CurrencyChoiceDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "EGP"
+          },
+          "exponent": {
+            "type": "number",
+            "example": 2,
+            "description": "Minor-unit digits (ISO 4217)"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "exponent",
+          "name"
+        ]
+      },
+      "GeoChoicesDto": {
+        "type": "object",
+        "properties": {
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountryChoiceDto"
+            }
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyChoiceDto"
+            }
+          }
+        },
+        "required": [
+          "countries",
+          "currencies"
+        ]
+      },
       "CountryDto": {
         "type": "object",
         "properties": {
@@ -62964,6 +63160,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "cityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whose map to draw it on (GET /maps/tiles)"
+          },
           "location": {
             "$ref": "#/components/schemas/StoreLocationDto"
           },
@@ -62982,6 +63183,7 @@
         },
         "required": [
           "storeId",
+          "cityId",
           "location",
           "maxDistanceMeters",
           "areas"
@@ -78368,6 +78570,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "name": {
             "type": "string"
           },
@@ -78382,6 +78588,7 @@
         },
         "required": [
           "id",
+          "cityId",
           "name",
           "active",
           "boundary"

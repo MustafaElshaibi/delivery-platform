@@ -25,7 +25,11 @@ export async function staffAccount(role: 'SUPER_ADMIN' | 'OPS_ADMIN'): Promise<s
 }
 
 /** Signs an Operations account in for the first time, which includes setting up MFA. */
-export async function operationsSignIn(page: Page, email: string): Promise<void> {
+export async function operationsSignIn(
+  page: Page,
+  email: string,
+  role: 'SUPER_ADMIN' | 'OPS_ADMIN' = 'OPS_ADMIN',
+): Promise<void> {
   await signIn(page, email, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/setup$/);
   await page.getByRole('button', { name: 'Start setup' }).click();
@@ -34,5 +38,5 @@ export async function operationsSignIn(page: Page, email: string): Promise<void>
   await page.getByLabel('6-digit code from the app').fill(totp.generate());
   await page.getByRole('button', { name: 'Activate' }).click();
   await page.getByRole('link', { name: /continue/ }).click();
-  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
+  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', role);
 }

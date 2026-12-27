@@ -47,12 +47,18 @@ async function serveMap(page: Page): Promise<string[]> {
   return violations;
 }
 
-/** The market's own map, so other runs keep "no tiles" as the platform's answer. */
-async function switchMapOn(marketId: string, token: string): Promise<void> {
+/** A map of a market or city only, so other runs keep "no tiles" as the platform's answer. */
+async function switchMapOn(
+  subjectId: string,
+  token: string,
+  scope: 'MARKET' | 'CITY' = 'MARKET',
+  design = 'streets',
+  bounds = { west: 44.75, south: 12.7, east: 45.25, north: 13.05 },
+): Promise<void> {
   const off = { provider: null, enabled: false, attribution: null, cacheTtlSeconds: null };
   await api(
     'PUT',
-    `/admin/policies/maps.providers/scopes/MARKET?subjectId=${marketId}`,
+    `/admin/policies/maps.providers/scopes/${scope}?subjectId=${subjectId}`,
     {
       value: {
         tiles: {
@@ -62,10 +68,10 @@ async function switchMapOn(marketId: string, token: string): Promise<void> {
           cacheTtlSeconds: null,
           urlTemplate: `${MAPS}-{design}-{style}/{z}/{x}/{y}.png`,
           vectorStyleUrl: `${MAPS}/{design}-{style}.json`,
-          design: 'streets',
+          design,
           minZoom: 8,
           maxZoom: 16,
-          bounds: { west: 44.75, south: 12.7, east: 45.25, north: 13.05 },
+          bounds,
         },
         geocoding: off,
         reverseGeocoding: off,
@@ -216,4 +222,80 @@ test('Operations draws a delivery zone on the map', async ({ page }) => {
   await page.getByLabel('Area name').fill('Drawn zone');
   await form.getByRole('button', { name: 'Create area' }).click();
   await expect(page.getByTestId('area-Drawn zone')).toBeVisible();
+});
+
+test('each city of a market has its own map, chosen on the Maps page', async ({ page }) => {
+  test.setTimeout(120_000);
+  const token = await seedingAdmin();
+  const [aden] = (
+    await api<{ id: string; code: string; regionId: string }[]>(
+      'GET',
+      '/admin/geo/cities',
+      undefined,
+      token,
+    )
+  ).filter((c) => c.id === branch.cityId);
+  const code = `${aden!.code}-b`;
+  const city = await api<{ id: string }>(
+    'POST',
+    '/admin/geo/cities',
+    {
+      code,
+      nameAr: 'المكلا',
+      nameEn: 'Mukalla',
+      timezone: 'Asia/Aden',
+      marketId: branch.marketId,
+      regionId: aden!.regionId,
+      status: 'ACTIVE',
+    },
+    token,
+  );
+  const ring = [
+    [49.05, 14.5],
+    [49.2, 14.5],
+    [49.2, 14.6],
+    [49.05, 14.6],
+    [49.05, 14.5],
+  ];
+  await api(
+    'POST',
+    `/admin/geo/cities/${city.id}/service-areas`,
+    { name: 'Fuwah', status: 'ACTIVE', boundary: { type: 'Polygon', coordinates: [ring] } },
+    token,
+  );
+  const area = { west: 48.9, south: 14.4, east: 49.3, north: 14.7 };
+  await switchMapOn(city.id, token, 'CITY', 'mono', area);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveMap(page);
+  const styles: string[] = [];
+  page.on('request', (r) => {
+    const style = /\/(\w+)-light-en\.json/.exec(r.url())?.[1];
+    if (style) styles.push(style);
+  });
+  await operationsSignIn(page, await staffAccount('SUPER_ADMIN'), 'SUPER_ADMIN');
+  await page.goto('/live-map');
+  await page.getByLabel('Market').selectOption(branch.marketId);
+  await expect(mapOf(page)).toHaveAttribute('data-map-source', 'vector', { timeout: 30_000 });
+  expect(styles.at(-1)).toBe('streets');
+  await page.getByLabel('City').selectOption(city.id);
+  await expect.poll(() => styles.at(-1)).toBe('mono');
+  await expect(mapOf(page)).toHaveAttribute('data-map-source', 'vector', { timeout: 30_000 });
+  await picture(page, 'live-map-second-city');
+  await page.getByLabel('City').selectOption('');
+  await expect.poll(() => styles.at(-1)).toBe('streets');
+
+  // For super admins only: the Maps page holds the city's own settings, and those of a city without any are inherited.
+  await page.goto('/maps');
+  const owner = page.getByLabel('Settings for');
+  await owner.selectOption(`CITY ${city.id}`);
+  await expect(page.getByTestId('map-tiles').getByLabel('West', { exact: true })).toHaveValue(
+    '48.9',
+  );
+  await expect(page.getByRole('button', { name: 'Remove its own settings' })).toBeVisible();
+  await owner.selectOption(`CITY ${branch.cityId}`);
+  await expect(page.getByText('This city uses the settings of its market')).toBeVisible();
+  await expect(page.getByTestId('map-tiles').getByLabel('West', { exact: true })).toHaveValue(
+    '44.75',
+  );
 });

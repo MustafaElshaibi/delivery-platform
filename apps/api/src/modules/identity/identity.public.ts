@@ -11,6 +11,7 @@ export {
 } from './application/second-factor.js';
 export { assertRecentAuth } from './application/principal.js';
 export { normalizePhone, maskPhone } from './domain/identifiers.js';
+export { PHONE_COUNTRIES } from './domain/phone-countries.js';
 export { Permission, type PermissionValue } from './domain/permissions.js';
 export { mayUseClient } from './domain/client-policy.js';
 export {

@@ -95,7 +95,10 @@ function PerDay({ sales: s }: Props) {
     return (date: string) => f.format(new Date(`${date}T00:00:00Z`));
   };
   const long = format({ weekday: 'short', day: 'numeric', month: 'short' });
-  const short = format(s.days <= 7 ? { weekday: 'short' } : { day: 'numeric', month: 'numeric' });
+  // Arabic has no short names for the days: a week of them does not fit a phone.
+  const short = format(
+    s.days <= 7 && locale !== 'ar' ? { weekday: 'short' } : { day: 'numeric', month: 'numeric' },
+  );
   // About five labels, or every day of a week.
   const every = s.days <= 7 ? 1 : Math.ceil(s.days / 35) * 7;
   const last = s.byDay.length - 1;

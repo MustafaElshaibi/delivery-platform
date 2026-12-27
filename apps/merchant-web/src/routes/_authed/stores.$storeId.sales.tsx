@@ -224,7 +224,10 @@ function PerDay({ sales: s }: { sales: Sales }) {
     return (date: string) => f.format(new Date(`${date}T00:00:00Z`));
   };
   const long = format({ weekday: 'short', day: 'numeric', month: 'short' });
-  const short = format(s.days === 7 ? { weekday: 'short' } : { day: 'numeric', month: 'numeric' });
+  // Arabic has no short names for the days: a week of them does not fit a phone.
+  const short = format(
+    s.days === 7 && locale !== 'ar' ? { weekday: 'short' } : { day: 'numeric', month: 'numeric' },
+  );
   const every = s.days === 7 ? 1 : s.days === 30 ? 7 : 21;
   const last = s.byDay.length - 1;
   const columns = s.byDay.map((d, i) => ({

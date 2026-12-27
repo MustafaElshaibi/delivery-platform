@@ -108,6 +108,30 @@ export class ServiceAreaQueries {
        ORDER BY m.code`;
   }
 
+  /**
+   * The active city whose areas cover the point, or else are nearest to it within `meters`: for
+   * choosing what to show around a place (its map), never for coverage or prices.
+   */
+  async cityNear(
+    point: LatLng,
+    meters: number,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ cityId: string; marketId: string | null } | null> {
+    const { lat, lng } = validatePoint(point);
+    const rows = await db.$queryRaw<{ cityId: string; marketId: string | null }[]>`
+      SELECT c.id AS "cityId", c.market_id AS "marketId"
+        FROM service_areas sa
+        JOIN cities c ON c.id = sa.city_id
+       CROSS JOIN (SELECT extensions.ST_SetSRID(
+                     extensions.ST_MakePoint(${lng}::float8, ${lat}::float8), 4326
+                   )::extensions.geography AS at) p
+       WHERE sa.status = 'ACTIVE' AND c.status = 'ACTIVE'
+         AND extensions.ST_DWithin(sa.boundary, p.at, ${meters}::float8)
+       ORDER BY extensions.ST_Distance(sa.boundary, p.at), extensions.ST_Area(sa.boundary), sa.id
+       LIMIT 1`;
+    return rows[0] ?? null;
+  }
+
   /** Whether an active area of this city covers the point (delivery coverage for a branch). */
   async coversInCity(
     point: LatLng,

@@ -8,6 +8,7 @@ import { NO_MAP_PROVIDERS, type MapProvidersValue } from '../domain/map-provider
 import { resolveMapChoice } from './map-provider-resolver.js';
 import { MapProviderResolver } from './map-provider-resolver.js';
 import type { PolicyResolver } from './policy-resolver.js';
+import type { CityQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import type { AppEnv } from '../../../config/env.js';
 
 const choice = (provider: MapProvidersValue['routing']['provider']) => ({
@@ -76,7 +77,12 @@ describe('map provider resolution (D-020)', () => {
       },
     } as unknown as PolicyResolver;
     const env = { NODE_ENV: 'test', MAPS_TEST_ADAPTER_ENABLED: true } as AppEnv;
-    const maps = new MapProviderResolver(policies, env);
+    const maps = new MapProviderResolver(
+      policies,
+      env,
+      {} as CityQueries,
+      {} as ServiceAreaQueries,
+    );
     const context = { marketId: 'market-1' };
     const point = { lat: 12.78, lng: 45.03 };
     expect(await maps.tileSource(context).getTiles()).toMatchObject({
