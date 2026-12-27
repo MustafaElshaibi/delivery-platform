@@ -24,9 +24,9 @@
 ## Checks
 
 - Lint, format, types, rules, docs coverage, OpenAPI lint and export, schema drift: clean.
-- API: 928 unit (3 skipped), 18 e2e. `insights` 9, `store-sales` 7 and the authorization suites 595 passed; the full integration run had not finished at this commit.
+- API: 928 unit (3 skipped), 18 e2e. 1,920 integration (2 skipped), of them `insights` 9 and `store-sales` 7.
 - Merchant portal: the reviews journey, which opens the Sales page.
-- Mobile: both apps analyse clean with the regenerated client; their tests had not finished at this commit.
+- Mobile: both apps analyse clean with the regenerated client; customer 429 tests, courier 204.
 
 ## Not checked
 
