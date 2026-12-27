@@ -11,20 +11,24 @@ import {
   errorMessages,
   Loading,
   Notice,
+  SelectField,
   StatusTag,
   TextField,
 } from '../../components/ui';
-import { useDescribeError, useT } from '../../i18n/i18n';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import type { Messages } from '../../i18n/messages.en';
 import { toAsciiDigits } from '../../lib/digits';
+import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import {
   createCity,
+  createCountry,
   createMarket,
   createRegion,
   listCities,
   listCountries,
+  listGeoChoices,
   listMarkets,
   listRegions,
   setCityStatus,
@@ -45,6 +49,7 @@ export const Route = createFileRoute('/_authed/geo/')({
 const CITIES_KEY = ['admin-geo-cities'];
 const MARKETS_KEY = ['admin-geo-markets'];
 const COUNTRIES_KEY = ['admin-geo-countries'];
+const CHOICES_KEY = ['admin-geo-choices'];
 const regionsKey = (code: string) => ['admin-geo-regions', code];
 
 const slug = /^[a-z][a-z0-9-]{1,49}$/;
@@ -60,10 +65,7 @@ const marketSchema = (t: Messages) =>
   z.object({
     code: z.string().trim().regex(slug, t.geo.codeHint('aden-yer')),
     name: z.string().trim().min(1, t.geo.enterName).max(100),
-    currencyCode: z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z]{3}$/, t.geo.currencyHint),
+    currencyCode: z.string().regex(/^[A-Z]{3}$/, t.geo.chooseCurrency),
     countryCode: z.string().regex(/^[A-Z]{2}$/, t.geo.chooseCountry),
     // Arabic keyboards: "١٠٠" is 100.
     cashRoundingMinor: z
@@ -81,6 +83,14 @@ const citySchema = (t: Messages) =>
     timezone: z.string().trim().min(1, t.geo.enterTimezone).max(64),
     marketId: z.uuid(t.geo.chooseMarket),
     regionId: z.uuid(t.geo.chooseRegion),
+  });
+
+const countrySchema = (t: Messages) =>
+  z.object({
+    code: z.string().regex(/^[A-Z]{2}$/, t.geo.chooseCountry),
+    nameEn: z.string().trim().min(1, t.geo.enterEnglishName).max(100),
+    nameAr: z.string().trim().min(1, t.geo.enterArabicName).max(100),
+    defaultLanguage: z.enum(['ar', 'en']),
   });
 
 const statusText = (t: Messages, status: string) =>
@@ -214,7 +224,6 @@ function useCountries() {
   return { query: q, list: (q.data?.ok ? q.data.countries : []) as CountryRow[] };
 }
 
-/** Countries (ISO reference data) and the regions of the one being edited. */
 /**
  * Asks why a country or market is switched on or off (kept in the audit log). Null = cancelled
  * or too short (the API needs 3 characters).
@@ -224,6 +233,14 @@ function askReason(question: string): string | null {
   return answer.length >= 3 ? answer : null;
 }
 
+/** Every country and currency that can be added. */
+function useGeoChoices() {
+  const listFn = useServerFn(listGeoChoices);
+  const q = useQuery({ queryKey: CHOICES_KEY, queryFn: () => listFn(), staleTime: Infinity });
+  return { query: q, choices: q.data?.ok ? q.data.choices : { countries: [], currencies: [] } };
+}
+
+/** Countries and the regions of the one being edited. */
 function CountriesCard({ canActivate }: { canActivate: boolean }) {
   const t = useT();
   const describe = useDescribeError();
@@ -304,7 +321,142 @@ function CountriesCard({ canActivate }: { canActivate: boolean }) {
         </div>
       )}
       {open && <RegionsPanel countryCode={open} />}
+      {query.data?.ok && (
+        <AddCountryForm
+          added={list.map((c) => c.code)}
+          onCreated={async (code) => {
+            await queryClient.invalidateQueries({ queryKey: COUNTRIES_KEY });
+            setOpen(code); // its regions come next
+          }}
+        />
+      )}
     </Card>
+  );
+}
+
+/** Any country of the world: choosing one fills in its names, which stay open to change. */
+function AddCountryForm({
+  added,
+  onCreated,
+}: {
+  added: string[];
+  onCreated: (code: string) => Promise<void>;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const describe = useDescribeError();
+  const hydrated = useHydrated();
+  const { query, choices } = useGeoChoices();
+  const createFn = useServerFn(createCountry);
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<string | null>(null);
+  const nameOf = (c: { nameEn: string; nameAr: string }) => (locale === 'ar' ? c.nameAr : c.nameEn);
+  const left = choices.countries
+    .filter((c) => !added.includes(c.code))
+    .sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale));
+  const form = useForm({
+    defaultValues: { code: '', nameEn: '', nameAr: '', defaultLanguage: 'ar' as 'ar' | 'en' },
+    validators: { onSubmit: countrySchema(t) },
+    onSubmit: async ({ value, formApi }) => {
+      setError(null);
+      setCreated(null);
+      const dialCode = choices.countries.find((c) => c.code === value.code)!.dialCode;
+      const result = await createFn({ data: { ...value, dialCode } });
+      if (!result.ok) return setError(describe(result.error));
+      setCreated(locale === 'ar' ? value.nameAr : value.nameEn);
+      formApi.reset();
+      await onCreated(value.code);
+    },
+  });
+  return (
+    <form
+      className="mt-6 grid items-start gap-4 sm:grid-cols-2"
+      noValidate
+      method="post"
+      data-testid="add-country"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <h3 className="font-semibold sm:col-span-2">{t.geo.addCountry}</h3>
+      <div className="space-y-2 sm:col-span-2 empty:hidden">
+        {query.data && !query.data.ok && <Alert>{describe(query.data.error)}</Alert>}
+        {error && <Alert>{error}</Alert>}
+        {created && <Notice>{t.geo.countryCreated(created)}</Notice>}
+      </div>
+      <form.Field name="code">
+        {(f) => (
+          <SelectField
+            label={t.geo.newCountry}
+            name={f.name}
+            value={f.state.value}
+            onChange={(e) => {
+              const chosen = left.find((c) => c.code === e.target.value);
+              f.handleChange(e.target.value);
+              form.setFieldValue('nameEn', chosen?.nameEn ?? '');
+              form.setFieldValue('nameAr', chosen?.nameAr ?? '');
+            }}
+            errors={errorMessages(f.state.meta.errors)}
+          >
+            <option value="">{t.geo.chooseCountryOption}</option>
+            {left.map((c) => (
+              <option key={c.code} value={c.code}>
+                {nameOf(c)} (+{c.dialCode})
+              </option>
+            ))}
+          </SelectField>
+        )}
+      </form.Field>
+      <form.Field name="defaultLanguage">
+        {(f) => (
+          <SelectField
+            label={t.geo.mainLanguage}
+            name={f.name}
+            value={f.state.value}
+            onChange={(e) => f.handleChange(e.target.value as 'ar' | 'en')}
+          >
+            <option value="ar">{t.geo.languageName.ar}</option>
+            <option value="en">{t.geo.languageName.en}</option>
+          </SelectField>
+        )}
+      </form.Field>
+      <form.Field name="nameEn">
+        {(f) => (
+          <TextField
+            label={t.geo.countryNameEn}
+            name={f.name}
+            dir="ltr"
+            value={f.state.value}
+            onChange={(e) => f.handleChange(e.target.value)}
+            errors={errorMessages(f.state.meta.errors)}
+          />
+        )}
+      </form.Field>
+      <form.Field name="nameAr">
+        {(f) => (
+          <TextField
+            label={t.geo.countryNameAr}
+            name={f.name}
+            dir="rtl"
+            value={f.state.value}
+            onChange={(e) => f.handleChange(e.target.value)}
+            errors={errorMessages(f.state.meta.errors)}
+          />
+        )}
+      </form.Field>
+      <form.Subscribe selector={(st) => st.isSubmitting}>
+        {(submitting) => (
+          <Button
+            type="submit"
+            disabled={!hydrated || submitting || left.length === 0}
+            className="justify-self-start sm:col-span-2"
+          >
+            {t.geo.addCountry}
+          </Button>
+        )}
+      </form.Subscribe>
+    </form>
   );
 }
 
@@ -468,6 +620,8 @@ function MarketsCard({
     },
   });
   const countries = useCountries().list;
+  const { currencies } = useGeoChoices().choices;
+  const currencyNames = new Intl.DisplayNames([useLocale()], { type: 'currency' });
   const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
@@ -482,7 +636,7 @@ function MarketsCard({
     defaultValues: {
       code: '',
       name: '',
-      currencyCode: 'YER',
+      currencyCode: '',
       countryCode: '',
       cashRoundingMinor: '100',
     },
@@ -500,9 +654,10 @@ function MarketsCard({
     },
   });
   const field = (
-    name: 'code' | 'name' | 'currencyCode' | 'cashRoundingMinor',
+    name: 'code' | 'name' | 'cashRoundingMinor',
     label: string,
     dir?: 'ltr',
+    hint?: string,
   ) => (
     <form.Field name={name}>
       {(f) => (
@@ -512,6 +667,7 @@ function MarketsCard({
           dir={dir}
           value={f.state.value}
           onChange={(e) => f.handleChange(e.target.value)}
+          hint={hint}
           errors={errorMessages(f.state.meta.errors)}
         />
       )}
@@ -610,8 +766,39 @@ function MarketsCard({
         </div>
         {field('code', t.geo.marketCode, 'ltr')}
         {field('name', t.geo.marketName)}
-        {field('currencyCode', t.geo.currency, 'ltr')}
-        {field('cashRoundingMinor', t.geo.roundingField, 'ltr')}
+        <form.Field name="currencyCode">
+          {(f) => (
+            <SelectField
+              label={t.geo.currency}
+              name={f.name}
+              value={f.state.value}
+              onChange={(e) => f.handleChange(e.target.value)}
+              errors={errorMessages(f.state.meta.errors)}
+            >
+              <option value="">{t.geo.chooseCurrencyOption}</option>
+              {currencies.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} · {currencyNames.of(c.code) ?? c.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(st) => st.values}>
+          {(values) => {
+            // The same number is a different amount in each currency: 100 is 1.00 SAR, 0.100 KWD.
+            const minor = toAsciiDigits(values.cashRoundingMinor.trim());
+            const currency = currencies.find((c) => c.code === values.currencyCode);
+            return field(
+              'cashRoundingMinor',
+              t.geo.roundingField,
+              'ltr',
+              currency && /^[0-9]{1,7}$/.test(minor)
+                ? t.geo.roundingAmount(`${formatMinor(minor, currency.exponent)} ${currency.code}`)
+                : undefined,
+            );
+          }}
+        </form.Subscribe>
         <form.Field name="countryCode">
           {(f) => (
             <div className="sm:col-span-2 block ws-body-sm">
@@ -666,6 +853,11 @@ function CreateCityCard({
   const t = useT();
   const describe = useDescribeError();
   const createFn = useServerFn(createCity);
+  const { countries } = useGeoChoices().choices;
+  const zonesOf = (marketId: string) => {
+    const country = markets.find((m) => m.id === marketId)?.countryCode;
+    return countries.find((c) => c.code === country)?.timeZones ?? [];
+  };
   const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
@@ -674,7 +866,7 @@ function CreateCityCard({
       code: '',
       nameAr: '',
       nameEn: '',
-      timezone: 'Asia/Aden',
+      timezone: '',
       marketId: '',
       regionId: '',
     },
@@ -724,8 +916,6 @@ function CreateCityCard({
           {error && <Alert>{error}</Alert>}
           {created && <Notice>{t.geo.cityCreated(created)}</Notice>}
         </div>
-        {field('code', t.geo.cityCode, 'ltr')}
-        {field('timezone', t.geo.timeZone, 'ltr')}
         {field('nameEn', t.geo.englishName, 'ltr')}
         {field('nameAr', t.geo.arabicName, 'rtl')}
         <form.Field name="marketId">
@@ -738,7 +928,13 @@ function CreateCityCard({
                 id="city-market"
                 name={f.name}
                 value={f.state.value}
-                onChange={(e) => f.handleChange(e.target.value)}
+                onChange={(e) => {
+                  f.handleChange(e.target.value);
+                  // Another market can be in another country, with other regions and time zones.
+                  const zones = zonesOf(e.target.value);
+                  form.setFieldValue('regionId', '');
+                  form.setFieldValue('timezone', zones.length === 1 ? zones[0]! : '');
+                }}
                 className="ws-input"
               >
                 <option value="">{t.geo.chooseMarketOption}</option>
@@ -770,6 +966,33 @@ function CreateCityCard({
             </form.Field>
           )}
         </form.Subscribe>
+        <form.Subscribe selector={(st) => st.values.marketId}>
+          {(marketId) => {
+            const zones = zonesOf(marketId);
+            if (zones.length === 0) return field('timezone', t.geo.timeZone, 'ltr');
+            return (
+              <form.Field name="timezone">
+                {(f) => (
+                  <SelectField
+                    label={t.geo.timeZone}
+                    name={f.name}
+                    value={f.state.value}
+                    onChange={(e) => f.handleChange(e.target.value)}
+                    errors={errorMessages(f.state.meta.errors)}
+                  >
+                    <option value="">{t.geo.chooseTimezoneOption}</option>
+                    {zones.map((zone) => (
+                      <option key={zone} value={zone}>
+                        {zone}
+                      </option>
+                    ))}
+                  </SelectField>
+                )}
+              </form.Field>
+            );
+          }}
+        </form.Subscribe>
+        {field('code', t.geo.cityCode, 'ltr')}
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(submitting) => (
             <Button

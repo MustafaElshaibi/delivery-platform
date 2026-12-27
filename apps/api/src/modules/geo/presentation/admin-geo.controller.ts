@@ -15,6 +15,7 @@ import { MarketAdminService } from '../application/market-admin.service.js';
 import {
   CountryDto,
   CreateCountryDto,
+  GeoChoicesDto,
   CreateRegionDto,
   RegionDto,
   UpdateCountryDto,
@@ -46,6 +47,13 @@ export class AdminGeoController {
     private readonly markets: MarketAdminService,
     private readonly hierarchy: HierarchyAdminService,
   ) {}
+
+  @Get('choices')
+  @ApiOperation({ summary: 'Every country and currency that can be added, with time zones' })
+  @ApiEnvelopedResponse(GeoChoicesDto)
+  choices() {
+    return this.hierarchy.choices();
+  }
 
   @Get('countries')
   @ApiOperation({ summary: 'Countries (ISO reference data, inactive until configured; D-004)' })

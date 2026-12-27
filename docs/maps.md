@@ -82,6 +82,8 @@ One set of files covers one city; each city can have its own (T-MAPS-007).
 
 The city's settings go before its market's, and those before the platform's. A place outside every delivery area gets the map of the nearest active city within 50 km, else the platform's. A city that is not active yet can already be seen on its Geography page.
 
+**In a new country** (T-GEO-013), do this first on the Geography page: add the country, a region, a market with its currency, and the city with its areas. Then a super admin activates the country, Operations the region, and Finance sets the market's cash limit, delivery fee and commission before a super admin activates the market. Last come the city and its areas.
+
 **Search and routes have one server each**, set by `MAPS_PHOTON_URL` and `MAPS_OSRM_URL`, whatever the city. The default road data is all of Yemen. For a second country, load data that holds both countries.
 
 **Known limit:** a customer without an address who does not share their location starts on the platform's map, and cannot move from there to another city.

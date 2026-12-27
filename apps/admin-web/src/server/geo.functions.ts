@@ -262,6 +262,43 @@ export const listCountries = createServerFn({ method: 'GET' }).handler(async () 
   ),
 );
 
+/** Every country and currency that can be added, with each country's time zones. */
+export const listGeoChoices = createServerFn({ method: 'GET' }).handler(async () =>
+  authenticated(() =>
+    withApi(async (api) => {
+      const res = await api.GET('/api/v1/admin/geo/choices');
+      if (!res.data) {
+        handleUnauthorized(res.response.status);
+        return { ok: false as const, error: failureFrom(res.error) };
+      }
+      return { ok: true as const, choices: res.data.data };
+    }),
+  ),
+);
+
+export const createCountry = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      code: z.string().regex(/^[A-Z]{2}$/),
+      nameEn: z.string().trim().min(1).max(100),
+      nameAr: z.string().trim().min(1).max(100),
+      dialCode: z.string().regex(/^[1-9][0-9]{0,3}$/),
+      defaultLanguage: z.enum(['ar', 'en']),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/geo/countries', { body: data });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
 export const setCountryStatus = createServerFn({ method: 'POST' })
   .validator(
     z.object({

@@ -283,6 +283,25 @@ export class CountryDto {
   @ApiProperty() updatedAt!: Date;
 }
 
+export class CountryChoiceDto {
+  @ApiProperty({ example: 'EG' }) code!: string;
+  @ApiProperty() nameEn!: string;
+  @ApiProperty() nameAr!: string;
+  @ApiProperty({ example: '20' }) dialCode!: string;
+  @ApiProperty({ type: String, isArray: true, example: ['Africa/Cairo'] }) timeZones!: string[];
+}
+
+export class CurrencyChoiceDto {
+  @ApiProperty({ example: 'EGP' }) code!: string;
+  @ApiProperty({ example: 2, description: 'Minor-unit digits (ISO 4217)' }) exponent!: number;
+  @ApiProperty() name!: string;
+}
+
+export class GeoChoicesDto {
+  @ApiProperty({ type: CountryChoiceDto, isArray: true }) countries!: CountryChoiceDto[];
+  @ApiProperty({ type: CurrencyChoiceDto, isArray: true }) currencies!: CurrencyChoiceDto[];
+}
+
 export class CreateCountryDto {
   @ApiProperty({ example: 'YE', description: 'ISO 3166-1 alpha-2' })
   @Matches(/^[A-Za-z]{2}$/)

@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-27): add any country in the console (T-GEO-013)
+
+- Geography page: **Add a country** offers every country of the world and fills in its names and dialling code. Before, only the seven seeded countries could be used from the console.
+- Markets can use every ISO 4217 currency in use (155). The form shows a list instead of a text field, nothing is chosen in advance, and it says what the cash rounding means in that currency.
+- Cities: the time zones of the market's country are offered, and a single one is filled in. Changing the market clears the region.
+- API: `GET /admin/geo/choices`. Migration `20270221100000_iso_currencies` (adds rows only).
+
 ### Added (2026-12-27): a map for each city (T-MAPS-007)
 
 - The Maps page has settings for a city as well as for a market and the platform. A city's own go first, then its market's, then the platform's.
