@@ -2,7 +2,7 @@ import type { components } from '@dp/api-client';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useKeptState } from '../../components/kept-state';
 import { LaterAttention } from '../../components/later-attention';
 import {
   Alert,
@@ -37,15 +37,18 @@ export const Route = createFileRoute('/_authed/orders/')({
 type Row = components['schemas']['StaffOrderRowDto'];
 type Status = (typeof ORDER_STATUSES)[number];
 
+/** Read again while the page is in sight, like the waiting orders above the list. */
+const REFRESH_MS = 30_000;
+
 function OrdersPage() {
   const t = useT();
   const describe = useDescribeError();
   const locale = useLocale();
   const listFn = useServerFn(listOrders);
-  const [draft, setDraft] = useState('');
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState<Status | ''>('');
-  const [later, setLater] = useState(false);
+  const [q, setQ] = useKeptState('search', '');
+  const [draft, setDraft] = useKeptState('draft', q);
+  const [status, setStatus] = useKeptState<Status | ''>('status', '');
+  const [later, setLater] = useKeptState('later', false);
   const orders = useInfiniteQuery({
     queryKey: ['admin-orders', status, q, later],
     queryFn: ({ pageParam }) =>
@@ -60,6 +63,8 @@ function OrdersPage() {
     initialPageParam: '' as string,
     getNextPageParam: (last) => (last.ok ? (last.value.nextCursor ?? undefined) : undefined),
     staleTime: 0,
+    // Only the first page: a long list someone is reading is left alone.
+    refetchInterval: (query) => ((query.state.data?.pages.length ?? 0) <= 1 ? REFRESH_MS : false),
   });
   const failed = orders.data?.pages.find((p) => !p.ok);
   const rows: Row[] = (orders.data?.pages ?? []).flatMap((p) => (p.ok ? p.value.items : []));
@@ -133,7 +138,7 @@ function OrdersPage() {
       <Card>
         {orders.isPending && <Loading>{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
-        {!orders.isPending && !failed && rows.length === 0 && (
+        {orders.data && !failed && rows.length === 0 && (
           <p className="ws-body-sm text-text-muted" data-testid="no-orders">
             {t.orders.none}
           </p>

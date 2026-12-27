@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CourierAssignmentQueries } from './application/courier-assignment-queries.js';
+import { DeliveryFigures } from './application/delivery-figures.js';
 
 /** Public contract of the delivery module (AGENTS.md §2). */
 export {
@@ -23,6 +24,13 @@ export type { TrackingState } from './domain/tracking.js';
 export type { DeliveryStatus } from './domain/delivery-state.js';
 
 /** Read-only queries for other modules; importing it pulls in no delivery use cases. */
-@Module({ providers: [CourierAssignmentQueries], exports: [CourierAssignmentQueries] })
+@Module({
+  providers: [CourierAssignmentQueries, DeliveryFigures],
+  exports: [CourierAssignmentQueries, DeliveryFigures],
+})
 export class DeliveryQueriesModule {}
-export { CourierAssignmentQueries } from './application/courier-assignment-queries.js';
+export {
+  CourierAssignmentQueries,
+  type CourierFacts,
+} from './application/courier-assignment-queries.js';
+export { DeliveryFigures, type DeliveryTotals } from './application/delivery-figures.js';

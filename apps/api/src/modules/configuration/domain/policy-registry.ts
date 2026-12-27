@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { REPORT_NAMES } from '../../../platform/documents/report-names.js';
 import { mapProvidersSchema, NO_MAP_PROVIDERS } from './map-providers.js';
 
 /**
@@ -63,6 +65,8 @@ export interface FieldSpec {
   options?: readonly string[];
   /** file only: the purpose a referenced file must have (it must be READY and public). */
   filePurpose?: 'BRANDING_ASSET';
+  /** file only: the types it may have, where not every type of the purpose will do. */
+  fileTypes?: readonly string[];
   min?: number;
   max?: number;
   /** May be left empty: the value then has no such field. */
@@ -88,7 +92,7 @@ export interface PolicyDefinition<T> {
   /** Changes can be dated in the future (T-CONFIG-004): financial policies only. */
   schedulable?: boolean;
   /** A dedicated dashboard page edits this policy instead of the generic Policies page. */
-  editor?: 'branding' | 'maps' | 'settlement';
+  editor?: 'branding' | 'maps' | 'settlement' | 'reports';
 }
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
@@ -544,6 +548,69 @@ const platformBranding = z
     companyLegalName: optionalText(120),
   })
   .strict();
+
+// ── The look of every report staff print or download (T-SETTLEMENT-010) ─────────────
+const lineOf = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .regex(/^[^\r\n]*$/, 'one line')
+    .nullable();
+const signatures = z.array(text(60)).max(4);
+const reportOptions = z
+  .object({
+    titleAr: lineOf(80).optional(),
+    titleEn: lineOf(80).optional(),
+    noteAr: optionalText(300).optional(),
+    noteEn: optionalText(300).optional(),
+    orientation: z.enum(['PORTRAIT', 'LANDSCAPE']).optional(),
+    /** Optional columns this report leaves out; without the list, the report's own habit. */
+    hiddenColumns: z
+      .array(z.string().regex(/^[a-z]{1,30}$/))
+      .max(10)
+      .optional(),
+    /** Lines that explain the line above them. */
+    details: z.boolean().optional(),
+    signatures: z.boolean().optional(),
+  })
+  .strict();
+const reportDesign = z
+  .object({
+    /** BRAND: the logo of the platform's branding; OWN: `logoFileId`. */
+    logoSource: z.enum(['BRAND', 'OWN', 'NONE']),
+    logoFileId: fileRef,
+    logoPosition: z.enum(['START', 'CENTER', 'END']),
+    /** Empty: the platform's name. */
+    companyNameAr: lineOf(120),
+    companyNameEn: lineOf(120),
+    addressAr: lineOf(200),
+    addressEn: lineOf(200),
+    taxNumber: lineOf(40),
+    registrationNumber: lineOf(40),
+    phone: lineOf(40),
+    email: z.email().max(200).nullable(),
+    website: lineOf(120),
+    headerTextAr: lineOf(160),
+    headerTextEn: lineOf(160),
+    footerTextAr: lineOf(160),
+    footerTextEn: lineOf(160),
+    accentColor: hexColor,
+    paper: z.enum(['A4', 'LETTER']),
+    orientation: z.enum(['AUTO', 'PORTRAIT', 'LANDSCAPE']),
+    textSize: z.enum(['SMALL', 'NORMAL', 'LARGE']),
+    pageNumbers: z.boolean(),
+    /** When it was made, and by whom. */
+    printedLine: z.boolean(),
+    signaturesAr: signatures,
+    signaturesEn: signatures,
+    reports: z.partialRecord(z.enum(REPORT_NAMES), reportOptions),
+  })
+  .strict()
+  .refine((d) => d.logoSource !== 'OWN' || d.logoFileId !== null, {
+    path: ['logoFileId'],
+    message: 'upload the logo first',
+  });
 
 function define<T>(d: PolicyDefinition<T>): PolicyDefinition<T> {
   return d;
@@ -2073,6 +2140,57 @@ export const POLICIES = {
     appliesTo:
       'At once: apps and portals pick up the new branding on their next refresh (they keep the last good one).',
   }),
+  'platform.report_design': define({
+    key: 'platform.report_design',
+    family: 'platform',
+    title: 'Report design',
+    description:
+      'How reports look on screen, on paper and in Excel, Word and PDF files: logo, company details, header, footer, page and signatures, and what each report shows. It changes no figure.',
+    scopes: ['PLATFORM'],
+    permission: 'branding.manage',
+    schema: reportDesign,
+    editor: 'reports',
+    fields: [
+      {
+        name: 'logoFileId',
+        label: 'Logo',
+        unit: 'none',
+        kind: 'file',
+        filePurpose: 'BRANDING_ASSET',
+        // Word and PDF cannot hold a WebP picture.
+        fileTypes: ['image/png', 'image/jpeg'],
+      },
+    ],
+    // Company details stay empty until the owner fills them in: nothing here is made up.
+    defaultValue: {
+      logoSource: 'BRAND',
+      logoFileId: null,
+      logoPosition: 'START',
+      companyNameAr: null,
+      companyNameEn: null,
+      addressAr: null,
+      addressEn: null,
+      taxNumber: null,
+      registrationNumber: null,
+      phone: null,
+      email: null,
+      website: null,
+      headerTextAr: null,
+      headerTextEn: null,
+      footerTextAr: null,
+      footerTextEn: null,
+      accentColor: '#D13B00',
+      paper: 'A4',
+      orientation: 'AUTO',
+      textSize: 'NORMAL',
+      pageNumbers: true,
+      printedLine: true,
+      signaturesAr: [],
+      signaturesEn: [],
+      reports: {},
+    },
+    appliesTo: 'Every report previewed, printed or downloaded after the change.',
+  }),
   'maps.providers': define({
     key: 'maps.providers',
     family: 'platform',
@@ -2097,6 +2215,18 @@ export const POLICY_KEYS = Object.keys(POLICIES) as PolicyKey[];
 
 export function isPolicyKey(key: string): key is PolicyKey {
   return Object.hasOwn(POLICIES, key);
+}
+
+/** The value as this policy's schema reads it, or a refusal that names each wrong field. */
+export function checkedValue<T>(def: Pick<PolicyDefinition<T>, 'schema'>, value: unknown): T {
+  const parsed = def.schema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  throw new DomainError(
+    'INVALID_INPUT',
+    'POLICY_VALUE_INVALID',
+    'Some values are not valid.',
+    parsed.error.issues.map((i) => ({ field: i.path.join('.') || 'value', issue: i.message })),
+  );
 }
 
 /** The context a decision knows; parents must be filled by the caller (market of a store, …). */

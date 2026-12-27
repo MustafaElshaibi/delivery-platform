@@ -2,6 +2,7 @@
  * Pure helpers of the finance overview and reports (T-SETTLEMENT-005). Days are UTC: the platform
  * holds no market time zone. Nothing here adds money up: every figure is the API's.
  */
+import type { ReportQuestion } from './reports';
 import { z } from './zod';
 
 export const todayUtc = (now: Date = new Date()) => now.toISOString().slice(0, 10);
@@ -51,7 +52,10 @@ const LEDGER_REPORTS = [
   'receivables',
   'payables',
   'suspense',
+  'trial',
+  'general',
 ] as const;
+export type LedgerReport = (typeof LEDGER_REPORTS)[number];
 const day = z.iso.date().optional().catch(undefined);
 const id = z.uuid().optional().catch(undefined);
 
@@ -69,8 +73,75 @@ export const ledgerReportSearch = z.object({
   ownerType: z.enum(['MERCHANT', 'COURIER', 'CUSTOMER']).optional().catch(undefined),
   ownerId: id,
   partyId: id,
+  zero: z.boolean().optional().catch(undefined),
 });
 export type LedgerReportSearch = z.infer<typeof ledgerReportSearch>;
+
+const PERIOD = {
+  account: 'account-statement',
+  merchant: 'merchant-statement',
+  courier: 'courier-statement',
+  suspense: 'suspense',
+  general: 'general-ledger',
+} as const;
+const MOMENT = {
+  custody: 'custody',
+  receivables: 'receivables',
+  payables: 'payables',
+  trial: 'trial-balance',
+} as const;
+/** Whether a report shows a moment (one day) instead of a period. */
+export const atMoment = (report: LedgerReport): report is keyof typeof MOMENT => report in MOMENT;
+
+/** What the page has chosen, as a question to ask; null while something is still to choose. */
+export function ledgerQuestion(
+  chosen: LedgerReportSearch & { report: LedgerReport; from: string; to: string },
+  accountOwner: 'PLATFORM' | 'MERCHANT' | 'COURIER' | 'CUSTOMER' | undefined,
+): ReportQuestion | null {
+  const { report, marketId, code, ownerType, ownerId, partyId } = chosen;
+  if (!marketId) return null;
+  if (atMoment(report)) {
+    const balances = report !== 'trial';
+    return {
+      report: MOMENT[report],
+      marketId,
+      asOf: dayEnd(chosen.to),
+      ...(balances && ownerType ? { ownerType, ...(ownerId ? { ownerId } : {}) } : {}),
+      ...(balances && chosen.zero ? { includeZero: true } : {}),
+    };
+  }
+  const period = {
+    report: PERIOD[report],
+    marketId,
+    from: dayStart(chosen.from),
+    to: dayEnd(chosen.to),
+  };
+  if (report === 'merchant' || report === 'courier') {
+    return partyId ? { ...period, partyId } : null;
+  }
+  if (report !== 'account') return period;
+  if (!code || !accountOwner) return null;
+  if (accountOwner === 'PLATFORM') return { ...period, code };
+  return ownerId ? { ...period, code, ownerType: accountOwner, ownerId } : null;
+}
+
+/** The same question for the CSV download, or null where there is none. */
+export function ledgerCsvHref(
+  report: LedgerReport,
+  question: ReportQuestion,
+  currency: string | undefined,
+): string | undefined {
+  if (report === 'trial') return undefined;
+  const { report: _, ...asked } = question;
+  const params = new URLSearchParams(
+    Object.entries(asked).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])),
+  );
+  if (report !== 'general') return `/api/ledger-reports/csv?report=${report}&${params}`;
+  if (!currency || !('to' in question)) return undefined;
+  // This download ends before `to`; the page's last day is included.
+  params.set('to', new Date(Date.parse(question.to) + 1).toISOString());
+  return `/api/accounting/csv?${params}&currency=${currency}`;
+}
 
 /** The balances report that lists the owners of a party-owned account code. */
 const BALANCE_REPORT: Record<string, 'custody' | 'receivables' | 'payables'> = {

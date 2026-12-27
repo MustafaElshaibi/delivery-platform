@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useFormatTime } from '../../components/support';
+import { AccountField, AccountName, CountryField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -115,7 +116,13 @@ function RetentionPage() {
                 key={hold.id}
                 hold={hold}
                 canManage={canManage}
-                subject={hold.countryCode ?? marketCode(hold.marketId) ?? hold.userId}
+                subject={
+                  hold.userId ? (
+                    <AccountName id={hold.userId} />
+                  ) : (
+                    (hold.countryCode ?? marketCode(hold.marketId))
+                  )
+                }
               />
             ))}
         </ul>
@@ -127,7 +134,7 @@ function RetentionPage() {
   );
 }
 
-function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
+function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto mt-2">
       <table className="ws-table">
@@ -152,7 +159,7 @@ function HoldRow({
   canManage,
 }: {
   hold: RetentionHold;
-  subject: string | null;
+  subject: ReactNode;
   canManage: boolean;
 }) {
   const r = useT().retention;
@@ -211,9 +218,9 @@ function PlaceHoldForm({ markets }: { markets: { id: string; code: string }[] })
         data: {
           scope,
           reason,
-          ...(scope === 'COUNTRY' ? { countryCode: subject.trim().toUpperCase() } : {}),
+          ...(scope === 'COUNTRY' ? { countryCode: subject } : {}),
           ...(scope === 'MARKET' ? { marketId: subject } : {}),
-          ...(scope === 'USER' ? { userId: subject.trim() } : {}),
+          ...(scope === 'USER' ? { userId: subject } : {}),
         },
       }),
     onSuccess: (result) => {
@@ -262,12 +269,18 @@ function PlaceHoldForm({ markets }: { markets: { id: string; code: string }[] })
           </select>
         </label>
       )}
-      {(scope === 'COUNTRY' || scope === 'USER') && (
-        <TextField
-          label={scope === 'COUNTRY' ? r.countryCode : r.userId}
-          dir="ltr"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
+      {scope === 'COUNTRY' && (
+        <CountryField
+          data-testid="hold-country"
+          value={subject || undefined}
+          onChange={(id) => setSubject(id ?? '')}
+        />
+      )}
+      {scope === 'USER' && (
+        <AccountField
+          data-testid="hold-account"
+          value={subject || undefined}
+          onChange={(id) => setSubject(id ?? '')}
         />
       )}
       <TextField label={r.reason} value={reason} onChange={(e) => setReason(e.target.value)} />

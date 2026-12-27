@@ -49,6 +49,7 @@ import { WebhookAdaptersBootstrap } from './infrastructure/webhook-adapters.boot
 import { WebhookPayloadRetention } from './infrastructure/webhook-payload-retention.js';
 import { AdminPaymentProvidersController } from './presentation/admin-payment-providers.controller.js';
 import { OrderingQueriesModule } from '../ordering/ordering.public.js';
+import { PaymentsStaffWork } from './application/staff-work.js';
 
 /**
  * Payments (T-PAY-CASH-001, D-005, D-018). Owns: payments,
@@ -102,6 +103,7 @@ import { OrderingQueriesModule } from '../ordering/ordering.public.js';
     ReconciliationService,
     PaymentCaseService,
     RefundOutgoingWaiting,
+    PaymentsStaffWork,
     {
       provide: PAYMENT_PROVIDER,
       inject: [APP_ENV, PrismaService, PinoLogger],

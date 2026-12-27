@@ -2,6 +2,7 @@ import type { components } from '@dp/api-client';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { call } from './call';
 import {
   type ApiFailure,
   failureFrom,
@@ -65,3 +66,8 @@ export const listAuditLog = createServerFn({ method: 'GET' })
       throw error;
     }
   });
+
+/** The actions and record types of the latest entries, for the filters. */
+export const auditTerms = createServerFn({ method: 'GET' }).handler(async () =>
+  call((api) => api.GET('/api/v1/admin/audit-logs/terms')),
+);

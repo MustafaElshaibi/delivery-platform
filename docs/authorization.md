@@ -86,6 +86,8 @@ Support and audit (T-SUPPORT-001, T-WEB-009): `support.own` is self-service for 
 
 Reviews (T-REVIEW-001, ADR-0042): the customer writes under `orders.own`; `reviews.read` and `reviews.moderate` belong to SUPPORT, OPS_ADMIN and SUPER_ADMIN; the merchant capability `reviews.view` (branch scope) to OWNER and MANAGER. No merchant can hide or change a review.
 
+Insights (T-WEB-020): `insights.read` belongs to OPS_ADMIN, FINANCE and SUPER_ADMIN, not to SUPPORT (D-171). Courier ratings in it need `reviews.read` too.
+
 Sales (T-MERCHANT-011): the merchant capability `sales.view` (branch scope) belongs to OWNER and MANAGER, not to STAFF. `authorization-ownership.int-spec.ts` tries every other role and another merchant.
 
 Outgoing money (T-PAYMENT-008, ADR-0043): `payments.outgoing.hold` (FINANCE, OPS_ADMIN, SUPER_ADMIN) reads the state and places a hold; `payments.outgoing.release` (FINANCE, SUPER_ADMIN) proposes, approves and rejects a release. Nobody decides their own proposal (service check, CHECKs and triggers). Every mutation needs a recent sign-in and an `Idempotency-Key`.

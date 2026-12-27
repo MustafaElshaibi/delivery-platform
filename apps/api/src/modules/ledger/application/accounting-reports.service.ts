@@ -95,28 +95,7 @@ export class AccountingReportsService {
     ]);
     let cursor: string | undefined;
     while (true) {
-      const entries = await this.prisma.ledgerEntry.findMany({
-        where: {
-          currency,
-          account: { marketId },
-          transaction: { occurredAt: { gte: from, lt: to } },
-        },
-        orderBy: { id: 'asc' },
-        take: 500,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-        include: {
-          account: { select: { code: true } },
-          transaction: {
-            select: {
-              id: true,
-              occurredAt: true,
-              sourceType: true,
-              sourceId: true,
-              description: true,
-            },
-          },
-        },
-      });
+      const entries = await this.ledgerEntries({ marketId, currency, from, to }, cursor, 500);
       if (entries.length === 0) break;
       for (const entry of entries) {
         const amount = formatMinor(entry.amountMinor, exponent);
@@ -133,6 +112,37 @@ export class AccountingReportsService {
       }
       cursor = entries.at(-1)?.id;
     }
+  }
+
+  /** Entries of a market in the order they were written; `to` is exclusive. */
+  ledgerEntries(
+    scope: { marketId: string; currency: string; from: Date; to: Date },
+    after: string | undefined,
+    take: number,
+  ) {
+    return this.prisma.ledgerEntry.findMany({
+      where: {
+        currency: scope.currency,
+        account: { marketId: scope.marketId },
+        transaction: { occurredAt: { gte: scope.from, lt: scope.to } },
+      },
+      orderBy: { id: 'asc' },
+      take,
+      ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+      include: {
+        account: { select: { code: true, ownerType: true, ownerId: true } },
+        transaction: {
+          select: {
+            id: true,
+            kind: true,
+            occurredAt: true,
+            sourceType: true,
+            sourceId: true,
+            description: true,
+          },
+        },
+      },
+    });
   }
 
   catalogue() {

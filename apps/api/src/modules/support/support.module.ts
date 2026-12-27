@@ -10,6 +10,7 @@ import { SupportOrderAccess } from './application/support-order-access.js';
 import { TicketRecords } from './application/ticket-records.js';
 import { AdminSupportController } from './presentation/admin-support.controller.js';
 import { SupportController } from './presentation/support.controller.js';
+import { SupportStaffWork } from './application/staff-work.js';
 
 /**
  * Support (T-SUPPORT-001, ADR-0040). Owns: support_tickets, support_ticket_messages,
@@ -25,6 +26,6 @@ import { SupportController } from './presentation/support.controller.js';
     DeliveryQueriesModule,
   ],
   controllers: [SupportController, AdminSupportController],
-  providers: [RequesterTickets, SupportDesk, SupportOrderAccess, TicketRecords],
+  providers: [RequesterTickets, SupportDesk, SupportOrderAccess, TicketRecords, SupportStaffWork],
 })
 export class SupportModule {}

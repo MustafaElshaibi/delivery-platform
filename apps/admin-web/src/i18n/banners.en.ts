@@ -35,8 +35,6 @@ export const bannersEn = {
   linkNone: 'Nothing',
   linkStore: 'A store',
   linkType: 'A kind of store',
-  searchStore: 'Find a store by name',
-  store: 'Store',
   storeType: 'Kind of store',
   choose: 'Choose…',
   unavailable: 'Not shown to anyone: paused, closed or switched off.',

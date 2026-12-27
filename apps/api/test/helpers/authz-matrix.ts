@@ -32,6 +32,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'communications.manage': ['SUPER_ADMIN'],
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
   'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
+  'accounting.read+users.read': ['FINANCE', 'SUPER_ADMIN'],
   'settlements.read': ['FINANCE', 'SUPER_ADMIN'],
   'settlements.prepare': ['FINANCE', 'SUPER_ADMIN'],
   'settlements.approve': ['FINANCE', 'SUPER_ADMIN'],
@@ -65,11 +66,13 @@ export const HOLDERS: Record<string, Persona[]> = {
   'merchants.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'store_types.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'banners.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'insights.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.cancel': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read+users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'policies.finance.manage': ['FINANCE', 'SUPER_ADMIN'],
   'policies.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'branding.manage': ['SUPER_ADMIN'],
   'pricing.manage': ['FINANCE', 'SUPER_ADMIN'],
   'promotions.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'promotions.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
@@ -98,6 +101,7 @@ const lines = (block: string) =>
  */
 export const ROUTES: Record<string, string[]> = {
   'operations.failed_jobs': lines(`
+    GET /admin/failed-jobs/event-types
     GET /admin/failed-jobs
     GET /admin/failed-jobs/:jobId
     POST /admin/failed-jobs/:jobId/retry
@@ -294,7 +298,12 @@ export const ROUTES: Record<string, string[]> = {
     POST /courier/deliveries/:deliveryId/incident-evidence
     POST /courier/deliveries/:deliveryId/incident-evidence/:evidenceId/supersede
   `),
-  'audit.read': ['GET /admin/system/storage', 'GET /admin/audit-logs'],
+  'audit.read': [
+    'GET /admin/system/storage',
+    'GET /admin/audit-logs',
+    'GET /admin/audit-logs/terms',
+  ],
+  'accounting.read+users.read': ['GET /admin/choices/ledger-parties'],
   'support.own': lines(`
     POST /support/tickets
     GET /support/tickets
@@ -330,6 +339,12 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/payment-providers
   `),
   'settlements.read': lines(`
+    GET /admin/settlements/statements/:statementId/document
+    GET /admin/settlements/statements/:statementId/document/file
+    GET /admin/settlements/reports/payouts/document
+    GET /admin/settlements/reports/payouts/document/file
+    GET /admin/settlements/reports/in-flight/document
+    GET /admin/settlements/reports/in-flight/document/file
     GET /admin/settlements/reports/payouts
     GET /admin/settlements/reports/payouts.csv
     GET /admin/settlements/reports/in-flight
@@ -395,6 +410,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/ledger/adjustments/:adjustmentId/reject
   `),
   'accounting.read': lines(`
+    GET /admin/accounting/report-documents/:report
+    GET /admin/accounting/report-documents/:report/file
+    GET /admin/choices/ledger-accounts
     GET /admin/accounting/ledger-reports/movements
     GET /admin/accounting/ledger-reports/movements.csv
     GET /admin/accounting/ledger-reports/income-summary
@@ -471,7 +489,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/compensation-proposals/:id/approve
     POST /admin/compensation-proposals/:id/reject
   `),
-  'courier.pay.read': ['GET /admin/courier-pay-additions'],
+  'courier.pay.read': ['GET /admin/courier-pay-additions', 'GET /admin/choices/deliveries'],
   'courier.pay.manage': lines(`
     POST /admin/deliveries/:deliveryId/courier-pay-additions
     POST /admin/courier-pay-additions/:id/approve
@@ -481,6 +499,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/courier-pay-addition-reversals/:id/reject
   `),
   'courier_cash.read': lines(`
+    GET /admin/cash-reconciliation/document
+    GET /admin/cash-reconciliation/document/file
+    GET /admin/choices/couriers
     GET /admin/couriers/:courierId/cash
     GET /admin/couriers/:courierId/cash/handovers/:handoverId
     GET /admin/cash-hand-ins/attention
@@ -595,13 +616,22 @@ export const ROUTES: Record<string, string[]> = {
     PUT /admin/store-types/:storeTypeId/markets/:marketId/later-orders
   `),
   'orders.read': [
+    'GET /admin/overview',
     'GET /admin/orders',
     'GET /admin/orders/awaiting-answer',
     'GET /admin/orders/later-attention',
     'GET /admin/orders/:orderId',
   ],
+  'insights.read': ['GET /admin/insights/sales', 'GET /admin/insights/delivery'],
   'orders.cancel': ['POST /admin/orders/:orderId/cancel'],
+  'branding.manage': lines(`
+    GET /admin/report-design/reports
+    POST /admin/report-design/sample
+    POST /admin/report-design/sample/file
+  `),
   'policies.read': lines(`
+    GET /admin/choices/merchants
+    GET /admin/choices/stores
     GET /admin/policies
     GET /admin/policies/subjects/:scope
     GET /admin/policies/:key/scopes/:scope
@@ -661,6 +691,7 @@ export const ROUTES: Record<string, string[]> = {
   'roles.platform.manage': ['POST /admin/staff'],
   'orders.read+users.read': ['GET /admin/directory/customers/:customerId'],
   'users.read': lines(`
+    GET /admin/choices/accounts
     GET /admin/users/:userId
     GET /admin/customers/:customerId/cash-block
     GET /admin/directory/customers
@@ -1022,6 +1053,8 @@ export const STEP_UP: Record<string, StepUp> = {
 
   // Configuration: policies, pricing, providers.
   'PUT /admin/policies/:key/scopes/:scope': byPolicy,
+  'POST /admin/report-design/sample': no('shows made-up figures and saves nothing'),
+  'POST /admin/report-design/sample/file': no('shows made-up figures and saves nothing'),
   'POST /admin/policies/:key/scopes/:scope/scheduled/:revision/cancel': byPolicy,
   'POST /admin/courier-addition-rules': yes,
   'POST /admin/courier-addition-rules/:ruleId/retire': yes,
@@ -1133,5 +1166,6 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'support.tickets': false,
   'reviews.rules': false,
   'platform.branding': false,
+  'platform.report_design': false,
   'maps.providers': false,
 };

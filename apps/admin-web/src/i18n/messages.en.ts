@@ -3,6 +3,9 @@
  * every key (the compiler and `tests/unit/i18n.test.ts` check it). Functions take the values a
  * text includes.
  */
+import { choicesEn } from './choices.en';
+import { reportDesignEn, reportErrorsEn, reportsEn } from './reports.en';
+import { overviewEn } from './overview.en';
 import { laterEn } from './later.en';
 import { liveMapEn } from './live-map.en';
 import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
@@ -165,6 +168,7 @@ export const en = {
       'Accept the documents this kind of store needs before opening the branch.',
     DOCUMENT_NOT_ACCEPTED: 'This document is not accepted.',
     ...financeErrorsEn,
+    ...reportErrorsEn,
     ...outgoingErrorsEn,
     ...refundErrorsEn,
     REVIEW_NOT_FOUND: 'This review does not exist.',
@@ -439,12 +443,11 @@ export const en = {
     menu: 'Menu',
     closeMenu: 'Close the menu',
     groups: {
-      operations: 'Operations',
+      operations: 'Daily work',
       people: 'People and stores',
       money: 'Money',
       offers: 'Offers',
-      rules: 'Prices and rules',
-      platform: 'Platform',
+      setup: 'Setup',
       administration: 'Administration',
     },
   },
@@ -496,11 +499,8 @@ export const en = {
     liftBlock: 'Lift the block',
     title: 'Users',
     find: 'Find a user',
-    validId: 'Enter a valid user ID (UUID)',
-    userId: 'User ID',
-    lookUp: 'Look up',
-    searchLater:
-      'Search by phone, email or name needs a list endpoint (planned with the admin directory, T-WEB-006).',
+    others:
+      'Customers, couriers and staff are all in this list. Type a name or the end of a phone number to narrow it.',
     loadFailed: 'Could not load the user. Try again.',
     phone: 'Phone',
     verified: '(verified)',
@@ -631,6 +631,7 @@ export const en = {
     market: 'Market',
     branches: 'Branches',
     addTitle: 'Add a merchant',
+    byName: 'Name contains',
     created: (name: string) => `Merchant ${name} created (pending review).`,
     open: 'Open',
     merchantName: 'Merchant name',
@@ -829,8 +830,7 @@ export const en = {
   cash: {
     title: 'Courier cash',
     find: 'Find a courier',
-    courierId: 'Courier ID',
-    lookUp: 'Look up',
+    byName: 'Courier name',
     custody: 'Cash custody',
     inHand: 'Cash in hand',
     inProgress: 'Deliveries in progress',
@@ -1156,8 +1156,6 @@ export const en = {
       `Waited ${waited} min, ${grace} min grace, ${paid} min paid`,
     capped: 'limited by the cap',
     proposeTitle: 'Propose a bonus or adjustment',
-    deliveryId: 'Delivery id',
-    deliveryHint: 'The id of a delivery that had a courier (in this market).',
     amount: (currency: string) => `Amount (${currency})`,
     reason: 'Reason',
     submit: 'Send for review',
@@ -1166,8 +1164,7 @@ export const en = {
     reject: 'Reject',
     waitingOther: 'Waiting for another person to decide.',
     oneCourier: 'One courier (needs a second person)',
-    courierId: 'Courier id',
-    courierHint: 'From the courier directory. Only this courier sees this rate.',
+    courierHint: 'Only this courier sees this rate.',
     courierReason: 'Why this courier has a rate of their own',
     courierLabel: (ref: string) => `Courier ${ref}`,
     enterReason: 'Give a reason of at least 3 characters.',
@@ -1430,7 +1427,6 @@ export const en = {
     noChains: 'No chains set.',
     defaultChain: 'default',
     channel: 'Channel',
-    country: 'Country code (empty: default)',
     addToChain: 'Add to chain, in order',
     emptyChain: 'Empty: saving removes this chain.',
     smsFirst: 'A phone chain starts with an SMS provider. WhatsApp comes after it.',
@@ -1451,7 +1447,6 @@ export const en = {
     operatorsNote:
       'An operator is recognised by the first digits of the national number. A number moved to another operator keeps its digits, so keep a fallback in the chain.',
     noOperators: 'No operators.',
-    operatorCountry: 'Country code',
     prefixes: 'First digits, separated by commas',
     addOperator: 'Add operator',
     remove: 'Remove (with its chain)',
@@ -1505,7 +1500,6 @@ export const en = {
     languages: { ar: 'Arabic', en: 'English' },
     scope: 'Applies to',
     scopes: { GLOBAL: 'Everywhere', COUNTRY: 'A country', MARKET: 'A market' },
-    countryCode: 'Country code',
     market: 'Market',
     liveVersion: (n: number) => `Version ${n} is published.`,
     builtInInUse: 'Nothing is published: the built-in text is used.',
@@ -1553,9 +1547,11 @@ export const en = {
   },
   failedJobs: {
     title: 'Failed jobs',
-    intro: 'Review failed integration events and retry after fixing the cause.',
+    intro:
+      'Work done in the background (messages, notices to stores) that stopped after several tries. Look at the details, fix the cause, then retry.',
     eventType: 'Event type',
     reason: 'Reason for retry',
+    reasonHint: 'Write it first; it is kept with every job you retry.',
     attempts: 'Attempts',
     created: 'Created',
     action: 'Action',
@@ -1589,8 +1585,6 @@ export const en = {
     noHolds: 'No legal holds.',
     active: 'Active',
     released: 'Released',
-    countryCode: 'Country code',
-    userId: 'Account ID',
     reason: 'Reason',
     place: 'Place hold',
     releaseReason: 'Reason for release',
@@ -1758,7 +1752,6 @@ export const en = {
     layerDefault: 'Built-in default',
     layerInherited: 'Inherited',
     layerOverride: 'Set here',
-    courierId: 'Courier ID',
     open: 'Open',
     choose: 'Choose…',
     notSet: 'Not set',
@@ -2073,7 +2066,6 @@ export const en = {
     ratingFilter: 'Store rating',
     hiddenFilter: 'Hidden',
     marketFilter: 'Market',
-    oneStore: 'Only reviews of',
     allStores: 'Show all branches',
     none: 'No reviews match.',
     storeRating: (n: number) => `Store ${n}/5`,
@@ -2090,9 +2082,10 @@ export const en = {
   auditLog: {
     title: 'Audit log',
     intro: 'Who did what, and when. Entries cannot be changed or deleted.',
-    actor: 'Actor id',
+    actor: 'Who did it',
     action: 'Action',
-    actionHint: 'An exact action, or a prefix ending in a dot, such as support.',
+    wholeGroup: 'every action of this group',
+    actionHint: 'The lists hold what the latest entries use. An older word can still be typed.',
     resourceType: 'Resource type',
     resourceId: 'Resource id',
     requestId: 'Request id',
@@ -2102,7 +2095,6 @@ export const en = {
     clear: 'Clear',
     since: (date: string) => `Showing entries since ${date}. Set “From” to look further back.`,
     none: 'No entries match.',
-    badActor: 'The actor id is not a valid id.',
     badAction: 'The action may hold only Latin letters, digits, dots, dashes and underscores.',
     time: 'Time',
     who: 'Actor',
@@ -2112,19 +2104,10 @@ export const en = {
     system: 'System',
   },
 
-  overview: {
-    welcome: (name: string) => `Welcome, ${name}`,
-    account: 'Your account',
-    roles: 'Roles',
-    twoFactor: 'Two-factor',
-    enabled: 'Enabled',
-    notEnabled: 'Not enabled',
-    attention: 'Needs attention',
-    waitingCourier: 'Waiting for a courier',
-    waitingCode: 'Waiting for a code',
-    toResolve: 'Failed, to resolve',
-    seeAll: 'Work on these',
-  },
+  choices: choicesEn,
+  reportFiles: reportsEn,
+  reportDesign: reportDesignEn,
+  overview: overviewEn,
 };
 
 /** Every text, with the same keys in every language. */

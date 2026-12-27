@@ -21,6 +21,7 @@ import {
   SelectField,
   StatusTag,
 } from '../../components/ui';
+import { StoreField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { actOnStoreOffer, listStoreOffers } from '../../server/promotions.functions';
@@ -124,11 +125,13 @@ function StoreOffersPage() {
             </option>
           ))}
         </SelectField>
-        {store && (
-          <Button variant="ghost" onClick={() => setStore(null)}>
-            {t.promotions.store}: {store.name} ✕
-          </Button>
-        )}
+        <StoreField
+          marketId={marketId || undefined}
+          empty={t.choices.all}
+          data-testid="offer-store"
+          value={store?.id}
+          onChange={(id, option) => setStore(id ? { id, name: option?.name ?? id } : null)}
+        />
       </div>
       {marketId && limits && !(limits.value?.maxOfferRateBps && limits.value.maxOfferDays) && (
         <LimitsMissing marketId={marketId} text={t.promotions.offerLimitsMissing} />

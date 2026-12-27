@@ -1,21 +1,11 @@
-import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
 import { hasPermission } from '../../lib/permissions';
-import { useHydrated } from '../../lib/use-hydrated';
-import {
-  Alert,
-  Button,
-  Card,
-  errorMessages,
-  Loading,
-  Notice,
-  StatusTag,
-  TextField,
-} from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
+import { AccountField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import {
   activateUser,
@@ -37,48 +27,31 @@ export const Route = createFileRoute('/_authed/users')({
 function UsersPage() {
   const t = useT();
   const { id } = Route.useSearch();
+  const { profile } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
-  const hydrated = useHydrated();
-  const form = useForm({
-    defaultValues: { userId: id ?? '' },
-    validators: { onSubmit: z.object({ userId: z.uuid(t.users.validId) }) },
-    onSubmit: ({ value }) => navigate({ search: { id: value.userId } }),
-  });
 
   return (
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.users.title}</h1>
       <Card title={t.users.find}>
-        <form
-          className="flex flex-wrap items-end gap-3"
-          noValidate
-          method="post"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <div className="flex-1">
-            <form.Field name="userId">
-              {(field) => (
-                <TextField
-                  label={t.users.userId}
-                  dir="ltr"
-                  name={field.name}
-                  value={field.state.value}
-                  onChange={(e) => field.handleChange(e.target.value.trim())}
-                  errors={errorMessages(field.state.meta.errors)}
-                />
-              )}
-            </form.Field>
-          </div>
-          <Button type="submit" disabled={!hydrated}>
-            {t.users.lookUp}
-          </Button>
-        </form>
-        <p className="mt-2 ws-caption text-text-muted">{t.users.searchLater}</p>
+        <div className="max-w-xl">
+          <AccountField
+            data-testid="user-account"
+            value={id}
+            onChange={(to) => to && void navigate({ search: { id: to } })}
+          />
+        </div>
+        <p className="mt-2 ws-caption text-text-muted">
+          {t.users.others}{' '}
+          {hasPermission(profile, 'deliveries.manage') &&
+            hasPermission(profile, 'courier_cash.read') && (
+              <Link to="/courier-directory" className="link">
+                {t.nav.courierDirectory}
+              </Link>
+            )}
+        </p>
       </Card>
-      {id && <UserDetails userId={id} />}
+      {id && <UserDetails key={id} userId={id} />}
     </div>
   );
 }

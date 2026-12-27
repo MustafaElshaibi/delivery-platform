@@ -124,6 +124,10 @@ test('Operations sees couriers and deliveries, opens one on the map and assigns 
   const violations = await serveMap(page);
   await operationsSignIn(page, await staffAccount('OPS_ADMIN'));
   await page.getByRole('link', { name: 'Live map', exact: true }).click();
+  // The overview has its own Market select and stays on screen until this page is ready.
+  await expect(page.getByRole('heading', { level: 1, name: 'Live map' })).toBeVisible({
+    timeout: 30_000,
+  });
   await page.getByLabel('Market').selectOption(branch.marketId);
   await expect(mapOf(page)).toHaveAttribute('data-map-source', 'vector', { timeout: 30_000 });
 

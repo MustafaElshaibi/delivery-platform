@@ -21,6 +21,9 @@ import { SettlementModule } from './modules/settlement/settlement.module.js';
 import { OutgoingMoneyApiModule } from './modules/outgoing-money/outgoing-money-api.module.js';
 import { SupportModule } from './modules/support/support.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
+import { ReportingModule } from './modules/reporting/reporting.module.js';
+import { StaffChoicesModule } from './modules/staff-choices/staff-choices.module.js';
+import { StaffOverviewModule } from './modules/staff-overview/staff-overview.module.js';
 import { StoreDebtModule } from './modules/store-debt/store-debt.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { PromotionsModule } from './modules/promotions/promotions.module.js';
@@ -43,6 +46,7 @@ import {
  * Global guards run in this order: rate limit → authentication → permissions.
  */
 import { CommunicationsAdminModule } from './modules/communications/communications-admin.module.js';
+import { InsightsModule } from './modules/insights/insights.module.js';
 import { FilesModule } from './modules/files/files.module.js';
 @Module({
   imports: [
@@ -75,7 +79,11 @@ import { FilesModule } from './modules/files/files.module.js';
     RetentionModule,
     SupportModule,
     ReviewsModule,
+    InsightsModule,
     AuditLogModule,
+    ReportingModule,
+    StaffChoicesModule,
+    StaffOverviewModule,
     FavouriteStoresModule,
   ],
   controllers: [HealthController],

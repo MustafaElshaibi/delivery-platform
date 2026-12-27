@@ -1,6 +1,6 @@
 import type { components } from '@dp/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import {
@@ -173,9 +173,14 @@ function OrderDetail({ order }: { order: Order }) {
               <dt className="inline font-medium">{t.orders.contact}: </dt>
               <dd className="inline">
                 <bdi>{order.address.contactName ?? '—'}</bdi>{' '}
-                <span dir="ltr" data-testid="contact-phone">
+                <a
+                  href={`tel:${order.address.contactPhone}`}
+                  className="link"
+                  dir="ltr"
+                  data-testid="contact-phone"
+                >
                   {order.address.contactPhone}
-                </span>
+                </a>
               </dd>
             </div>
             <div>
@@ -223,9 +228,11 @@ function OrderDetail({ order }: { order: Order }) {
               <div>
                 <dt className="inline font-medium">{t.orders.courier}: </dt>
                 <dd className="inline font-mono" dir="ltr">
-                  {order.delivery.courierId
-                    ? `#${order.delivery.courierId.replace(/-/g, '').slice(-6).toUpperCase()}`
-                    : t.orders.noCourier}
+                  {order.delivery.courierId ? (
+                    <CourierLink courierId={order.delivery.courierId} />
+                  ) : (
+                    t.orders.noCourier
+                  )}
                 </dd>
               </div>
               {order.delivery.pinRequired && <div>{t.orders.pinRequired}</div>}
@@ -317,6 +324,20 @@ function OrderDetail({ order }: { order: Order }) {
         </ol>
       </Card>
     </>
+  );
+}
+
+/** The code people read out, leading to the courier's page for staff who may open it. */
+function CourierLink({ courierId }: { courierId: string }) {
+  const { profile } = Route.useRouteContext();
+  const code = `#${courierId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+  return hasPermission(profile, 'deliveries.manage') &&
+    hasPermission(profile, 'courier_cash.read') ? (
+    <Link to="/courier-directory/$courierId" params={{ courierId }} className="link">
+      {code}
+    </Link>
+  ) : (
+    code
   );
 }
 
