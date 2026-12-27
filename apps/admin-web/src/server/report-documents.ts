@@ -9,7 +9,8 @@ const LEDGER = '/api/v1/admin/accounting/report-documents/{report}' as const;
 
 /** What the ledger is asked: everything but the report's name, which is in the path. */
 function ledgerAsk(question: ReportQuestion) {
-  if (!('from' in question || 'asOf' in question) || question.report === 'payouts') return null;
+  if (!('from' in question || 'asOf' in question)) return null;
+  if (question.report === 'payouts' || question.report === 'insights') return null;
   const { report, ...query } = question;
   return { report, query };
 }
@@ -40,6 +41,12 @@ export function askPreview(api: Api, question: ReportQuestion, language: ReportL
       return api.GET('/api/v1/admin/cash-reconciliation/document', {
         params: { query: { marketId: question.marketId, language } },
       });
+    case 'insights': {
+      const { report: _, ...query } = question;
+      return api.GET('/api/v1/admin/insights/document', {
+        params: { query: { ...query, language } },
+      });
+    }
     default:
       throw new Error(`Unknown report ${question.report}`);
   }
@@ -83,6 +90,13 @@ export function askFile(
         params: { query: { marketId: question.marketId, ...file } },
         parseAs,
       });
+    case 'insights': {
+      const { report: _, ...query } = question;
+      return api.GET('/api/v1/admin/insights/document/file', {
+        params: { query: { ...query, ...file } },
+        parseAs,
+      });
+    }
     default:
       throw new Error(`Unknown report ${question.report}`);
   }

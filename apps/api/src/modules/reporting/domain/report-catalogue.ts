@@ -51,6 +51,12 @@ const OWNERS: OptionalColumn = {
 };
 const RECORD: OptionalColumn = { key: 'record', label: words('السجل', 'Record'), shown: true };
 
+const RATING: OptionalColumn = {
+  key: 'rating',
+  label: words('تقييم المندوب', 'Courier rating'),
+  shown: true,
+};
+
 const entry = (
   title: Words,
   optional: readonly OptionalColumn[] = [],
@@ -96,6 +102,7 @@ export const REPORT_CATALOGUE: Readonly<Record<ReportName, ReportEntry>> = {
   'cash-reconciliation': entry(words('مطابقة نقد المندوبين', 'Courier cash reconciliation'), [], {
     wide: true,
   }),
+  insights: entry(words('مؤشرات الأعمال', 'Business insights'), [RATING], { wide: true }),
 };
 
 /** The label of an optional column, as its report prints it. */

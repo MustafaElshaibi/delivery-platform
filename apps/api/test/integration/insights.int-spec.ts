@@ -326,6 +326,113 @@ describe('Insights for staff (real API + PostgreSQL)', () => {
     expect((await data('delivery', {}, finance)).couriers).toEqual([mine]);
   });
 
+  it('counts so many days up to today on the clock of the selection', async () => {
+    const ask = (query: Record<string, string>) =>
+      world
+        .http()
+        .get('/api/v1/admin/insights/sales')
+        .query({ marketId: market, ...query })
+        .set(ops);
+    const week = await ask({ days: '7', cityId: cityA }).expect(200);
+    expect(week.body.data).toMatchObject({ from: day(6), to: day(0), days: 7, timezone: timeZone });
+    // Exactly one way to say the period.
+    for (const query of [{}, { from: day(3) }, { days: '7', from: day(3), to: day(0) }]) {
+      const res = await ask(query as Record<string, string>).expect(400);
+      expect(res.body.error.code).toBe('INSIGHTS_PERIOD_INVALID');
+    }
+    for (const days of ['0', '93', '1.5', 'week']) await ask({ days }).expect(400);
+  });
+
+  it('prints the same figures as a report, and audits each file', async () => {
+    const ask = (path: string, query: Record<string, string>, auth = ops) =>
+      world
+        .http()
+        .get(`/api/v1/admin/insights/${path}`)
+        .query({ marketId: market, from: day(6), to: day(0), ...query })
+        .set(auth);
+    interface Table {
+      title: string;
+      columns: { key: string }[];
+      rows: { cells: (string | null)[] }[];
+      more?: boolean;
+    }
+    const paper = async (query: Record<string, string>, auth = ops) => {
+      const { content } = (await ask('document', query, auth).expect(200)).body.data;
+      const table = (title: string) => (content.tables as Table[]).find((t) => t.title === title)!;
+      return {
+        content,
+        cells: (title: string) => table(title).rows.map((r) => r.cells),
+        columns: (title: string) => table(title).columns.map((c) => c.key),
+      };
+    };
+    const en = await paper({ language: 'en' });
+    expect(en.cells('Sales')).toEqual([
+      ['Sales', '6000.00', '1200.00'],
+      ['Average order', '2000.00', '1200.00'],
+      expect.anything(),
+    ]);
+    expect(en.cells('What became of the orders')[0]).toEqual(['All orders placed', '6', '1']);
+    expect(en.cells('Why orders ended without delivery')).toEqual([
+      ['Cancelled', 'Suspected fraud', '1'],
+      ['Rejected by the store', 'Store too busy', '1'],
+    ]);
+    expect(en.cells('How long delivery takes')).toEqual([
+      ['From order to door', '3', '30', '38', '30'],
+      ['Finding a courier', '1', '1', '1', null],
+      ['Courier waiting at the store', '1', '5', '5', null],
+      ['From store to customer', '1', '15', '15', null],
+    ]);
+    expect(en.cells('Couriers')[0]!.slice(1)).toEqual([
+      '1',
+      '0',
+      '2',
+      '1',
+      '1',
+      '0',
+      '15',
+      '4.0 (1)',
+    ]);
+    expect(en.cells('By day').at(-1)).toEqual(['Total', '6', '3', '6000.00']);
+    expect(en.cells('By hour')).toHaveLength(24);
+
+    // Finance may not read reviews, so its report has no ratings.
+    expect((await paper({ language: 'en' }, finance)).columns('Couriers')).not.toContain('rating');
+    const ar = await paper({ language: 'ar', cityId: cityB, storeId: b.storeId });
+    expect(ar.content.title).toBe('مؤشرات الأعمال');
+    expect(ar.content.facts.map((f: { value: string }) => f.value)).toContain('المكلا');
+    expect(ar.cells('المبيعات')[0]).toEqual(['المبيعات', '3600.00', '1200.00']);
+    // A line for each of ninety days, and the total.
+    expect((await paper({ language: 'en', from: day(89) })).cells('By day')).toHaveLength(91);
+
+    for (const format of ['xlsx', 'docx', 'pdf']) {
+      const file = await ask('document/file', { language: 'ar', format, from: day(89) })
+        .buffer()
+        .parse((res, done) => {
+          const parts: Buffer[] = [];
+          res.on('data', (part: Buffer) => parts.push(part));
+          res.on('end', () => done(null, Buffer.concat(parts)));
+        })
+        .expect(200);
+      expect((file.body as Buffer).toString('latin1', 0, 4)).toBe(
+        format === 'pdf' ? '%PDF' : 'PK\u0003\u0004',
+      );
+    }
+    const audits = await prisma.auditLog.findMany({
+      where: {
+        action: 'insights.report_exported',
+        metadata: { path: ['marketId'], equals: market },
+      },
+    });
+    expect(audits.map((x) => (x.metadata as { format: string }).format).sort()).toEqual([
+      'docx',
+      'pdf',
+      'xlsx',
+    ]);
+    const support = await world.staff('SUPPORT');
+    await ask('document', { language: 'en' }, support).expect(403);
+    await ask('document/file', { language: 'en', format: 'pdf' }, support).expect(403);
+  });
+
   it('refuses a period that is reversed, in the future, too long or not a date', async () => {
     const code = async (query: Record<string, string>) => {
       const res = await read('sales', query);

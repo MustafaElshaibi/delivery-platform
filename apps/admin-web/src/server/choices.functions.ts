@@ -25,6 +25,12 @@ export const merchantChoices = createServerFn({ method: 'POST' })
     call((api) => api.GET('/api/v1/admin/choices/merchants', { params: { query: data } })),
   );
 
+export const cityChoices = createServerFn({ method: 'POST' })
+  .validator(z.object({ q: page.q, id: page.id, marketId }))
+  .handler(async ({ data }) =>
+    call((api) => api.GET('/api/v1/admin/choices/cities', { params: { query: data } })),
+  );
+
 export const storeChoices = createServerFn({ method: 'POST' })
   .validator(z.object({ ...page, marketId, merchantId: z.uuid().optional() }))
   .handler(async ({ data }) =>

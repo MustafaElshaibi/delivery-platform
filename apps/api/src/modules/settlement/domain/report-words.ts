@@ -45,7 +45,6 @@ export const SETTLEMENT_WORDS = {
   caseKind: w('نوع الحالة', 'Kind of case'),
   escalated: w('مصعّدة', 'Escalated'),
   period: w('الفترة (بالتوقيت العالمي)', 'Period (UTC)'),
-  to: w('إلى', 'to'),
   start: w('أول كشف', 'the start'),
   statement: w('رقم الكشف', 'Statement ID'),
   broughtForward: w('مرحَّل من قبل', 'Brought forward'),

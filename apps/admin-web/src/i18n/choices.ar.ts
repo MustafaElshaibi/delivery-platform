@@ -15,6 +15,7 @@ export const choicesAr: typeof choicesEn = {
   failed: 'تعذّر تحميل القائمة. حاول مرة أخرى.',
   gone: 'لم يعد موجودًا',
   country: 'الدولة',
+  city: 'المدينة',
   market: 'السوق',
   merchant: 'التاجر',
   store: 'المتجر',

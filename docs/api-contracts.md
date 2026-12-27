@@ -753,11 +753,14 @@ All routes need `orders.own` and act only on the signed-in customer.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/admin/insights/sales` | `insights.read` | `marketId, from, to` (dates, both included), `cityId?, storeId?`. `{from, to, days, timezone, currency, current, previous, byDay[], byHour[24], products[≤ 10], bestStores[≤ 10], lostStores[≤ 10], closures[], customers}` |
+| GET | `/admin/insights/sales` | `insights.read` | `marketId`, then `days` (1 to 92, up to today) or `from` and `to` (dates, both included), `cityId?, storeId?`. `{from, to, days, timezone, currency, current, previous, byDay[], byHour[24], products[≤ 10], bestStores[≤ 10], lostStores[≤ 10], closures[], customers}` |
 | GET | `/admin/insights/delivery` | `insights.read` | Same query. `{current, previous, courierCount, couriers[≤ 50]}`: outcomes, offers, and how long each part took (median and ninth decile, seconds) |
+| GET | `/admin/insights/document` | `insights.read` | Same query and `language`. Both answers as one report, for the preview |
+| GET | `/admin/insights/document/file` | `insights.read` | Same query, `language` and `format` = xlsx, docx or pdf. Audited as `insights.report_exported` |
+| GET | `/admin/choices/cities` | `policies.read` | `q?, marketId?, id?`. The cities to choose from, all in one page |
 
 - What an order and a sale are: [store sales](#store-sales-t-merchant-011-implemented), from the same queries, so staff and stores see the same figures.
-- Days follow the clock of the city, or the one most cities of the market use. `to` is today or earlier (400 `INSIGHTS_PERIOD_INVALID`), at most 92 days (400 `INSIGHTS_PERIOD_TOO_LONG`). A city or branch of another market is 404.
+- Days follow the clock of the city, or the one most cities of the market use. Both `days` and dates, neither, or only one date: 400 `INSIGHTS_PERIOD_INVALID`. `to` is today or earlier (400 `INSIGHTS_PERIOD_INVALID`), at most 92 days (400 `INSIGHTS_PERIOD_TOO_LONG`). A city or branch of another market is 404.
 - `closures` gives every reason, staff reasons included. `lostStores`: orders the store rejected or did not answer.
 - `customers.new`: the first order **in the selection** falls in the period; `repeat`: more than one order in it. Customers are counted, never named.
 - A delivery counts from when the store accepted the order. `doorToDoor` runs from placing, by the day of placing, without orders for a later time.

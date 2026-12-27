@@ -55692,10 +55692,21 @@
             }
           },
           {
-            "name": "from",
-            "required": true,
+            "name": "days",
+            "required": false,
             "in": "query",
-            "description": "First day, on the clock of the market or city",
+            "description": "So many days up to today, on the clock of the market or city. This or `from`, `to`",
+            "schema": {
+              "minimum": 1,
+              "maximum": 92,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, on the same clock",
             "schema": {
               "format": "date",
               "type": "string"
@@ -55703,7 +55714,7 @@
           },
           {
             "name": "to",
-            "required": true,
+            "required": false,
             "in": "query",
             "description": "Last day, today or earlier; at most 92 days",
             "schema": {
@@ -55824,10 +55835,21 @@
             }
           },
           {
-            "name": "from",
-            "required": true,
+            "name": "days",
+            "required": false,
             "in": "query",
-            "description": "First day, on the clock of the market or city",
+            "description": "So many days up to today, on the clock of the market or city. This or `from`, `to`",
+            "schema": {
+              "minimum": 1,
+              "maximum": 92,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, on the same clock",
             "schema": {
               "format": "date",
               "type": "string"
@@ -55835,7 +55857,7 @@
           },
           {
             "name": "to",
-            "required": true,
+            "required": false,
             "in": "query",
             "description": "Last day, today or earlier; at most 92 days",
             "schema": {
@@ -55936,6 +55958,334 @@
           }
         },
         "summary": "Delivery times and couriers of a period, beside the one before",
+        "tags": [
+          "admin-insights"
+        ]
+      }
+    },
+    "/api/v1/admin/insights/document": {
+      "get": {
+        "operationId": "Insights_document",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "description": "One market: its amounts share a currency",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "description": "So many days up to today, on the clock of the market or city. This or `from`, `to`",
+            "schema": {
+              "minimum": 1,
+              "maximum": 92,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, on the same clock",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day, today or earlier; at most 92 days",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": false,
+            "in": "query",
+            "description": "Only the branches in this city",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "storeId",
+            "required": false,
+            "in": "query",
+            "description": "Only this branch",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "Language of the report (default ar)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReportPreviewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Both answers as one report, as it will be printed, in its design",
+        "tags": [
+          "admin-insights"
+        ]
+      }
+    },
+    "/api/v1/admin/insights/document/file": {
+      "get": {
+        "operationId": "Insights_file",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "description": "One market: its amounts share a currency",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "description": "So many days up to today, on the clock of the market or city. This or `from`, `to`",
+            "schema": {
+              "minimum": 1,
+              "maximum": 92,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, on the same clock",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day, today or earlier; at most 92 days",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": false,
+            "in": "query",
+            "description": "Only the branches in this city",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "storeId",
+            "required": false,
+            "in": "query",
+            "description": "Only this branch",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "Language of the report (default ar)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xlsx",
+                "docx",
+                "pdf"
+              ]
+            }
+          },
+          {
+            "name": "inline",
+            "required": false,
+            "in": "query",
+            "description": "Open in the browser, to print, instead of saving",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report as an Excel, Word or PDF file",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Audited: the insights report as an Excel, Word or PDF file",
         "tags": [
           "admin-insights"
         ]
@@ -56270,6 +56620,116 @@
           }
         },
         "summary": "Merchants, A to Z, with their market",
+        "tags": [
+          "admin-choices"
+        ]
+      }
+    },
+    "/api/v1/admin/choices/cities": {
+      "get": {
+        "operationId": "StaffChoices_cities",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Part of a name. For people also the last 4 or more digits of the phone; at least 2 letters",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `nextCursor`",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "Only this one: the name behind an id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ChoicePageDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cities, A to Z, all in one page",
         "tags": [
           "admin-choices"
         ]
@@ -61218,7 +61678,8 @@
               "payouts",
               "in-flight",
               "settlement-statement",
-              "cash-reconciliation"
+              "cash-reconciliation",
+              "insights"
             ]
           },
           "content": {
@@ -64010,7 +64471,8 @@
               "payouts",
               "in-flight",
               "settlement-statement",
-              "cash-reconciliation"
+              "cash-reconciliation",
+              "insights"
             ]
           },
           "title": {
@@ -64068,7 +64530,8 @@
               "payouts",
               "in-flight",
               "settlement-statement",
-              "cash-reconciliation"
+              "cash-reconciliation",
+              "insights"
             ]
           },
           "design": {
@@ -64111,7 +64574,8 @@
               "payouts",
               "in-flight",
               "settlement-statement",
-              "cash-reconciliation"
+              "cash-reconciliation",
+              "insights"
             ]
           },
           "design": {

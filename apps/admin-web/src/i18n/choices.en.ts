@@ -14,6 +14,7 @@ export const choicesEn = {
   failed: 'The list could not be loaded. Try again.',
   gone: 'Not found any more',
   country: 'Country',
+  city: 'City',
   market: 'Market',
   merchant: 'Merchant',
   store: 'Store',

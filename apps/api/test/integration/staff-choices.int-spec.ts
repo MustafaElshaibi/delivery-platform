@@ -95,6 +95,21 @@ describe('Lists to choose from and the report design (real API + PostgreSQL)', (
     expect(market.map((s) => s.id)).toEqual(expect.arrayContaining([shop.storeId, other.storeId]));
   });
 
+  it('lists the cities of a market by either name', async () => {
+    const city = await prisma.city.findUniqueOrThrow({ where: { id: geo.cityId } });
+    const other = await world.geography(ops);
+    const { items, nextCursor } = await page('cities', { marketId: geo.marketId });
+    expect(items).toMatchObject([{ id: city.id, name: city.nameEn, nameAr: city.nameAr }]);
+    expect(nextCursor).toBeNull();
+    for (const q of [city.nameAr, city.nameEn.toUpperCase()]) {
+      expect((await page('cities', { marketId: geo.marketId, q })).items).toHaveLength(1);
+    }
+    expect((await page('cities', { marketId: geo.marketId, q: 'zzz' })).items).toEqual([]);
+    expect((await page('cities', { id: other.cityId })).items.map((c) => c.id)).toEqual([
+      other.cityId,
+    ]);
+  });
+
   it('couriers carry no contact details; accounts carry masked ones', async () => {
     const courier = await world.courier(ops, geo.cityId);
     const id = (await prisma.courierProfile.findFirstOrThrow({ orderBy: { createdAt: 'desc' } }))
@@ -111,7 +126,7 @@ describe('Lists to choose from and the report design (real API + PostgreSQL)', (
 
   it('gives each list only to roles that may see it', async () => {
     const customer = await world.customer();
-    for (const kind of ['merchants', 'stores', 'couriers', 'accounts', 'deliveries']) {
+    for (const kind of ['merchants', 'cities', 'stores', 'couriers', 'accounts', 'deliveries']) {
       await get(`choices/${kind}`, {}, customer.auth).expect(403);
       await get(`choices/${kind}`, {}, support).expect(200);
     }

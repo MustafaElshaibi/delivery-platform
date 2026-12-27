@@ -1,5 +1,6 @@
 import { choicesAr } from './choices.ar';
 import { reportDesignAr, reportErrorsAr, reportsAr } from './reports.ar';
+import { insightsAr, insightsErrorsAr } from './insights.ar';
 import { overviewAr } from './overview.ar';
 import { laterAr } from './later.ar';
 import { liveMapAr } from './live-map.ar';
@@ -172,6 +173,7 @@ export const ar: Messages = {
     DOCUMENT_NOT_ACCEPTED: 'هذا المستند غير مقبول.',
     ...financeErrorsAr,
     ...reportErrorsAr,
+    ...insightsErrorsAr,
     ...outgoingErrorsAr,
     ...refundErrorsAr,
     REVIEW_NOT_FOUND: 'هذا التقييم غير موجود.',
@@ -2085,4 +2087,5 @@ export const ar: Messages = {
   reportFiles: reportsAr,
   reportDesign: reportDesignAr,
   overview: overviewAr,
+  insights: insightsAr,
 };

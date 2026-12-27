@@ -4,7 +4,9 @@ import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { MerchantQueriesModule } from '../merchants/merchants.public.js';
 import { OrderingQueriesModule } from '../ordering/ordering.public.js';
+import { ReportingModule } from '../reporting/reporting.public.js';
 import { ReviewQueriesModule } from '../reviews/reviews.public.js';
+import { InsightsDocuments } from './application/insights-documents.service.js';
 import { InsightsService } from './application/insights.service.js';
 import { InsightsController } from './presentation/insights.controller.js';
 
@@ -17,8 +19,9 @@ import { InsightsController } from './presentation/insights.controller.js';
     OrderingQueriesModule,
     DeliveryQueriesModule,
     ReviewQueriesModule,
+    ReportingModule,
   ],
   controllers: [InsightsController],
-  providers: [InsightsService],
+  providers: [InsightsService, InsightsDocuments],
 })
 export class InsightsModule {}

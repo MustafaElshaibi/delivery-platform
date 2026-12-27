@@ -59,8 +59,8 @@ export function ColumnChart({
   }
 
   return (
-    <div className="columns">
-      <div className="columns__axis" aria-hidden>
+    <div className="ws-columns">
+      <div className="ws-columns__axis" aria-hidden>
         {marks.map((m) => (
           <span key={m.toString()} style={{ insetBlockEnd: `${share(m, top)}%` }}>
             {axis(m)}
@@ -68,7 +68,7 @@ export function ColumnChart({
         ))}
       </div>
       <div
-        className="columns__plot"
+        className="ws-columns__plot"
         role="img"
         aria-label={shown ? `${label}: ${shown.title}, ${shown.detail}` : label}
         tabIndex={0}
@@ -82,7 +82,7 @@ export function ColumnChart({
         {columns.map((c, i) => (
           <span
             key={c.key}
-            className="columns__slot"
+            className="ws-columns__slot"
             data-active={i === active || undefined}
             onPointerEnter={() => setActive(i)}
             onPointerDown={() => setActive(i)}
@@ -92,7 +92,7 @@ export function ColumnChart({
         ))}
         {shown && (
           <span
-            className="columns__tip"
+            className="ws-columns__tip"
             style={
               // Beside the column, on the side with more room.
               active! * 2 < columns.length
@@ -105,7 +105,7 @@ export function ColumnChart({
           </span>
         )}
       </div>
-      <div className="columns__ticks" aria-hidden>
+      <div className="ws-columns__ticks" aria-hidden>
         {columns.map((c) => (
           <span key={c.key}>{c.tick}</span>
         ))}
