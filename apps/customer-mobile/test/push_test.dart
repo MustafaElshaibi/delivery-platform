@@ -72,6 +72,7 @@ void main() {
 
   final targets = <Map<String, Object?>, String>{
     {'type': 'ORDER_ON_THE_WAY', 'orderId': id}: Routes.order(id),
+    {'type': 'DELIVERY_COURIER_MESSAGE', 'orderId': id}: Routes.orderChat(id),
     {'type': 'SUPPORT_TICKET_RESOLVED', 'ticketId': id}: Routes.ticket(id),
     {'type': 'COURIER_APPLICATION_APPROVED'}: Routes.courierApplication,
     {'type': 'MERCHANT_APPLICATION_APPROVED'}: Routes.merchantApplication,

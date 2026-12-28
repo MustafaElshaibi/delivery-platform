@@ -149,6 +149,8 @@ class AppStrings {
   String get markAllRead => _t(_K.markAllRead);
   String get noNotifications => _t(_K.noNotifications);
 
+  String get yourCourier => _t(_K.yourCourier);
+
   /// The text of a notification type (ADR-0015); null for a type this version does not know,
   /// which the list then skips.
   String? notificationText(String type) => switch (type) {
@@ -163,6 +165,7 @@ class AppStrings {
     'ORDER_NOT_DELIVERED' => _t(_K.ntOrderNotDelivered),
     'ORDER_REVISED' => _t(_K.ntOrderRevised),
     'ORDER_AMENDMENT_REQUESTED' => _t(_K.ntAmendmentRequested),
+    'DELIVERY_COURIER_MESSAGE' => _t(_K.ntCourierMessage),
     'SUPPORT_TICKET_REPLIED' => _t(_K.ntSupportReplied),
     'SUPPORT_TICKET_RESOLVED' => _t(_K.ntSupportResolved),
     'COURIER_APPLICATION_APPROVED' => _t(_K.ntCourierApproved),
@@ -786,6 +789,8 @@ enum _K {
   ntOrderOnTheWay,
   ntOrderDelivered,
   ntOrderNotDelivered,
+  ntCourierMessage,
+  yourCourier,
   ntSupportReplied,
   ntSupportResolved,
   ntCourierApproved,
@@ -1221,6 +1226,8 @@ const _ar = <_K, String>{
   _K.ntOrderOnTheWay: 'طلبك في الطريق إليك.',
   _K.ntOrderDelivered: 'تم توصيل طلبك. بالهناء والعافية!',
   _K.ntOrderNotDelivered: 'تعذّر توصيل طلبك.',
+  _K.ntCourierMessage: 'كتب لك المندوب رسالة.',
+  _K.yourCourier: 'مندوبك',
   _K.ntSupportReplied: 'ردّ الدعم على طلبك.',
   _K.ntSupportResolved: 'حلّ الدعم طلبك.',
   _K.ntStoreApproved: 'تمت الموافقة على متجرك.',
@@ -1650,6 +1657,8 @@ const _en = <_K, String>{
   _K.ntOrderOnTheWay: 'Your order is on the way.',
   _K.ntOrderDelivered: 'Your order was delivered. Enjoy!',
   _K.ntOrderNotDelivered: 'Your order could not be delivered.',
+  _K.ntCourierMessage: 'The courier wrote to you.',
+  _K.yourCourier: 'Your courier',
   _K.ntSupportReplied: 'Support replied to your ticket.',
   _K.ntSupportResolved: 'Support resolved your ticket.',
   _K.ntStoreApproved: 'Your store was approved.',

@@ -77,7 +77,8 @@ The consumer timeouts to stay under: the mobile apps wait 20 seconds for an answ
 | Settlement and payout runs, rating rebuild, retention, reconciliation | Many rows | Staff only or scheduled; row locks; batches | Worker jobs, or transactions cut off at 60–120 s |
 | Catalogue import | Up to 2,000 rows | 512 KiB, 1 MB body, store members only | Transaction cut off at 60 s |
 | File completion | Reads and rewrites up to 10 MiB | `ACCOUNT_UPLOADS_PER_HOUR`, size and pixel limits | No decoding of pixels |
-| Orders, support tickets and messages | Writes, notifications, staff time | `ACCOUNT_ORDERS_PER_HOUR`, `ACCOUNT_SUPPORT_TICKETS_PER_HOUR`, `ACCOUNT_SUPPORT_MESSAGES_PER_HOUR` | — |
+| Orders, support tickets and messages | Writes, notifications, staff time | `ACCOUNT_ORDERS_PER_HOUR`, `ACCOUNT_SUPPORT_TICKETS_PER_HOUR`, `ACCOUNT_SUPPORT_MESSAGES_PER_HOUR` |
+| Messages between customer and courier | Writes, one notification while unread | `ACCOUNT_DELIVERY_MESSAGES_PER_HOUR` (120), 500 characters | — | — |
 | Every signed-in change | — | `ACCOUNT_WRITES_PER_MINUTE` | — |
 | Live positions | High rate | Its own per-account limit | Small fixed work |
 

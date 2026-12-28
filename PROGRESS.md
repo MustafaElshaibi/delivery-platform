@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-28, session 73 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-28, session 74 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **74, the courier's name, a call and messages** (2026-12-28): the customer sees who brings the order and can call or write; the courier can write back; staff read a conversation for a complaint, audited (T-DELIVERY-015, D-172). One migration. Deploy the API before the console and the apps. Customers see the courier's own number until calls are switched off. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-74-courier-contact.md)
 - **73, livelier customer app** (2026-12-28): motion, own drawings, offers nearby, the order's updates with times, a richer order list (T-DESIGN-007); own details, addresses and reviews (T-MOBILE-014). Two new read routes, no migration. Deploy the API before the apps. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-73-livelier-apps.md)
 - **72, missing admin screens** (2026-12-27): staff set who delivers for a branch and whether its stock is counted, remove a merchant's team member, and see whether file storage works (T-WEB-021). Admin console only. [Note](docs/sessions/2026-12-27-session-72-admin-screens.md)
 - **71, Insights page** (2026-12-27): staff see how a market sells and delivers, and keep it as Excel, Word or PDF (T-WEB-020). No migration. Deploy the API before the consoles. D-171 is approved: not Support. [Note](docs/sessions/2026-12-27-session-71-insights-page.md)
@@ -44,7 +45,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-197 of 238 tasks are done, 34 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+198 of 239 tasks are done, 34 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -57,7 +58,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P3 Geography, merchants, catalog | 24/24 | – |
 | P4 Cart, pricing, orders | 16/17 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
-| P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
+| P6 Dispatch and delivery | 21/23 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
 | P7 Notifications and maps | 11/14 | Real delivery tests (T-NOTIFY-007); Photon data and route check in Aden (T-MAPS-004); the new app maps on a phone (T-MAPS-006) |
 | P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |

@@ -27,6 +27,7 @@ import {
   STAFF_CANCEL_REASONS,
 } from '../../server/orders.functions';
 import { CustodyCard } from '../../components/custody-card';
+import { DeliveryMessages } from '../../components/delivery-messages';
 import { OrderTickets } from '../../components/order-tickets';
 import { OrderRefunds } from '../../components/order-refunds';
 import { PlatformLegForm } from '../../components/platform-leg-form';
@@ -98,6 +99,9 @@ function OrderPage() {
                 await order.refetch();
               }}
             />
+          )}
+          {order.data.value.delivery && hasPermission(profile, 'deliveries.manage') && (
+            <DeliveryMessages deliveryId={order.data.value.delivery.deliveryId} />
           )}
           {order.data.value.cancellation && <CancellationCard order={order.data.value} />}
           {hasPermission(profile, 'orders.cancel') &&

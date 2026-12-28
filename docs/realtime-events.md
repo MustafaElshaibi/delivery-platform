@@ -52,6 +52,7 @@ Payloads are minimal and contain no personal data. Clients refetch over REST for
 | `delivery.assigned` | `user:{courierId}` | `{ deliveryId, occurredAt }` | `delivery.assigned` |
 | `notification.created` | `user:{userId}` | `{ notificationId, app, type, occurredAt }` | `notification.created` (written with the notification record, ADR-0015). Each app keeps only its own `app` and refetches `GET /me/notifications` |
 | `delivery.status_changed` | `store:{storeId}`, `user:{customerId}`, `user:{courierId}` | `{ deliveryId, orderId, status, occurredAt }` | `delivery.assigned` (store and customer, status `ASSIGNED`), `delivery.at_store`, `picked_up`, `en_route`, `delivered`, `failed`, `searching` |
+| `delivery.messages_changed` | `user:{customerId}`, `user:{courierId}` | `{ deliveryId, orderId, occurredAt }` | `delivery.message_sent` (T-DELIVERY-015). Never the text, never the store. The app reads the conversation again |
 
 ### `delivery.location_updated` (T-MOBILE-004)
 

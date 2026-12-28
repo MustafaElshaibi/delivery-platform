@@ -154,6 +154,7 @@ Edges are enforced by `DELIVERY_EDGES` (`delivery-state.ts`) and the `deliveries
 - During the current assignment: customer first name, phone, address snapshot and delivery instructions.
 - Access ends **immediately** when the assignment ends or is transferred. Later access is permission-gated and audited.
 - Live courier location is shown to the customer only during an active authorised delivery, and only after pickup (T-MOBILE-004): `EN_ROUTE`, or from `PICKED_UP` if policy `delivery.tracking` says so. Never before pickup, never after `DELIVERED`, `FAILED` or a cancellation. The fix must be the current courier's, accepted (unflagged), taken after both the pickup and their assignment (so it cannot show another customer's door), and younger than `maxAgeSeconds`; a courier holding another delivery shows nothing. Where no position exists (no report, or a courier without the app), the customer is told it is not available.
+- **Contact (T-DELIVERY-015, D-172):** from the assignment until the delivery ends, the customer may see the courier's first name and vehicle, call them and exchange messages. A conversation belongs to one assignment: after a release or a custody transfer the next courier starts with an empty one, and the one before can neither read nor write.
 
 ## Scenario handling
 

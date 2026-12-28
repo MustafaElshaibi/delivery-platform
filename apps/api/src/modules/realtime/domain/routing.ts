@@ -20,6 +20,8 @@ export const RealtimeEvent = {
   notificationCreated: 'notification.created',
   /** Not from the outbox: sent by the courier's location report, never stored. */
   locationUpdated: 'delivery.location_updated',
+  /** A new message between customer and courier, or one was seen. Ids only: refetch. */
+  messagesChanged: 'delivery.messages_changed',
 } as const;
 
 /** The outbox event, as the worker receives it. */
@@ -74,6 +76,7 @@ export const REALTIME_SOURCE_EVENTS = [
   'delivery.offered',
   'delivery.assigned',
   'delivery.custody_transferred',
+  'delivery.message_sent',
   ...DELIVERY_STATUS_EVENTS.map((s) => `delivery.${s}`),
   'identity.sessions_revoked',
   'identity.user_suspended',
@@ -176,6 +179,22 @@ export function route(e: SourceEvent, parties: OrderParties | null): RealtimeAct
         rooms: [rooms.user(courierId)],
         event: RealtimeEvent.offerCreated,
         payload: { offerId, deliveryId, expiresAt: text(e, 'expiresAt'), occurredAt: at },
+      },
+    ];
+  }
+
+  if (e.eventType === 'delivery.message_sent') {
+    const deliveryId = text(e, 'deliveryId');
+    const orderId = text(e, 'orderId');
+    const courierId = text(e, 'courierId');
+    if (!deliveryId || !orderId || !courierId) return [];
+    return [
+      {
+        kind: 'emit',
+        // Never the store: the conversation is between the two of them.
+        rooms: [rooms.user(courierId), ...(parties ? [rooms.user(parties.customerId)] : [])],
+        event: RealtimeEvent.messagesChanged,
+        payload: { deliveryId, orderId },
       },
     ];
   }

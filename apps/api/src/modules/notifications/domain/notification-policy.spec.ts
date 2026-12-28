@@ -85,6 +85,29 @@ describe('notification policy', () => {
     ).toEqual([]);
   });
 
+  it('a message notifies the other side once until it is seen (T-DELIVERY-015)', () => {
+    const sent = { deliveryId: 'd1', orderId: 'o1', courierId: 'cour-1', firstUnread: true };
+    const planned = (payload: object) =>
+      plan(ev('delivery.message_sent', { ...sent, ...payload }), parties);
+    expect(planned({ author: 'CUSTOMER' })).toEqual([
+      {
+        userId: 'cour-1',
+        app: 'COURIER_APP',
+        type: 'DELIVERY_CUSTOMER_MESSAGE',
+        data: { deliveryId: 'd1' },
+      },
+    ]);
+    expect(planned({ author: 'COURIER' })).toEqual([
+      {
+        userId: parties.customerId,
+        app: 'CUSTOMER_APP',
+        type: 'DELIVERY_COURIER_MESSAGE',
+        data: { orderId: 'o1' },
+      },
+    ]);
+    expect(planned({ author: 'COURIER', firstUnread: false })).toEqual([]);
+  });
+
   it('a courier holding a cancelled delivery is told; an unassigned one notifies nobody', () => {
     const cancelled = { deliveryId: 'd1', orderId: 'o1', courierId: 'cour-1', to: 'CANCELLED' };
     expect(plan(ev('delivery.cancelled', cancelled), parties)).toEqual([

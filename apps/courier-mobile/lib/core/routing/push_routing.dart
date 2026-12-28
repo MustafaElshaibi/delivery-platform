@@ -53,12 +53,15 @@ void wirePush(Ref ref, GoRouter router, PushController push) {
     switch (target) {
       case OfferTarget() || DeliveryTarget():
         router.go(Routes.work);
+      case DeliveryChatTarget(:final deliveryId):
+        show(Routes.chat(deliveryId));
       case TicketTarget(:final ticketId):
         show(Routes.ticket(ticketId));
       case CashHandInTarget():
         show(Routes.cash);
       // Nothing of these has a screen of its own in the courier app.
       case OrderTarget() ||
+          OrderChatTarget() ||
           CourierApplicationTarget() ||
           MerchantApplicationTarget() ||
           NotificationsTarget():

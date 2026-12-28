@@ -417,6 +417,9 @@ const deliveryUnreachable = z
   .object({ minContactAttempts: int(0, 10), waitMinutes: int(0, 60) })
   .strict();
 // Privacy bounds stay in code (plan §16.3): a position is never shown when older than 10 minutes.
+const deliveryContact = z
+  .object({ showName: z.boolean(), call: z.boolean(), chat: z.boolean() })
+  .strict();
 const deliveryTracking = z
   .object({
     enabled: z.boolean(),
@@ -1240,6 +1243,28 @@ export const POLICIES = {
     defaultValue: { minContactAttempts: 2, waitMinutes: 10 },
     appliesTo: 'The next failure report.',
   }),
+  'delivery.contact': define({
+    key: 'delivery.contact',
+    family: 'couriers',
+    title: 'Customer contact with the courier',
+    description:
+      "What the customer may use to reach the courier who holds their order (D-172), from the assignment until the delivery ends. A call shows the customer the courier's own number: there is no masked number.",
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: deliveryContact,
+    fields: [
+      { name: 'showName', label: "Show the courier's first name", unit: 'flag', kind: 'bool' },
+      {
+        name: 'call',
+        label: "Allow calls (shows the courier's number)",
+        unit: 'flag',
+        kind: 'bool',
+      },
+      { name: 'chat', label: 'Allow messages', unit: 'flag', kind: 'bool' },
+    ],
+    defaultValue: { showName: true, call: true, chat: true },
+    appliesTo: 'At once, also for deliveries under way.',
+  }),
   'delivery.tracking': define({
     key: 'delivery.tracking',
     family: 'couriers',
@@ -1932,6 +1957,19 @@ export const POLICIES = {
     fields: [{ name: 'days', label: 'Keep for', unit: 'days', kind: 'int', min: 7, max: 3650 }],
     defaultValue: { days: 90 },
     appliesTo: 'The next retention run. Erased content cannot be restored.',
+  }),
+  'retention.delivery_messages': define({
+    key: 'retention.delivery_messages',
+    family: 'platform',
+    title: 'Customer and courier message retention',
+    description:
+      'How long the text of messages between customers and couriers is kept for complaints (D-172); afterwards it is erased, and only who wrote and when remain. An initial technical value, not a verified legal period.',
+    scopes: ['PLATFORM'],
+    permission: 'retention.manage',
+    schema: retentionPeriod,
+    fields: [{ name: 'days', label: 'Keep for', unit: 'days', kind: 'int', min: 7, max: 3650 }],
+    defaultValue: { days: 90 },
+    appliesTo: 'The next retention run. Erased messages cannot be restored.',
   }),
   'retention.message_addresses': define({
     key: 'retention.message_addresses',

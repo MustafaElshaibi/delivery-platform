@@ -935,6 +935,16 @@ export const ar: Messages = {
     added: (version: number) => `حُفظت كإصدار ${version}. تنطبق على الطلبات التي تُسعَّر من الآن.`,
   },
 
+  deliveryMessages: {
+    title: 'الرسائل بين العميل والمندوب',
+    recorded: 'اقرأها عند وجود شكوى فقط. تُسجَّل كل قراءة في سجل التدقيق.',
+    show: 'عرض الرسائل',
+    again: 'تحميل مرة أخرى',
+    none: 'لم يكتبا أي رسالة.',
+    erased: 'حُذف النص بعد انتهاء مدة الاحتفاظ به.',
+    customer: 'العميل',
+    courier: 'المندوب',
+  },
   incidentEvidence: {
     show: 'عرض الأدلة',
     hide: 'إخفاء الأدلة',
@@ -1585,6 +1595,7 @@ export const ar: Messages = {
       payment_webhook_payloads: 'محتوى إشعارات الدفع',
       notification_payloads: 'محتوى التنبيهات',
       message_addresses: 'عناوين رسائل التحقق',
+      delivery_messages: 'رسائل العملاء والمندوبين',
       courier_latest_positions: 'آخر مواقع المندوبين',
       audit_logs: 'سجل التدقيق (الأمان وعرض الملفات)',
     },

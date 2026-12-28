@@ -63,6 +63,17 @@ export const listCouriers = createServerFn({ method: 'GET' })
     ),
   );
 
+/** T-DELIVERY-015: the customer's and courier's messages; the API audits each reading. */
+export const listDeliveryMessages = createServerFn({ method: 'GET' })
+  .validator(z.object({ deliveryId: z.uuid() }))
+  .handler(async ({ data }) =>
+    call((api) =>
+      api.GET('/api/v1/admin/deliveries/{deliveryId}/messages', {
+        params: { path: { deliveryId: data.deliveryId } },
+      }),
+    ),
+  );
+
 /** D-014: stop waiting for a store courier and offer the delivery to platform couriers. */
 export const moveToPlatformLeg = createServerFn({ method: 'POST' })
   .validator(

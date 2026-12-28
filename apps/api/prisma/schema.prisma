@@ -213,8 +213,9 @@ model User {
   supportEvents    SupportTicketEvent[]
 
   // Staff directory search (T-WEB-006): substring and suffix matches (ADR-0030).
-  reviews       Review[] @relation("ReviewCustomer")
-  hiddenReviews Review[] @relation("ReviewHider")
+  reviews          Review[]          @relation("ReviewCustomer")
+  hiddenReviews    Review[]          @relation("ReviewHider")
+  deliveryMessages DeliveryMessage[]
 
   @@index([displayName(ops: raw("gin_trgm_ops"))], map: "users_display_name_trgm_idx", type: Gin)
   @@index([phone(ops: raw("gin_trgm_ops"))], map: "users_phone_trgm_idx", type: Gin)
@@ -1272,52 +1273,52 @@ model CartItem {
 /// Owner: pricing. A server-computed price quote (D-016): every component, the rule versions used
 /// and the market, valid until expires_at (D-006, default 5 min). Immutable once written.
 model PriceQuote {
-  id                     String             @id @default(uuid(7)) @db.Uuid
-  customerId             String             @map("customer_id") @db.Uuid
-  storeId                String             @map("store_id") @db.Uuid
-  marketId               String             @map("market_id") @db.Uuid
-  market                 Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  currency               String             @db.Char(3)
-  addressId              String             @map("address_id") @db.Uuid
-  serviceAreaId          String             @map("service_area_id") @db.Uuid
-  paymentMethod          PaymentMethod      @map("payment_method")
+  id                         String             @id @default(uuid(7)) @db.Uuid
+  customerId                 String             @map("customer_id") @db.Uuid
+  storeId                    String             @map("store_id") @db.Uuid
+  marketId                   String             @map("market_id") @db.Uuid
+  market                     Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency                   String             @db.Char(3)
+  addressId                  String             @map("address_id") @db.Uuid
+  serviceAreaId              String             @map("service_area_id") @db.Uuid
+  paymentMethod              PaymentMethod      @map("payment_method")
   /// SHA-256 of the canonical selection (store, address and pin, lines, payment method).
-  cartHash               String             @map("cart_hash")
+  cartHash                   String             @map("cart_hash")
   /// Snapshot of the priced lines (names, options, quantities, unit and line totals).
-  lines                  Json
-  itemsSubtotalMinor     BigInt             @map("items_subtotal_minor")
-  merchantDiscountMinor  BigInt             @map("merchant_discount_minor")
-  platformDiscountMinor  BigInt             @map("platform_discount_minor")
-  commissionBaseMinor    BigInt             @map("commission_base_minor")
-  commissionMinor        BigInt             @map("commission_minor")
-  deliveryFeeMinor       BigInt             @map("delivery_fee_minor")
-  serviceFeeMinor        BigInt             @map("service_fee_minor")
-  taxMinor               BigInt             @map("tax_minor")
-  exactPayableMinor      BigInt             @map("exact_payable_minor")
+  lines                      Json
+  itemsSubtotalMinor         BigInt             @map("items_subtotal_minor")
+  merchantDiscountMinor      BigInt             @map("merchant_discount_minor")
+  platformDiscountMinor      BigInt             @map("platform_discount_minor")
+  commissionBaseMinor        BigInt             @map("commission_base_minor")
+  commissionMinor            BigInt             @map("commission_minor")
+  deliveryFeeMinor           BigInt             @map("delivery_fee_minor")
+  serviceFeeMinor            BigInt             @map("service_fee_minor")
+  taxMinor                   BigInt             @map("tax_minor")
+  exactPayableMinor          BigInt             @map("exact_payable_minor")
   /// Signed: + customer pays more, − platform absorbs (cash only).
-  cashRoundingMinor      BigInt             @map("cash_rounding_minor")
-  payableMinor           BigInt             @map("payable_minor")
-  deliveryFeeRuleId      String             @map("delivery_fee_rule_id") @db.Uuid
-  deliveryFeeRuleVersion Int                @map("delivery_fee_rule_version")
-  commissionRuleId       String             @map("commission_rule_id") @db.Uuid
-  commissionRuleVersion  Int                @map("commission_rule_version")
-  commissionStrategy     CommissionStrategy @map("commission_strategy")
-  commissionRateBps      Int?               @map("commission_rate_bps")
-  commissionFixedMinor   BigInt?            @map("commission_fixed_minor")
+  cashRoundingMinor          BigInt             @map("cash_rounding_minor")
+  payableMinor               BigInt             @map("payable_minor")
+  deliveryFeeRuleId          String             @map("delivery_fee_rule_id") @db.Uuid
+  deliveryFeeRuleVersion     Int                @map("delivery_fee_rule_version")
+  commissionRuleId           String             @map("commission_rule_id") @db.Uuid
+  commissionRuleVersion      Int                @map("commission_rule_version")
+  commissionStrategy         CommissionStrategy @map("commission_strategy")
+  commissionRateBps          Int?               @map("commission_rate_bps")
+  commissionFixedMinor       BigInt?            @map("commission_fixed_minor")
   /// The chosen delivery window (D-101); null for an order for now.
-  windowStart            DateTime?          @map("window_start") @db.Timestamptz(3)
-  windowEnd              DateTime?          @map("window_end") @db.Timestamptz(3)
-  windowTimeZone         String?            @map("window_time_zone")
-  windowCancellationDeadline DateTime?        @map("window_cancellation_deadline") @db.Timestamptz(3)
-  expiresAt              DateTime           @map("expires_at") @db.Timestamptz(3)
-  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  order                  Order?
+  windowStart                DateTime?          @map("window_start") @db.Timestamptz(3)
+  windowEnd                  DateTime?          @map("window_end") @db.Timestamptz(3)
+  windowTimeZone             String?            @map("window_time_zone")
+  windowCancellationDeadline DateTime?          @map("window_cancellation_deadline") @db.Timestamptz(3)
+  expiresAt                  DateTime           @map("expires_at") @db.Timestamptz(3)
+  createdAt                  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  order                      Order?
   /// ADR-0048: the offer or code that gave the discount; null without one.
-  promotionId            String?            @map("promotion_id") @db.Uuid
-  promotion              Promotion?         @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  promotionId                String?            @map("promotion_id") @db.Uuid
+  promotion                  Promotion?         @relation(fields: [promotionId], references: [id], onDelete: Restrict)
   /// The code the customer entered, even when the store offer was better.
-  promoCode              String?            @map("promo_code")
-  promoNotice            String?            @map("promo_notice")
+  promoCode                  String?            @map("promo_code")
+  promoNotice                String?            @map("promo_notice")
 
   @@index([customerId, createdAt])
   @@map("price_quotes")
@@ -2199,6 +2200,7 @@ model Delivery {
   offers            DeliveryOffer[]
   history           DeliveryStatusHistory[]
   incident          DeliveryIncident?
+  messages          DeliveryMessage[]
   confirmations     DeliveryConfirmation[]
   custodyTransfers  DeliveryCustodyTransfer[]
   /// PLATFORM_ONLY is always PLATFORM and STORE_ONLY always STORE (CHECK and triggers).
@@ -2212,6 +2214,34 @@ model Delivery {
   @@index([storeId, status])
   @@index([marketId, createdAt])
   @@map("deliveries")
+}
+
+enum DeliveryMessageAuthor {
+  CUSTOMER
+  COURIER
+}
+
+/// Owner: delivery. Messages between the customer and the courier of one assignment (D-172).
+/// Never edited or deleted (trigger): seen once, and the text erased after its retention period.
+model DeliveryMessage {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  deliveryId   String                @map("delivery_id") @db.Uuid
+  delivery     Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  assignmentId String                @map("assignment_id") @db.Uuid
+  assignment   DeliveryAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  author       DeliveryMessageAuthor
+  authorId     String                @map("author_id") @db.Uuid
+  writer       User                  @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  /// 1 to 500 characters (CHECK); null exactly when erased.
+  body         String?
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  seenAt       DateTime?             @map("seen_at") @db.Timestamptz(3)
+  erasedAt     DateTime?             @map("erased_at") @db.Timestamptz(3)
+
+  @@index([assignmentId, createdAt, id])
+  @@index([deliveryId, createdAt, id])
+  @@index([authorId, createdAt])
+  @@map("delivery_messages")
 }
 
 /// Scope of a courier payout rule. Precedence: SERVICE_AREA (delivery zone) > CITY > MARKET.
@@ -2411,6 +2441,7 @@ model DeliveryAssignment {
   failedDeliveryRule   CourierAdditionRule? @relation("AssignmentFailedRule", fields: [failedDeliveryRuleId], references: [id], onDelete: Restrict)
   returnTripRuleId     String?              @map("return_trip_rule_id") @db.Uuid
   returnTripRule       CourierAdditionRule? @relation("AssignmentReturnRule", fields: [returnTripRuleId], references: [id], onDelete: Restrict)
+  messages             DeliveryMessage[]
 
   @@index([deliveryId])
   @@index([courierId, assignedAt])

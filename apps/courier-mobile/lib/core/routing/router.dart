@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/account/account_screen.dart';
 import '../../features/account/security_page.dart';
 import '../../features/cash/my_cash_screen.dart';
+import '../../features/jobs/customer_chat.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/second_factor_page.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
@@ -101,6 +102,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.nominations,
         builder: (_, _) => const NominationsScreen(),
+      ),
+      GoRoute(
+        path: '/deliveries/:deliveryId/messages',
+        builder: (_, state) =>
+            CustomerChatPage(deliveryId: state.pathParameters['deliveryId']!),
       ),
       GoRoute(path: Routes.cash, builder: (_, _) => const MyCashScreen()),
       GoRoute(path: Routes.profile, builder: (_, _) => const ProfilePage()),

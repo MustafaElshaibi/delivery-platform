@@ -128,6 +128,16 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'Handover confirmed',
     'Handover confirmed.',
   ),
+  DELIVERY_COURIER_MESSAGE: pair(
+    'رسالة من المندوب',
+    'Message from your courier',
+    'Open the app to read it.',
+  ),
+  DELIVERY_CUSTOMER_MESSAGE: pair(
+    'رسالة من العميل',
+    'Message from the customer',
+    'Open the app to read it.',
+  ),
   CASH_HAND_IN_TO_CONFIRM: pair(
     'أكّد المبلغ النقدي الذي سلّمته',
     'Confirm the cash you handed in',

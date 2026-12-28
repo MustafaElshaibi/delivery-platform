@@ -17,6 +17,13 @@ export {
   type OrderFulfilmentPort,
 } from './application/fulfilment-port.js';
 export { type CustomerPinView, DeliveryPinService } from './application/delivery-pin.service.js';
+export { type ChatParty, CourierContactService } from './application/courier-contact.service.js';
+export {
+  CourierContactDto,
+  DeliveryMessagesDto,
+  DeliveryMessagesSeenDto,
+  SendDeliveryMessageDto,
+} from './presentation/courier-contact.dto.js';
 export { DeliveryCoreModule } from './delivery-core.module.js';
 export { TrackingService, type TrackingView } from './application/tracking.service.js';
 export { RouteLineDto } from './presentation/route.dto.js';

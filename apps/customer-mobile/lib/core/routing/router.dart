@@ -21,6 +21,7 @@ import '../../features/home/home_screen.dart';
 import '../../features/merchant_application/merchant_application_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
+import '../../features/orders/order_courier.dart';
 import '../../features/orders/order_screens.dart';
 import '../../features/orders/receipt_screen.dart';
 import '../../features/search/search_screen.dart';
@@ -170,6 +171,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/orders/:orderId/receipt',
         builder: (_, state) =>
             ReceiptScreen(orderId: state.pathParameters['orderId']!),
+      ),
+      GoRoute(
+        path: '/orders/:orderId/messages',
+        builder: (_, state) =>
+            OrderChatPage(orderId: state.pathParameters['orderId']!),
       ),
       GoRoute(
         path: '/orders/:orderId',

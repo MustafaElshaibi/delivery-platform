@@ -11,6 +11,7 @@
 | `notification_payloads` | `notifications` (notifications) | 90 days (7–3650) | `created_at` | platform | Sets `data` to `{}` and `erased_at`. Type, recipient, app, times, read state and push results are kept. Erased rows are not listed or counted by `/me/notifications`, and never pushed. Titles and bodies are not stored (they are rendered from `data` when read) |
 | `message_addresses` | `verification_challenges` (identity) | 90 days (7–3650) | `created_at` | platform | Empties `target` (phone or email) and `code_hash`; purpose, channel, times and send result are kept. `push_deliveries` and `message_delivery_attempts` hold no address or content |
 | `courier_latest_positions` | `courier_locations` (delivery) | 1 day (1–30) | `received_at` | platform, country, market | Deletes the position of a courier who is OFFLINE, has no ACTIVE assignment and no delivery under way. The next report stores a new one |
+| `delivery_messages` | `delivery_messages` (delivery) | 90 days (7–3650) | `created_at` | platform | Sets `body` to NULL and `erased_at`; who wrote and when are kept. A hold on the customer or on the courier keeps the text |
 | `audit_logs` | `audit_logs` (platform/audit) | 730 days (365–3650) | `occurred_at` | platform | Deletes account security events and profile views only (below) |
 
 ### Audit rows

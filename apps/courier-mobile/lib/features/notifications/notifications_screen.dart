@@ -95,6 +95,11 @@ class NotificationsScreen extends ConsumerWidget {
       unawaited(context.push(Routes.cash));
       return;
     }
+    final deliveryId = n.data['deliveryId'];
+    if (n.type == 'DELIVERY_CUSTOMER_MESSAGE' && deliveryId != null) {
+      unawaited(context.push(Routes.chat(deliveryId)));
+      return;
+    }
     // Every other courier notification is about the current delivery, shown on the work screen.
     context.go(Routes.work);
   }
