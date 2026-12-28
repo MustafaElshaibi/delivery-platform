@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-28): the full map in the phone apps (T-MAPS-008, ADR-0053)
+
+- **Customer and courier apps:** the map shows every place the platform's vector map holds, with streets and names, instead of only the area drawn as pictures. A delivery address can be chosen anywhere; whether we deliver there is still the server's answer.
+- If a phone cannot load or draw it, the pictures are shown as before.
+- The apps grow by a map engine of 12 to 16 MB. No API change, no migration.
+
 ### Added (2026-12-28): the courier's name, a call and messages (T-DELIVERY-015, D-172)
 
 - **Customer app:** while a courier has the order, its page shows their first name and vehicle, with **Call** and **Message**.

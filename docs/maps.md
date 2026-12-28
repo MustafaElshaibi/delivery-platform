@@ -74,6 +74,8 @@ The zooms and area must match the build (`build.json`).
 
 ## 4a. A map for another city
 
+**Only the pictures need this.** Current versions of the apps and both consoles draw the vector map wherever its file has data, whatever the covered area says (section 4b). The pictures are what older app versions show, and what the others fall back to.
+
 One set of files covers one city; each city can have its own (T-MAPS-007).
 
 1. Geography page: add the city and its delivery areas. The areas tell the server which city a place belongs to.
@@ -86,7 +88,15 @@ The city's settings go before its market's, and those before the platform's. A p
 
 **Search and routes have one server each**, set by `MAPS_PHOTON_URL` and `MAPS_OSRM_URL`, whatever the city. The default road data is all of Yemen. For a second country, load data that holds both countries.
 
-**Known limit:** a customer without an address who does not share their location starts on the platform's map, and cannot move from there to another city.
+**Known limit of the pictures:** a customer without an address who does not share their location starts on the platform's map, and cannot move from there to another city. The vector map has no such limit.
+
+## 4b. What the apps show
+
+With a **vector style address**, the apps draw the vector map (T-MAPS-008): the whole world if the file holds it, with streets where it holds zoom 15. Staging's `wide-20261227` is such a file (1.5 GB, zooms 0 to 15). The covered area and the zooms on the Maps page then describe the pictures only; the middle of the area is still where the address picker opens when nothing better is known. Whether we deliver to a place is decided by the delivery areas, never by the map.
+
+If the vector map cannot be loaded or drawn on a phone, the app shows the pictures. Outside their area it then says that the map could not be loaded.
+
+The engine keeps what it has loaded in the app's own storage for as long as the file server allows (a year for our files, 50 MB at most by its default); **Keep results for** counts for the pictures only. It writes its own errors to the phone's log; what they say about the place shown was not checked, and nothing of it is sent to us.
 
 ## 5. How it is served, and privacy
 
