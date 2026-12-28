@@ -14,6 +14,7 @@ import '../../shared/map/base_map.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../shop_providers.dart';
+import 'address_menu.dart';
 import 'cart_address_check.dart';
 import 'map_picker.dart';
 
@@ -55,6 +56,7 @@ class AddressesScreen extends ConsumerWidget {
                               : a.label,
                         ),
                         subtitle: Text(a.details),
+                        trailing: AddressMenu(address: a),
                         onTap: () async {
                           final selected = ref.read(
                             selectedAddressProvider.notifier,

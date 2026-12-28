@@ -2,6 +2,7 @@ import 'package:dp_mobile_core/design.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../home/home_strings.dart';
 
 /// The step of the way an order is at (0 sent to 3 delivered), or null for a status that is not
 /// a step of it: ended early, waiting for money or for the customer. The server decides the
@@ -37,12 +38,28 @@ Tone orderTone(String customerStatus) => switch (customerStatus) {
 /// Where the order stands: the status in words and, while it goes its normal way, the line of
 /// four steps.
 class OrderProgress extends StatelessWidget {
-  const OrderProgress({super.key, required this.customerStatus, this.label});
+  const OrderProgress({
+    super.key,
+    required this.customerStatus,
+    this.label,
+    this.note,
+    this.celebrate = false,
+    this.onUpdates,
+  });
 
   final String customerStatus;
 
   /// The status in other words than the usual ones, as for a scheduled order with its time.
   final String? label;
+
+  /// A line under the status, such as when the store will have it ready.
+  final String? note;
+
+  /// Paper falls over it once: the order was just sent, or just arrived.
+  final bool celebrate;
+
+  /// Opens the list of updates with their times.
+  final VoidCallback? onUpdates;
 
   @override
   Widget build(BuildContext context) {
@@ -74,92 +91,62 @@ class OrderProgress extends StatelessWidget {
         ),
       );
     }
-    final steps = [
-      (Icons.receipt_long_rounded, s.stepSent),
-      (Icons.soup_kitchen_rounded, s.stepPreparing),
-      (Icons.two_wheeler_rounded, s.stepOnTheWay),
-      (Icons.check_rounded, s.stepDelivered),
-    ];
-    final done = theme.colorScheme.primary;
-    final ahead = context.palette.sunken;
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            label ?? s.orderStatus(customerStatus),
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: WasselSpace.s4),
-          // The status above says it in words; the line repeats it for the eye.
-          ExcludeSemantics(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (i, (icon, label)) in steps.indexed)
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                height: 4,
-                                color: i == 0
-                                    ? null
-                                    : i <= step
-                                    ? done
-                                    : ahead,
-                              ),
-                            ),
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: i <= step ? done : ahead,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                icon,
-                                size: 20,
-                                color: i <= step
-                                    ? theme.colorScheme.onPrimary
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Expanded(
-                              child: Container(
-                                height: 4,
-                                color: i == steps.length - 1
-                                    ? null
-                                    : i < step
-                                    ? done
-                                    : ahead,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          label,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: i == step
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                            color: i <= step
-                                ? theme.colorScheme.onSurface
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+    return Celebration(
+      play: celebrate,
+      child: Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              label ?? s.orderStatus(customerStatus),
+              style: theme.textTheme.titleLarge,
             ),
-          ),
-        ],
+            if (note != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                note!,
+                key: const Key('order-ready-around'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: WasselSpace.s4),
+            // The status above says it in words; the line repeats it for the eye.
+            JourneyTrack(
+              stops: orderStops(s),
+              step: step,
+              live: customerStatus != 'SCHEDULED',
+            ),
+            if (onUpdates != null)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  key: const Key('order-updates'),
+                  onPressed: onUpdates,
+                  icon: const Icon(Icons.format_list_bulleted_rounded),
+                  label: Text(HomeStrings.of(context).updates),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
+
+/// The four stops of an order, in the order of [orderStep].
+List<JourneyStop> orderStops(AppStrings s) => [
+  JourneyStop(Icons.receipt_long_rounded, s.stepSent),
+  JourneyStop(Icons.storefront_rounded, s.stepPreparing),
+  JourneyStop(Icons.delivery_dining_rounded, s.stepOnTheWay),
+  JourneyStop(Icons.home_rounded, s.stepDelivered),
+];
+
+/// "Ready around 5:40", in the phone's time as the other times of an order; null when unknown.
+String? readyAroundText(BuildContext context, DateTime? at) => at == null
+    ? null
+    : HomeStrings.of(context).readyAround(
+        MaterialLocalizations.of(context)
+            .formatTimeOfDay(TimeOfDay.fromDateTime(at.toLocal())),
+      );

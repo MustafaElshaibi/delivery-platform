@@ -153,6 +153,7 @@ class ShopApi {
         }),
       );
     };
+    o['/api/v1/store-offers'] = (_) => reply(200, ok(<Object?>[]));
     o['/api/v1/orders'] = (r) {
       if (r.method == 'GET') {
         return reply(
@@ -170,6 +171,7 @@ class ShopApi {
                 'currency': 'YER',
                 'payableMinor': '260000',
                 'confirmedPayableMinor': '260000',
+                ...listed,
                 'createdAt': '2026-11-27T10:00:00.000Z',
               },
           ]),
@@ -423,6 +425,19 @@ class ShopApi {
   static Map<String, Object?> windowOf(Map<String, Object?> offered) =>
       {...offered}..remove('cancellationDeadline');
 
+  /// What an order of the list says beside its state: store, items, amounts.
+  static const listed = <String, Object?>{
+    'storeNameAr': 'بيت الزربيان',
+    'storeLogoUrl': null,
+    'storeIcon': 'restaurant',
+    'items': [
+      {'name': 'Zurbian', 'nameAr': 'زربيان', 'quantity': 2},
+      {'name': 'Tea', 'nameAr': 'شاي', 'quantity': 1},
+    ],
+    'readyAround': null,
+    'currencyExponent': 2,
+  };
+
   static Map<String, Object?> order(String id) => {
     'id': id,
     'orderNumber': '48213907',
@@ -483,6 +498,7 @@ class ShopApi {
     'deliveryWindow': null,
     'cancellationDeadline': null,
     'customerCanCancel': true,
+    'readyAround': null,
     'cashCheck': null,
     'payment': {
       'method': 'CASH',

@@ -310,6 +310,7 @@ Future<StoreServer> openStore(
   );
   await tapKey(tester, 'open-account');
   await tester.ensureVisible(find.byKey(const Key('account-merchant')));
+  await tester.pump();
   await tapKey(tester, 'account-merchant');
   return server;
 }

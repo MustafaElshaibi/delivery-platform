@@ -316,7 +316,11 @@ void main() {
     await settle(tester);
     await tapText(tester, 'بيت الزربيان');
 
-    expect(find.byKey(const Key('store-offers')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('store-offers')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     // The category buttons grow with the text instead of cutting it.
     await tester.scrollUntilVisible(
       find.widgetWithText(ChoiceChip, ar.allCategories),
@@ -356,7 +360,10 @@ void main() {
       );
       await tapKey(tester, 'open-orders');
       await settle(tester);
-      await tapText(tester, 'Zurbian House');
+      await tapText(
+        tester,
+        language == 'ar' ? 'بيت الزربيان' : 'Zurbian House',
+      );
 
       final name = language == 'ar' ? 'ترحيب' : 'Welcome';
       await reveal(tester, find.text(strings.discountNamed(name)));

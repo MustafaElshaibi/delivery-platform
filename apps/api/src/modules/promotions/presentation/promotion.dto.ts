@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { PublicStoreDto } from '../../merchants/merchants.public.js';
 import {
   ArrayMaxSize,
   IsArray,
@@ -194,6 +195,13 @@ export class PublicStoreOfferDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
+}
+
+export class StoreWithOfferDto {
+  @ApiProperty({ type: PublicStoreDto, description: 'The card of the store list' })
+  store!: PublicStoreDto;
+  @ApiProperty({ type: PublicStoreOfferDto, description: 'Its newest running offer' })
+  offer!: PublicStoreOfferDto;
 }
 
 export class StaffStoreOfferDto extends PromotionDto {

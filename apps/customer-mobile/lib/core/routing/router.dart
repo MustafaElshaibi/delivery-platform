@@ -152,6 +152,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.courierApplication,
         builder: (_, _) => const CourierApplicationScreen(),
       ),
+      GoRoute(path: Routes.profile, builder: (_, _) => const ProfilePage()),
       GoRoute(path: Routes.security, builder: (_, _) => const SecurityPage()),
       GoRoute(path: Routes.support, builder: (_, _) => const SupportListPage()),
       // Before the ticket route, which would otherwise take "new" for an id.

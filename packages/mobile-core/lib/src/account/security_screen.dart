@@ -10,7 +10,7 @@ String _when(BuildContext context, DateTime at) {
   return '${loc.formatShortMonthDay(local)} ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
 }
 
-Widget _problem(BuildContext context, String? message) {
+Widget problemText(BuildContext context, String? message) {
   if (message == null) return const SizedBox.shrink();
   return Padding(
     padding: const EdgeInsets.only(bottom: 12),
@@ -25,7 +25,7 @@ Widget _problem(BuildContext context, String? message) {
 }
 
 /// True once the server accepted a fresh proof; false when the person gave up.
-Future<bool> _confirmIdentity(
+Future<bool> confirmIdentityDialog(
   BuildContext context,
   SecurityRepository repository, {
   required bool withPassword,
@@ -92,7 +92,7 @@ class _ProofDialogState extends State<_ProofDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _problem(context, _error),
+            problemText(context, _error),
             TextField(
               key: const Key('proof'),
               controller: _proof,
@@ -308,7 +308,7 @@ class _PasswordFormState extends State<_PasswordForm> {
             autofill: AutofillHints.newPassword,
             validate: (v) => v != _next.text ? s.mismatch : null,
           ),
-          _problem(context, _error),
+          problemText(context, _error),
           if (_done)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -364,7 +364,7 @@ class _DevicesState extends State<_Devices> {
       } on ServerRejection catch (refusal) {
         // Ending a session asks for a recent proof (ASVS 7.5.2); then do what was asked.
         if (refusal.code != 'RECENT_AUTH_REQUIRED' || !mounted) rethrow;
-        final proved = await _confirmIdentity(
+        final proved = await confirmIdentityDialog(
           context,
           widget.repository,
           withPassword: refusal.details.any((d) => d.issue == 'password'),
@@ -391,7 +391,7 @@ class _DevicesState extends State<_Devices> {
         const SizedBox(height: 4),
         Text(s.devicesIntro),
         const SizedBox(height: 8),
-        _problem(context, _error),
+        problemText(context, _error),
         FutureBuilder<List<DeviceSession>>(
           future: widget.sessions,
           builder: (context, snapshot) {
@@ -402,7 +402,7 @@ class _DevicesState extends State<_Devices> {
             if (error != null) {
               return Column(
                 children: [
-                  _problem(context, s.failure(error)),
+                  problemText(context, s.failure(error)),
                   TextButton(onPressed: widget.onChanged, child: Text(s.retry)),
                 ],
               );

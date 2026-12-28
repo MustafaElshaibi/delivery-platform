@@ -4,6 +4,17 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-28): livelier apps, and functions no app offered (T-DESIGN-007, T-MOBILE-014)
+
+- **Customer home:** the search hint takes turns between what can be searched, kinds of store have their own drawings, banners move on until they are touched, **Offers near you** shows open stores with a running offer, and the current order shows as a road with its stops.
+- **My orders:** filters for food and for shops, the store's logo and Arabic name, the amount, and the items on request.
+- **An order:** when the store expects to have it ready, all updates with their times, and paper falling when it arrives.
+- **My details** (both apps): name, phone and email. A new phone or email needs the password and a code. Couriers cannot change their name here.
+- **Addresses:** edit, delete and choose the default. **Stores:** read the reviews.
+- **Courier app:** a new offer slides in, the delivery shows its stops, and loading shows an outline of the page.
+- Nothing moves where the phone asks for less motion or a screen reader is on.
+- API: `GET /orders/:orderId/timeline`; public `GET /store-offers`; `GET /orders` rows add the store's Arabic name, logo and icon, items, `readyAround` and `currencyExponent`; `GET /orders/:orderId` adds `readyAround`. No migration. Deploy the API before the apps.
+
 ### Added (2026-12-27): admin screens for functions that had none (T-WEB-021)
 
 - **Merchants**, a branch's **Settings**: who delivers its orders, and whether its stock is counted. Each choice says what it changes for customers and the store.

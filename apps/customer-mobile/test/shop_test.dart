@@ -428,7 +428,7 @@ void main() {
     await tapText(tester, ar.placeOrder);
 
     expect(find.text(ar.myOrders), findsOneWidget);
-    expect(find.text('Zurbian House'), findsOneWidget);
+    expect(find.text('بيت الزربيان'), findsOneWidget);
     expect(find.text(ar.orderStatus('WAITING_FOR_STORE')), findsOneWidget);
   });
 
@@ -744,6 +744,7 @@ void main() {
     expect(find.text(ar.errOffline), findsOneWidget);
     online = true;
     await tester.ensureVisible(find.text(ar.retry));
+    await tester.pump();
     await tapText(tester, ar.retry);
     expect(find.text('بيت الزربيان'), findsOneWidget);
   });

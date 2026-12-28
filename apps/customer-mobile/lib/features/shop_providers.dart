@@ -109,6 +109,18 @@ final bannersProvider = FutureProvider<List<PublicBannerDto>>((ref) async {
   );
 }, retry: noRetry);
 
+/// Stores with a running offer at the delivery address. Nothing depends on it: where it is
+/// unknown, no offer is shown.
+final offersProvider = FutureProvider<List<StoreWithOfferDto>>((ref) async {
+  final stores = ref.watch(storeRepositoryProvider);
+  final address = await ref.watch(deliveryAddressProvider.future);
+  if (address == null) return const [];
+  return stores.offersNear(
+    GeoPoint(address.location.lat.toDouble(), address.location.lng.toDouble()),
+    marketId: address.marketId,
+  );
+}, retry: noRetry);
+
 /// Which stores a list shows: one kind or all, and its filters.
 typedef StoreQuery = ({String? kind, bool openNow, bool goodOnly});
 

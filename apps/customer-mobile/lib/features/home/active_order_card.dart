@@ -5,10 +5,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/l10n/localized.dart';
 import '../later/order_window_card.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
+import '../orders/order_progress.dart';
 import '../shop_providers.dart';
+import '../stores/store_pictures.dart';
 
 /// The order on its way, if there is one; nothing otherwise, also while loading or offline
 /// (the order list stays one tap away).
@@ -34,38 +37,83 @@ class ActiveOrderCard extends ConsumerWidget {
     if (order == null) return const SizedBox.shrink();
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
-    final palette = context.palette;
     final waits = order.customerStatus == actionRequired;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Material(
-        key: const Key('active-order'),
-        color: palette.deep,
-        borderRadius: BorderRadius.circular(WasselRadius.card),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          iconColor: palette.onDeep,
-          textColor: palette.onDeep,
-          leading: waits
-              ? const Icon(
-                  Icons.error_rounded,
-                  key: Key('active-order-action-required'),
-                  size: 32,
-                )
-              : const Icon(Icons.delivery_dining_rounded, size: 32),
-          title: Text(
-            s.activeOrder,
-            style: theme.textTheme.titleMedium?.copyWith(color: palette.onDeep),
+    final window = order.deliveryWindow;
+    final step = orderStep(order.customerStatus);
+    final ready = readyAroundText(context, order.readyAround);
+    return Appear(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Card(
+          key: const Key('active-order'),
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () async {
+              await context.push(Routes.order(order.id));
+              if (context.mounted) ref.invalidate(activeOrderProvider);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(WasselSpace.s4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      if (waits)
+                        Icon(
+                          Icons.error_rounded,
+                          key: const Key('active-order-action-required'),
+                          size: 40,
+                          color: toneColors(context, Tone.waiting).foreground,
+                        )
+                      else
+                        StoreLogo(
+                          url: order.storeLogoUrl,
+                          iconKey: order.storeIcon,
+                        ),
+                      const SizedBox(width: WasselSpace.s3),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${s.activeOrder} · ${localizedName(s, order.storeName, order.storeNameAr)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              orderStatusText(
+                                s,
+                                order.customerStatus,
+                                localDate: window?.localDate,
+                                localStart: window?.localStart,
+                                localEnd: window?.localEnd,
+                              ),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            if (ready != null)
+                              Text(ready, style: theme.textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
+                  if (step != null) ...[
+                    const SizedBox(height: WasselSpace.s3),
+                    JourneyTrack(
+                      stops: orderStops(s),
+                      step: step,
+                      live: order.customerStatus != 'SCHEDULED',
+                      showLabels: false,
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
-          subtitle: Text(
-            '${order.storeName} · ${orderStatusText(s, order.customerStatus, localDate: order.deliveryWindow?.localDate, localStart: order.deliveryWindow?.localStart, localEnd: order.deliveryWindow?.localEnd)}',
-            style: waits ? const TextStyle(fontWeight: FontWeight.bold) : null,
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            await context.push(Routes.order(order.id));
-            if (context.mounted) ref.invalidate(activeOrderProvider);
-          },
         ),
       ),
     );

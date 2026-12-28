@@ -118,6 +118,18 @@ class StoreRepository {
     ),
   )).data;
 
+  /// Stores delivering to [point] with a running offer, open first then nearest.
+  Future<List<StoreWithOfferDto>> offersNear(
+    GeoPoint point, {
+    String? marketId,
+  }) async => (await callApi(
+    () => _mobile.api.stores.nearbyOffersNear(
+      lat: point.lat,
+      lng: point.lng,
+      marketId: marketId,
+    ),
+  )).data;
+
   /// A page of the stores delivering to [point], open first then nearest, as the server
   /// filtered them.
   Future<StorePage> stores(

@@ -748,6 +748,7 @@ void main() {
           'currency': 'YER',
           'payableMinor': '260000',
           'confirmedPayableMinor': '260000',
+          ...ShopApi.listed,
           'createdAt': '2026-12-29T17:00:00.000Z',
         };
     backend.overrides['/api/v1/orders'] = (_) => reply(
@@ -781,15 +782,13 @@ void main() {
             'currency': 'YER',
             'payableMinor': '260000',
             'confirmedPayableMinor': '260000',
+            ...ShopApi.listed,
             'createdAt': '2026-12-29T17:00:00.000Z',
           },
         ]),
       ),
     );
-    expect(
-      find.text('Zurbian House · ${t.scheduledFor(oneEn)}'),
-      findsOneWidget,
-    );
+    expect(find.text(t.scheduledFor(oneEn)), findsOneWidget);
   });
 
   testWidgets('the two notifications are listed and open the order', (

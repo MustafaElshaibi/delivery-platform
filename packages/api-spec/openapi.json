@@ -25206,6 +25206,100 @@
         "security": []
       }
     },
+    "/api/v1/store-offers": {
+      "get": {
+        "operationId": "NearbyOffers_near",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StoreWithOfferDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stores with a running offer that GET /stores would show at this point: open first, then nearest (409 MARKET_AMBIGUOUS as there)",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/admin/markets/{marketId}/banners": {
       "get": {
         "operationId": "AdminBanners_list",
@@ -34879,6 +34973,119 @@
           }
         },
         "summary": "Status changes of one of my orders",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{orderId}/timeline": {
+      "get": {
+        "operationId": "Orders_timeline",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderTimelineDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The steps one of my orders has passed, with times, delivery included; oldest first",
         "tags": [
           "orders"
         ]
@@ -68743,6 +68950,31 @@
           "nameAr"
         ]
       },
+      "StoreWithOfferDto": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "description": "The card of the store list",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicStoreDto"
+              }
+            ]
+          },
+          "offer": {
+            "description": "Its newest running offer",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicStoreOfferDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "store",
+          "offer"
+        ]
+      },
       "BannerLinkViewDto": {
         "type": "object",
         "properties": {
@@ -73396,6 +73628,12 @@
           "customerCanCancel": {
             "type": "boolean",
             "description": "Whether the customer can cancel the order themself now"
+          },
+          "readyAround": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time"
           }
         },
         "required": [
@@ -73429,7 +73667,8 @@
           "createdAt",
           "deliveryWindow",
           "cancellationDeadline",
-          "customerCanCancel"
+          "customerCanCancel",
+          "readyAround"
         ]
       },
       "PlaceOrderDto": {
@@ -73490,6 +73729,26 @@
           "paymentMethod"
         ]
       },
+      "OrderSummaryItemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "nameAr",
+          "quantity"
+        ]
+      },
       "OrderSummaryDto": {
         "type": "object",
         "properties": {
@@ -73508,6 +73767,32 @@
           },
           "storeName": {
             "type": "string"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "storeLogoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Square picture; null = none"
+          },
+          "storeIcon": {
+            "type": "string",
+            "description": "Icon key of the store's type, for a store without a logo"
+          },
+          "items": {
+            "description": "What is still in the order, after changes",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderSummaryItemDto"
+            }
+          },
+          "readyAround": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time"
           },
           "status": {
             "type": "string",
@@ -73529,6 +73814,11 @@
           },
           "currency": {
             "type": "string"
+          },
+          "currencyExponent": {
+            "type": "number",
+            "example": 2,
+            "description": "Digits after the point of its amounts"
           },
           "payableMinor": {
             "type": "string"
@@ -73555,9 +73845,15 @@
           "orderNumber",
           "storeId",
           "storeName",
+          "storeNameAr",
+          "storeLogoUrl",
+          "storeIcon",
+          "items",
+          "readyAround",
           "status",
           "customerStatus",
           "currency",
+          "currencyExponent",
           "payableMinor",
           "confirmedPayableMinor",
           "createdAt",
@@ -73624,6 +73920,33 @@
           "actorType",
           "reasonCode",
           "createdAt"
+        ]
+      },
+      "OrderTimelineDto": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "PLACED",
+              "ACCEPTED",
+              "COURIER_FOUND",
+              "PREPARING",
+              "READY",
+              "COURIER_AT_STORE",
+              "ON_THE_WAY",
+              "DELIVERED",
+              "ENDED"
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "at"
         ]
       },
       "CashAnswerBodyDto": {
@@ -75519,6 +75842,12 @@
             "type": "boolean",
             "description": "Whether the customer can cancel the order themself now"
           },
+          "readyAround": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time"
+          },
           "customerId": {
             "type": "string",
             "format": "uuid"
@@ -75607,6 +75936,7 @@
           "deliveryWindow",
           "cancellationDeadline",
           "customerCanCancel",
+          "readyAround",
           "customerId",
           "marketId",
           "discountFunding",

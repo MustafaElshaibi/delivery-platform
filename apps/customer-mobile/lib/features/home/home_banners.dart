@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dp_api_client/dp_api_client.dart';
@@ -10,16 +11,73 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/routing/gate.dart';
 import '../shop_providers.dart';
 
-/// The market's banners (T-CONTENT-001), in a row the customer swipes; it never moves by itself.
-/// Takes no room without banners, while they load and when they cannot be read.
-class HomeBanners extends ConsumerWidget {
+/// The market's banners (T-CONTENT-001). They move on by themselves until the customer touches
+/// them, and never where motion is unwanted; then the customer swipes. Takes no room without
+/// banners, while they load and when they cannot be read.
+class HomeBanners extends ConsumerStatefulWidget {
   const HomeBanners({super.key});
 
   /// A banner is no wider than this on a large screen.
   static const _maxWidth = 480.0;
 
+  /// How long each banner stays.
+  static const stay = Duration(seconds: 6);
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeBanners> createState() => _HomeBannersState();
+}
+
+class _HomeBannersState extends ConsumerState<HomeBanners> {
+  final _scroll = ScrollController();
+  Timer? _timer;
+  int _count = 0;
+  double _step = 1;
+  int _at = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final at = _atEnd ? _count - 1 : (_scroll.offset / _step).round();
+      if (at != _at) setState(() => _at = at);
+    });
+    _timer = Timer.periodic(HomeBanners.stay, (_) => _next());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool get _atEnd =>
+      _scroll.offset >= _scroll.position.maxScrollExtent - 1 && _count > 1;
+
+  void _next() {
+    if (!mounted || _count < 2 || !_scroll.hasClients) return;
+    if (!motionAllowed(context) || !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    unawaited(
+      _scroll.animateTo(
+        _atEnd
+            ? 0
+            : math.min((_at + 1) * _step, _scroll.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOutCubic,
+      ),
+    );
+  }
+
+  /// Whoever touches them reads at their own pace from then on.
+  void _touched() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final banners = switch (ref.watch(bannersProvider)) {
       AsyncData(:final value) => value,
       _ => const <PublicBannerDto>[],
@@ -33,24 +91,109 @@ class HomeBanners extends ConsumerWidget {
           final room = constraints.maxWidth - 32;
           final width = math.min(
             banners.length == 1 ? room : room * 0.9,
-            _maxWidth,
+            HomeBanners._maxWidth,
           );
-          return SizedBox(
-            height: width / 2,
-            child: ListView.separated(
-              key: const Key('home-banners'),
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: banners.length,
-              separatorBuilder: (_, _) => const SizedBox(width: WasselSpace.s3),
-              itemBuilder: (context, i) => SizedBox(
-                width: width,
-                child: _Banner(banner: banners[i]),
+          _count = banners.length;
+          _step = width + WasselSpace.s3;
+          return Column(
+            children: [
+              SizedBox(
+                height: width / 2,
+                child: Listener(
+                  onPointerDown: (_) => _touched(),
+                  child: ListView.separated(
+                    controller: _scroll,
+                    physics: _SnapPhysics(_step),
+                    key: const Key('home-banners'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: banners.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: WasselSpace.s3),
+                    itemBuilder: (context, i) => SizedBox(
+                      width: width,
+                      child: _Banner(banner: banners[i]),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              if (banners.length > 1) _Dots(count: banners.length, at: _at),
+            ],
           );
         },
       ),
+    );
+  }
+}
+
+/// Which banner is in view. The banners say what they are; the dots are for the eye.
+class _Dots extends StatelessWidget {
+  const _Dots({required this.count, required this.at});
+
+  final int count;
+  final int at;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.only(top: WasselSpace.s3),
+      child: Wrap(
+        spacing: 6,
+        children: [
+          for (var i = 0; i < count; i++)
+            AnimatedContainer(
+              key: Key('banner-dot-$i${i == at ? '-on' : ''}'),
+              duration: motionAllowed(context)
+                  ? WasselMotion.base
+                  : Duration.zero,
+              width: i == at ? 22 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: i == at
+                    ? Theme.of(context).colorScheme.primary
+                    : context.palette.border,
+                borderRadius: BorderRadius.circular(WasselRadius.full),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A swipe ends with a banner at the edge, not between two.
+class _SnapPhysics extends ScrollPhysics {
+  const _SnapPhysics(this.step, {super.parent});
+
+  final double step;
+
+  @override
+  _SnapPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SnapPhysics(step, parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    if (position.outOfRange) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    // The last stop is the end of the row, which can be less than a whole step on.
+    final before = (position.pixels / step).floorToDouble() * step;
+    final after = math.min(before + step, position.maxScrollExtent);
+    final target = velocity.abs() < 50
+        ? (position.pixels - before < after - position.pixels ? before : after)
+        : velocity > 0
+        ? after
+        : before;
+    if ((target - position.pixels).abs() < 0.5) return null;
+    return ScrollSpringSimulation(
+      spring,
+      position.pixels,
+      target,
+      velocity,
+      tolerance: toleranceFor(position),
     );
   }
 }

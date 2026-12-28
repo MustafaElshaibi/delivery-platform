@@ -220,6 +220,68 @@ describe('Order receipt (real API + PostgreSQL)', () => {
     delete process.env.PAYMENT_RETURN_BASE_URL;
   });
 
+  it('the order list and timeline follow the order, for its customer only (T-DESIGN-007)', async () => {
+    const t = await place(priced, [{ productId: priced.productId, quantity: 2 }]);
+    const row = async () =>
+      (await get(t.c.auth, '/orders').expect(200)).body.data.find(
+        (o: { id: string }) => o.id === t.orderId,
+      );
+    const steps = async () =>
+      (await get(t.c.auth, `/orders/${t.orderId}/timeline`).expect(200)).body.data.map(
+        (e: { step: string }) => e.step,
+      );
+    expect(await row()).toMatchObject({
+      storeLogoUrl: null,
+      items: [{ quantity: 2, name: t.view.items[0].productName }],
+      readyAround: null,
+      currencyExponent: 2,
+    });
+    expect((await row()).storeIcon).toEqual(expect.any(String));
+    expect(await steps()).toEqual(['PLACED']);
+
+    await merchant(priced, t.orderId, 'accept').expect(200);
+    const { prepTimeMinutes } = await w.prisma.store.findUniqueOrThrow({
+      where: { id: priced.shop.storeId },
+    });
+    const accepted = await w.prisma.orderStatusHistory.findFirstOrThrow({
+      where: { orderId: t.orderId, toStatus: 'ACCEPTED' },
+    });
+    const ready = new Date(accepted.createdAt.getTime() + prepTimeMinutes * 60_000).toISOString();
+    expect((await row()).readyAround).toBe(ready);
+    const view = await get(t.c.auth, `/orders/${t.orderId}`).expect(200);
+    expect(view.body.data.readyAround).toBe(ready);
+
+    await locate(platform);
+    const d = await w.prisma.delivery.findFirstOrThrow({ where: { orderId: t.orderId } });
+    await dispatch.startDue(d.id);
+    await post(platform.auth, `/courier/offers/${(await offerTo(d.id)).id}/accept`).expect(200);
+    await merchant(priced, t.orderId, 'start-preparing').expect(200);
+    await merchant(priced, t.orderId, 'ready').expect(200);
+    expect((await row()).readyAround).toBeNull();
+    for (const step of ['arrived', 'picked-up', 'departed']) {
+      await post(platform.auth, `/courier/deliveries/${d.id}/${step}`).expect(200);
+    }
+    await post(platform.auth, `/courier/deliveries/${d.id}/delivered`, {
+      collectedMinor: d.expectedCashMinor.toString(),
+    }).expect(200);
+    expect(await steps()).toEqual([
+      'PLACED',
+      'ACCEPTED',
+      'COURIER_FOUND',
+      'PREPARING',
+      'READY',
+      'COURIER_AT_STORE',
+      'ON_THE_WAY',
+      'DELIVERED',
+    ]);
+
+    // Nothing about who did it, and nobody else may ask.
+    const body = (await get(t.c.auth, `/orders/${t.orderId}/timeline`)).body.data;
+    expect(Object.keys(body[0]).sort()).toEqual(['at', 'step']);
+    const stranger = await w.world.customer();
+    await get(stranger.auth, `/orders/${t.orderId}/timeline`).expect(404);
+  });
+
   it('a cash order: seller, lines with options, totals, cash recorded, nothing internal', async () => {
     const product = await shopIn(priced, 'Shawarma', {
       nameAr: 'شاورما',

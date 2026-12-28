@@ -61,6 +61,60 @@ class SecurityStrings {
   String get confirm => _t('تأكيد', 'Confirm');
   String get cancel => _t('إلغاء', 'Cancel');
 
+  String get profile => _t('بياناتي', 'My details');
+  String get name => _t('الاسم', 'Name');
+  String get phone => _t('رقم الهاتف', 'Phone number');
+  String get email => _t('البريد الإلكتروني', 'Email');
+  String get none => _t('غير مضاف', 'Not added');
+  String get confirmed => _t('مؤكَّد', 'Confirmed');
+  String get notConfirmed => _t('غير مؤكَّد', 'Not confirmed');
+  String get change => _t('تغيير', 'Change');
+  String get add => _t('إضافة', 'Add');
+  String get save => _t('حفظ', 'Save');
+  String get changePhone => _t('تغيير رقم الهاتف', 'Change phone number');
+  String get newPhone => _t('الرقم الجديد', 'New number');
+  String get changeEmail => _t('البريد الإلكتروني', 'Email address');
+  String get newEmail => _t('عنوان البريد', 'Email address');
+  String get sendCode => _t('أرسل الرمز', 'Send the code');
+  String get changeIntro => _t(
+    'نرسل رمزاً إلى الرقم أو البريد الجديد. لا يتغير شيء حتى تكتب الرمز هنا، وبعدها يُسجَّل الخروج من أجهزتك الأخرى.',
+    'We send a code to the new number or email. Nothing changes until you type it here; then your other devices are signed out.',
+  );
+  String codeSentTo(String to) => _t(
+    'اكتب الرمز المكوّن من ستة أرقام الذي أُرسل إلى \u2066$to\u2069',
+    'Type the six-digit code sent to \u2066$to\u2069',
+  );
+  String get sixDigits => _t('الرمز', 'Code');
+  String get startAgain =>
+      _t('لم يصل؟ أرسل من جديد', 'Not received? Send again');
+  String get saved => _t('حُفظ التغيير.', 'Saved.');
+
+  /// Refusals of the profile page; the others as everywhere.
+  String profileFailure(Object error) => switch (toApiFailure(error)) {
+    ServerRejection(code: 'INVALID_CREDENTIALS') => currentWrong,
+    ServerRejection(code: 'INVALID_PHONE') => _t(
+      'رقم الهاتف غير صحيح لهذا البلد.',
+      'This phone number is not valid for this country.',
+    ),
+    ServerRejection(code: 'INVALID_EMAIL') => _t(
+      'عنوان البريد غير صحيح.',
+      'This email address is not valid.',
+    ),
+    ServerRejection(code: 'IDENTIFIER_UNAVAILABLE') => _t(
+      'هذا الرقم أو البريد مستخدم في حساب آخر.',
+      'This number or email is used by another account.',
+    ),
+    ServerRejection(code: 'VERIFICATION_FAILED') => _t(
+      'الرمز غير صحيح أو انتهت مدته.',
+      'The code is wrong or has expired.',
+    ),
+    ServerRejection(code: 'OTP_RESEND_TOO_SOON' || 'OTP_LIMIT_REACHED') => _t(
+      'أُرسل رمز قبل قليل. انتظر ثم حاول مرة أخرى.',
+      'A code was sent a short while ago. Wait, then try again.',
+    ),
+    _ => failure(error),
+  };
+
   String app(String clientType) => switch (clientType) {
     'CUSTOMER_APP' => _t('تطبيق العملاء', 'Customer app'),
     'COURIER_APP' => _t('تطبيق المندوب', 'Courier app'),

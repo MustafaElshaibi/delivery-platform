@@ -1,5 +1,6 @@
 import 'package:dp_api_client/dp_api_client.dart';
 
+import '../formatting/digits.dart';
 import '../networking/api_failure.dart';
 import '../networking/mobile_api.dart';
 import 'second_factor.dart';
@@ -63,6 +64,52 @@ class SecurityRepository {
         currentPassword: currentPassword,
         newPassword: newPassword,
       ),
+    ),
+  );
+
+  /// The account itself: name, phone, email and whether each was confirmed.
+  Future<MeDto> me() async =>
+      (await callApi(() => _mobile.api.me.meProfile())).data;
+
+  Future<void> rename(String name) => callApi(
+    () => _mobile.api.me.meUpdate(
+      body: UpdateProfileDto(displayName: name.trim()),
+    ),
+  );
+
+  /// Sends a code to the email address the account already has. Returns what [confirmCode] needs.
+  Future<String> verifyEmail() async =>
+      (await callApi(() => _mobile.api.me.meVerifyEmail())).data.challengeId;
+
+  /// Sends a code to a new phone number or email. Nothing changes until [confirmCode].
+  Future<String> changePhone(
+    String phone, {
+    required String country,
+    required String password,
+  }) async => (await callApi(
+    () => _mobile.api.me.meChangePhone(
+      body: ChangeIdentifierDto(
+        value: normalizePhoneInput(phone),
+        phoneCountry: country,
+        currentPassword: password,
+      ),
+    ),
+  )).data.challengeId;
+
+  Future<String> changeEmail(String email, {required String password}) async =>
+      (await callApi(
+        () => _mobile.api.me.meChangeEmail(
+          body: ChangeIdentifierDto(
+            value: email.trim(),
+            currentPassword: password,
+          ),
+        ),
+      )).data.challengeId;
+
+  Future<void> confirmCode(String challengeId, String code) => callApi(
+    () => _mobile.api.me.meConfirm(
+      challengeId: challengeId,
+      body: ConfirmCodeDto(code: toAsciiDigits(code).trim()),
     ),
   );
 

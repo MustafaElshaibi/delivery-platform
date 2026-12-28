@@ -71,6 +71,8 @@ void main() {
     testWidgets('$code: the store page has the cover with the logo, also when '
         'neither loads', (tester) async {
       await open(tester, locale, logoUrl: logo, coverUrl: cover);
+      await tester.ensureVisible(find.byType(StoreCard));
+      await tester.pump();
       await tester.tap(find.byType(StoreCard));
       await tester.pumpAndSettle();
 
@@ -92,6 +94,8 @@ void main() {
 
   testWidgets('a logo without a cover sits on the store page', (tester) async {
     await open(tester, const Locale('en'), logoUrl: logo);
+    await tester.ensureVisible(find.byType(StoreCard));
+    await tester.pump();
     await tester.tap(find.byType(StoreCard));
     await tester.pumpAndSettle();
 
@@ -101,6 +105,8 @@ void main() {
 
   testWidgets('without pictures the store page shows the kind', (tester) async {
     await open(tester, const Locale('en'));
+    await tester.ensureVisible(find.byType(StoreCard));
+    await tester.pump();
     await tester.tap(find.byType(StoreCard));
     await tester.pumpAndSettle();
 

@@ -10,7 +10,10 @@ import { StaffStoreOffersService } from './application/staff-store-offers.servic
 import { StoreOffersService } from './application/store-offers.service.js';
 import { AdminPromoCodesController } from './presentation/admin-promo-codes.controller.js';
 import { AdminStoreOffersController } from './presentation/admin-store-offers.controller.js';
-import { PublicStoreOffersController } from './presentation/public-store-offers.controller.js';
+import {
+  NearbyOffersController,
+  PublicStoreOffersController,
+} from './presentation/public-store-offers.controller.js';
 import { MerchantOffersController } from './presentation/merchant-offers.controller.js';
 
 /**
@@ -24,6 +27,7 @@ import { MerchantOffersController } from './presentation/merchant-offers.control
     AdminPromoCodesController,
     AdminStoreOffersController,
     PublicStoreOffersController,
+    NearbyOffersController,
   ],
   providers: [StoreOffersService, PromoCodesService, StaffStoreOffersService, PublicStoreOffers],
 })

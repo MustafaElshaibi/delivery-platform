@@ -10,17 +10,19 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/brand_logo.dart';
+import '../../shared/widgets/skeletons.dart';
 import '../addresses/cart_address_check.dart';
 import '../favourites/favourite_strings.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
-import '../search/search_screen.dart' show searchFocusProvider;
 import '../shop_providers.dart';
 import '../stores/store_feed_view.dart';
 import '../stores/store_repository.dart';
 import 'active_order_card.dart';
 import 'home_banners.dart';
 import 'kind_grid.dart';
+import 'offers_row.dart';
+import 'search_band.dart';
 
 export '../stores/store_card.dart' show OpenBadge, StoreCard;
 
@@ -31,13 +33,19 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final address = ref.watch(deliveryAddressProvider);
+    // With stores to search, the header goes on in what scrolls.
+    final searchable = switch (ref.watch(browseProvider)) {
+      AsyncData(value: KindsHere(:final kinds)) => kinds.isNotEmpty,
+      _ => false,
+    };
     return Scaffold(
       bottomNavigationBar: const CartBar(),
       body: Column(
         children: [
           HeaderBand(
+            continues: searchable,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              padding: EdgeInsets.fromLTRB(16, 4, 16, searchable ? 12 : 16),
               child: Column(
                 children: [
                   Row(
@@ -72,6 +80,7 @@ class HomeScreen extends ConsumerWidget {
                 : _BelowNotices(
                     child: AsyncView(
                       value: address,
+                      loading: const HomeSkeleton(),
                       onRetry: () => ref.invalidate(addressesProvider),
                       data: (_) => const NoAddressPanel(),
                     ),
@@ -201,6 +210,7 @@ class _Browse extends ConsumerWidget {
     ref
       ..invalidate(activeOrderProvider)
       ..invalidate(bannersProvider)
+      ..invalidate(offersProvider)
       ..invalidate(storeFeedProvider);
     // A failure shows on the screen itself.
     await ref.refresh(browseProvider.future).then((_) {}, onError: (_) {});
@@ -216,6 +226,7 @@ class _Browse extends ConsumerWidget {
       return _BelowNotices(
         child: AsyncView(
           value: browse,
+          loading: const HomeSkeleton(),
           onRetry: () => ref.invalidate(browseProvider),
           data: (_) => const SizedBox.shrink(),
         ),
@@ -258,22 +269,24 @@ class _Browse extends ConsumerWidget {
         // One kind: its stores, with the filters. Several: the kinds, then what is open.
         KindsHere(:final kinds) when kinds.length == 1 => StoreFeedView(
           onRefresh: () => _refresh(ref),
-          header: const [
-            SliverToBoxAdapter(child: _Notices()),
-            SliverToBoxAdapter(child: ActiveOrderCard()),
-            SliverToBoxAdapter(child: _SearchShortcut()),
-            SliverToBoxAdapter(child: HomeBanners()),
+          header: [
+            SliverToBoxAdapter(child: SearchBand(kinds: kinds)),
+            const SliverToBoxAdapter(child: _Notices()),
+            const SliverToBoxAdapter(child: ActiveOrderCard()),
+            const SliverToBoxAdapter(child: HomeBanners()),
+            const SliverToBoxAdapter(child: OffersRow()),
           ],
         ),
         KindsHere(:final kinds) => StoreFeedView(
           onRefresh: () => _refresh(ref),
           openNowOnly: true,
           header: [
+            SliverToBoxAdapter(child: SearchBand(kinds: kinds)),
             const SliverToBoxAdapter(child: _Notices()),
             const SliverToBoxAdapter(child: ActiveOrderCard()),
-            const SliverToBoxAdapter(child: _SearchShortcut()),
-            const SliverToBoxAdapter(child: HomeBanners()),
             KindGrid(kinds: kinds),
+            const SliverToBoxAdapter(child: HomeBanners()),
+            const SliverToBoxAdapter(child: OffersRow()),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
@@ -289,55 +302,6 @@ class _Browse extends ConsumerWidget {
           ],
         ),
       },
-    );
-  }
-}
-
-/// Looks like the search box and opens the search tab.
-class _SearchShortcut extends ConsumerWidget {
-  const _SearchShortcut();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Semantics(
-        button: true,
-        child: Material(
-          color: theme.colorScheme.surface,
-          shape: StadiumBorder(
-            side: BorderSide(color: theme.colorScheme.outline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: const Key('home-search'),
-            onTap: () {
-              ref.read(searchFocusProvider).requestFocus();
-              context.go(Routes.search);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: WasselSpace.s3,
-                vertical: WasselSpace.s3,
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, color: muted),
-                  const SizedBox(width: WasselSpace.s3),
-                  Expanded(
-                    child: Text(
-                      AppStrings.of(context).searchHint,
-                      style: theme.textTheme.bodyLarge?.copyWith(color: muted),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -370,20 +334,26 @@ class CartBar extends ConsumerWidget {
     if (count == 0) return const SizedBox.shrink();
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton.icon(
-          key: const Key('open-cart'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(WasselSize.controlLg),
+      child: Appear(
+        from: const Offset(0, 40),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton.icon(
+            key: const Key('open-cart'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(WasselSize.controlLg),
+            ),
+            onPressed: () {
+              // The "added to your cart" note would otherwise cover the checkout button.
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              context.push(Routes.cart);
+            },
+            icon: PopOn(
+              value: count,
+              child: const Icon(Icons.shopping_bag_outlined),
+            ),
+            label: Text(AppStrings.of(context).viewCart(count)),
           ),
-          onPressed: () {
-            // The "added to your cart" note would otherwise cover the checkout button.
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-            context.push(Routes.cart);
-          },
-          icon: const Icon(Icons.shopping_bag_outlined),
-          label: Text(AppStrings.of(context).viewCart(count)),
         ),
       ),
     );

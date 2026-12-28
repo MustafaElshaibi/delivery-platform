@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:dp_customer/features/home/home_screen.dart';
+import 'package:dp_customer/features/stores/kind_art.dart';
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,7 +80,7 @@ void main() {
     expect(find.byKey(const Key('kind-RESTAURANT')), findsOneWidget);
     expect(find.byKey(const Key('kind-GROCERY')), findsOneWidget);
     expect(find.text('بقالة'), findsOneWidget);
-    expect(find.byIcon(Icons.shopping_basket_rounded), findsOneWidget);
+    expect(find.byType(KindArt), findsNWidgets(2));
     expect(find.text(ar.openNowTitle), findsOneWidget);
     expect(find.byType(StoreCard), findsOneWidget);
     expect(find.byKey(const Key('filter-open')), findsNothing);
@@ -201,6 +202,7 @@ void main() {
 
     online = true;
     await tester.ensureVisible(find.text(ar.retry));
+    await tester.pump();
     await tapText(tester, ar.retry);
     await tester.scrollUntilVisible(
       find.text('Store 5'),
@@ -238,6 +240,7 @@ void main() {
     expect(find.text(ar.errOffline), findsOneWidget);
     online = true;
     await tester.ensureVisible(find.text(ar.retry));
+    await tester.pump();
     await tapText(tester, ar.retry);
     expect(find.byType(StoreCard), findsOneWidget);
   });
@@ -273,14 +276,20 @@ void main() {
       kinds: [restaurants, kind('FUTURE_KIND', 'Future', 'مستقبل', 'hologram')],
       stores: (_) => page([numbered(1, type: future)]),
     );
-    // The fallback picture, in the grid and on the card.
-    expect(find.byIcon(Icons.storefront_rounded), findsNWidgets(2));
+    // The fallback pictures, in the grid and on the card.
+    expect(
+      tester.widgetList<KindArt>(find.byType(KindArt)).last.iconKey,
+      'hologram',
+    );
+    expect(find.byIcon(Icons.storefront_rounded), findsOneWidget);
     await tapKey(tester, 'kind-FUTURE_KIND');
     expect(find.widgetWithText(AppBar, 'مستقبل'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('a closed card says when it opens', (tester) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    addTearDown(tester.view.reset);
     await open(
       tester,
       locale: const Locale('en'),
@@ -315,6 +324,7 @@ void main() {
       'currency': 'YER',
       'payableMinor': '260000',
       'confirmedPayableMinor': '260000',
+      ...ShopApi.listed,
       'deliveryWindow': null,
       'createdAt': '2026-11-27T10:00:00.000Z',
     };
@@ -326,8 +336,8 @@ void main() {
         summary,
       ],
     );
-    expect(find.text(ar.activeOrder), findsOneWidget);
-    await tapText(tester, ar.activeOrder);
+    expect(find.textContaining(ar.activeOrder), findsOneWidget);
+    await tapKey(tester, 'active-order');
     expect(find.text(ar.orderTitle), findsOneWidget);
   });
 

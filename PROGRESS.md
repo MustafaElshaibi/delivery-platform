@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2026-12-27, session 72 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-28, session 73 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **73, livelier customer app** (2026-12-28): motion, own drawings, offers nearby, the order's updates with times, a richer order list (T-DESIGN-007); own details, addresses and reviews (T-MOBILE-014). Two new read routes, no migration. Deploy the API before the apps. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-73-livelier-apps.md)
 - **72, missing admin screens** (2026-12-27): staff set who delivers for a branch and whether its stock is counted, remove a merchant's team member, and see whether file storage works (T-WEB-021). Admin console only. [Note](docs/sessions/2026-12-27-session-72-admin-screens.md)
 - **71, Insights page** (2026-12-27): staff see how a market sells and delivers, and keep it as Excel, Word or PDF (T-WEB-020). No migration. Deploy the API before the consoles. D-171 is approved: not Support. [Note](docs/sessions/2026-12-27-session-71-insights-page.md)
 - **70, names and what a market still needs** (2026-12-27, merged to `main`): the Geography page corrects misspelt names (T-GEO-014) and lists what each market is missing before it can open, with links to where it is set (part of T-WEB-021). Console only: no API change, no migration. [Note](docs/sessions/2026-12-27-session-70-names-and-readiness.md)
@@ -43,7 +44,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-196 of 236 tasks are done, 33 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+197 of 238 tasks are done, 34 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
