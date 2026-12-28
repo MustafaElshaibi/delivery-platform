@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-28): the courier's name, a call and messages (T-DELIVERY-015, D-172)
+
+- **Customer app:** while a courier has the order, its page shows their first name and vehicle, with **Call** and **Message**.
+- **Courier app:** **Message** next to the call, with the number of new messages. The app says what the customer may see.
+- Both sides get one notification while messages wait, never with their text. A conversation ends with the delivery, and a new courier never sees the one before.
+- **Admin console:** the order page shows what they wrote, on request; each reading is in the audit log. New policies: **Customer contact with the courier** (name, call and messages, per market) and how long the text is kept (90 days).
+- The call uses the courier's own number. There is no masked number: that needs a paid provider.
+- API: `GET /orders/:orderId/courier`; `GET`/`POST /orders/:orderId/messages` and `/seen`; the same under `/courier/deliveries/:deliveryId`; `GET /admin/deliveries/:deliveryId/messages`; `/courier/deliveries/current` adds `messages`. Migration `20270222100000_delivery_messages` adds one table. Optional setting `ACCOUNT_DELIVERY_MESSAGES_PER_HOUR` (120). Deploy the API and worker before the console and the apps.
+
 ### Added (2026-12-28): livelier apps, and functions no app offered (T-DESIGN-007, T-MOBILE-014)
 
 - **Customer home:** the search hint takes turns between what can be searched, kinds of store have their own drawings, banners move on until they are touched, **Offers near you** shows open stores with a running offer, and the current order shows as a road with its stops.

@@ -22,6 +22,18 @@ const emits = (actions: RealtimeAction[]) =>
   actions.map((a) => (a.kind === 'emit' ? [a.event, a.rooms.slice().sort()] : [a.kind, a.rooms]));
 
 describe('realtime routing', () => {
+  it('a message reaches the customer and the courier, never the store', () => {
+    const payload = { deliveryId: 'd1', orderId: 'o1', courierId: 'cour-1', author: 'CUSTOMER' };
+    expect(route(ev('delivery.message_sent', payload), parties)).toEqual([
+      {
+        kind: 'emit',
+        rooms: ['user:cour-1', `user:${parties.customerId}`],
+        event: 'delivery.messages_changed',
+        payload: { deliveryId: 'd1', orderId: 'o1' },
+      },
+    ]);
+  });
+
   it('a placed order: order.created to the store, PLACED to the customer', () => {
     const actions = route(ev('order.placed', { orderId: 'o1', storeId: 'store-1' }), parties);
     expect(emits(actions)).toEqual([

@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { OkDto } from '../../../platform/http/ok.dto.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -20,7 +21,15 @@ import {
   type RequestContext,
   RequirePermissions,
 } from '../../identity/identity.public.js';
-import { DeliveryPinService, TrackingService } from '../../delivery/delivery.public.js';
+import {
+  CourierContactDto,
+  CourierContactService,
+  DeliveryMessagesDto,
+  DeliveryMessagesSeenDto,
+  DeliveryPinService,
+  SendDeliveryMessageDto,
+  TrackingService,
+} from '../../delivery/delivery.public.js';
 import { QuoteService } from '../../pricing/pricing.public.js';
 import { OrderReviewRegistry } from '../application/order-review-port.js';
 import { OrderReceiptService } from '../application/order-receipt.service.js';
@@ -54,6 +63,7 @@ export class OrdersController {
     private readonly trackingViews: TrackingService,
     private readonly receipts: OrderReceiptService,
     private readonly reorders: ReorderService,
+    private readonly contact: CourierContactService,
   ) {}
 
   @Post('orders/:orderId/reorder')
@@ -95,6 +105,69 @@ export class OrdersController {
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
   ): Promise<TrackingDto> {
     return this.trackingViews.view(await this.orders.trackingSubject(orderId, p.userId));
+  }
+
+  @Get('orders/:orderId/courier')
+  @ApiOperation({
+    summary:
+      'The courier who has my order now and how to reach them, or null (policy `delivery.contact`)',
+  })
+  @ApiEnvelopedResponse(CourierContactDto, { nullable: true })
+  async courier(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    await this.orders.ensureOwn(orderId, p.userId);
+    return this.contact.forCustomer(orderId, p.userId);
+  }
+
+  @Get('orders/:orderId/messages')
+  @ApiOperation({ summary: 'Messages with the courier of the delivery under way' })
+  @ApiEnvelopedResponse(DeliveryMessagesDto)
+  async messages(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) id: string,
+  ) {
+    await this.orders.ensureOwn(id, p.userId);
+    return this.contact.thread({ author: 'CUSTOMER', userId: p.userId, orderId: id });
+  }
+
+  @Post('orders/:orderId/messages')
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '8–128 chars' })
+  @ApiOperation({
+    summary:
+      'Write to the courier. 409 DELIVERY_CHAT_CLOSED once the courier no longer has the order',
+  })
+  @ApiEnvelopedResponse(DeliveryMessagesDto, { status: 201 })
+  async sendMessage(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) id: string,
+    @Body() body: SendDeliveryMessageDto,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    await this.orders.ensureOwn(id, p.userId);
+    return this.contact.send(
+      { author: 'CUSTOMER', userId: p.userId, orderId: id },
+      body.body,
+      key ?? '',
+    );
+  }
+
+  @Post('orders/:orderId/messages/seen')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Mark the messages of the courier as seen' })
+  @ApiEnvelopedResponse(OkDto)
+  async messagesSeen(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) id: string,
+    @Body() body: DeliveryMessagesSeenDto,
+  ): Promise<OkDto> {
+    await this.orders.ensureOwn(id, p.userId);
+    await this.contact.seen(
+      { author: 'CUSTOMER', userId: p.userId, orderId: id },
+      body.lastMessageId,
+    );
+    return { status: 'ok' };
   }
 
   @Get('orders/:orderId/delivery-pin')

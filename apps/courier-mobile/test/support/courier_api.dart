@@ -68,6 +68,13 @@ class CourierApi {
   }
 
   final FakeBackend backend;
+
+  /// Messages with the customer (T-DELIVERY-015).
+  bool chatOn = true;
+  late final chat = FakeChat(
+    backend,
+    '/api/v1/courier/deliveries/$deliveryId/messages',
+  );
   String status;
   String availability;
   String? loginRefusal;
@@ -365,6 +372,7 @@ class CourierApi {
     'payoutMinor': leg == 'STORE' ? null : payoutMinor,
     'leg': leg,
     'employerName': leg == 'STORE' ? employerName : null,
+    'messages': {'chat': chatOn, 'unread': chat.unread},
     'pinRequired': pinRequired,
     'deliveryWindow': window,
     'handover': pinRequired

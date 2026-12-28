@@ -134,6 +134,7 @@ export const envSchema = z
     ACCOUNT_ORDERS_PER_HOUR: z.coerce.number().int().min(1).default(20),
     ACCOUNT_SUPPORT_TICKETS_PER_HOUR: z.coerce.number().int().min(1).default(10),
     ACCOUNT_SUPPORT_MESSAGES_PER_HOUR: z.coerce.number().int().min(1).default(60),
+    ACCOUNT_DELIVERY_MESSAGES_PER_HOUR: z.coerce.number().int().min(1).default(120),
     ACCOUNT_UPLOADS_PER_HOUR: z.coerce.number().int().min(1).default(500),
 
     // ── Identity (D-002, ADR-0006) ──

@@ -958,6 +958,16 @@ export const en = {
       `Saved as version ${version}. It applies to orders priced from now on.`,
   },
 
+  deliveryMessages: {
+    title: 'Messages between customer and courier',
+    recorded: 'Read them only for a complaint. Each reading is recorded in the audit log.',
+    show: 'Show the messages',
+    again: 'Load again',
+    none: 'They wrote no messages.',
+    erased: 'Text erased after its retention period.',
+    customer: 'Customer',
+    courier: 'Courier',
+  },
   incidentEvidence: {
     show: 'Show evidence',
     hide: 'Hide evidence',
@@ -1598,6 +1608,7 @@ export const en = {
       payment_webhook_payloads: 'Payment webhook payloads',
       notification_payloads: 'Notification content',
       message_addresses: 'Verification message addresses',
+      delivery_messages: 'Customer and courier messages',
       courier_latest_positions: 'Latest courier positions',
       audit_logs: 'Audit log (security and profile views)',
     },

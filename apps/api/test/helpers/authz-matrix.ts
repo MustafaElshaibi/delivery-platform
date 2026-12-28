@@ -195,6 +195,10 @@ export const ROUTES: Record<string, string[]> = {
     GET /orders/:orderId/timeline
     GET /orders/:orderId/receipt
     GET /orders/:orderId/tracking
+    GET /orders/:orderId/courier
+    GET /orders/:orderId/messages
+    POST /orders/:orderId/messages
+    POST /orders/:orderId/messages/seen
     GET /orders/:orderId/review
     PUT /orders/:orderId/review
     POST /orders/:orderId/cancel
@@ -289,6 +293,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /courier/offers/:offerId/decline
     GET /courier/deliveries/current
     POST /courier/deliveries/:deliveryId/route
+    GET /courier/deliveries/:deliveryId/messages
+    POST /courier/deliveries/:deliveryId/messages
+    POST /courier/deliveries/:deliveryId/messages/seen
     POST /courier/deliveries/:deliveryId/arrived
     POST /courier/deliveries/:deliveryId/picked-up
     POST /courier/deliveries/:deliveryId/departed
@@ -549,6 +556,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/deliveries/:deliveryId/platform-leg
     POST /admin/deliveries/:deliveryId/reassign
     GET /admin/deliveries/:deliveryId/custody-transfers
+    GET /admin/deliveries/:deliveryId/messages
     GET /admin/delivery-incidents
     POST /admin/delivery-incidents/:incidentId/resolve
     POST /admin/delivery-incidents/:incidentId/evidence
@@ -836,6 +844,10 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /courier/offers/:offerId/accept': no(COURIER),
   'POST /courier/offers/:offerId/decline': no(COURIER),
   'POST /courier/cash/hand-ins/:id/answer': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/messages': no('a message to the customer of the delivery'),
+  'POST /courier/deliveries/:deliveryId/messages/seen': no('marks messages as seen'),
+  'POST /orders/:orderId/messages': no('a message to the courier of the own order'),
+  'POST /orders/:orderId/messages/seen': no('marks messages as seen'),
   'POST /courier/deliveries/:deliveryId/arrived': no(COURIER),
   'POST /courier/deliveries/:deliveryId/picked-up': no(COURIER),
   'POST /courier/deliveries/:deliveryId/departed': no(COURIER),
@@ -1149,6 +1161,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'delivery.pin_cash_threshold': false,
   'delivery.pin_risk': false,
   'delivery.tracking': false,
+  'delivery.contact': false,
   'settlement.merchant_schedule': true,
   'settlement.courier_schedule': true,
   'settlement.payouts': true,
@@ -1167,6 +1180,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'retention.courier_location_pings': true,
   'retention.notification_payloads': true,
   'retention.message_addresses': true,
+  'retention.delivery_messages': true,
   'retention.courier_latest_positions': true,
   'retention.audit_logs': true,
   'merchant.invitation': false,

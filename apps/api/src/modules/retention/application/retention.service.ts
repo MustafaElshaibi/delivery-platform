@@ -23,6 +23,7 @@ export const RETENTION_POLICY_KEYS = {
   payment_webhook_payloads: 'retention.payment_webhook_payloads',
   notification_payloads: 'retention.notification_payloads',
   message_addresses: 'retention.message_addresses',
+  delivery_messages: 'retention.delivery_messages',
   courier_latest_positions: 'retention.courier_latest_positions',
   audit_logs: 'retention.audit_logs',
 } as const satisfies Record<RetentionCategory, PolicyKey>;

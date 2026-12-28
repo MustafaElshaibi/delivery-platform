@@ -17,6 +17,9 @@ abstract final class Routes {
   /// The courier's cash (T-SETTLEMENT-009).
   static const cash = '/cash';
 
+  /// Messages with the customer of the current delivery (T-DELIVERY-015).
+  static String chat(String deliveryId) => '/deliveries/$deliveryId/messages';
+
   /// Support tickets (T-SUPPORT-002).
   static const support = '/support';
 

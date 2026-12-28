@@ -66,6 +66,7 @@ void main() {
           .matchedLocation;
 
   final targets = <Map<String, Object?>, String>{
+    {'type': 'DELIVERY_CUSTOMER_MESSAGE', 'deliveryId': id}: Routes.chat(id),
     {'type': 'SUPPORT_TICKET_REPLIED', 'ticketId': id}: Routes.ticket(id),
     {'type': 'CASH_HAND_IN_TO_CONFIRM', 'handoverId': id}: Routes.cash,
     {'type': 'DELIVERY_OFFER', 'offerId': id}: Routes.work,

@@ -10,6 +10,7 @@ import '../../shared/widgets/ui.dart';
 import '../support/support_pages.dart';
 import 'action_sheets.dart';
 import 'change_line.dart';
+import 'customer_chat.dart';
 import 'delivery_steps.dart';
 import 'delivery_time.dart';
 import 'external_apps.dart';
@@ -91,6 +92,13 @@ class DeliveryCard extends ConsumerWidget {
         label: s.call,
         onPressed: () => open(dialUri(customer.phone)),
       ),
+      message: d.messages.chat
+          ? MessageCustomerButton(
+              key: const Key('message-customer'),
+              deliveryId: d.deliveryId,
+              unread: d.messages.unread,
+            )
+          : null,
     );
     const gap = SizedBox(height: WasselSpace.s3);
     return Column(
@@ -252,6 +260,7 @@ class _Stop extends StatelessWidget {
     required this.current,
     required this.map,
     this.call,
+    this.message,
     this.details = const [],
     this.instructions = const [],
     this.note,
@@ -263,6 +272,7 @@ class _Stop extends StatelessWidget {
   final bool current;
   final Widget map;
   final Widget? call;
+  final Widget? message;
   final List<String> details;
 
   /// What the customer asked for at the door.
@@ -322,6 +332,10 @@ class _Stop extends StatelessWidget {
           ],
           const SizedBox(height: WasselSpace.s3),
           ButtonPair(main: map, other: call),
+          if (message case final button?) ...[
+            const SizedBox(height: WasselSpace.s2),
+            button,
+          ],
         ],
       ),
     );

@@ -99,7 +99,14 @@ class NotificationsScreen extends ConsumerWidget {
       return;
     }
     final orderId = n.data['orderId'];
-    if (orderId != null) unawaited(context.push(Routes.order(orderId)));
+    if (orderId == null) return;
+    unawaited(
+      context.push(
+        n.type == 'DELIVERY_COURIER_MESSAGE'
+            ? Routes.orderChat(orderId)
+            : Routes.order(orderId),
+      ),
+    );
   }
 }
 

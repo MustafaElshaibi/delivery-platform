@@ -20,6 +20,7 @@ import 'amendment_card.dart';
 import 'cancel_order.dart';
 import 'cash_answer_card.dart';
 import 'delivery_pin.dart';
+import 'order_courier.dart';
 import 'order_list.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
@@ -67,6 +68,7 @@ class OrderScreen extends ConsumerWidget {
           m.payload['orderId'] == orderId) {
         ref.invalidate(orderProvider(orderId));
         ref.invalidate(deliveryPinProvider(orderId));
+        ref.invalidate(orderCourierProvider(orderId));
       }
     });
     ref.listen(realtimeStatusProvider, (previous, next) {
@@ -74,6 +76,7 @@ class OrderScreen extends ConsumerWidget {
           previous?.value != RealtimeStatus.live) {
         ref.invalidate(orderProvider(orderId));
         ref.invalidate(deliveryPinProvider(orderId));
+        ref.invalidate(orderCourierProvider(orderId));
       }
     });
     return Scaffold(
@@ -100,7 +103,10 @@ class OrderScreen extends ConsumerWidget {
           final ended = s.closedReason(order.closedReason);
           const gap = SizedBox(height: WasselSpace.s3);
           return RefreshIndicator(
-            onRefresh: () => ref.refresh(orderProvider(orderId).future),
+            onRefresh: () {
+              ref.invalidate(orderCourierProvider(orderId));
+              return ref.refresh(orderProvider(orderId).future);
+            },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -135,8 +141,10 @@ class OrderScreen extends ConsumerWidget {
                       child: Text(ended, key: const Key('order-closed-reason')),
                     ),
                   OrderCashSection(order: order),
-                  if (deliveryInProgress(order.deliveryStatus))
+                  if (deliveryInProgress(order.deliveryStatus)) ...[
+                    OrderCourierCard(orderId: orderId),
                     DeliveryPinCard(orderId: orderId),
+                  ],
                   if (trackingPossible(order.deliveryStatus))
                     TrackingSection(
                       orderId: orderId,

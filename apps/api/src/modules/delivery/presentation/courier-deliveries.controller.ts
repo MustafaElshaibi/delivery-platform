@@ -28,6 +28,7 @@ import {
   Min,
 } from 'class-validator';
 import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
+import { OkDto } from '../../../platform/http/ok.dto.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -43,6 +44,13 @@ import {
 import { PIN_PATTERN } from '../domain/delivery-pin.js';
 import { DELIVERY_STATUSES, type DeliveryStatus } from '../domain/delivery-state.js';
 import { RouteService } from '../application/route.service.js';
+import { CourierContactService } from '../application/courier-contact.service.js';
+import {
+  DeliveryChatDto,
+  DeliveryMessagesDto,
+  DeliveryMessagesSeenDto,
+  SendDeliveryMessageDto,
+} from './courier-contact.dto.js';
 import { PointDto } from './point.dto.js';
 import { RoadRouteDto } from './route.dto.js';
 
@@ -181,6 +189,8 @@ export class CurrentDeliveryDto {
     description: 'Set for an order for a later time: deliver inside it (T-ORDER-011)',
   })
   deliveryWindow!: DeliveryWindowDto | null;
+  @ApiProperty({ type: DeliveryChatDto, description: 'Messages with the customer' })
+  messages!: DeliveryChatDto;
 }
 
 export class RouteFromDto {
@@ -228,6 +238,7 @@ export class CourierDeliveriesController {
   constructor(
     private readonly deliveries: CourierDeliveryService,
     private readonly routes: RouteService,
+    private readonly contact: CourierContactService,
   ) {}
 
   @Get('current')
@@ -250,6 +261,49 @@ export class CourierDeliveriesController {
     @Body() body: RouteFromDto,
   ) {
     return this.routes.forCourier(p.userId, id, { lat: body.lat, lng: body.lng });
+  }
+
+  @Get(':deliveryId/messages')
+  @ApiOperation({ summary: 'Messages with the customer of the delivery under way' })
+  @ApiEnvelopedResponse(DeliveryMessagesDto)
+  messages(@CurrentPrincipal() p: Principal, @Param('deliveryId', new ParseUUIDPipe()) id: string) {
+    return this.contact.thread({ author: 'COURIER', userId: p.userId, deliveryId: id });
+  }
+
+  @Post(':deliveryId/messages')
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({
+    summary:
+      'Write to the customer. 409 DELIVERY_CHAT_CLOSED once the courier no longer has the order',
+  })
+  @ApiEnvelopedResponse(DeliveryMessagesDto, { status: 201 })
+  sendMessage(
+    @CurrentPrincipal() p: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) id: string,
+    @Body() body: SendDeliveryMessageDto,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    return this.contact.send(
+      { author: 'COURIER', userId: p.userId, deliveryId: id },
+      body.body,
+      key ?? '',
+    );
+  }
+
+  @Post(':deliveryId/messages/seen')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Mark the messages of the customer as seen' })
+  @ApiEnvelopedResponse(OkDto)
+  async messagesSeen(
+    @CurrentPrincipal() p: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) id: string,
+    @Body() body: DeliveryMessagesSeenDto,
+  ): Promise<OkDto> {
+    await this.contact.seen(
+      { author: 'COURIER', userId: p.userId, deliveryId: id },
+      body.lastMessageId,
+    );
+    return { status: 'ok' };
   }
 
   @Post(':deliveryId/arrived')

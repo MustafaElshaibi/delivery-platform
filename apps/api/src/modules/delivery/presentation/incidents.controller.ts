@@ -21,11 +21,13 @@ import {
   type RequestContext,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { CourierContactService } from '../application/courier-contact.service.js';
 import { CourierService } from '../application/courier.service.js';
 import { CustodyTransferService } from '../application/custody-transfer.service.js';
 import { DeliveryPinService } from '../application/delivery-pin.service.js';
 import { DispatchService } from '../application/dispatch.service.js';
 import { IncidentService } from '../application/incident.service.js';
+import { StaffDeliveryMessageDto } from './courier-contact.dto.js';
 
 const RESOLUTIONS = [
   'RETURNED_TO_STORE',
@@ -246,7 +248,25 @@ export class AdminDeliveriesController {
     private readonly couriers: CourierService,
     private readonly pins: DeliveryPinService,
     private readonly custody: CustodyTransferService,
+    private readonly contact: CourierContactService,
   ) {}
+
+  @Get('deliveries/:deliveryId/messages')
+  @ApiOperation({
+    summary:
+      'What the customer and the couriers of a delivery wrote to each other, for a complaint; each reading is audited',
+  })
+  @ApiEnvelopedResponse(StaffDeliveryMessageDto, { isArray: true })
+  messages(
+    @CurrentPrincipal() principal: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) deliveryId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.contact.forStaff(deliveryId, {
+      userId: principal.userId,
+      requestId: ctx.requestId ?? null,
+    });
+  }
 
   @Get('deliveries/handover-pending')
   @ApiOperation({

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/notifications/notification_repository.dart';
+import '../../features/orders/order_courier.dart';
 import '../../features/orders/order_screens.dart';
 import '../providers.dart';
 import 'gate.dart';
@@ -40,7 +41,11 @@ void wirePush(Ref ref, GoRouter router, PushController push) {
       ..invalidate(unreadCountProvider)
       ..invalidate(notificationsProvider)
       ..invalidate(ordersProvider);
-    if (orderId != null) ref.invalidate(orderProvider(orderId));
+    if (orderId != null) {
+      ref
+        ..invalidate(orderProvider(orderId))
+        ..invalidate(orderCourierProvider(orderId));
+    }
   }
 
   void open(PushTarget target) {
@@ -48,10 +53,15 @@ void wirePush(Ref ref, GoRouter router, PushController push) {
       if (top() != location) unawaited(router.push(location));
     }
 
-    refresh(target is OrderTarget ? target.orderId : null);
+    refresh(switch (target) {
+      OrderTarget(:final orderId) || OrderChatTarget(:final orderId) => orderId,
+      _ => null,
+    });
     switch (target) {
       case OrderTarget(:final orderId):
         show(Routes.order(orderId));
+      case OrderChatTarget(:final orderId):
+        show(Routes.orderChat(orderId));
       case TicketTarget(:final ticketId):
         show(Routes.ticket(ticketId));
       case CourierApplicationTarget():
@@ -60,6 +70,7 @@ void wirePush(Ref ref, GoRouter router, PushController push) {
         show(Routes.merchantApplication);
       // Courier things have no screen here.
       case DeliveryTarget() ||
+          DeliveryChatTarget() ||
           OfferTarget() ||
           CashHandInTarget() ||
           NotificationsTarget():

@@ -27,6 +27,22 @@ final class OrderTarget extends PushTarget {
   String get id => orderId;
 }
 
+/// The messages with the courier of an order (T-DELIVERY-015).
+final class OrderChatTarget extends PushTarget {
+  const OrderChatTarget(this.orderId);
+  final String orderId;
+  @override
+  String get id => orderId;
+}
+
+/// The messages with the customer of the courier's delivery.
+final class DeliveryChatTarget extends PushTarget {
+  const DeliveryChatTarget(this.deliveryId);
+  final String deliveryId;
+  @override
+  String get id => deliveryId;
+}
+
 final class TicketTarget extends PushTarget {
   const TicketTarget(this.ticketId);
   final String ticketId;
@@ -116,6 +132,12 @@ PushTarget pushTarget(Map<String, Object?> data) {
     case offerPushType:
       final id = pushId(data, 'offerId');
       return id == null ? other : OfferTarget(id);
+    case 'DELIVERY_COURIER_MESSAGE':
+      final id = pushId(data, 'orderId');
+      return id == null ? other : OrderChatTarget(id);
+    case 'DELIVERY_CUSTOMER_MESSAGE':
+      final id = pushId(data, 'deliveryId');
+      return id == null ? other : DeliveryChatTarget(id);
     case 'SUPPORT_TICKET_REPLIED' || 'SUPPORT_TICKET_RESOLVED':
       final id = pushId(data, 'ticketId');
       return id == null ? other : TicketTarget(id);

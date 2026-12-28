@@ -34,6 +34,7 @@ const _jobEvents = {
   'delivery.assigned',
   'delivery.status_changed',
   'order.status_changed',
+  'delivery.messages_changed',
 };
 
 /// An outcome to tell the courier once.

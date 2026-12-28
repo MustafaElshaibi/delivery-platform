@@ -101,7 +101,8 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 | Reorder, favourites                                                           | Both (T-MOBILE-011) | Built |
 | Order updates with times, items and filters in the order list | Customer app (T-DESIGN-007) | Built |
 | Offers shown on the home | Offers near you, and a tag on store cards (T-DESIGN-007) | Built |
-| Promised arrival time, courier's name, call and chat, adding items or changing the address after ordering | None | Owner decision first: promise, privacy and order rules |
+| The courier's name, a call and messages | On the order while a courier has it (T-DELIVERY-015, D-172) | Built |
+| Promised arrival time, adding items or changing the address after ordering | None | Owner decision first: promise and order rules |
 | Merchant sign-up                                                              | Application in the customer app, reviewed by staff (T-MERCHANT-009) | Built |
 | Merchant sales summary | Sales page per branch: daily sales, best products, busy hours, rejections (T-MERCHANT-011) | Built |
 | Offers, subscription, promoted stores, tips, more services, wallet and points | None                                                                   | Owner decision first (D-073): each changes money or scope |

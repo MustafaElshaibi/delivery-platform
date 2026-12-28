@@ -136,6 +136,8 @@ void main() {
         {'type': 'ORDER_ACCEPTED', 'orderId': '$id?x=1'},
         {'type': 'ORDER_ACCEPTED', 'orderId': 12},
         {'type': 'SUPPORT_TICKET_REPLIED', 'ticketId': 'new'},
+        {'type': 'DELIVERY_COURIER_MESSAGE', 'orderId': '../x'},
+        {'type': 'DELIVERY_CUSTOMER_MESSAGE'},
         {'type': 'DELIVERY_OFFER', 'offerId': ''},
       ]) {
         expect(pushTarget(data), const NotificationsTarget(), reason: '$data');

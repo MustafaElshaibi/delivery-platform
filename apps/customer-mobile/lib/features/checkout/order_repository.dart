@@ -2,6 +2,8 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/map.dart' show MapPlace;
 
+typedef CourierContact = OrdersCourierResponse200Data;
+
 /// Quotes and cash orders. Prices, fees, rounding and totals all come from the server
 /// (plan §19.4); the app never adds anything up.
 class OrderRepository {
@@ -30,6 +32,11 @@ class OrderRepository {
   /// The delivery times a store offers for later (T-ORDER-011).
   Future<CheckoutWindowsDto> windows(String storeId) async =>
       (await callApi(() => _mobile.api.orders.cartWindows(storeId: storeId)))
+          .data;
+
+  /// Who has the order now, or null (T-DELIVERY-015).
+  Future<CourierContact?> courier(String orderId) async =>
+      (await callApi(() => _mobile.api.orders.ordersCourier(orderId: orderId)))
           .data;
 
   /// A stored quote, for example the fresh one a `QUOTE_CHANGED` refusal names.

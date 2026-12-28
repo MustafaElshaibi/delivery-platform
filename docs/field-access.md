@@ -57,6 +57,7 @@ Permission names below are held by the staff roles listed in `HOLDERS` of the [a
 | `CourierDirectoryRowDto` | `phoneMasked` | `courier_cash.read` with `deliveries.manage` | Nobody |
 | `CourierDirectoryProfileDto` | `phone` | `courier_cash.read` with `deliveries.manage`, audited | Nobody |
 | `AssignableCourierDto` | `phone` | `deliveries.manage` | Nobody |
+| `CourierContactDto` | `phone` (and the first name) | The customer of the order, only while the courier has it, and only where policy `delivery.contact` allows calls | Nobody |
 | `CourierNominationDto` | `phone` | The merchant that nominated; masked until the person accepts | See the next line |
 | `NominateCourierDto` | `phone` | — | The merchant's own team |
 | `MerchantCourierDto` | `phone` | The merchant that employs the courier | Nobody |

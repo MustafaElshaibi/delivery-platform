@@ -1933,6 +1933,13 @@ test('after pickup, custody moves to another courier and a late delivery is reco
     await courierStep(first.token, deliveryId, step);
   }
   const second = await online();
+  await seedApi(
+    'POST',
+    `/courier/deliveries/${deliveryId}/messages`,
+    { body: 'I am at the green door' },
+    first.token,
+    { 'Idempotency-Key': `e2e-${randomInt(0, 1e9)}` },
+  );
 
   await test.step('the order page records the handover to the second courier', async () => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -1941,6 +1948,12 @@ test('after pickup, custody moves to another courier and a late delivery is reco
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(page.getByTestId('roles')).toBeVisible();
     await page.goto(`/orders/${orderId}`);
+    // T-DELIVERY-015: private words stay hidden until someone asks for them.
+    const messages = page.getByTestId('delivery-messages');
+    await expect(messages).toContainText('Each reading is recorded in the audit log.');
+    await expect(messages).not.toContainText('green door');
+    await messages.getByRole('button', { name: 'Show the messages' }).click();
+    await expect(messages).toContainText('I am at the green door');
     const form = page.getByTestId('reassign-form');
     const move = form.getByRole('button', { name: 'Record the handover' });
     await form.getByRole('radio', { name: second.applicant.displayName }).check();

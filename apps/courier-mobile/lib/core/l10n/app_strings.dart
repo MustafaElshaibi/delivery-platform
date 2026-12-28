@@ -83,6 +83,7 @@ class AppStrings {
     'DELIVERY_HANDOVER_CONFIRMED' => _t(_K.ntHandoverConfirmed),
     'DELIVERY_CANCELLED' => _t(_K.ntDeliveryCancelled),
     'CASH_HAND_IN_TO_CONFIRM' => cash.waitingTitle,
+    'DELIVERY_CUSTOMER_MESSAGE' => _t(_K.ntCustomerMessage),
     'SUPPORT_TICKET_REPLIED' => _t(_K.ntSupportReplied),
     'SUPPORT_TICKET_RESOLVED' => _t(_K.ntSupportResolved),
     'ACCOUNT_CONTACT_CHANGED' => _t(_K.ntContactChanged),
@@ -173,6 +174,7 @@ enum _K {
   ntDeliveryAssigned,
   ntHandoverConfirmed,
   ntDeliveryCancelled,
+  ntCustomerMessage,
   ntSupportReplied,
   ntSupportResolved,
   ntContactChanged,
@@ -257,6 +259,7 @@ const _ar = <_K, String>{
   _K.ntDeliveryAssigned: 'عيّنت لك العمليات توصيلًا.',
   _K.ntHandoverConfirmed: 'أكّد الدعم التسليم. سجّل النقد المحصَّل.',
   _K.ntDeliveryCancelled: 'أُلغي الطلب الذي كنت تتولاه. لا تذهب لاستلامه.',
+  _K.ntCustomerMessage: 'كتب لك العميل رسالة.',
   _K.ntSupportReplied: 'ردّ الدعم على طلبك.',
   _K.ntSupportResolved: 'حلّ الدعم طلبك.',
   _K.ntContactChanged:
@@ -349,6 +352,7 @@ const _en = <_K, String>{
       'Support confirmed the handover. Record the cash you collected.',
   _K.ntDeliveryCancelled:
       'The order you were handling was cancelled. Do not pick it up.',
+  _K.ntCustomerMessage: 'The customer wrote to you.',
   _K.ntSupportReplied: 'Support replied to your ticket.',
   _K.ntSupportResolved: 'Support resolved your ticket.',
   _K.ntContactChanged: 'The phone number or email of your account was changed. If this was not you, contact support.',

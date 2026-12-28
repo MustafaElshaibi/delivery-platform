@@ -7,6 +7,7 @@ export const RETENTION_CATEGORIES = [
   'payment_webhook_payloads',
   'notification_payloads',
   'message_addresses',
+  'delivery_messages',
   'courier_latest_positions',
   'audit_logs',
 ] as const;

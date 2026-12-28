@@ -497,7 +497,7 @@ const _ar = <_J, String>{
   _J.turnArrive: 'وصلت إلى الوجهة',
   _J.turnDepart: 'ابدأ السير',
   _J.routeMapLabel: 'خريطة موقع المتجر وموقع العميل',
-  _J.customerSeesPosition: 'يرى العميل موقعك أثناء توصيل الطلب إليه.',
+  _J.customerSeesPosition: 'يرى العميل موقعك أثناء توصيل الطلب إليه. وقد يرى اسمك الأول ورقمك إلى أن ينتهي الطلب.',
   _J.notificationsOff: 'الإشعارات متوقفة: لن تسمع الطلبات الجديدة والتطبيق في الخلفية. فعّلها من إعدادات الجهاز.',
   _J.offerAlertBodyTpl: '{store} · تحصيل {cash}. افتح التطبيق للقبول.',
   _J.offerPushBody: 'افتح التطبيق للرد على العرض.',
@@ -644,8 +644,7 @@ const _en = <_J, String>{
   _J.turnArrive: 'You are there',
   _J.turnDepart: 'Start',
   _J.routeMapLabel: 'Map of the store and the customer',
-  _J.customerSeesPosition:
-      'The customer sees your position while the order is on the way to them.',
+  _J.customerSeesPosition: 'The customer sees your position while the order is on the way to them. They may see your first name and number until the order ends.',
   _J.notificationsOff: 'Notifications are off: you will not hear new offers while the app is in the background. Turn them on in the device settings.',
   _J.offerAlertBodyTpl: '{store} · collect {cash}. Open the app to accept.',
   _J.offerPushBody: 'Open the app to answer the offer.',

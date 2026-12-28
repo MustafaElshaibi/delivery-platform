@@ -10,7 +10,7 @@ A requirement says what must hold. "Gap" in the last table says where it does no
 |---|---|
 | **L4 Secret** | Passwords, one-time codes, delivery PINs, TOTP secrets, recovery codes; access, refresh, invitation and reset tokens, socket tickets, session cookies (access tokens are only encoded, so whoever holds one reads its claims); presigned URLs and hosted payment page links; encryption and signing keys, provider credentials, database and storage passwords; backup passphrases |
 | **L3 Restricted personal and financial** | Payout bank details; identity and business documents of couriers and merchants; evidence photos and files (incidents, refunds, payouts, adjustments); delivery addresses and coordinates; courier location; phone numbers and email addresses |
-| **L2 Confidential** | Names, order contents and history, support tickets and messages, reviews, merchant sales and statements, ledger and settlement records, audit rows, IP addresses in audit and session records, staff search terms |
+| **L2 Confidential** | Names, order contents and history, support tickets and messages, messages between customers and couriers, reviews, merchant sales and statements, ledger and settlement records, audit rows, IP addresses in audit and session records, staff search terms |
 | **L1 Public** | Published store and product information and pictures, platform branding, map tiles, the public configuration endpoints |
 
 ## Requirements for each level
@@ -32,7 +32,7 @@ A requirement says what must hold. "Gap" in the last table says where it does no
 
 | Requirement | Gap |
 |---|---|
-| Retention of L3 and L2 | Periods exist for location pings, webhook payloads, notification data, message addresses and some audit rows ([`retention.md`](retention.md)). None is decided for documents, evidence, addresses, support tickets or reviews (D-023), and production purges wait for legal review |
+| Retention of L3 and L2 | Periods exist for location pings, webhook payloads, notification data, message addresses, messages between customers and couriers and some audit rows ([`retention.md`](retention.md)). None is decided for documents, evidence, addresses, support tickets or reviews (D-023), and production purges wait for legal review |
 | URLs (L3, L2) | Staff searches reach the API as `?q=` from the console server, inside the deployment; browsers send them in the body, and logs drop them |
 | At rest (L3) | No disk or database encryption is set up; only the fields listed in [`cryptography.md`](cryptography.md) are encrypted |
 | Files (L3) | PDF documents are not scanned or rewritten |

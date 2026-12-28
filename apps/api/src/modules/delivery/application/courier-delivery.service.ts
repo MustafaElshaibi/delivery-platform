@@ -22,6 +22,7 @@ import { changeFor } from '../domain/change.js';
 import { custodyOf } from '../domain/delivery-leg.js';
 import { type CourierHandoverView, DeliveryPinService } from './delivery-pin.service.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
+import { CourierContactService } from './courier-contact.service.js';
 import { DispatchService } from './dispatch.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
 import { OrderParties } from '../../ordering/ordering.public.js';
@@ -107,6 +108,8 @@ export interface CurrentDeliveryView {
   handover: CourierHandoverView | null;
   /** Set when the order is for a later time (T-ORDER-011). */
   deliveryWindow: WindowView | null;
+  /** Messages with the customer (D-172). */
+  messages: { chat: boolean; unread: number };
 }
 
 const TARGET: Record<CourierAction, DeliveryStatus> = {
@@ -145,6 +148,7 @@ export class CourierDeliveryService {
     private readonly markets: MarketQueries,
     private readonly pins: DeliveryPinService,
     private readonly additions: CourierAdditionsService,
+    private readonly contact: CourierContactService,
   ) {}
 
   async current(courierId: string): Promise<CurrentDeliveryView | null> {
@@ -198,6 +202,7 @@ export class CourierDeliveryService {
       employerName,
       pinRequired: d.pinRequired,
       deliveryWindow: details.deliveryWindow,
+      messages: await this.contact.forCourier(d),
       handover:
         d.pinRequired && d.assignmentId ? await this.pins.courierView(d.id, d.assignmentId) : null,
     };

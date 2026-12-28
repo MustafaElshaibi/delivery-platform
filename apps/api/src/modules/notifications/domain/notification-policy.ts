@@ -26,6 +26,10 @@ export const NotificationType = {
   orderNotDelivered: 'ORDER_NOT_DELIVERED',
   deliveryAssigned: 'DELIVERY_ASSIGNED',
   handoverConfirmed: 'DELIVERY_HANDOVER_CONFIRMED',
+  /** To the customer: the courier wrote (T-DELIVERY-015). Never the text. */
+  courierMessage: 'DELIVERY_COURIER_MESSAGE',
+  /** To the courier: the customer wrote. */
+  customerMessage: 'DELIVERY_CUSTOMER_MESSAGE',
   cashToConfirm: 'CASH_HAND_IN_TO_CONFIRM',
   /** To the branch's members: an order has not been answered (T-ORDER-016). */
   orderAwaitingAnswer: 'ORDER_AWAITING_ANSWER',
@@ -65,6 +69,7 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'delivery.custody_transferred',
   'delivery.handover_confirmed',
   'delivery.cancelled',
+  'delivery.message_sent',
   // Finance recorded cash a courier handed in (T-SETTLEMENT-009).
   'payment.cash_handed_in',
   'support.ticket_replied',
@@ -311,6 +316,33 @@ export function plan(
         data: { orderId },
       },
     ];
+  }
+
+  // One notification until the other side has looked, however many messages follow.
+  if (eventType === 'delivery.message_sent') {
+    const courierId = text(payload, 'courierId');
+    const deliveryId = text(payload, 'deliveryId');
+    if (payload['firstUnread'] !== true || !orderId || !courierId || !deliveryId) return [];
+    if (payload['author'] === 'CUSTOMER') {
+      return [
+        {
+          userId: courierId,
+          app: 'COURIER_APP',
+          type: NotificationType.customerMessage,
+          data: { deliveryId },
+        },
+      ];
+    }
+    return parties
+      ? [
+          {
+            userId: parties.customerId,
+            app: 'CUSTOMER_APP',
+            type: NotificationType.courierMessage,
+            data: { orderId },
+          },
+        ]
+      : [];
   }
 
   // The courier confirms the amount in the app (T-SETTLEMENT-009). No amount: it is money.
