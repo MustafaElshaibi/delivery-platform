@@ -20,12 +20,12 @@ _Last updated: 2026-12-28 (session 74: T-DELIVERY-015 done). Earlier: 2026-12-28
 | P4 Cart, pricing, orders | 17 | 16 | 0 | 1 | 0 | 0 |
 | P5 Merchant ops                     | 7       | 7       | 0         | 0           | 0       | 0     |
 | P6 Dispatch & delivery | 23 | 21 | 0 | 2 | 0 | 0 |
-| P7 Notifications and maps | 14 | 11 | 0 | 3 | 0 | 0 |
+| P7 Notifications and maps | 15 | 11 | 0 | 4 | 0 | 0 |
 | P8 Payments & settlements | 20 | 14 | 0 | 4 | 2 | 0 |
 | P9 Applications | 26 | 21 | 0 | 5 | 0 | 0 |
 | P10 Perf, security, pilot | 12 | 2 | 0 | 9 | 1 | 0 |
 | P11 Growth | 24 | 19 | 0 | 4 | 1 | 0 |
-| **Total** | **239** | **198** | **0** | **34** | **4** | **3** |
+| **Total** | **240** | **198** | **0** | **35** | **4** | **3** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -457,6 +457,7 @@ _Last updated: 2026-12-28 (session 74: T-DELIVERY-015 done). Earlier: 2026-12-28
 | T-MAPS-005 | Live map, zone drawing and store coverage in the consoles | ADR-0053, D-163 | P1 | T-MAPS-003 | DONE | Authorised staff see couriers, deliveries, stores and zones, open one delivery (audited) and assign it; zones are drawn on the map; stores see their coverage. **Session 64:** `live-map.int-spec.ts`, admin `live-map.spec.ts`, merchant portal journey |
 | T-MAPS-006 | Route, estimated time, new pins and address search in the apps | ADR-0053 | P1 | T-MAPS-003, T-MAPS-004 | IN_PROGRESS | Courier route screen with next turn and rerouting; road line and time in tracking; address search. **Session 64:** built, widget and unit tests. Left: a phone with real GPS |
 | T-MAPS-007 | A map for each city | ADR-0025 amendment, D-004 | P1 | T-MAPS-003 | DONE | Map settings per city, before market and platform; both apps, the merchant portal and the console show the map of the city concerned. **Session 67:** `maps.int-spec.ts`, admin `live-map.spec.ts`, `map_address_test.dart` |
+| T-MAPS-008 | The full map in the phone apps | ADR-0053 (2026-12-28) | P1 | T-MAPS-003, T-MAPS-007 | IN_PROGRESS | Both apps draw the platform's vector map wherever its file has data, in the app's language and theme; the pictures are the fallback; an address can be chosen anywhere. **Session 76:** built. Evidence: vector_map_test.dart, map_address_test.dart; drawn for real on Linux with a map of Sana'a (Arabic light, English dark). **Left:** seen on a phone, with staging's wide map |
 
 ## Phase 8 — Payments & settlements
 

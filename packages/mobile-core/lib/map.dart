@@ -7,3 +7,4 @@ export 'src/map/map_icon_paths.dart';
 export 'src/map/map_pins.dart';
 export 'src/map/map_widgets.dart';
 export 'src/map/road_route.dart';
+export 'src/map/vector_map.dart';

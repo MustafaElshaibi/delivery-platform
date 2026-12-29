@@ -37,6 +37,7 @@ void main() {
     bool tilesFail = false,
     bool search = false,
     bool realTileClient = false,
+    String? vectorStyle,
     bool withAddress = true,
     Map<String, Object?>? area = bounds,
     Map<String, Object?> addressAt = addressPoint,
@@ -62,7 +63,7 @@ void main() {
                   : null,
               'attribution': tiles ? attribution : null,
               'styledUrlTemplate': null,
-              'vectorStyleUrl': null,
+              'vectorStyleUrl': vectorStyle,
               'searchEnabled': search,
               'cacheTtlSeconds': null,
               'minZoom': tiles ? 8 : null,
@@ -298,6 +299,26 @@ void main() {
     await tap(tester, 'map-my-location');
     expect(find.text(ar.mapLocationOutside), findsOneWidget);
     expect(canConfirm(tester), isFalse);
+  });
+
+  testWidgets('with the vector map a location anywhere can be chosen', (
+    tester,
+  ) async {
+    const sanaa = GeoPoint(15.35, 44.2);
+    // Tests have no network, so the style does not load: the picker still takes the place, and
+    // says that the pictures it falls back to do not show it.
+    await open(
+      tester,
+      withAddress: false,
+      vectorStyle: 'https://tiles.test/wide/streets-{style}.json',
+      location: FixedLocation(sanaa),
+    );
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-my-location');
+    expect(find.text(ar.mapLocationOutside), findsNothing);
+    expect(shown(tester), sanaa);
+    expect(find.text(ar.mapLoadFailed), findsOneWidget);
+    expect(canConfirm(tester), isTrue);
   });
 
   testWidgets('my location in another city opens the map of that city', (
