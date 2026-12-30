@@ -337,6 +337,13 @@ const AR: Record<string, PolicyTexts> = {
       maxSinglePayoutMinor: 'أكبر دفعة واحدة',
     },
   },
+  'settlement.destination_after_return': {
+    title: 'حساب الدفع بعد إرجاع البنك',
+    description:
+      'هل تجعل الدفعة المُرجعة حسابها المصرفي بحاجة إلى تحقق جديد قبل الدفعة التالية. القرار D-052 مفتوح: توصيته غير معتمدة، ولذلك فالإعداد متوقف.',
+    appliesTo: 'المرتجعات التي تُعتمد بعد التغيير.',
+    fields: { requireReverification: 'إعادة التحقق من الحساب بعد إرجاع البنك' },
+  },
   'settlement.reconciliation': {
     title: 'مطابقة الدفعات غير المؤكدة',
     description:

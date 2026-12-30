@@ -11,6 +11,8 @@ export const financeErrorsAr: Record<keyof typeof financeErrorsEn, string> = {
   SETTLEMENT_STATEMENT_NOT_FOUND: 'هذا الكشف غير موجود.',
   PAYOUT_METHOD_NOT_ENABLED: 'طريقة الصرف هذه غير مفعّلة في هذا السوق.',
   PAYOUT_DESTINATION_NOT_VERIFIED: 'اختر وجهة صرف تحقّق منها شخص آخر.',
+  PAYOUT_DESTINATION_REVERIFICATION_REQUIRED:
+    'أرجع البنك دفعة إلى هذا الحساب. يجب التحقق منه من جديد أولًا.',
   PAYOUT_DESTINATION_INVALID: 'وجهة الصرف لا تناسب هذا الطرف أو السوق أو الطريقة.',
   PAYOUT_DETAILS_KEY_MISSING: 'تعذّر حفظ بيانات الصرف: مفتاح التشفير غير مُعدّ.',
   PAYOUT_CASH_INCREMENT: 'يجب أن يكون الصرف النقدي من مضاعفات أقل فئة نقدية في السوق.',
@@ -163,6 +165,7 @@ export const financeAr: typeof financeEn = {
   destinationStatus: {
     PENDING_VERIFICATION: 'بانتظار التحقق',
     VERIFIED: 'متحقَّق منه',
+    REVERIFICATION_REQUIRED: 'يلزم التحقق من جديد',
     REJECTED: 'مرفوض',
     RETIRED: 'متقاعد',
   },
@@ -363,6 +366,7 @@ export const financeAr: typeof financeEn = {
     prepareTitle: 'إعداد صرف',
     methodLabel: 'الطريقة',
     destinationLabel: 'وجهة صرف متحقَّق منها',
+    needsVerifyingAgain: 'أرجع البنك دفعة إلى هذا الحساب. تحقّق منه من جديد في صفحة وجهات الصرف.',
     noDestination: 'لا وجهة صرف متحقَّقًا منها لهذا الطرف وهذه الطريقة.',
     amountLabel: 'المبلغ المراد دفعه',
     amountHint: (max: string) => `بحد أقصى ${max}. مبلغ أقل يعني صرفًا جزئيًا.`,
@@ -388,6 +392,8 @@ export const financeAr: typeof financeEn = {
     title: 'وجهات الصرف',
     empty: 'لا وجهات صرف بعد. اقترح واحدة ويتحقق منها شخص آخر.',
     details: 'البيانات (تظهر مخفية)',
+    returnedReason: 'أرجع البنك دفعة إلى هذا الحساب. تحقّق منه من جديد قبل الدفعة التالية.',
+    returnedPayout: 'عرض الدفعة المُرجعة',
     proposedBy: 'اقترحها',
     verifiedBy: 'تحقّق منها',
     closeReason: 'سبب الإغلاق',

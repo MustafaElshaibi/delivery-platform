@@ -12,6 +12,8 @@ export const financeErrorsEn = {
   SETTLEMENT_STATEMENT_NOT_FOUND: 'This statement does not exist.',
   PAYOUT_METHOD_NOT_ENABLED: 'This payout method is not enabled for the market.',
   PAYOUT_DESTINATION_NOT_VERIFIED: 'Pick a destination that another person has verified.',
+  PAYOUT_DESTINATION_REVERIFICATION_REQUIRED:
+    'The bank returned a payout to this account. It must be verified again first.',
   PAYOUT_DESTINATION_INVALID: 'The destination does not fit this party, market or method.',
   PAYOUT_DETAILS_KEY_MISSING: 'Payout details cannot be stored: the encryption key is not set up.',
   PAYOUT_CASH_INCREMENT: 'Cash payouts must be a whole multiple of the market cash increment.',
@@ -172,6 +174,7 @@ export const financeEn = {
   destinationStatus: {
     PENDING_VERIFICATION: 'Waiting for verification',
     VERIFIED: 'Verified',
+    REVERIFICATION_REQUIRED: 'Verify again',
     REJECTED: 'Rejected',
     RETIRED: 'Retired',
   } as Record<string, string>,
@@ -377,6 +380,8 @@ export const financeEn = {
     prepareTitle: 'Prepare payout',
     methodLabel: 'Method',
     destinationLabel: 'Verified destination',
+    needsVerifyingAgain:
+      'The bank returned a payout to this account. Verify it again on the Destinations page.',
     noDestination: 'No verified destination for this party and method.',
     amountLabel: 'Amount to pay',
     amountHint: (max: string) => `At most ${max}. A smaller amount is a partial payout.`,
@@ -402,6 +407,9 @@ export const financeEn = {
     title: 'Payout destinations',
     empty: 'No destinations yet. Propose one; another person must verify it.',
     details: 'Details (shown masked)',
+    returnedReason:
+      'The bank returned a payout to this account. Verify it again before the next payout.',
+    returnedPayout: 'See the returned payout',
     proposedBy: 'Proposed by',
     verifiedBy: 'Verified by',
     closeReason: 'Closed because',
