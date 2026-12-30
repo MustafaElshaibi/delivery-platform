@@ -2279,6 +2279,14 @@ test('a super admin designs the reports and sees them before saving', async ({ p
   await expect(paper).toBeVisible();
   await page.getByTestId('design-companyNameEn').fill(company);
   await expect(paper).toContainText(company);
+  // On a phone a wide table scrolls inside the paper: neither the paper nor the page gets wider.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const box of [paper, page.locator('html')])
+    await expect
+      .poll(() => box.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+  await page.setViewportSize(desktop);
   // Nothing is saved without a reason.
   await expect(page.getByTestId('design-save')).toBeDisabled();
   await page.getByTestId('design-reason').fill('E2E design');
