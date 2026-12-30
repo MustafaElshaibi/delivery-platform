@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-30): report files and preview (T-SETTLEMENT-010)
+
+- **Preview:** a long or wide report no longer widens the page, and a small logo shows as it does in the files.
+- **PDF and Word:** a figure or a column title is no longer cut over two lines; very crowded tables use smaller text instead.
+- **Excel:** any report title works as a sheet name, texts such as `_x0041_` show as typed, and column widths fit every row.
+- Reversals and manual adjustments are named in Arabic and English instead of shown as codes. No figure changed, no migration.
+
 ### Changed (2026-12-28): the full map in the phone apps (T-MAPS-008, ADR-0053)
 
 - **Customer and courier apps:** the map shows every place the platform's vector map holds, with streets and names, instead of only the area drawn as pictures. A delivery address can be chosen anywhere; whether we deliver there is still the server's answer.

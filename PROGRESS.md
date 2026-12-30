@@ -1,11 +1,13 @@
 # Progress
 
-_Last updated: 2026-12-28, session 76 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-30, session 78 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **78, checking the reports** (2026-12-30): browser suite, screens and files of T-SETTLEMENT-010 checked, seven defects fixed. No migration. Not yet opened in Microsoft Office. [Note](docs/sessions/2026-12-30-session-78-report-checks.md)
+- **Phase 8 accounting choices** (2026-12-30): the owner approved D-173a to D-173l, D-052, D-055, D-056, D-057 and D-060 as development rules. An accountant must still confirm them. See [`docs/open-decisions.md`](docs/open-decisions.md).
 - **76, the full map in the apps** (2026-12-28): both apps draw the vector map like the consoles, not only the pictures of Aden and Ad Dali (T-MAPS-008). Apps only: no API change, no migration. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-76-full-map-in-apps.md)
 - **74, the courier's name, a call and messages** (2026-12-28): the customer sees who brings the order and can call or write; the courier can write back; staff read a conversation for a complaint, audited (T-DELIVERY-015, D-172). One migration. Deploy the API before the console and the apps. Customers see the courier's own number until calls are switched off. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-74-courier-contact.md)
 - **73, livelier customer app** (2026-12-28): motion, own drawings, offers nearby, the order's updates with times, a richer order list (T-DESIGN-007); own details, addresses and reviews (T-MOBILE-014). Two new read routes, no migration. Deploy the API before the apps. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-73-livelier-apps.md)
