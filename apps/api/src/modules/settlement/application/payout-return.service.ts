@@ -8,6 +8,7 @@ import {
 import { FileQueries } from '../../files/files.public.js';
 import { LedgerService } from '../../ledger/ledger.public.js';
 import { openPayoutCase } from './payout-cases.js';
+import { PayoutDestinationService } from './payout-destination.service.js';
 import { PAYOUT_EVENTS, PayoutService, type PayoutStep } from './payout.service.js';
 import { type Actor, assertPayoutsEnabled, fourEyesRequired } from './settlement-actor.js';
 import type { AppEnv } from '../../../config/env.js';
@@ -39,6 +40,7 @@ export class PayoutReturnService {
     private readonly files: FileQueries,
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
+    private readonly destinations: PayoutDestinationService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -134,7 +136,10 @@ export class PayoutReturnService {
     await this.payouts.record(tx, actor, payout.id, 'settlement.payout_return_proposed');
   }
 
-  /** A different person approves: reverses N12/N13 and marks the payout RETURNED. */
+  /**
+   * A different person approves: reverses N12/N13 and marks the payout RETURNED. When the policy
+   * says so, its destination needs verification again, in the same transaction (D-052).
+   */
   async approve(
     tx: TransactionClient,
     input: PayoutStep,
@@ -142,6 +147,7 @@ export class PayoutReturnService {
     now: Date = new Date(),
   ): Promise<void> {
     assertPayoutsEnabled(this.env);
+    const reverify = await this.destinations.reverificationAfterReturn(tx, input.payoutId, actor);
     const payout = await this.payouts.locked(tx, input.payoutId);
     if (payout.status !== 'SUCCEEDED' || !payout.ledgerTransactionId) {
       throw wrongState('Only a payout that succeeded can be returned.');
@@ -191,6 +197,7 @@ export class PayoutReturnService {
       returnEvidenceFileId: proposal.evidenceFileId ?? undefined,
       returnLedgerTransactionId: reversal.transactionId,
     });
+    await reverify?.(now);
     await this.payouts.event(tx, PAYOUT_EVENTS.RETURNED, payout.id);
     await this.payouts.record(tx, actor, payout.id, 'settlement.payout_returned', {
       reversalTransactionId: reversal.transactionId,

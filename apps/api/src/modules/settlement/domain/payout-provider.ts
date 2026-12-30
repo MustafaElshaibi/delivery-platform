@@ -77,6 +77,8 @@ export type PayoutProviderOutcome =
 export interface PayoutWebhookRequest {
   readonly rawBody: Uint8Array;
   readonly signatureHeader: string;
+  /** Accepted signing secrets, current first (a rotation keeps the old one for a while). */
+  readonly secrets: readonly string[];
   readonly toleranceSeconds: number;
   readonly nowSeconds?: number;
 }
@@ -105,6 +107,8 @@ export interface PayoutProvider {
   readonly capabilities: PayoutProviderCapabilities;
   /** The request header that carries the webhook signature. */
   readonly signatureHeader: string;
+  /** The webhook secret from the environment, used until a provider account stores one. */
+  readonly environmentWebhookSecret: string;
   initiate(input: PayoutInitiateRequest): Promise<PayoutProviderOutcome>;
   status(input: PayoutStatusRequest): Promise<PayoutProviderOutcome>;
   verifyWebhook(input: PayoutWebhookRequest): PayoutWebhookResult;

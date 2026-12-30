@@ -337,6 +337,13 @@ const AR: Record<string, PolicyTexts> = {
       maxSinglePayoutMinor: 'أكبر دفعة واحدة',
     },
   },
+  'settlement.destination_after_return': {
+    title: 'حساب الدفع بعد إرجاع البنك',
+    description:
+      'هل تجعل الدفعة المُرجعة حسابها المصرفي بحاجة إلى تحقق جديد قبل الدفعة التالية. مفعّل افتراضياً (القرار D-052، معتمد كخيار تطوير)، ويمكن لأي سوق إيقافه.',
+    appliesTo: 'المرتجعات التي تُعتمد بعد التغيير.',
+    fields: { requireReverification: 'إعادة التحقق من الحساب بعد إرجاع البنك' },
+  },
   'settlement.reconciliation': {
     title: 'مطابقة الدفعات غير المؤكدة',
     description:

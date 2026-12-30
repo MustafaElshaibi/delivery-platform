@@ -43,6 +43,7 @@ interface Seeded {
   users: string[];
   provider: string;
   config: string;
+  account: string;
   destinations: string[];
   ids: string[];
 }
@@ -149,12 +150,31 @@ describe('encryption key rotation (real PostgreSQL)', () => {
       });
       destinations.push(row.id);
     }
+    const account = await prisma.payoutProviderAccount.create({
+      data: {
+        providerKey: `rot-${randomUUID().slice(0, 8)}`,
+        encryptedWebhookSecret: sealed(
+          'communication-credentials',
+          before['communication-credentials'],
+          'current-secret',
+        ),
+        encryptedPreviousWebhookSecret: sealed(
+          'communication-credentials',
+          before['communication-credentials'],
+          'previous-secret',
+        ),
+        previousSecretExpiresAt: new Date(Date.now() + 3_600_000),
+        rotatedAt: new Date(),
+        updatedBy: users[0]!,
+      },
+    });
     return {
       users,
       provider: provider.id,
       config: config.id,
+      account: account.id,
       destinations,
-      ids: [...users, provider.id, config.id, ...destinations],
+      ids: [...users, provider.id, config.id, account.id, ...destinations],
     };
   }
 
@@ -176,8 +196,12 @@ describe('encryption key rotation (real PostgreSQL)', () => {
       where: { id: { in: s.destinations } },
       orderBy: { id: 'asc' },
     });
+    const account = await prisma.payoutProviderAccount.findUniqueOrThrow({
+      where: { id: s.account },
+    });
     return {
       users: await userSecrets(s.users),
+      accountSecrets: [account.encryptedWebhookSecret, account.encryptedPreviousWebhookSecret!],
       credentials: [provider.encryptedCredentials!, config.encryptedCredentials!],
       details: destinations.map((d) => d.encryptedDetails),
     };
@@ -186,7 +210,7 @@ describe('encryption key rotation (real PostgreSQL)', () => {
   const counts = (report: Awaited<ReturnType<KeyRotationService['run']>>) =>
     Object.fromEntries(
       report.columns.map((c) => [
-        c.table,
+        c.table === 'payout_provider_accounts' ? c.column : c.table,
         [c.total, c.current, c.legacy, c.previousKey, c.unreadable, c.rewrapped],
       ]),
     );
@@ -203,6 +227,8 @@ describe('encryption key rotation (real PostgreSQL)', () => {
       message_providers: [1, 0, 0, 1, 0, 0],
       payment_provider_configs: [1, 0, 0, 1, 0, 0],
       payout_destinations: [2, 0, 0, 2, 0, 0],
+      encrypted_webhook_secret: [1, 0, 0, 1, 0, 0],
+      encrypted_previous_webhook_secret: [1, 0, 0, 1, 0, 0],
     });
     expect((await service.run(COLUMNS, { mode: 'check', onlyIds: s.ids })).clean).toBe(false);
     expect(await values(s)).toEqual(stored);
@@ -230,6 +256,8 @@ describe('encryption key rotation (real PostgreSQL)', () => {
       message_providers: [1, 1, 0, 0, 0, 1],
       payment_provider_configs: [1, 1, 0, 0, 0, 1],
       payout_destinations: [2, 2, 0, 0, 0, 2],
+      encrypted_webhook_secret: [1, 1, 0, 0, 0, 1],
+      encrypted_previous_webhook_secret: [1, 1, 0, 0, 0, 1],
     });
 
     // Everything now reads with the new keys alone, so the old ones can go.
@@ -245,13 +273,18 @@ describe('encryption key rotation (real PostgreSQL)', () => {
     expect(
       stored.details.map((v) => readWith('payout-details', after['payout-details'], v)),
     ).toEqual(['{"iban":"test"}', '{"iban":"test"}']);
+    expect(
+      stored.accountSecrets.map((v) =>
+        readWith('communication-credentials', after['communication-credentials'], v),
+      ),
+    ).toEqual(['current-secret', 'previous-secret']);
     expect((await rotation(after).run(COLUMNS, { mode: 'check', onlyIds: s.ids })).clean).toBe(
       true,
     );
 
     const again = await service.run(COLUMNS, options);
     expect(again.clean).toBe(true);
-    expect(again.columns.map((c) => c.rewrapped)).toEqual([0, 0, 0, 0]);
+    expect(again.columns.map((c) => c.rewrapped)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(await values(s)).toEqual(stored);
 
     const audit = await prisma.auditLog.findMany({

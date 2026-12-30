@@ -1458,6 +1458,26 @@ export const POLICIES = {
     defaultValue: { methods: [], proposalExpiryHours: 72, feeBearer: 'PLATFORM' },
     appliesTo: 'Payouts prepared after the change.',
   }),
+  'settlement.destination_after_return': define({
+    key: 'settlement.destination_after_return',
+    family: 'merchants',
+    title: 'Payout account after a bank return',
+    description:
+      'Whether a returned payout makes its bank account need verification again before the next payout. On by default (D-052, approved as a development choice); a market can turn it off.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schema: z.object({ requireReverification: z.boolean() }).strict(),
+    fields: [
+      {
+        name: 'requireReverification',
+        label: 'Verify the account again after a bank return',
+        unit: 'flag',
+        kind: 'bool',
+      },
+    ],
+    defaultValue: { requireReverification: true },
+    appliesTo: 'Returns approved after the change.',
+  }),
   'settlement.reconciliation': define({
     key: 'settlement.reconciliation',
     family: 'platform',

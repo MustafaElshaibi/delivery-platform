@@ -11,6 +11,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { PAYOUT_WEBHOOK_AGGREGATE, PAYOUT_WEBHOOK_RECEIVED } from '../domain/payout-events.js';
 import type { PayoutProviderOutcome, PayoutWebhookEvent } from '../domain/payout-provider.js';
+import { PayoutProviderAccountService } from './payout-provider-account.service.js';
 import type { ConfiguredPayoutProvider } from './payout-provider.token.js';
 import { PAYOUT_PROVIDER } from './payout-provider.token.js';
 
@@ -30,6 +31,7 @@ export type PayoutWebhookRefusal =
   | 'NO_BODY'
   | 'TOO_LARGE'
   | 'NO_SIGNATURE'
+  | 'NO_SECRET'
   | 'BAD_SIGNATURE'
   | 'OUTSIDE_TOLERANCE'
   | 'ENVIRONMENT_MISMATCH';
@@ -112,6 +114,7 @@ export class PayoutWebhookInboxService {
     private readonly policies: PolicyResolver,
     private readonly outbox: OutboxWriter,
     private readonly logger: PinoLogger,
+    private readonly accounts: PayoutProviderAccountService,
     @Inject(APP_ENV) private readonly env: AppEnv,
     @Optional() @Inject(PAYOUT_PROVIDER) private readonly provider: ConfiguredPayoutProvider = null,
   ) {
@@ -146,9 +149,13 @@ export class PayoutWebhookInboxService {
     const header = input.signatureOf(adapter.signatureHeader);
     if (!header) return refuse('NO_SIGNATURE', rejected());
     const settings = await this.policies.require('payments.webhooks', {});
+    const nowSeconds = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+    const secrets = await this.accounts.webhookSecrets(adapter.key, new Date(nowSeconds * 1000));
+    if (secrets.length === 0) return refuse('NO_SECRET', rejected());
     const verified = adapter.verifyWebhook({
       rawBody: raw,
       signatureHeader: header,
+      secrets,
       toleranceSeconds: settings.toleranceSeconds,
       nowSeconds: input.nowSeconds,
     });

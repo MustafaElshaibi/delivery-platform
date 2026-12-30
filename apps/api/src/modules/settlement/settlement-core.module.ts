@@ -19,6 +19,7 @@ import { SettlementReadService } from './application/settlement-read.service.js'
 import { SettlementReportsService } from './application/settlement-reports.service.js';
 import { StatementApprovalService } from './application/statement-approval.service.js';
 import { PayoutProviderService } from './application/payout-provider.service.js';
+import { PayoutProviderAccountService } from './application/payout-provider-account.service.js';
 import { PAYOUT_PROVIDER } from './application/payout-provider.token.js';
 import { PayoutReconciliationService } from './application/payout-reconciliation.service.js';
 import { PayoutReturnService } from './application/payout-return.service.js';
@@ -42,6 +43,7 @@ const SERVICES = [
   PayoutProviderService,
   PayoutReconciliationService,
   PayoutReturnService,
+  PayoutProviderAccountService,
   PayoutWebhookInboxService,
   PayoutWebhookApplyService,
 ];
