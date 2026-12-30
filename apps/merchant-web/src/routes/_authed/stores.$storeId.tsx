@@ -17,12 +17,14 @@ function BranchLayout() {
   const { pathname } = useLocation();
   const tabs = useRef<HTMLElement>(null);
   const ready = store.isSuccess;
+  // Tabs that need a permission appear once the membership has loaded.
+  const role = membership?.role;
   // On a phone the tabs scroll sideways: keep the open one in view.
   useEffect(() => {
     tabs.current
       ?.querySelector('[aria-current]')
       ?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [pathname, ready]);
+  }, [pathname, ready, role]);
 
   if (store.isPending) return <Loading>{t.common.loading}</Loading>;
   if (store.isError) return <Alert>{t.branch.loadFailed}</Alert>;

@@ -45,6 +45,10 @@ test('the store answers a claim and sees the decision and what it pays', async (
     await claim.courierAnswers();
     await claim.decide('STORE_AT_FAULT');
     await page.reload();
+    // On a phone the open tab is scrolled into view, also after a reload.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Item claims' })).toBeInViewport({ ratio: 1 });
     await expect(card).toContainText('Decided: the store is at fault');
     await expect(card).toContainText('Taken from your settlement: 1,350.00 YER');
     await expect(card.getByRole('button', { name: 'Offer a replacement' })).toHaveCount(0);

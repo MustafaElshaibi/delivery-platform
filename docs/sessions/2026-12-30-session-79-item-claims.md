@@ -19,24 +19,19 @@ Refund of a wrong or missing item on a delivered cash order, on the owner's deve
 - The production refusal applies to decisions that give money; "not proved" can still be recorded.
 - Answers are accepted until the claim is decided. A courier review exists only where the platform or its courier was at fault and the courier is the platform's.
 
-## Missing or open
+## Still open
 
-- A replacement's second trip has no courier pay and no ledger entry.
-- The goodwill limit, the maximum claim amount and the accounting review are the owner's.
+- A check on a real phone, including the iOS camera and photo permission texts.
+- The goodwill amount (the owner's). No maximum claim amount is set beyond what was paid.
+- The courier's second trip for a replacement: no courier pay and no ledger entry.
+- The accountant's confirmation of the two posting rules.
 
-## Checked
+## After review
 
-- Lint, format, types, plan rules, `db:drift`: pass. `openapi.json` exported with no diff; `openapi:lint` and docs coverage pass. `pnpm build` passes.
-- Unit: 989 passed, 3 skipped. API end to end: 18 passed. Integration: 2038 passed, 2 skipped (one suite skipped), then one test was added and `item-claims.int-spec.ts` re-run: 12 passed.
-- Admin: 207 unit tests, 54 browser journeys. Merchant: 85 unit tests, 18 browser journeys. Both on production builds.
-- Mobile: analyze and format clean; mobile-core 126, customer 468, courier 218 tests passed.
-- The first admin browser run used the database the integration suite had filled and failed one unchanged journey (22 passed, 1 failed, 31 not run). On a new empty database the suite passed.
-
-## Not checked
-
-- The new screens were not looked at in a browser or on a device, and have no browser journey. Admin and merchant claim pages are covered by type checks and the build only.
-- The iOS camera and photo permission texts are not tried on a device.
-- CI did not run.
+- The admin card offered **Propose** for every offered replacement; it now follows the server's `readyToPropose`, which covers a lapsed offer (tests).
+- Merchant console, phone width: the open tab could stay off screen when it needs a permission (it appears after the branch loads). Fixed.
+- Browser journeys added. Admin (`claims.spec.ts`): store at fault with two people up to the waiting refund; replacement leaves nothing to propose. The store answers there through the API. Merchant: the store answers and sees the decision; it sends the item, and a proposal is then refused. CI runs each console by itself, so no journey drives both.
+- Admin and merchant claim screens looked at in Arabic and English at 1366 and 390 pixels: no sideways overflow; the tab fault above was the one thing to fix.
 
 ## Deploy
 
