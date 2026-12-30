@@ -213,6 +213,9 @@ export function createStripeGateway(
               mode: 'payment',
               ui_mode: 'hosted_page',
               allowed_payment_method_types: ['card'],
+              // On by default: Stripe would offer the customer a local currency at its own rate.
+              // The order's amount and currency are what is charged (D-004: no FX).
+              adaptive_pricing: { enabled: false },
               client_reference_id: p.clientReferenceId,
               success_url: p.successUrl,
               cancel_url: p.cancelUrl,

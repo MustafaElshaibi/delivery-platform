@@ -55,12 +55,21 @@ export const STRIPE_SESSION_MIN_SECONDS = 30 * 60;
 export const STRIPE_SESSION_MAX_SECONDS = 24 * 3600;
 /** Safety margin against clock skew, so Stripe never rejects the value as out of range. */
 const MARGIN_SECONDS = 60;
+/**
+ * The same above the minimum. Wider, because a replay sends the value of the first call: if that
+ * call never reached Stripe, the replay is accepted only while the value is still 30 minutes away.
+ */
+const MIN_MARGIN_SECONDS = 5 * 60;
 
-/** The `expires_at` (epoch seconds) to send: the payment deadline clamped to Stripe's range. */
-export function clampSessionExpiry(now: Date, deadline: Date | undefined): number {
-  const nowSec = Math.floor(now.getTime() / 1000);
-  const min = nowSec + STRIPE_SESSION_MIN_SECONDS + MARGIN_SECONDS;
-  const max = nowSec + STRIPE_SESSION_MAX_SECONDS - MARGIN_SECONDS;
+/**
+ * The `expires_at` (epoch seconds) to send: the payment deadline clamped to Stripe's range.
+ * `basis` is when the attempt was created, so every replay of one create sends the same value
+ * (Stripe refuses a reused idempotency key with different parameters).
+ */
+export function clampSessionExpiry(basis: Date, deadline: Date | undefined): number {
+  const basisSec = Math.floor(basis.getTime() / 1000);
+  const min = basisSec + STRIPE_SESSION_MIN_SECONDS + MIN_MARGIN_SECONDS;
+  const max = basisSec + STRIPE_SESSION_MAX_SECONDS - MARGIN_SECONDS;
   if (!deadline) return max;
   return Math.min(max, Math.max(min, Math.floor(deadline.getTime() / 1000)));
 }

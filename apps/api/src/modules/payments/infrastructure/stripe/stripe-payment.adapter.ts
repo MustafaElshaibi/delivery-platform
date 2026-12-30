@@ -91,21 +91,33 @@ export class StripePaymentAdapter implements PaymentProvider {
     if (amount === null) return { kind: 'UNSUPPORTED' };
     const gateway = await this.gateway();
     const now = (this.settings.now ?? (() => new Date()))();
-    const session = await gateway.createCheckoutSession({
+    const params = {
       idempotencyKey: input.idempotencyKey,
       amount,
       currency: input.money.currency.toLowerCase(),
       clientReferenceId: input.attemptId,
       successUrl: input.returnUrls.success,
       cancelUrl: input.returnUrls.cancel,
-      expiresAt: clampSessionExpiry(now, input.expiresAt),
+      expiresAt: clampSessionExpiry(input.attemptCreatedAt ?? now, input.expiresAt),
       metadata: {
         attempt_id: input.attemptId,
         payment_id: input.paymentId,
         order_id: input.orderId,
         market_id: input.marketId,
       },
-    });
+    };
+    let session: StripeSessionView;
+    try {
+      session = await gateway.createCheckoutSession(params);
+    } catch (error) {
+      // A 4xx refusal is definitive (ADR-0036 A4): Stripe created nothing for this key. A replay
+      // of a create that succeeded gets the stored success before any validation, and different
+      // parameters are an `idempotency` error, so neither ends here.
+      if (error instanceof StripeGatewayError && error.kind === 'invalid_request') {
+        return { kind: 'DECLINED', code: (error.code ?? 'STRIPE_REFUSED').slice(0, 64) };
+      }
+      throw error;
+    }
     this.assertTestMode(session);
     // The response must describe exactly what we asked for; otherwise the money binding is unclear.
     if (

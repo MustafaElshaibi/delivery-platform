@@ -68,6 +68,8 @@ describe('createStripeGateway (SDK wrapper, stubbed HTTP)', () => {
     expect(body.get('mode')).toBe('payment');
     expect(body.get('ui_mode')).toBe('hosted_page');
     expect(body.get('allowed_payment_method_types[0]')).toBe('card');
+    // Stripe turns local-currency conversion on by default; the order's currency is charged.
+    expect(body.get('adaptive_pricing[enabled]')).toBe('false');
     expect(body.get('expires_at')).toBe('1800000000');
     expect(body.get('metadata[attempt_id]')).toBe('att-1');
     expect(body.get('payment_intent_data[metadata][attempt_id]')).toBe('att-1');

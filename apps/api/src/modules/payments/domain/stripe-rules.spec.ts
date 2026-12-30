@@ -32,7 +32,7 @@ describe('session expiry clamp', () => {
   const sec = (d: Date) => Math.floor(d.getTime() / 1000);
   it('raises a too-near deadline to Stripe minimum and lowers a far one to the maximum', () => {
     expect(clampSessionExpiry(now, new Date(now.getTime() + 5 * 60_000))).toBe(
-      sec(now) + 30 * 60 + 60,
+      sec(now) + 35 * 60,
     );
     expect(clampSessionExpiry(now, new Date(now.getTime() + 72 * 3600_000))).toBe(
       sec(now) + 24 * 3600 - 60,
