@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomBytes } from 'node:crypto';
@@ -44,7 +43,7 @@ const secretKey = liveStripeKey();
 const live = secretKey ? describe : describe.skip;
 
 live('Stripe live events through the webhook route', () => {
-  jest.setTimeout(120_000);
+  const TIMEOUT_MS = 120_000;
   const WEBHOOK_SECRET = `whsec_${randomBytes(24).toString('hex')}`;
   const stripe = liveStripeClient(secretKey ?? 'sk_test_unused');
   const sessions: string[] = [];
@@ -97,7 +96,7 @@ live('Stripe live events through the webhook route', () => {
     await w.prisma.paymentProviderRoute.create({
       data: { providerId: configId, method: 'CARD', priority: 0 },
     });
-  });
+  }, TIMEOUT_MS);
 
   afterAll(async () => {
     for (const id of sessions) await stripe.checkout.sessions.expire(id).catch(() => undefined);
@@ -199,76 +198,88 @@ live('Stripe live events through the webhook route', () => {
     return rowOf(event);
   }
 
-  it('a real capture places the order once; a repeat and a decline change nothing', async () => {
-    const { orderId, attempt } = await checkedOut();
-    const intent = await pay(attempt);
-    const succeeded = await eventOf('payment_intent.succeeded', intent.id);
-    expect(succeeded.livemode).toBe(false);
+  it(
+    'a real capture places the order once; a repeat and a decline change nothing',
+    async () => {
+      const { orderId, attempt } = await checkedOut();
+      const intent = await pay(attempt);
+      const succeeded = await eventOf('payment_intent.succeeded', intent.id);
+      expect(succeeded.livemode).toBe(false);
 
-    await deliver(succeeded, `whsec_${'0'.repeat(32)}`).expect(400);
-    expect(await process_(succeeded)).toMatchObject({
-      status: 'PROCESSED',
-      outcomeCode: 'APPLIED',
-      relatedAttemptId: attempt.id,
-    });
-    expect(await orderStatus(orderId)).toBe('PLACED');
-    await deliver(succeeded).expect(200);
-    expect(
-      await w.prisma.paymentWebhookEvent.count({ where: { providerEventId: succeeded.id } }),
-    ).toBe(1);
-    expect(
-      await w.prisma.paymentTransition.count({
-        where: { subjectId: attempt.id, toStatus: 'CAPTURED' },
-      }),
-    ).toBe(1);
-    // The stored projection holds no client secret or card detail of the real object.
-    const stored = JSON.stringify((await rowOf(succeeded)).payload);
-    expect(stored).not.toContain('_secret_');
-    expect(stored).not.toContain('payment_method');
-    expect(await casesOf(attempt.id)).toBe(0);
-  });
-
-  it('a real expired session ends the attempt', async () => {
-    const { orderId, attempt } = await checkedOut();
-    await stripe.checkout.sessions.expire(attempt.providerSessionRef!);
-    const expired = await eventOf('checkout.session.expired', attempt.providerSessionRef!);
-    expect(await process_(expired)).toMatchObject({ outcomeCode: 'APPLIED' });
-    expect((await attemptOf(orderId)).status).toBe('EXPIRED');
-    expect(await casesOf(attempt.id)).toBe(0);
-  });
-
-  it('a late real capture is refunded through Stripe; refund events arrive in any order', async () => {
-    const { orderId, attempt } = await checkedOut();
-    const deadlines = app.get(PaymentDeadlineService);
-    await w.ageWindow(orderId, 3600);
-    await deadlines.runDeadline(orderId);
-    await deadlines.runDeadline(orderId);
-    expect(await orderStatus(orderId)).toBe('CANCELLED');
-
-    const intent = await pay(attempt);
-    const succeeded = await eventOf('payment_intent.succeeded', intent.id);
-    expect(await process_(succeeded)).toMatchObject({ outcomeCode: 'UNAPPLIED' });
-    expect(await orderStatus(orderId)).toBe('CANCELLED');
-
-    const refund = await w.prisma.refund.findFirstOrThrow({ where: { orderId } });
-    expect(refund.amountMinor).toBe(attempt.amountMinor);
-    await app.get(RefundExecutionService).execute(refund.id);
-    const sent = await w.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } });
-    expect(sent).toMatchObject({ status: 'SUCCEEDED' });
-    const real = await stripe.refunds.retrieve(sent.providerRefundRef!);
-    expect(real).toMatchObject({ status: 'succeeded', amount: Number(attempt.amountMinor) });
-
-    // `updated` first, then `created`: the settled refund is not moved back, and no case opens.
-    for (const type of ['refund.updated', 'refund.created'] as const) {
-      const event = await eventOf(type, sent.providerRefundRef!);
-      expect(await process_(event)).toMatchObject({
+      await deliver(succeeded, `whsec_${'0'.repeat(32)}`).expect(400);
+      expect(await process_(succeeded)).toMatchObject({
         status: 'PROCESSED',
-        relatedRefundId: refund.id,
+        outcomeCode: 'APPLIED',
+        relatedAttemptId: attempt.id,
       });
-    }
-    expect((await w.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } })).status).toBe(
-      'SUCCEEDED',
-    );
-    expect(await casesOf(refund.id)).toBe(0);
-  });
+      expect(await orderStatus(orderId)).toBe('PLACED');
+      await deliver(succeeded).expect(200);
+      expect(
+        await w.prisma.paymentWebhookEvent.count({ where: { providerEventId: succeeded.id } }),
+      ).toBe(1);
+      expect(
+        await w.prisma.paymentTransition.count({
+          where: { subjectId: attempt.id, toStatus: 'CAPTURED' },
+        }),
+      ).toBe(1);
+      // The stored projection holds no client secret or card detail of the real object.
+      const stored = JSON.stringify((await rowOf(succeeded)).payload);
+      expect(stored).not.toContain('_secret_');
+      expect(stored).not.toContain('payment_method');
+      expect(await casesOf(attempt.id)).toBe(0);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'a real expired session ends the attempt',
+    async () => {
+      const { orderId, attempt } = await checkedOut();
+      await stripe.checkout.sessions.expire(attempt.providerSessionRef!);
+      const expired = await eventOf('checkout.session.expired', attempt.providerSessionRef!);
+      expect(await process_(expired)).toMatchObject({ outcomeCode: 'APPLIED' });
+      expect((await attemptOf(orderId)).status).toBe('EXPIRED');
+      expect(await casesOf(attempt.id)).toBe(0);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'a late real capture is refunded through Stripe; refund events arrive in any order',
+    async () => {
+      const { orderId, attempt } = await checkedOut();
+      const deadlines = app.get(PaymentDeadlineService);
+      await w.ageWindow(orderId, 3600);
+      await deadlines.runDeadline(orderId);
+      await deadlines.runDeadline(orderId);
+      expect(await orderStatus(orderId)).toBe('CANCELLED');
+
+      const intent = await pay(attempt);
+      const succeeded = await eventOf('payment_intent.succeeded', intent.id);
+      expect(await process_(succeeded)).toMatchObject({ outcomeCode: 'UNAPPLIED' });
+      expect(await orderStatus(orderId)).toBe('CANCELLED');
+
+      const refund = await w.prisma.refund.findFirstOrThrow({ where: { orderId } });
+      expect(refund.amountMinor).toBe(attempt.amountMinor);
+      await app.get(RefundExecutionService).execute(refund.id);
+      const sent = await w.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } });
+      expect(sent).toMatchObject({ status: 'SUCCEEDED' });
+      const real = await stripe.refunds.retrieve(sent.providerRefundRef!);
+      expect(real).toMatchObject({ status: 'succeeded', amount: Number(attempt.amountMinor) });
+
+      // `updated` first, then `created`: the settled refund is not moved back, and no case opens.
+      for (const type of ['refund.updated', 'refund.created'] as const) {
+        const event = await eventOf(type, sent.providerRefundRef!);
+        expect(await process_(event)).toMatchObject({
+          status: 'PROCESSED',
+          relatedRefundId: refund.id,
+        });
+      }
+      expect((await w.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } })).status).toBe(
+        'SUCCEEDED',
+      );
+      expect(await casesOf(refund.id)).toBe(0);
+    },
+    TIMEOUT_MS,
+  );
 });

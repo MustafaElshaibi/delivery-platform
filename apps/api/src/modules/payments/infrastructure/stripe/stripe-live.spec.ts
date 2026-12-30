@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
   paymentIdempotencyKey,
@@ -56,8 +55,11 @@ function expectKind<K extends PaymentProviderOutcome['kind']>(
   return out as Extract<PaymentProviderOutcome, { kind: K }>;
 }
 
+/** Real network calls, some waiting for Stripe to book a fee or index a search. */
+const TIMEOUT_MS = 90_000;
+const slow = (name: string, fn: () => Promise<void>) => it(name, fn, TIMEOUT_MS);
+
 live('Stripe live test mode', () => {
-  jest.setTimeout(90_000);
   const stripe = liveStripeClient(secretKey ?? 'sk_test_unused');
   const adapter = new StripePaymentAdapter(
     { secretKey: async () => secretKey, webhookSigningSecret: async () => null },
@@ -68,7 +70,7 @@ live('Stripe live test mode', () => {
 
   beforeAll(async () => {
     await assertTestAccount(stripe);
-  });
+  }, TIMEOUT_MS);
 
   afterAll(async () => {
     for (const id of open) await stripe.checkout.sessions.expire(id).catch(() => undefined);
@@ -106,7 +108,7 @@ live('Stripe live test mode', () => {
     const request = mutation();
     let sessionRef = '';
 
-    it('creates a card-only session in the order currency', async () => {
+    slow('creates a card-only session in the order currency', async () => {
       const first = expectKind(await adapter.initiate(request), 'REQUIRES_ACTION');
       sessionRef = first.providerSessionRef ?? '';
       open.push(sessionRef);
@@ -122,18 +124,18 @@ live('Stripe live test mode', () => {
       });
     });
 
-    it('replays the same key to the same session', async () => {
+    slow('replays the same key to the same session', async () => {
       const replay = await adapter.initiate(request);
       expect(replay).toMatchObject({ kind: 'REQUIRES_ACTION', providerSessionRef: sessionRef });
     });
 
-    it('refuses the same key with different content', async () => {
+    slow('refuses the same key with different content', async () => {
       await expect(
         adapter.initiate({ ...request, money: { amountMinor: 1100n, currency: 'USD' } }),
       ).rejects.toMatchObject({ kind: 'idempotency' });
     });
 
-    it('replays a minimum-window create later with the same expiry', async () => {
+    slow('replays a minimum-window create later with the same expiry', async () => {
       const short = mutation({ expiresAt: new Date(Date.now() + 30 * 60_000) });
       const first = expectKind(await adapter.initiate(short), 'REQUIRES_ACTION');
       open.push(first.providerSessionRef ?? '');
@@ -141,7 +143,7 @@ live('Stripe live test mode', () => {
       expect(await adapter.initiate(short)).toEqual(first);
     });
 
-    it('reads the status and finds the session by metadata', async () => {
+    slow('reads the status and finds the session by metadata', async () => {
       expectKind(
         await adapter.status({ providerPaymentId: '', providerSessionRef: sessionRef }),
         'REQUIRES_ACTION',
@@ -157,7 +159,7 @@ live('Stripe live test mode', () => {
       });
     });
 
-    it('expires the unpaid session, and reports the same when it already is', async () => {
+    slow('expires the unpaid session, and reports the same when it already is', async () => {
       const expire = {
         ...request,
         idempotencyKey: providerOperationKey('expire', request.attemptId),
@@ -174,20 +176,23 @@ live('Stripe live test mode', () => {
   });
 
   describe('currencies and amounts', () => {
-    it('does not call Stripe for a currency outside the verified table (YER)', async () => {
+    slow('does not call Stripe for a currency outside the verified table (YER)', async () => {
       const request = mutation({}, { amountMinor: 100_000n, currency: 'YER' });
       expect(await adapter.initiate(request)).toEqual({ kind: 'UNSUPPORTED' });
     });
 
-    it('a create Stripe refuses (below the card minimum) is DECLINED, also on replay', async () => {
-      const request = mutation({}, { amountMinor: 10n, currency: 'USD' });
-      expectKind(await adapter.initiate(request), 'DECLINED');
-      expectKind(await adapter.initiate(request), 'DECLINED');
-    });
+    slow(
+      'a create Stripe refuses (below the card minimum) is DECLINED, also on replay',
+      async () => {
+        const request = mutation({}, { amountMinor: 10n, currency: 'USD' });
+        expectKind(await adapter.initiate(request), 'DECLINED');
+        expectKind(await adapter.initiate(request), 'DECLINED');
+      },
+    );
   });
 
   describe('captured payments', () => {
-    it('reads amount, currency, metadata and the processing fee of a capture', async () => {
+    slow('reads amount, currency, metadata and the processing fee of a capture', async () => {
       const paid = await pay('usd', 1234);
       const capture = await captureWithFee(paid.intentId);
       expect(capture).toMatchObject({
@@ -215,7 +220,7 @@ live('Stripe live test mode', () => {
     });
 
     // The account settles in its own currency, so the fee of another currency comes back in it.
-    it('reports a fee in another currency than the charge as such', async () => {
+    slow('reports a fee in another currency than the charge as such', async () => {
       const account = await stripe.accounts.retrieveCurrent();
       const settles = (account.default_currency ?? '').toUpperCase();
       const charge = settles === 'EUR' ? 'usd' : 'eur';
@@ -225,7 +230,7 @@ live('Stripe live test mode', () => {
       expect(capture.fee?.currency).toBe(settles);
     });
 
-    it('does not read a declined payment as captured', async () => {
+    slow('does not read a declined payment as captured', async () => {
       const metadata = { attempt_id: randomUUID() };
       const error = await stripe.paymentIntents
         .create({
@@ -253,6 +258,7 @@ live('Stripe live test mode', () => {
     const refundOf = (amountMinor: bigint, refundId = randomUUID()) => ({
       ...paid,
       refundId,
+      providerConfigId: randomUUID(),
       idempotencyKey: providerOperationKey('refund', refundId),
       providerPaymentRef: paid.intentId,
       money: money(amountMinor),
@@ -260,9 +266,9 @@ live('Stripe live test mode', () => {
 
     beforeAll(async () => {
       paid = await pay('usd', 1000);
-    });
+    }, TIMEOUT_MS);
 
-    it('refunds a part, replays it, and reads it back by reference and by metadata', async () => {
+    slow('refunds a part, replays it, and reads it back by reference and by metadata', async () => {
       const request = refundOf(300n);
       const first = await adapter.refund(request);
       expect(first).toMatchObject({ kind: 'SUCCEEDED', amountMinor: 300n, currency: 'USD' });
@@ -283,11 +289,11 @@ live('Stripe live test mode', () => {
       });
     });
 
-    it('a refund above what is left is a definitive failure', async () => {
+    slow('a refund above what is left is a definitive failure', async () => {
       expect(await adapter.refund(refundOf(900n))).toMatchObject({ kind: 'FAILED' });
     });
 
-    it('simultaneous calls with one key make one refund; the others are unknown', async () => {
+    slow('simultaneous calls with one key make one refund; the others are unknown', async () => {
       const request = refundOf(100n);
       const results = await Promise.all([1, 2, 3, 4].map(() => adapter.refund(request)));
       // Stripe answers 409 while the first is running, or the stored answer afterwards.
@@ -298,7 +304,7 @@ live('Stripe live test mode', () => {
       );
     });
 
-    it('refunds the rest, and nothing after it', async () => {
+    slow('refunds the rest, and nothing after it', async () => {
       expect(await adapter.refund(refundOf(600n))).toMatchObject({
         kind: 'SUCCEEDED',
         amountMinor: 600n,
@@ -309,7 +315,7 @@ live('Stripe live test mode', () => {
       });
     });
 
-    it('knows nothing of a refund that was never made', async () => {
+    slow('knows nothing of a refund that was never made', async () => {
       const status = { refundId: randomUUID(), providerPaymentRef: paid.intentId };
       expect(await adapter.refundStatus(status)).toEqual({ kind: 'NOT_FOUND' });
       expect(
@@ -317,14 +323,15 @@ live('Stripe live test mode', () => {
       ).toEqual({ kind: 'NOT_FOUND' });
     });
 
-    it('reads a refund that is still pending as pending', async () => {
-      const slow = await pay('usd', 700, 'pm_card_pendingRefund');
+    slow('reads a refund that is still pending as pending', async () => {
+      const pending = await pay('usd', 700, 'pm_card_pendingRefund');
       const refundId = randomUUID();
       const out = await adapter.refund({
-        ...slow,
+        ...pending,
         refundId,
+        providerConfigId: randomUUID(),
         idempotencyKey: providerOperationKey('refund', refundId),
-        providerPaymentRef: slow.intentId,
+        providerPaymentRef: pending.intentId,
         money: money(700n),
       });
       expect(out).toMatchObject({ kind: 'PENDING', amountMinor: 700n });
