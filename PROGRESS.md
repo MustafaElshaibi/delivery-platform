@@ -6,6 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
+- **77, payout follow-ups** (2026-12-30): a bank account is verified again after a returned payout (D-052, on by default), the payout provider's webhook secret can be replaced safely, and a bank return can be approved from the console again (T-SETTLEMENT-007). One migration. Deploy the API before the console. Only D-050 is still open. [Note](docs/sessions/2026-12-30-session-77-payout-followups.md)
 - **78, checking the reports** (2026-12-30): browser suite, screens and files of T-SETTLEMENT-010 checked, seven defects fixed. No migration. Not yet opened in Microsoft Office. [Note](docs/sessions/2026-12-30-session-78-report-checks.md)
 - **Phase 8 accounting choices** (2026-12-30): the owner approved D-173a to D-173l, D-052, D-055, D-056, D-057 and D-060 as development rules. An accountant must still confirm them. See [`docs/open-decisions.md`](docs/open-decisions.md).
 - **76, the full map in the apps** (2026-12-28): both apps draw the vector map like the consoles, not only the pictures of Aden and Ad Dali (T-MAPS-008). Apps only: no API change, no migration. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-76-full-map-in-apps.md)
