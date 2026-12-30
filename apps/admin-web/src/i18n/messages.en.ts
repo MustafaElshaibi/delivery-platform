@@ -1918,6 +1918,11 @@ export const en = {
           ok: 'Sign-in codes can be sent to this country',
           missing: 'No SMS provider reaches this country, so nobody can sign up (Messaging)',
         },
+        postingRules: {
+          ok: 'Every posting rule in use has accounting approval',
+          missing:
+            'An accountant has not approved all the posting rules this market would use, so it cannot open in production',
+        },
       },
     },
     chooseTimezoneOption: 'Choose a time zone…',
