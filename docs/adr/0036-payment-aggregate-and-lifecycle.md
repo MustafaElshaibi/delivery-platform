@@ -136,7 +136,7 @@ Test mode only. Hosted Checkout (`ui_mode: hosted_page`, `mode: payment`), cards
 Consequences found while implementing:
 - An open Checkout Session has **no PaymentIntent** until the customer pays. The port's `REQUIRES_ACTION.providerPaymentId` is therefore optional (S1 stored it as the payment reference, which would have stored a `cs_` id there). Search by PaymentIntent metadata cannot find an unpaid session, so `findByAttempt` lists sessions by creation time and filters on `metadata.attempt_id` (consistent), and uses the Search API only for paid intents.
 - `PaymentProvider.findByAttempt` (optional) implements §12a 1 at adapter level (`FOUND`, `NONE`, `INCONCLUSIVE`). **Wiring it into the "after the replay window" branch of `OnlinePaymentsService` is not done in S2** (that branch still opens `ATTEMPT_CREATE_UNKNOWN`); it belongs to the service owner (S1/S5).
-- A session cannot outlive the payment deadline, but Stripe's minimum is 30 minutes: the adapter clamps `expires_at` into [now+31 min, now+23 h 59 min]; the deadline job still expires the session at the deadline.
+- A session cannot outlive the payment deadline, but Stripe's minimum is 30 minutes: the adapter clamps `expires_at` into [attempt created + 35 min, attempt created + 23 h 59 min]; the deadline job still expires the session at the deadline. It counts from the attempt, not the clock, so every replay sends the same value (changed 2026-12-30, see the last addendum).
 
 ### §12 verification (sources: Stripe docs read 2026-12-11)
 
@@ -167,7 +167,7 @@ Choices made while implementing, each on the cautious side of the design:
 - **Refund reconciliation is read-only.** Creating a refund stays with the execution service, which respects the S4 refund-review hold and never creates outside the replay window.
 - **Fixed on the way:** the S2 §12a 1 branch opened `ATTEMPT_CREATE_UNKNOWN` inside a transaction that the following refusal rolled back; the case is now committed first.
 
-Known limits: a replayed Stripe session create can differ in `expires_at` near the payment deadline, so the provider may refuse the reused key; the attempt then stays `UNKNOWN` until the metadata search after the window. Refund mismatch cases on already-terminal refunds have no resolution route yet.
+Known limits (the `expires_at` replay limit listed here was removed on 2026-12-30): Refund mismatch cases on already-terminal refunds have no resolution route yet.
 
 ## Addendum: the processing fee of an applied capture (T-PAYMENT-007, 2026-12-22)
 
@@ -180,4 +180,31 @@ Provider events carry no fee and `CAPTURED` is terminal, so a webhook-applied ca
 - **The automatic reads are bounded** (24 reads or 3 days from the first one) and end in one `FEE_NOT_REPORTED` case that only a person rechecks.
 - **Fixed on the way:** the refund backfill selected foreign-currency unapplied captures and posted P11a with the foreign amount in the attempt's currency. It now skips them.
 
-Verified with the fake sandbox provider and the Stripe gateway stub with SDK-signed events only. Nothing was run against Stripe.
+Verified with the fake sandbox provider and the Stripe gateway stub with SDK-signed events only. Nothing was run against Stripe at the time.
+
+## Addendum: first live test-mode run (T-PAYMENT-007, 2026-12-30)
+
+A real Stripe test account (United States, settles in USD), `stripe@23.2.0` (API `2026-11-18.endive`; the account's events come as `2026-12-16.endive`), `livemode=false` throughout.
+
+**Defects found and fixed:**
+
+- **A replayed create was refused.** `expires_at` was derived from the clock, so with a payment window near Stripe's minimum (D-029 proposes 30 minutes) a replay sent another value and Stripe answered with an idempotency error. It now derives from the attempt's creation time.
+- **Adaptive Pricing is on by default**, offering the customer a local currency at Stripe's rate. Sessions now send `adaptive_pricing.enabled=false`: the order's currency is charged (D-004).
+- **A refused create was recorded as unknown.** A 4xx refusal (for example below the card minimum of about 0.50 USD) is now `DECLINED`, so the attempt fails (A4) instead of waiting for reconciliation.
+
+**Observed:**
+
+| Fact | Result |
+|---|---|
+| Idempotency | A replay returns the stored session or refund. Other parameters: idempotency error. A call while the first is running: HTTP 409, read as unknown. A **refused** request also uses up its key |
+| Card minimum | Sessions below about 0.50 USD (converted) are refused. Nothing in the platform checks this before the order is placed |
+| Fee | No balance transaction on the first read after a capture; it appears seconds later (the follow-up of §4.7 is needed) |
+| Fee currency | Always the settlement currency: a EUR or JPY charge has a USD fee. Every capture outside the settlement currency therefore ends in `FEE_CURRENCY_MISMATCH` |
+| PaymentIntent events | Carry no fee. `charge.updated` follows with the balance transaction id and is ignored |
+| Refund object | Has no `livemode` field; the test-mode guard for refunds rests on the `sk_test_` key and the event's `livemode` |
+| Amount exponents (from Stripe's own refusal messages) | Confirmed: EUR, GBP, AED, SAR (2), JPY, KRW (0), YER (2); USD by the captures |
+| BHD, KWD, OMR | **Not verifiable:** this account refuses them without a bank account in that currency |
+| YER | Accepted as a presentment currency by this account. **Still `UNSUPPORTED` here:** adding it means FX at settlement, an owner decision. The published currency page could not be read (blocked host) |
+| Declined card (API) | The intent stays `requires_payment_method` and is never read as captured |
+
+**Still not verified** (needs the hosted page or time): `checkout.session.completed` from a real payment; that a session's PaymentIntent carries `payment_intent_data.metadata`; that a decline inside Checkout leaves the session open; a refund that turns `failed` (the test card for it had not turned during the run); delivery by Stripe to a real endpoint.
