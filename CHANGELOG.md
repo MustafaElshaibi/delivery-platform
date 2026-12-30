@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-30): wrong or missing items (T-PAYMENT-009, D-173)
+
+- **Customers** can report a wrong or missing item on a delivered cash order, with a photo and inside the time limit. The store and the courier answer. One person proposes the result and another approves it.
+- **Money back:** the server computes the amount, never more than was paid for the item, and it is paid through the usual two-person cash or bank refund. The store may offer to send the item instead. When the store is at fault it bears the amount, less the commission it gets back; a store already paid has it deducted from its next statement.
+- Screens: Finance, Item claims (admin), Item claims (merchant), the order page (customer app) and Item reports (courier app).
+- Off by default per market (`orders.item_claims`), and refunds are refused in production until `ITEM_CLAIM_REFUNDS_PRODUCTION_ENABLED=true`: no accountant has confirmed the posting rules. Goodwill stays off until the owner sets an amount.
+- **Fixed:** on a phone, the merchant console keeps the open tab in view.
+- API: account `expense_customer_refunds`, field `sellsFood` on store types, migration `20270224100000_item_claims`. Deploy the migration and the API before the consoles and the apps.
+
 ### Added (2026-12-30): office and courier cash (T-SETTLEMENT-008, D-173)
 
 - **Finance, Office cash** (Arabic and English): bank deposits in transit, office counts, a courier repaying a debt or bringing missing cash, extra cash, transfers with the company books, and bank charges. One person records and another decides. Off by default per market (`accounting.office_cash`) and refused in production until `OFFICE_CASH_PRODUCTION_ENABLED=true`: no accountant has confirmed the posting rules.
