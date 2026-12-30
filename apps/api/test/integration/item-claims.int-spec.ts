@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { assertClaimRefundsEnabled } from '../../src/modules/claims/application/claim-decisions.service.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
+import { PayoutDestinationService } from '../../src/modules/settlement/application/payout-destination.service.js';
+import { PayoutService } from '../../src/modules/settlement/application/payout.service.js';
+import { StatementApprovalService } from '../../src/modules/settlement/application/statement-approval.service.js';
 import { StatementBuilderService } from '../../src/modules/settlement/application/statement-builder.service.js';
 import { APP_ENV } from '../../src/config/config.module.js';
 import type { AppEnv } from '../../src/config/env.js';
@@ -548,6 +551,112 @@ describe('Item claims (real API + PostgreSQL)', () => {
         where: { ledgerEntryId: { in: entries.map((e) => e.id) } },
       }),
     ).toBe(entries.length);
+  });
+
+  it('a store already paid owes the amount, taken from what it earns next', async () => {
+    const t = await delivered();
+    await orders.setPolicy(financeA, 'settlement.payouts', 'MARKET', t.marketId, {
+      methods: ['BANK_TRANSFER'],
+      proposalExpiryHours: 72,
+      feeBearer: 'PLATFORM',
+    });
+    const user = () => ({ userId: randomUUID() });
+    const statementNow = async () => {
+      await app.get(StatementBuilderService).requestManualRun({
+        marketId: t.marketId,
+        stream: 'MERCHANT',
+        cutoffAt: new Date(),
+        actorId: randomUUID(),
+      });
+      const s = await prisma.settlementStatement.findFirstOrThrow({
+        where: { partyId: t.merchantId },
+        orderBy: { id: 'desc' },
+        omit: { periodStart: true },
+      });
+      for (const step of ['submit', 'approve'] as const) {
+        const current = await prisma.settlementStatement.findUniqueOrThrow({
+          where: { id: s.id },
+          omit: { periodStart: true },
+        });
+        await app.get(StatementApprovalService)[step]({
+          statementId: s.id,
+          actorId: randomUUID(),
+          expectedVersion: current.version,
+          expectedHash: current.contentHash,
+        });
+      }
+      return s;
+    };
+
+    // The sale is settled and paid to the store before anything is reported.
+    const sale = await statementNow();
+    expect(sale.periodNetMinor).toBe(216_000n);
+    const payouts = app.get(PayoutService);
+    const destinations = app.get(PayoutDestinationService);
+    const destinationId = await prisma.$transaction((tx) =>
+      destinations.propose(
+        tx,
+        {
+          partyType: 'MERCHANT',
+          partyId: t.merchantId,
+          marketId: t.marketId,
+          method: 'BANK_TRANSFER',
+          details: { name: 'Test Holder', bankName: 'Test Bank', accountNumber: 'ACCT99887766' },
+        },
+        user(),
+      ),
+    );
+    await prisma.$transaction((tx) => destinations.verify(tx, destinationId, user()));
+    const payoutId = await prisma.$transaction((tx) =>
+      payouts.prepare(
+        tx,
+        {
+          partyType: 'MERCHANT',
+          partyId: t.merchantId,
+          marketId: t.marketId,
+          method: 'BANK_TRANSFER',
+          destinationId,
+          amountMinor: 216_000n,
+        },
+        user(),
+      ),
+    );
+    const at = () => prisma.settlementPayout.findUniqueOrThrow({ where: { id: payoutId } });
+    const proposed = await at();
+    await prisma.$transaction((tx) =>
+      payouts.approve(
+        tx,
+        { payoutId, expectedVersion: proposed.version, expectedHash: proposed.approvalHash },
+        user(),
+      ),
+    );
+    const approved = await at();
+    await prisma.$transaction((tx) =>
+      payouts.markSent(
+        tx,
+        { payoutId, expectedVersion: approved.version, externalReference: 'REF-SENT' },
+        user(),
+      ),
+    );
+    const sentPayout = await at();
+    await prisma.$transaction((tx) =>
+      payouts.confirm(
+        tx,
+        { payoutId, expectedVersion: sentPayout.version, evidenceReference: 'BANK-LINE-1' },
+        user(),
+      ),
+    );
+    expect(await balance('merchant_payable', t.marketId)).toBe(0n);
+
+    const claimId = await opened(t);
+    await answerBoth(t, claimId);
+    await decide(t, claimId, 'STORE_AT_FAULT');
+    expect(await balance('merchant_payable', t.marketId)).toBe(-108_000n);
+    const next = await statementNow();
+    expect(next.id).not.toBe(sale.id);
+    expect(next.periodNetMinor).toBe(-108_000n);
+    // Nothing asks the store for money.
+    expect(await prisma.settlementCollection.count({ where: { statementId: next.id } })).toBe(0);
   });
 
   it('is refused in production until the rules are confirmed', () => {
