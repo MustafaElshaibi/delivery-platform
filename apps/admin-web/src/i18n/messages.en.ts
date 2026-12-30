@@ -11,6 +11,7 @@ import { overviewEn } from './overview.en';
 import { laterEn } from './later.en';
 import { liveMapEn } from './live-map.en';
 import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
+import { officeCashEn, officeCashErrorsEn } from './office-cash.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
 import { refundErrorsEn, refundsEn } from './refunds.en';
@@ -24,6 +25,7 @@ export const en = {
   banners: bannersEn,
   finance: financeEn,
   handIns: cashHandInsEn,
+  officeCash: officeCashEn,
   outgoing: outgoingEn,
   refunds: refundsEn,
   merchantCouriers: merchantCouriersEn,
@@ -153,6 +155,7 @@ export const en = {
 
   errors: {
     ...cashHandInErrorsEn,
+    ...officeCashErrorsEn,
     ...promotionErrorsEn,
     ...bannerErrorsEn,
     STORE_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',

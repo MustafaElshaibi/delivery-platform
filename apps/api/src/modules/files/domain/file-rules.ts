@@ -13,7 +13,8 @@ export type FilePurposeValue =
   | 'INCIDENT_EVIDENCE'
   | 'STORE_LOGO'
   | 'STORE_COVER'
-  | 'HOME_BANNER';
+  | 'HOME_BANNER'
+  | 'OFFICE_CASH_EVIDENCE';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -111,6 +112,13 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 10 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
     folder: 'ledger-adjustment-evidence',
+  },
+  // Evidence of an office cash record (T-SETTLEMENT-008): read only through the payments module.
+  OFFICE_CASH_EVIDENCE: {
+    isPublic: false,
+    maxBytes: 10 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
+    folder: 'office-cash-evidence',
   },
   // Photos or PDF of a delivery incident (T-DELIVERY-014): read only through the delivery module.
   INCIDENT_EVIDENCE: {

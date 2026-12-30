@@ -6,6 +6,8 @@ import { GeoModule } from '../geo/geo.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { ReportingModule } from '../reporting/reporting.module.js';
 import { CourierDirectory } from './application/party-directory.js';
+import { CashDrawer } from './application/cash-drawer.js';
+import { DebtRepayments } from './application/debt-repayments.js';
 import { LedgerParties } from './application/ledger-parties.js';
 import { PartyNames } from './application/party-names.js';
 import { AdjustmentService } from './application/adjustment.service.js';
@@ -47,6 +49,8 @@ import { LedgerStaffWork } from './application/staff-work.js';
   providers: [
     LedgerService,
     PostingService,
+    CashDrawer,
+    DebtRepayments,
     AdjustmentService,
     CourierDirectory,
     PartyNames,
@@ -61,6 +65,7 @@ import { LedgerStaffWork } from './application/staff-work.js';
   exports: [
     LedgerService,
     PostingService,
+    DebtRepayments,
     AdjustmentService,
     CourierDirectory,
     PartyNames,

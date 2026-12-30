@@ -43,6 +43,8 @@ export interface DiscrepancyView {
   expectedMinor: string;
   collectedMinor: string;
   differenceMinor: string;
+  /** Missing cash the courier brought before the review (confirmed records, D-173e). */
+  broughtMinor: string;
   note: string | null;
   recordedBy: string | null;
   createdAt: Date;
@@ -68,7 +70,7 @@ export interface CourierCashFigures {
   oldestHeldAt: Date | null;
 }
 
-const lockCourierCash = (tx: TransactionClient, courierId: string) =>
+export const lockCourierCash = (tx: TransactionClient, courierId: string) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('courier-cash:' || ${courierId}))`;
 
 const notFound = () =>
@@ -242,13 +244,17 @@ export class CashReviewService {
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
-    return rows.map(view);
+    const brought = await broughtCash(
+      this.prisma,
+      rows.map((r) => r.id),
+    );
+    return rows.map((r) => view(r, brought.get(r.id)));
   }
 
   async get(id: string, db: TransactionClient = this.prisma): Promise<DiscrepancyView> {
     const row = await db.cashDiscrepancy.findUnique({ where: { id } });
     if (!row) throw notFound();
-    return view(row);
+    return view(row, (await broughtCash(db, [id])).get(id));
   }
 
   /** First pair of eyes: proposes how a difference is settled, with a reason. */
@@ -260,6 +266,7 @@ export class CashReviewService {
     const d = await this.lockAndGet(tx, input.id);
     assertCanPropose(d.status);
     assertResolutionFits(d.custody, input.resolution);
+    await this.assertNoCashPending(tx, d.id);
     // Merchant cash: any difference (short, over, disputed) is closed the same way.
     if (d.custody === 'PLATFORM') resolvableShortage(d);
     const changed = await tx.cashDiscrepancy.updateMany({
@@ -289,6 +296,7 @@ export class CashReviewService {
     const d = await this.lockAndGet(tx, input.id);
     assertCanDecide(d, input.actorId);
     assertResolutionFits(d.custody, d.proposedResolution!);
+    await this.assertNoCashPending(tx, d.id);
     const resolve = async () => {
       const changed = await tx.cashDiscrepancy.updateMany({
         where: { id: d.id, status: 'PROPOSED', proposedBy: d.proposedBy },
@@ -307,7 +315,9 @@ export class CashReviewService {
       return this.get(d.id, tx);
     }
     const resolution = d.proposedResolution!;
-    const amount = resolvableShortage(d);
+    // D-173e: cash the courier already brought left suspense then; the review covers the rest.
+    const brought = (await broughtCash(tx, [d.id])).get(d.id) ?? 0n;
+    const amount = resolvableShortage(d) - brought;
     const source = d.kind === 'COURIER_REMITTANCE_SHORTAGE' ? 'REMITTANCE' : 'COLLECTION';
     const inBooks =
       source === 'REMITTANCE'
@@ -321,6 +331,7 @@ export class CashReviewService {
       );
     }
     await resolve();
+    if (amount === 0n) return this.get(d.id, tx);
     await this.rules.record(tx, {
       rule: 'cash.discrepancy_resolved',
       sourceId: d.id,
@@ -421,6 +432,19 @@ export class CashReviewService {
     return this.postings.courierCashInBooks(courierId, marketId, currency, db);
   }
 
+  private async assertNoCashPending(tx: TransactionClient, discrepancyId: string) {
+    const pending = await tx.officeCashRecord.count({
+      where: { discrepancyId, status: 'PROPOSED' },
+    });
+    if (pending > 0) {
+      throw new DomainError(
+        'CONFLICT',
+        'CASH_PAYMENT_PENDING',
+        'Cash the courier brought for this difference is waiting to be confirmed or rejected.',
+      );
+    }
+  }
+
   private async lockAndGet(tx: TransactionClient, id: string) {
     const peek = await tx.cashDiscrepancy.findUnique({
       where: { id },
@@ -432,31 +456,56 @@ export class CashReviewService {
   }
 }
 
-function view(r: {
-  id: string;
-  kind: DiscrepancyKind;
-  status: DiscrepancyStatus;
-  custody: DiscrepancyCustody;
-  courierId: string;
-  marketId: string;
-  currency: string;
-  paymentId: string | null;
-  expectedMinor: bigint;
-  collectedMinor: bigint;
-  differenceMinor: bigint;
-  note: string | null;
-  recordedBy: string | null;
-  createdAt: Date;
-  proposedResolution: Resolution | null;
-  proposalReason: string | null;
-  proposedBy: string | null;
-  proposedAt: Date | null;
-  resolution: Resolution | null;
-  resolvedBy: string | null;
-  resolvedAt: Date | null;
-}): DiscrepancyView {
+/** Confirmed, not reversed, cash brought per discrepancy. */
+export async function broughtCash(
+  db: TransactionClient,
+  discrepancyIds: readonly string[],
+): Promise<Map<string, bigint>> {
+  if (discrepancyIds.length === 0) return new Map();
+  const rows = await db.officeCashRecord.findMany({
+    where: {
+      discrepancyId: { in: [...discrepancyIds] },
+      status: 'CONFIRMED',
+      children: { none: { type: 'REVERSAL', status: 'CONFIRMED' } },
+    },
+    select: { discrepancyId: true, amountMinor: true },
+  });
+  const sums = new Map<string, bigint>();
+  for (const r of rows) {
+    sums.set(r.discrepancyId!, (sums.get(r.discrepancyId!) ?? 0n) + r.amountMinor);
+  }
+  return sums;
+}
+
+function view(
+  r: {
+    id: string;
+    kind: DiscrepancyKind;
+    status: DiscrepancyStatus;
+    custody: DiscrepancyCustody;
+    courierId: string;
+    marketId: string;
+    currency: string;
+    paymentId: string | null;
+    expectedMinor: bigint;
+    collectedMinor: bigint;
+    differenceMinor: bigint;
+    note: string | null;
+    recordedBy: string | null;
+    createdAt: Date;
+    proposedResolution: Resolution | null;
+    proposalReason: string | null;
+    proposedBy: string | null;
+    proposedAt: Date | null;
+    resolution: Resolution | null;
+    resolvedBy: string | null;
+    resolvedAt: Date | null;
+  },
+  broughtMinor = 0n,
+): DiscrepancyView {
   return {
     ...r,
+    broughtMinor: broughtMinor.toString(),
     expectedMinor: r.expectedMinor.toString(),
     collectedMinor: r.collectedMinor.toString(),
     differenceMinor: r.differenceMinor.toString(),

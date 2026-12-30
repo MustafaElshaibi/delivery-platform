@@ -89,6 +89,7 @@ const MODULE_OWNED: ReadonlySet<string> = new Set([
   'PAYOUT_EVIDENCE',
   'LEDGER_ADJUSTMENT_EVIDENCE',
   'INCIDENT_EVIDENCE',
+  'OFFICE_CASH_EVIDENCE',
 ]);
 
 /**
@@ -157,6 +158,12 @@ export class FileService {
         return principal.permissions.has(Permission.PAYOUTS_RECONCILE);
       case 'LEDGER_ADJUSTMENT_EVIDENCE':
         return principal.permissions.has(Permission.LEDGER_ADJUSTMENTS_PROPOSE);
+      case 'OFFICE_CASH_EVIDENCE':
+        // A record's proposer or its confirmer attaches it.
+        return (
+          principal.permissions.has(Permission.OFFICE_CASH_RECORD) ||
+          principal.permissions.has(Permission.OFFICE_CASH_APPROVE)
+        );
       case 'INCIDENT_EVIDENCE':
         // Attaching it checks the courier's delivery or deliveries.manage (IncidentEvidenceService).
         return (
@@ -184,6 +191,7 @@ export class FileService {
       case 'REFUND_EVIDENCE':
       case 'PAYOUT_EVIDENCE':
       case 'LEDGER_ADJUSTMENT_EVIDENCE':
+      case 'OFFICE_CASH_EVIDENCE':
       case 'INCIDENT_EVIDENCE':
         return null;
     }

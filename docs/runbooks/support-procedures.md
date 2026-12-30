@@ -165,6 +165,13 @@ For a courier or a merchant, after a **resolved** failed delivery with a determi
 
 **Escalate:** repeated shortages, suspected theft, or a disputed collection. An open shortage still counts towards the courier's cash limit.
 
+**Office cash** (**Finance**, **Office cash**; two people for every record, and only the flows the market
+enabled). A deposit is recorded when the cash leaves and confirmed by another person with the bank's
+slip; if the bank counts short, confirm what it counted and review the shortage. Count the office
+cash with **New record**, **Office count**. A courier who brings missing cash before the review:
+**Record cash brought**. One who repays a reviewed debt: **Courier debt repaid in cash**. Never
+keep a surplus as income, never record a confirmed tip, and never delete a mistake: **Reverse** it.
+
 ## 9. Support tickets
 
 **Who:** Operations, Support (`support.manage`); Finance reads (`support.read`).

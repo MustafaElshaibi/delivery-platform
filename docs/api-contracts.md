@@ -1014,6 +1014,27 @@ Statuses: `PROPOSED` → `APPROVED` | `REJECTED` | `EXPIRED` (forward only; an e
 
 Errors (stable codes): `ADJUSTMENT_NOT_FOUND`, `ADJUSTMENT_STATE` (already decided), `ADJUSTMENT_VERSION_CONFLICT`, `ADJUSTMENT_HASH_MISMATCH`, `ADJUSTMENT_EXPIRED`, `ADJUSTMENT_RULE_CHANGED`, `FOUR_EYES_REQUIRED`, `ADJUSTMENT_TEMPLATE_DISABLED`, `ADJUSTMENT_TEMPLATE_GATED`, `ADJUSTMENT_TERMS_REQUIRED`, `ADJUSTMENT_AMOUNT_INVALID`, `ADJUSTMENT_REASON_REQUIRED`, `ADJUSTMENT_PARTY_NOT_FOUND`, `EVIDENCE_NOT_ATTACHABLE`, `ADJUSTMENT_COURIER_OFFSET_DISABLED`, `ADJUSTMENT_ABOVE_RECEIVABLE`, `ADJUSTMENT_REVERSAL_OF_REVERSAL`, `ADJUSTMENT_ALREADY_REVERSED`, `ADJUSTMENT_REVERSAL_PENDING`, `ADJUSTMENT_SETTLEMENT_OWNED`, `ADJUSTMENT_NOT_REVERSIBLE` (only adjustment postings can be reversed), `ADJUSTMENT_REVERSAL_NEGATIVE_RECEIVABLE`, `ADJUSTMENT_ABOVE_EARNINGS`, `ADJUSTMENT_TERMS_MISMATCH`, `ADJUSTMENT_ALREADY_POSTED`, `LEDGER_TRANSACTION_NOT_FOUND`.
 
+## Office and courier cash (T-SETTLEMENT-008)
+
+Under `/api/v1/admin/office-cash`; reads need `accounting.read`, writes a recent sign-in and an
+`Idempotency-Key`. Rules: [settlement-lifecycle §13](settlement-lifecycle.md#13-office-and-courier-cash-t-settlement-008).
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /admin/office-cash/overview?marketId` | `accounting.read` | Balances, enabled flows, bank name, transfer limit with its parts, open shortages, held money, courier shortages |
+| `GET /admin/office-cash/records` | `accounting.read` | `marketId`, `type`, `status`, `cursor`, `limit` (≤100) |
+| `GET /admin/office-cash/records/:recordId` | `accounting.read` | One record |
+| `GET /admin/office-cash/records/:recordId/evidence?which=PROPOSAL\|DECISION` | `accounting.read` | Short-lived link, audited |
+| `POST /admin/office-cash/records` | `office_cash.record` | `type`, `marketId`, `reason` and the fields of the type |
+| `POST /admin/office-cash/records/:recordId/confirm` | `office_cash.approve` | `expectedVersion`; a deposit also `bankReceivedMinor`, `returnedMinor`, `bankReference`, `evidenceFileId` |
+| `POST /admin/office-cash/records/:recordId/reject` | `office_cash.approve` | `expectedVersion`, `reason`; never a deposit |
+
+Evidence is a private upload with purpose `OFFICE_CASH_EVIDENCE`. Cash discrepancies now carry
+`broughtMinor`; reviewing one with missing cash waiting for confirmation is `409 CASH_PAYMENT_PENDING`.
+Main error codes: `OFFICE_CASH_DISABLED`, `OFFICE_CASH_NOT_APPROVED`, `OFFICE_CASH_INSUFFICIENT`,
+`OFFICE_CASH_BALANCE_TOO_LOW`, `FOUR_EYES_REQUIRED`, `OFFICE_CASH_OWN_RECORD`,
+`COMPANY_TRANSFER_ABOVE_LIMIT`, `OFFICE_COUNT_STALE`.
+
 ## T-ORDER-010 cash order limits
 
 Two optional policies (D-021), **off until set**; no amount is approved or seeded.

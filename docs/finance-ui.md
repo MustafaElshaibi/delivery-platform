@@ -204,3 +204,14 @@ What the screens cannot show without a new read field (the API still enforces ea
 - the market filter of the proposals list.
 
 The refunds and payment-case lists load 200 at a time with "load more" (`meta.nextCursor`). Cases can be ordered "newest first" (default) or "unresolved, oldest first" (`?sort=queue`).
+
+## As built: office cash (T-SETTLEMENT-008)
+
+`/finance/office-cash` (in the books group, `accounting.read`), Arabic and English. One market at a
+time: balances; the company transfer limit with its parts; shortages waiting for a review, money
+held for an owner and courier shortages still missing cash, each with the action that completes it;
+the records with type and status filters. The new-record form shows only the fields of the chosen
+type; a type the market has not enabled cannot be chosen. A pending record shows Confirm and Reject
+to a second person only (a bank deposit has Confirm only, with the bank's figures and evidence);
+a confirmed record shows Reverse. Buttons hide by permission; the API checks every one again.
+

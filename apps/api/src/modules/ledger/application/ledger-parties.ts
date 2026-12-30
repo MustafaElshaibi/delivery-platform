@@ -4,7 +4,7 @@ import { catalogueAccount } from '../domain/account-catalogue.js';
 
 export interface PartyAccounts {
   marketId: string;
-  ownerType: 'MERCHANT' | 'COURIER' | 'CUSTOMER';
+  ownerType: 'MERCHANT' | 'COURIER' | 'CUSTOMER' | 'EMPLOYEE';
   /** Only those with this account. */
   code?: string;
 }
@@ -13,7 +13,7 @@ export interface MarketAccount {
   code: string;
   nameAr: string;
   nameEn: string;
-  ownerType: 'PLATFORM' | 'MERCHANT' | 'COURIER' | 'CUSTOMER';
+  ownerType: 'PLATFORM' | 'MERCHANT' | 'COURIER' | 'CUSTOMER' | 'EMPLOYEE';
   /** Accounts of this code: one for the platform, one per party otherwise. */
   accounts: number;
 }

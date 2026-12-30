@@ -1,3 +1,4 @@
+import { OFFICE_CASH_ACCOUNTS } from './office-cash-accounts.js';
 import type { LedgerOwnerType, LedgerSide } from './posting-rules.js';
 
 export type AccountType = 'ASSET' | 'LIABILITY' | 'REVENUE' | 'EXPENSE' | 'EQUITY';
@@ -175,6 +176,7 @@ export const ACCOUNT_CATALOGUE = {
     nameEn: 'Processing fees',
     nameAr: 'رسوم المعالجة',
   },
+  ...OFFICE_CASH_ACCOUNTS,
 } as const satisfies Record<string, CatalogueAccount>;
 
 export type AccountCode = keyof typeof ACCOUNT_CATALOGUE;

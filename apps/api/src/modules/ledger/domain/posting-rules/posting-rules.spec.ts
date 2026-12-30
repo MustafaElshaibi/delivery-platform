@@ -18,6 +18,7 @@ import {
   COURIER_ADDITION_ACCRUED_COMPENSATION,
   COURIER_ADDITION_ACCRUED_COST,
 } from './accrual-rules.js';
+import { OFFICE_CASH_RULES } from './office-cash-rules.js';
 import { currentVersion, POSTING_RULES, ruleFor, validatePostingRegistry } from './registry.js';
 import { SETTLEMENT_NORMALISED_MERCHANT } from './settlement-rules.js';
 import { defineRule, type AnyPostingRule, type RuleLine } from './rule.js';
@@ -225,7 +226,34 @@ const merchantCourierInput = fc
 const accrualInput = (owner: string) =>
   fc.record({ [owner]: fc.constant('x'), amountMinor: amount });
 
+/** Each office cash rule (T-SETTLEMENT-008) with inputs of its own shape. */
+const officeAmount = fc.bigInt({ min: 1n, max: 10n ** 12n });
+const officeCases = OFFICE_CASH_RULES.map((rule): [AnyPostingRule, fc.Arbitrary<unknown>] => {
+  const courier = { courierId: fc.constant('c'), amountMinor: officeAmount };
+  const place = { place: fc.constantFrom('OFFICE', 'BANK'), amountMinor: officeAmount };
+  const shapes: Record<string, fc.Arbitrary<unknown>> = {
+    'office.deposit_confirmed': fc
+      .record({ bankReceivedMinor: amount, returnedMinor: amount, shortMinor: officeAmount })
+      .map((r) => r),
+    'office.shortage_employee_debt': fc.record({
+      employeeId: fc.constant('e'),
+      amountMinor: officeAmount,
+    }),
+    'office.debt_repaid': fc.record(courier),
+    'office.extra_cash_received': fc.record(courier),
+    'office.extra_cash_released': fc.record(courier),
+    'office.shortage_brought': fc.record({
+      source: fc.constantFrom('REMITTANCE', 'COLLECTION'),
+      amountMinor: officeAmount,
+    }),
+    'office.company_transfer_out': fc.record(place),
+    'office.company_transfer_in': fc.record(place),
+  };
+  return [rule, shapes[rule.key] ?? fc.record({ amountMinor: officeAmount })];
+});
+
 const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
+  ...officeCases,
   ...(['payout.settled.bank', 'payout.settled.provider', 'payout.settled.cash'] as const).map(
     (key): [AnyPostingRule, fc.Arbitrary<unknown>] => [
       ruleFor(key, 1)!,

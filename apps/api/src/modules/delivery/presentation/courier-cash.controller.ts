@@ -245,6 +245,10 @@ export class CashDiscrepancyDto {
   @ApiProperty({ description: 'Collected, or counted at the close' }) collectedMinor!: string;
   @ApiProperty({ description: 'collected − expected (negative = short)' })
   differenceMinor!: string;
+  @ApiProperty({
+    description: 'Missing cash the courier brought before the review; the review covers the rest',
+  })
+  broughtMinor!: string;
   @ApiProperty({ type: String, nullable: true }) note!: string | null;
   @ApiProperty({ type: String, nullable: true, format: 'uuid' }) recordedBy!: string | null;
   @ApiProperty() createdAt!: Date;

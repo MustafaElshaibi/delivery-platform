@@ -130,3 +130,6 @@ Also outside these suites: other public routes, renewing a stale sign-in (`step-
 | `GET /admin/ledger/adjustments`, `/:adjustmentId` | `ACCOUNTING_READ` (`accounting.read`) | Finance and SUPER_ADMIN |
 | `POST /admin/ledger/adjustments` | `LEDGER_ADJUSTMENTS_PROPOSE` (`ledger.adjustments.propose`), recent sign-in | Finance and SUPER_ADMIN; only templates enabled by the `ledger.adjustments` policy; a reversal never of a settlement or payout posting |
 | `POST /admin/ledger/adjustments/:adjustmentId/approve`, `/reject` | `LEDGER_ADJUSTMENTS_APPROVE` (`ledger.adjustments.approve`), recent sign-in | Finance and SUPER_ADMIN; never the proposer (user id in the service and a CHECK) |
+| `GET /admin/office-cash/overview`, `/records`, `/:recordId`, `/:recordId/evidence` | `ACCOUNTING_READ` (`accounting.read`) | Finance and SUPER_ADMIN; evidence reads are audited |
+| `POST /admin/office-cash/records` | `OFFICE_CASH_RECORD` (`office_cash.record`), recent sign-in | Finance and SUPER_ADMIN; only flows the market enabled; never about oneself |
+| `POST /admin/office-cash/records/:recordId/confirm`, `/reject` | `OFFICE_CASH_APPROVE` (`office_cash.approve`), recent sign-in | Finance and SUPER_ADMIN; never the recorder, the courier or the employee (service and CHECK) |

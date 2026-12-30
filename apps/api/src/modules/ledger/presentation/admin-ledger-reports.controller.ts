@@ -79,9 +79,9 @@ class SuspenseQuery extends RangeQuery {
 }
 class BalanceQuery extends AsOfQuery {
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() ownerId?: string;
-  @ApiPropertyOptional({ enum: ['MERCHANT', 'COURIER', 'CUSTOMER'] })
+  @ApiPropertyOptional({ enum: ['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE'] })
   @IsOptional()
-  @IsIn(['MERCHANT', 'COURIER', 'CUSTOMER'])
+  @IsIn(['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE'])
   ownerType?: string;
   @ApiPropertyOptional({ description: 'Include zero balances (default false)' })
   @IsOptional()

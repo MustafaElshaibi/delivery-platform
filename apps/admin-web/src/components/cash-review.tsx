@@ -133,6 +133,14 @@ function ReviewRow({
       {d.status === 'RESOLVED' && d.resolution === 'NO_LEDGER_EFFECT' && (
         <p className="text-text-muted">{t.merchantCouriers.noEffect}</p>
       )}
+      {d.broughtMinor !== '0' && (
+        <p className="text-text-muted" data-testid="discrepancy-brought">
+          {t.officeCash.brought}:{' '}
+          <bdi dir="ltr">
+            {formatMinor(d.broughtMinor, exponent)} {d.currency}
+          </bdi>
+        </p>
+      )}
       {d.note && (
         <p className="text-text-muted">
           {t.recon.recordedNote}: “{d.note}”
