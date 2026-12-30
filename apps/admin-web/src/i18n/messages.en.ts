@@ -1920,6 +1920,11 @@ export const en = {
           ok: 'Sign-in codes can be sent to this country',
           missing: 'No SMS provider reaches this country, so nobody can sign up (Messaging)',
         },
+        onlinePaymentRules: {
+          ok: 'Online payment can be offered: its completion rules are approved',
+          missing:
+            'Online payment is not offered at checkout: an accountant has not approved the rule that records a delivered online order',
+        },
         postingRules: {
           ok: 'Every posting rule in use has accounting approval',
           missing:

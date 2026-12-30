@@ -36,6 +36,7 @@ import {
 } from '../../promotions/promotions.public.js';
 import { StoreDebts } from '../../store-debt/store-debt.public.js';
 import { computeQuote, type QuoteComponents } from '../domain/quote.js';
+import { onlineCompletionRules, PostingService } from '../../ledger/ledger.public.js';
 import { PricingRulesService } from './pricing-rules.service.js';
 
 export type PaymentMethodValue = 'CASH' | 'ONLINE';
@@ -187,6 +188,7 @@ export class QuoteService {
     private readonly promotions: PromotionPricing,
     private readonly storeDebts: StoreDebts,
     private readonly laterOrders: LaterOrders,
+    private readonly postings: PostingService,
   ) {}
 
   async price(
@@ -482,6 +484,9 @@ export class QuoteService {
     marketId: string,
     deliveryMode: PricedQuote['deliveryMode'],
   ): Promise<boolean> {
+    // D-055: never take money online for an order whose completion could not be recorded.
+    const rules = onlineCompletionRules(deliveryMode);
+    if (!rules.every((rule) => this.postings.allows(rule, marketId))) return false;
     if (deliveryMode === 'PLATFORM_ONLY') return true;
     const policy = await this.policies.get('payments.online_store_courier', { marketId }, db);
     return policy?.enabled === true;

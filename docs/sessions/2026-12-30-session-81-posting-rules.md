@@ -4,24 +4,30 @@
 
 ## Built
 
-- Production posting gate (D-055). Each rule declares `productionGate`; 33 are `ALWAYS_POSTS`, 17
+- Production posting gate (D-055). Each rule declares `productionGate`; 35 are `ALWAYS_POSTS`, 16
   `NEEDS_APPROVAL` (pinned in `gate.spec.ts`). In production an unapproved `NEEDS_APPROVAL` posting
   answers `422 POSTING_RULE_NOT_APPROVED` and rolls back its business change; replays pass. Market
-  readiness reports `postingRules`. Outside production nothing changes.
+  readiness reports `postingRules` and `onlinePaymentRules`. Outside production nothing changes.
 - Online orders delivered by the store's courier (D-056): policy `payments.online_store_courier`,
   off by default; completion posts P3m or P3 by who delivered. The delivery fee of such an order
   cannot be refunded from the platform column.
 - Provider fee of a mismatched capture booked by P11a is posted once, also when reported late (D-060).
+- In production, online payment is not offered or accepted at a branch while a completion rule it
+  would need is unapproved (P3 for platform couriers, P3m for the store's, both for store-first).
+  Orders already placed are not affected.
+- Waiting pay and incident pay are calculated inside a pickup or an incident resolution, so they
+  always post. Bonus and adjustment additions moved to a new rule, `courier.addition_accrued.manual`,
+  whose approval can wait.
 - P12: the registered rule already records the net amount received (D-057). No feed was built.
 
 ## Changed behaviour
 
 - A server running with `NODE_ENV=production` (the API image's default, so a staging server too)
-  now refuses the `NEEDS_APPROVAL` postings in every market: online order completion, statement
-  approval that normalises, adjustments, courier additions (waiting pay at pickup included),
+  offers no online payment and refuses the `NEEDS_APPROVAL` postings in every market: online order
+  completion, statement approval that normalises, adjustments, manual courier additions,
   compensation, refunds after completion, discrepancy resolutions, office loss and employee debt.
-  Cash completions, captures, refunds paid out and payouts still post. A new market cannot be
-  activated there.
+  Cash completions, pickups, captures, refunds paid out and payouts still post. A new market cannot
+  be activated there.
 
 ## Cautious choices (not decisions)
 
@@ -31,15 +37,17 @@
 3. The gate covers every market, not only those activated after it (settlement-lifecycle §8.3 as
    first designed).
 
+4. Online payment is withheld at checkout while its completion rule is unapproved, so that money is
+   never taken for a delivery that could not be recorded.
+
 ## Open (questions for the owner)
 
-1. Should an unapproved online completion rule also block online checkout in production? Today the
-   capture succeeds and the delivery cannot be completed.
-2. Should waiting pay at pickup wait for approval (blocking the pickup), or always post?
-3. Should cash completion be refused too, or is the readiness check enough?
-4. A store at its debt limit with `REFUSE` still refuses online orders at its own-courier branch,
+1. Should cash completion be refused too, or is the readiness check enough? (It posts today.)
+2. A store at its debt limit with `REFUSE` still refuses online orders at its own-courier branch,
    although they add nothing to the debt.
-5. A capture whose identity does not match records no fee.
+3. A capture whose identity does not match records no fee.
+4. An online order placed and paid before its rule lost approval cannot be completed until the rule
+   is approved again.
 
 ## After merging T-PAYMENT-009
 

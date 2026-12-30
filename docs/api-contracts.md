@@ -45,7 +45,7 @@ Common module codes (each section below lists more):
 
 Step-up (ADR-0027): `POST /auth/step-up` `{code|recoveryCode}` (accounts with MFA) or `{password}`; 422 `STEP_UP_FAILED`. Sensitive actions answer 403 `RECENT_AUTH_REQUIRED`, `details[{field:"method", issue:"totp"|"password"}]`.
 
-**Production posting gate (D-055).** With `NODE_ENV=production`, a request whose posting needs accounting approval (order completion of an online order, statement approval, adjustments, courier additions, compensation, a refund after completion, discrepancy resolution, office loss or employee debt) answers `422 POSTING_RULE_NOT_APPROVED` with `details: [{ field: "postingRule", issue: "<rule key>" }]`, and changes nothing. It can be retried once the rule is approved. Market activation reports the `postingRules` readiness item. See settlement-lifecycle §8.3.
+**Production posting gate (D-055).** With `NODE_ENV=production`, a request whose posting needs accounting approval (order completion of an online order, statement approval, adjustments, manual courier additions, compensation, a refund after completion, discrepancy resolution, office loss or employee debt) answers `422 POSTING_RULE_NOT_APPROVED` with `details: [{ field: "postingRule", issue: "<rule key>" }]`, and changes nothing. It can be retried once the rule is approved. Online payment is not offered or accepted (`422 PAYMENT_METHOD_UNAVAILABLE`) while the completion rule it would need is unapproved. Market activation reports the `postingRules` and `onlinePaymentRules` readiness items. See settlement-lifecycle §8.3.
 
 ## Endpoint index
 

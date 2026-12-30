@@ -744,6 +744,8 @@ Every route gets authorization-matrix entries (`docs/authorization.md`). Four ey
 - `NEEDS_APPROVAL`: a new posting of an unapproved rule fails with `422 POSTING_RULE_NOT_APPROVED` (the rule key in `details`), and its whole business change rolls back, so it can be retried after approval. Replays of rows already written are not refused.
 - `ALWAYS_POSTS`: money that has already moved, or the entry that must accompany it: captures, provider fees, refund and payout disbursements, cash in and out, and the refund liabilities that release captured money.
 - The gate applies to **every market** in production, not only markets activated after it shipped, which is stricter than the table above.
+- Online payment is not offered at checkout, nor accepted when the order is placed, while a completion rule it would need is unapproved (P3, P3m, or both at a store-first branch). Orders already placed are not affected. The readiness item `onlinePaymentRules` says so.
+- An entry written in the same transaction as something that has physically happened always posts: cash completion, courier pay, calculated waiting and incident pay. Online completion is the one exception (D-055 names completion).
 - The readiness item `postingRules` fails while a rule the market's enabled features would use is unapproved.
 
 Outside production neither check does anything. All rules are `DEVELOPMENT` today, so in production every `NEEDS_APPROVAL` posting is refused.

@@ -7,8 +7,8 @@ import { defineRule, line } from './rule.js';
  * Courier pay additions and approved compensation become payables of the beneficiary. Development
  * rules: not reviewed by an accountant and not for real money until that review.
  *
- * The cost and compensation variants of an addition share one kind and source, so a row can be
- * posted only once whichever variant is used.
+ * The cost, compensation and manual variants of an addition share one kind and source, so a row can
+ * be posted only once whichever variant is used.
  */
 
 const id = z.string().min(1);
@@ -18,7 +18,10 @@ const M = 'merchant-1';
 
 const additionInput = z.strictObject({ courierId: id, amountMinor: positive });
 
-/** Waiting time, return trip, bonus and adjustment: ordinary courier cost (D-040). */
+/**
+ * Waiting time and return trip: ordinary courier cost (D-040). Calculated inside the pickup or the
+ * incident resolution that earned it, which an accounting review must never block.
+ */
 export const COURIER_ADDITION_ACCRUED_COST = defineRule({
   key: 'courier.addition_accrued.cost',
   version: 1,
@@ -26,7 +29,7 @@ export const COURIER_ADDITION_ACCRUED_COST = defineRule({
   sourceType: 'courier_pay_addition',
   accounts: ['expense_courier_cost', 'courier_payable'],
   review: { status: 'DEVELOPMENT' },
-  productionGate: 'NEEDS_APPROVAL',
+  productionGate: 'ALWAYS_POSTS',
   input: additionInput,
   build: ({ courierId, amountMinor }) => {
     if (amountMinor < 0n) throw postingRefused('negative courier pay addition');
@@ -48,7 +51,7 @@ export const COURIER_ADDITION_ACCRUED_COST = defineRule({
   ],
 });
 
-/** Failed-delivery pay: courier compensation (D-040). */
+/** Failed-delivery pay: courier compensation (D-040). Calculated with the incident resolution. */
 export const COURIER_ADDITION_ACCRUED_COMPENSATION = defineRule({
   key: 'courier.addition_accrued.compensation',
   version: 1,
@@ -56,7 +59,7 @@ export const COURIER_ADDITION_ACCRUED_COMPENSATION = defineRule({
   sourceType: 'courier_pay_addition',
   accounts: ['expense_courier_compensation', 'courier_payable'],
   review: { status: 'DEVELOPMENT' },
-  productionGate: 'NEEDS_APPROVAL',
+  productionGate: 'ALWAYS_POSTS',
   input: additionInput,
   build: ({ courierId, amountMinor }) => {
     if (amountMinor < 0n) throw postingRefused('negative courier pay addition');
@@ -78,6 +81,36 @@ export const COURIER_ADDITION_ACCRUED_COMPENSATION = defineRule({
           amountMinor: 8000n,
         },
         { code: 'courier_payable', ownerId: C, side: 'CREDIT', amountMinor: 8000n },
+      ],
+    },
+  ],
+});
+
+/** Bonus and adjustment a person proposes: the same lines, and their approval can wait (D-055). */
+export const COURIER_ADDITION_ACCRUED_MANUAL = defineRule({
+  key: 'courier.addition_accrued.manual',
+  version: 1,
+  kind: 'courier.addition_accrued',
+  sourceType: 'courier_pay_addition',
+  accounts: ['expense_courier_cost', 'courier_payable'],
+  review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
+  input: additionInput,
+  build: ({ courierId, amountMinor }) => {
+    if (amountMinor < 0n) throw postingRefused('negative courier pay addition');
+    return [
+      ...line('expense_courier_cost', null, 'DEBIT', amountMinor),
+      ...line('courier_payable', courierId, 'CREDIT', amountMinor),
+    ];
+  },
+  examples: [
+    {
+      name: 'N7: bonus 3000',
+      input: { courierId: C, amountMinor: 3000n },
+      currencyExponent: 2,
+      lines: [
+        { code: 'expense_courier_cost', ownerId: null, side: 'DEBIT', amountMinor: 3000n },
+        { code: 'courier_payable', ownerId: C, side: 'CREDIT', amountMinor: 3000n },
       ],
     },
   ],
@@ -158,14 +191,16 @@ export const COMPENSATION_ACCRUED_COURIER = defineRule({
 export const ACCRUAL_RULES = [
   COURIER_ADDITION_ACCRUED_COST,
   COURIER_ADDITION_ACCRUED_COMPENSATION,
+  COURIER_ADDITION_ACCRUED_MANUAL,
   COMPENSATION_ACCRUED_MERCHANT,
   COMPENSATION_ACCRUED_COURIER,
 ] as const;
 
 /** D-040 classification: failed-delivery pay is compensation, every other addition is cost. */
 export function additionRuleKey(kind: string): string {
-  return kind === 'FAILED_DELIVERY'
-    ? COURIER_ADDITION_ACCRUED_COMPENSATION.key
+  if (kind === 'FAILED_DELIVERY') return COURIER_ADDITION_ACCRUED_COMPENSATION.key;
+  return kind === 'BONUS' || kind === 'ADJUSTMENT'
+    ? COURIER_ADDITION_ACCRUED_MANUAL.key
     : COURIER_ADDITION_ACCRUED_COST.key;
 }
 

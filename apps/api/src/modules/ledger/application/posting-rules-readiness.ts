@@ -4,8 +4,9 @@ import type { AppEnv } from '../../../config/env.js';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { MarketReadiness, type ReadinessItem } from '../../geo/geo.public.js';
-import { unapprovedRules } from '../domain/posting-rules/readiness.js';
-import { POSTING_RULES } from '../domain/posting-rules/registry.js';
+import { refusedInProduction } from '../domain/posting-rules/gate.js';
+import { onlineCompletionRules, unapprovedRules } from '../domain/posting-rules/readiness.js';
+import { currentVersion, POSTING_RULES } from '../domain/posting-rules/registry.js';
 import type { AnyPostingRule } from '../domain/posting-rules/rule.js';
 import { POSTING_RULE_REGISTRY } from './posting.service.js';
 
@@ -44,7 +45,7 @@ export class PostingRulesReadiness implements OnModuleInit {
       adjustments: (adjustments?.enabledTemplates.length ?? 0) > 0,
       officeCash: Object.values(office ?? {}).some((v) => v === true),
     });
-    return [
+    const items: ReadinessItem[] = [
       {
         key: 'postingRules',
         ok: keys.length === 0,
@@ -54,5 +55,23 @@ export class PostingRulesReadiness implements OnModuleInit {
             : `An accountant has not approved ${keys.length} posting rules this market would use: ${keys.join(', ')}`,
       },
     ];
+    if (methods.card === true) {
+      const needed = onlineCompletionRules(
+        storeCourier?.enabled === true ? 'STORE_FIRST_THEN_PLATFORM' : 'PLATFORM_ONLY',
+      );
+      const blocked = needed.filter((key) => {
+        const rule = currentVersion(key, this.rules);
+        return !rule || refusedInProduction(rule);
+      });
+      items.push({
+        key: 'onlinePaymentRules',
+        ok: blocked.length === 0,
+        message:
+          blocked.length === 0
+            ? 'Online payment can be offered: its completion rules have accounting approval'
+            : `Online payment is not offered at checkout until an accountant approves: ${blocked.join(', ')}`,
+      });
+    }
+    return items;
   }
 }

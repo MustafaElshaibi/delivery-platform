@@ -177,7 +177,7 @@ describe('Accrual postings (real API + PostgreSQL)', () => {
     expect(posted).toHaveLength(1);
     expect(posted[0]).toMatchObject({
       kind: 'courier.addition_accrued',
-      ruleKey: 'courier.addition_accrued.cost',
+      ruleKey: 'courier.addition_accrued.manual',
       marketId: t.geo.marketId,
     });
     expect(posted[0]!.metadata.backfill).toBeUndefined();

@@ -75,6 +75,13 @@ export class PostingService implements OnModuleInit {
     return new Set(rows.map((r) => r.sourceId));
   }
 
+  /** Whether the gate would let a new posting of this rule through (D-055). */
+  allows(ruleKey: string, marketId: string): boolean {
+    const rule = currentVersion(ruleKey, this.rules);
+    if (!rule) return false;
+    return !this.gate || this.gate.allows(rule, marketId);
+  }
+
   /** The key of the rule that posted this source and kind; null when nothing was posted. */
   async postedRule(
     tx: TransactionClient,

@@ -4,6 +4,7 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
+import { LedgerModule } from '../ledger/ledger.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { StoreDeliveryFeeModule, StoreDeliveryFeeRegistry } from '../merchants/merchants.public.js';
 import { PaymentsModule } from '../payments/payments.module.js';
@@ -28,6 +29,7 @@ import { AdminPricingController } from './presentation/admin-pricing.controller.
     CatalogModule,
     InventoryModule,
     PaymentsModule,
+    LedgerModule,
     PromotionsCoreModule,
     StoreDebtCoreModule,
   ],

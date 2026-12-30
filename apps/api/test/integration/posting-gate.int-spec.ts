@@ -125,9 +125,17 @@ describe('Production posting gate (real API + PostgreSQL, fake sandbox provider)
     return attempt.id;
   }
 
-  async function paidOrder() {
+  /** Placed while the rules were approved: checkout offers nothing online otherwise (D-055). */
+  async function placedOnline() {
+    approved = true;
     const placed = await w.placeOnline();
+    approved = false;
     await w.checkout(placed.customer, placed.orderId).expect(200);
+    return placed;
+  }
+
+  async function paidOrder() {
+    const placed = await placedOnline();
     await webhookCapture(placed.orderId);
     return placed;
   }
@@ -141,7 +149,11 @@ describe('Production posting gate (real API + PostgreSQL, fake sandbox provider)
       .send(body);
 
   /** Accepted, prepared and on the way with a platform courier; `body` delivers a paid order. */
-  async function departed(orderId: string, customer: { auth: Auth }) {
+  async function departed(
+    orderId: string,
+    customer: { auth: Auth },
+    atStore?: (deliveryId: string) => Promise<unknown>,
+  ) {
     const courier = await w.world.courier(w.ops, w.geo.cityId, { online: true, location: near });
     await w.order.merchant(w.shop.owner, orderId, 'accept').expect(200);
     const delivery = await w.prisma.delivery.findFirstOrThrow({ where: { orderId } });
@@ -160,6 +172,7 @@ describe('Production posting gate (real API + PostgreSQL, fake sandbox provider)
     await w.order.merchant(w.shop.owner, orderId, 'ready').expect(200);
     for (const step of ['arrived', 'picked-up', 'departed']) {
       await act(courier.auth, delivery.id, step).expect(200);
+      if (step === 'arrived') await atStore?.(delivery.id);
     }
     // A paid order is handed over with the customer's code (D-025).
     const code = await w
@@ -188,8 +201,7 @@ describe('Production posting gate (real API + PostgreSQL, fake sandbox provider)
     expect((await orderOf(placed.orderId)).status).toBe('PLACED');
     expect(await kindsOf(placed.orderId)).toEqual(['online.captured']);
 
-    const wrong = await w.placeOnline();
-    await w.checkout(wrong.customer, wrong.orderId).expect(200);
+    const wrong = await placedOnline();
     const attemptId = await webhookCapture(wrong.orderId, 100n);
     expect(
       await w.prisma.ledgerTransaction.count({
@@ -269,6 +281,74 @@ describe('Production posting gate (real API + PostgreSQL, fake sandbox provider)
     expect(await unbalanced()).toBe('0');
   });
 
+  it('offers no online payment while the completion rule is unapproved', async () => {
+    const refused = (await w.quoteOnline()).quote;
+    expect([refused.status, refused.body.error.code]).toEqual([422, 'PAYMENT_METHOD_UNAVAILABLE']);
+
+    approved = true;
+    const offered = await w.quoteOnline();
+    expect([offered.quote.status, offered.quote.body.error]).toEqual([201, undefined]);
+    // The rule loses its approval between the quote and the order: the order is refused too.
+    approved = false;
+    const order = await w
+      .http()
+      .post('/api/v1/orders')
+      .set(offered.c.auth)
+      .set('Idempotency-Key', key())
+      .send({
+        quoteId: offered.quote.body.data.quoteId,
+        addressId: offered.addressId,
+        paymentMethod: 'ONLINE',
+      });
+    expect([order.status, order.body.error.code]).toEqual([422, 'PAYMENT_METHOD_UNAVAILABLE']);
+  });
+
+  it('records a pickup with waiting pay: an accounting review never blocks it', async () => {
+    await w
+      .http()
+      .post('/api/v1/admin/courier-addition-rules')
+      .set(await w.world.staff('FINANCE'))
+      .send({
+        scope: 'MARKET',
+        scopeId: w.geo.marketId,
+        fixture: true,
+        kind: 'WAITING_TIME',
+        perMinuteMinor: '1000',
+        graceMinutes: 10,
+      })
+      .expect(201);
+    await w.order.setPolicy(w.superAdmin, 'payment.methods', 'MARKET', w.geo.marketId, {
+      cashOnDelivery: true,
+      card: true,
+    });
+    const placed = await w.order.placeOrder(w.shop, w.productId);
+    // The history is append-only for the application role: move the arrival back as the owner.
+    const waited = (deliveryId: string) =>
+      w.withOwner(async (owner) => {
+        const table = 'ALTER TABLE delivery_status_history';
+        await owner.query('BEGIN');
+        await owner.query(`${table} DISABLE TRIGGER delivery_status_history_immutable`);
+        await owner.query(
+          `UPDATE delivery_status_history SET created_at = now() - interval '25 minutes'
+            WHERE delivery_id = $1::uuid AND to_status = 'AT_STORE'`,
+          [deliveryId],
+        );
+        await owner.query(`${table} ENABLE TRIGGER delivery_status_history_immutable`);
+        await owner.query('COMMIT');
+      });
+    const t = await departed(placed.orderId, placed.customer, waited);
+    const addition = await w.prisma.courierPayAddition.findFirstOrThrow({
+      where: { deliveryId: t.deliveryId, kind: 'WAITING_TIME' },
+    });
+    expect(addition.amountMinor).toBe(15000n);
+    expect(
+      await w.prisma.ledgerTransaction.count({
+        where: { sourceId: addition.id, ruleKey: 'courier.addition_accrued.cost' },
+      }),
+    ).toBe(1);
+    expect(await unbalanced()).toBe('0');
+  });
+
   it('activation readiness names the unapproved rules in production only', async () => {
     const readiness = (nodeEnv: 'production' | 'test') =>
       new PostingRulesReadiness(
@@ -277,7 +357,9 @@ describe('Production posting gate (real API + PostgreSQL, fake sandbox provider)
         { ...parseEnv(process.env), NODE_ENV: nodeEnv },
       );
     expect(await readiness('test').check(w.geo.marketId, w.prisma)).toEqual([]);
-    const [item] = await readiness('production').check(w.geo.marketId, w.prisma);
+    const [item, online] = await readiness('production').check(w.geo.marketId, w.prisma);
+    expect(online).toMatchObject({ key: 'onlinePaymentRules', ok: false });
+    expect(online!.message).toContain('online.order_completed.platform_courier');
     expect(item).toMatchObject({ key: 'postingRules', ok: false });
     expect(item!.message).toContain('online.captured');
     expect(item!.message).not.toContain('online.order_completed.merchant_courier');

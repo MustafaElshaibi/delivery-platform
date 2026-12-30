@@ -1,9 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../../src/app.module.js';
+import { parseEnv } from '../../src/config/env.js';
+import { productionPostingGate } from '../../src/modules/ledger/application/production-posting-gate.js';
+import {
+  POSTING_RULE_GATE,
+  type PostingRuleGate,
+} from '../../src/modules/ledger/application/posting.service.js';
+import { configureApp } from '../../src/platform/http/configure-app.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { OnlinePaymentsService } from '../../src/modules/payments/payments.public.js';
 import { StatementBuilderService } from '../../src/modules/settlement/application/statement-builder.service.js';
-import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER } from '../helpers/marketplace.js';
 import { merchantCouriers } from '../helpers/merchant-courier.js';
 import { onlineWorld, type OnlineWorld } from '../helpers/online-payments.js';
@@ -30,11 +38,25 @@ describe('Online orders delivered by the store courier (real API + PostgreSQL)',
   let financeA: Auth;
   let financeB: Auth;
   const key = () => `k-${randomUUID()}`;
+  // Nothing is refused, except while a test puts the gate in production with these rules approved.
+  const production = productionPostingGate('production');
+  let inProduction = false;
+  let approvedRules = new Set<string>();
+  const gate: PostingRuleGate = {
+    allows: (rule, marketId) =>
+      !inProduction || approvedRules.has(rule.key) || production.allows(rule, marketId),
+  };
 
   beforeAll(async () => {
     process.env.PAYMENT_PROVIDER = 'fake-sandbox';
     process.env.PAYMENT_RETURN_BASE_URL = 'http://localhost:3000';
-    app = await createTestApp();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(POSTING_RULE_GATE)
+      .useValue(gate)
+      .compile();
+    app = moduleRef.createNestApplication({ logger: false, rawBody: true });
+    configureApp(app, parseEnv(process.env));
+    await app.init();
     w = await onlineWorld(app);
     couriers = merchantCouriers(w.world);
     online = app.get(OnlinePaymentsService);
@@ -203,6 +225,37 @@ describe('Online orders delivered by the store courier (real API + PostgreSQL)',
       });
       expect([quote.status, quote.body.error.code]).toEqual([422, 'PAYMENT_METHOD_UNAVAILABLE']);
       expect(JSON.stringify(quote.body.error.details)).toContain(mode);
+    }
+  });
+
+  it('in production offers online payment only where each possible completion rule is approved', async () => {
+    await allow(true);
+    const platform = 'online.order_completed.platform_courier';
+    const store = 'online.order_completed.merchant_courier';
+    const quoted = async (s: StoreShop) =>
+      (
+        await w.quoteOnline(undefined, {
+          store: { storeId: s.shop.storeId, productId: s.productId },
+        })
+      ).quote.status;
+    const storeOnly = await storeShop('STORE_ONLY');
+    const storeFirst = await storeShop('STORE_FIRST_THEN_PLATFORM');
+    inProduction = true;
+    try {
+      for (const [approved, expected] of [
+        [[], [422, 422]],
+        [[platform], [422, 422]],
+        [[store], [201, 422]],
+        [
+          [platform, store],
+          [201, 201],
+        ],
+      ] as const) {
+        approvedRules = new Set<string>(approved);
+        expect([await quoted(storeOnly), await quoted(storeFirst)]).toEqual(expected);
+      }
+    } finally {
+      inProduction = false;
     }
   });
 

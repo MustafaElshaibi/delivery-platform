@@ -49,3 +49,16 @@ export function unapprovedRules(
     refusedByGate: unapproved.filter(refusedInProduction).length,
   };
 }
+
+/**
+ * The rules that would complete an online order of a branch: an order whose branch can use either
+ * courier needs both (D-055, D-056).
+ */
+export function onlineCompletionRules(
+  deliveryMode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM',
+): string[] {
+  const platform = 'online.order_completed.platform_courier';
+  const store = 'online.order_completed.merchant_courier';
+  if (deliveryMode === 'PLATFORM_ONLY') return [platform];
+  return deliveryMode === 'STORE_ONLY' ? [store] : [platform, store];
+}

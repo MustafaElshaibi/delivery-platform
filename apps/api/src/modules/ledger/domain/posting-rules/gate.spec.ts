@@ -2,7 +2,12 @@ import { productionPostingGate } from '../../application/production-posting-gate
 import { POSTING_RULE_GATE } from '../../application/posting.service.js';
 import { LedgerModule } from '../../ledger.module.js';
 import { refusedInProduction } from './gate.js';
-import { type MarketPostingUse, ruleUsed, unapprovedRules } from './readiness.js';
+import {
+  type MarketPostingUse,
+  ruleUsed,
+  onlineCompletionRules,
+  unapprovedRules,
+} from './readiness.js';
 import { POSTING_RULES } from './registry.js';
 import type { AnyPostingRule } from './rule.js';
 import { registryProblems } from './validate.js';
@@ -16,6 +21,8 @@ const ALWAYS_POSTS = [
   'cash.delivery_collected.platform_courier',
   'cash.handover_received',
   'cash.remittance_shortage',
+  'courier.addition_accrued.compensation',
+  'courier.addition_accrued.cost',
   'courier.payout_accrued',
   'office.bank_charge',
   'office.company_transfer_in',
@@ -56,8 +63,7 @@ const NEEDS_APPROVAL = [
   'cash.discrepancy_resolved',
   'compensation.accrued.courier',
   'compensation.accrued.merchant',
-  'courier.addition_accrued.compensation',
-  'courier.addition_accrued.cost',
+  'courier.addition_accrued.manual',
   'office.shortage_employee_debt',
   'office.shortage_loss',
   'online.order_completed.merchant_courier',
@@ -150,5 +156,15 @@ describe('rule-review readiness (settlement-lifecycle §8.3)', () => {
       keys: [],
       refusedByGate: 0,
     });
+  });
+});
+
+describe('online completion rules by branch (D-055, D-056)', () => {
+  const platform = 'online.order_completed.platform_courier';
+  const store = 'online.order_completed.merchant_courier';
+  it('needs the rule of every courier who could deliver', () => {
+    expect(onlineCompletionRules('PLATFORM_ONLY')).toEqual([platform]);
+    expect(onlineCompletionRules('STORE_ONLY')).toEqual([store]);
+    expect(onlineCompletionRules('STORE_FIRST_THEN_PLATFORM')).toEqual([platform, store]);
   });
 });
