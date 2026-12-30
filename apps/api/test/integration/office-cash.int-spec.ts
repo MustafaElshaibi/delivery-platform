@@ -479,6 +479,38 @@ describe('Office and courier cash (real API + PostgreSQL)', () => {
     expect((await balances(m)).extraCashHeld).toBe('0');
   });
 
+  it('when the courier brings the whole shortage, the review posts nothing more', async () => {
+    const t = await delivered();
+    await close(t.courierId, t.due - 3000n, t.due);
+    const d = await prisma.cashDiscrepancy.findFirstOrThrow({
+      where: { courierId: t.courierId },
+    });
+    await done({
+      type: 'SHORTAGE_PAYMENT',
+      marketId: t.marketId,
+      discrepancyId: d.id,
+      amountMinor: '3000',
+    });
+    await decide(b, d.id, 'propose', {
+      resolution: 'WRITE_OFF',
+      reason: 'All of it was found',
+    }).expect(200);
+    await decide(c, d.id, 'approve').expect(200);
+    expect(
+      await prisma.ledgerTransaction.count({
+        where: { sourceId: d.id, kind: 'cash.discrepancy_resolved' },
+      }),
+    ).toBe(0);
+    const trial = await http()
+      .get(
+        `/api/v1/admin/accounting/trial-balance?marketId=${t.marketId}&currency=YER&asOf=${new Date(Date.now() + 60_000).toISOString()}`,
+      )
+      .set(b.auth)
+      .expect(200);
+    const accounts = trial.body.data.accounts as { code: string; balanceMinor?: string }[];
+    expect(accounts.some((x) => x.code === 'expense_cash_loss')).toBe(false);
+  });
+
   it('only the earned money that is owed to nobody moves to the company books, once', async () => {
     const t = await delivered();
     const m = t.marketId;
