@@ -36,6 +36,7 @@ export const officeCashErrorsEn = {
 
 export const officeCashEn = {
   tab: 'Office cash',
+  brought: 'Brought by the courier before the review (the review covers the rest)',
   title: 'Office and courier cash',
   intro:
     'Money that leaves or reaches the office outside a normal hand-in. One person records it and a different person decides it. These posting rules are for development: no accountant has approved them.',

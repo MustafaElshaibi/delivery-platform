@@ -214,6 +214,13 @@ describe('Office and courier cash (real API + PostgreSQL)', () => {
     expect((await balances(m)).officeCashSuspense).toBe('5000');
     await done(review);
     expect((await balances(m)).officeCashSuspense).toBe('0');
+    const reversal = await prisma.officeCashRecord.findFirstOrThrow({
+      where: { marketId: m, type: 'REVERSAL' },
+    });
+    expect(outcome(await propose(a, { ...undoDeposit, parentId: reversal.id }))).toEqual([
+      422,
+      'OFFICE_CASH_NOT_REVERSIBLE',
+    ]);
 
     const bankCharge = {
       type: 'BANK_CHARGE',
@@ -497,6 +504,65 @@ describe('Office and courier cash (real API + PostgreSQL)', () => {
     const results = await Promise.all([confirm(b, one), confirm(c, two)]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 422]);
     expect((await overview(m)).transferLimit.limitMinor).toBe('0');
+  });
+
+  it('no sequence of records takes a custody or held-money account below zero', async () => {
+    const { marketId: m } = await market();
+    // A fixed seed: a failure repeats.
+    let seed = 20_261_230;
+    const next = (n: number) => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed % n;
+    };
+    const amount = () => String(100 * (1 + next(60)));
+    const pending: { id: string; type: string; amountMinor: string }[] = [];
+    const confirmed: string[] = [];
+    await fund(m, '20000');
+    const start = async (body: Record<string, unknown>) => {
+      const r = await propose(a, body);
+      expect([201, 409, 422]).toContain(r.status);
+      if (r.status === 201) pending.push(r.body.data);
+    };
+    const bank = async () => ({
+      type: 'BANK_CHARGE',
+      marketId: m,
+      amountMinor: amount(),
+      bankReference: 'FEE',
+      evidenceFileId: await evidence(a),
+    });
+    const transfer = async () => ({
+      type: 'COMPANY_TRANSFER',
+      marketId: m,
+      amountMinor: amount(),
+      direction: next(2) ? 'IN' : 'OUT',
+      moneyPlace: next(2) ? 'OFFICE' : 'BANK',
+      bankReference: 'BOOKS',
+      evidenceFileId: await evidence(a),
+    });
+    for (let step = 0; step < 80; step++) {
+      const choice = next(10);
+      if (choice === 0) await start(deposit(m, amount()));
+      else if (choice === 1) {
+        await start({ type: 'OFFICE_COUNT', marketId: m, countedMinor: amount() });
+      } else if (choice === 2) await start(await bank());
+      else if (choice === 3) await start(await transfer());
+      else if (choice === 4 && confirmed.length) {
+        const parentId = confirmed[next(confirmed.length)]!;
+        await start({ type: 'REVERSAL', marketId: m, parentId });
+      } else if (pending.length) {
+        const [record] = pending.splice(next(pending.length), 1) as [(typeof pending)[number]];
+        const r =
+          record.type === 'BANK_DEPOSIT'
+            ? await bankConfirms(record.id, next(2) ? record.amountMinor : '100', '0')
+            : await confirm(b, record.id);
+        expect([200, 409, 422]).toContain(r.status);
+        if (r.status === 200) confirmed.push(record.id);
+      }
+      for (const [name, value] of Object.entries(await balances(m))) {
+        expect([step, name, BigInt(value as string) >= 0n]).toEqual([step, name, true]);
+      }
+    }
+    expect(confirmed.length).toBeGreaterThan(10);
   });
 
   it('the existing reports show the new accounts, in both languages and every file format', async () => {

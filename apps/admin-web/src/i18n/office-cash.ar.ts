@@ -35,6 +35,7 @@ export const officeCashErrorsAr: typeof officeCashErrorsEn = {
 
 export const officeCashAr: typeof officeCashEn = {
   tab: 'نقد المكتب',
+  brought: 'أحضره المندوب قبل المراجعة (تشمل المراجعة الباقي فقط)',
   title: 'نقد المكتب والمندوبين',
   intro:
     'المال الذي يخرج من المكتب أو يصله خارج التسليم المعتاد. يسجّله شخص ويبتّ فيه شخص آخر. قواعد القيد هذه للتطوير، ولم يعتمدها محاسب.',

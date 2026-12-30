@@ -178,6 +178,10 @@ export class OfficeCashService implements OnModuleInit {
       }
     }
     const parent = input.parentId ? await this.parentOf(tx, input.parentId, input.marketId) : null;
+    // Before the flow is looked up: a reversal has none of its own.
+    if (parent?.type === 'REVERSAL') {
+      throw rule('OFFICE_CASH_NOT_REVERSIBLE', 'Nothing can be recorded on a reversal.');
+    }
     const policy = await this.assertFlow(tx, input.type, parent, input.marketId);
     const courierId = await this.courierOf(tx, input, parent);
     // A reversal carries no courier of its own, but waits its turn on the reversed record's.
@@ -1083,9 +1087,6 @@ export class OfficeCashService implements OnModuleInit {
     parent: Row,
     actor: OfficeCashActor,
   ): Promise<bigint> {
-    if (parent.type === 'REVERSAL') {
-      throw rule('OFFICE_CASH_NOT_REVERSIBLE', 'A reversal cannot be reversed; record it again.');
-    }
     await this.assertLive(tx, parent);
     this.assertNotSubject(actor, parent.courierId, parent.employeeId);
     if (parent.amountMinor === 0n) {
