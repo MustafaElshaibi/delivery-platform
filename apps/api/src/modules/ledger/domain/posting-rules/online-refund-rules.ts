@@ -33,6 +33,7 @@ export const REFUND_LIABILITY_PREPAYMENT = defineRule({
   sourceType: 'refund',
   accounts: ['customer_prepayments', 'refunds_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: simple,
   build: (i: Simple): RuleLine[] => [
     ...line('customer_prepayments', null, 'DEBIT', i.amountMinor),
@@ -95,6 +96,7 @@ export const REFUND_LIABILITY_COMPLETED = defineRule({
     'refunds_payable',
   ],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: p9Schema,
   build: (i: P9): RuleLine[] => {
     const debits =
@@ -169,6 +171,7 @@ export const REFUND_LIABILITY_UNAPPLIED_RECEIPT = defineRule({
   sourceType: 'refund',
   accounts: ['unapplied_provider_receipts', 'refunds_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: simple,
   build: (i: Simple): RuleLine[] => [
     ...line('unapplied_provider_receipts', null, 'DEBIT', i.amountMinor),
@@ -200,6 +203,7 @@ export const ONLINE_UNAPPLIED_CAPTURE = defineRule({
   sourceType: 'payment_attempt',
   accounts: ['payment_provider_clearing', 'refunds_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: simple,
   build: (i: Simple): RuleLine[] => [
     ...line('payment_provider_clearing', null, 'DEBIT', i.amountMinor),
@@ -228,6 +232,7 @@ export const ONLINE_UNAPPLIED_RECEIPT = defineRule({
   sourceType: 'payment_attempt',
   accounts: ['payment_provider_clearing', 'unapplied_provider_receipts'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: receiptSchema,
   build: (i: z.infer<typeof receiptSchema>): RuleLine[] => [
     ...line('payment_provider_clearing', null, 'DEBIT', i.amountMinor),
@@ -259,6 +264,7 @@ export const REFUND_DISBURSED = defineRule({
   sourceType: 'refund',
   accounts: ['refunds_payable', 'payment_provider_clearing'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: simple,
   build: (i: Simple): RuleLine[] => [
     ...line('refunds_payable', i.customerId, 'DEBIT', i.amountMinor),
@@ -288,6 +294,7 @@ export const REFUND_LIABILITY_CASH_OVERPAYMENT = defineRule({
   sourceType: 'refund',
   accounts: ['cash_overpayment_suspense', 'refunds_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: simple,
   build: (i: Simple): RuleLine[] => [
     ...line('cash_overpayment_suspense', null, 'DEBIT', i.amountMinor),
@@ -328,6 +335,7 @@ export const REFUND_DISBURSED_CASH = defineRule({
   sourceType: 'refund',
   accounts: ['refunds_payable', 'cash_rounding_result', 'platform_cash', 'bank_clearing'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: cashDisbursedSchema,
   build: (i: CashDisbursed): RuleLine[] => {
     if (i.channel === 'BANK_TRANSFER' && i.roundingMinor !== 0n) {

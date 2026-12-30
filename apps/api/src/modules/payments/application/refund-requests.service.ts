@@ -19,6 +19,7 @@ import {
 } from '../domain/refunds.js';
 import { CASH_OVERPAYMENT_REASON } from '../domain/cash-refunds.js';
 import { type CashChain, CashRefundsService } from './cash-refunds.service.js';
+import { OnlinePostingsService } from './online-postings.service.js';
 import { OrderPaymentRegistry } from './order-payment.port.js';
 import { recordTransition } from './payment-records.js';
 import { type LockedChain, RefundsService, refundLimitExceeded } from './refunds.service.js';
@@ -135,6 +136,7 @@ export class RefundRequestsService {
     private readonly refunds: RefundsService,
     private readonly audit: AuditLogService,
     private readonly cashRefunds: CashRefundsService,
+    private readonly onlinePostings: OnlinePostingsService,
   ) {}
 
   /** Newest proposal first; `cursor` is the last row of the previous page. */
@@ -582,6 +584,18 @@ export class RefundRequestsService {
           'INVALID_INPUT',
           'ALLOCATION_UNBALANCED',
           'The allocation does not add up to the refund plus the discount reversal.',
+        );
+      }
+      // D-056: a store courier's delivery fee was never the platform's income; it is the store's
+      // to give back (merchantPayableReversalMinor).
+      if (
+        allocation.deliveryFeeReversalMinor > 0n &&
+        (await this.onlinePostings.completedByStoreCourier(tx, request.paymentId))
+      ) {
+        throw new DomainError(
+          'INVALID_INPUT',
+          'ALLOCATION_DELIVERY_FEE_NOT_PLATFORM',
+          'The store delivered this order and received its delivery fee. Put that amount in the merchant part.',
         );
       }
       liability = 'COMPLETED';

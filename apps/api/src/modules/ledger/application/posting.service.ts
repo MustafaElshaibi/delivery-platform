@@ -18,8 +18,9 @@ import { LedgerService, type LedgerMetadata, type PostingResult } from './ledger
 export const POSTING_RULE_REGISTRY = Symbol('POSTING_RULE_REGISTRY');
 
 /**
- * Production gate seam (settlement-lifecycle §8.3). It refuses a rule for a market; the default
- * allows everything because "markets activated after the gate ships" does not exist yet.
+ * Production gate (settlement-lifecycle §8.3, D-055). It refuses a first posting of a rule for a
+ * market; `LedgerModule` binds `productionPostingGate`. A replay of an existing posting is never
+ * refused. Without a binding (a test that builds this service alone) everything is allowed.
  */
 export const POSTING_RULE_GATE = Symbol('POSTING_RULE_GATE');
 export interface PostingRuleGate {
@@ -74,6 +75,20 @@ export class PostingService implements OnModuleInit {
     return new Set(rows.map((r) => r.sourceId));
   }
 
+  /** The key of the rule that posted this source and kind; null when nothing was posted. */
+  async postedRule(
+    tx: TransactionClient,
+    sourceType: string,
+    kind: string,
+    sourceId: string,
+  ): Promise<string | null> {
+    const row = await tx.ledgerTransaction.findUnique({
+      where: { sourceType_sourceId_kind: { sourceType, sourceId, kind } },
+      select: { ruleKey: true },
+    });
+    return row?.ruleKey ?? null;
+  }
+
   /** Returns null when the rule produced no lines (nothing to post). */
   async record(tx: TransactionClient, p: RecordPostingInput): Promise<PostingResult | null> {
     const latest = currentVersion(p.rule, this.rules);
@@ -96,14 +111,6 @@ export class PostingService implements OnModuleInit {
     }
 
     const rule = await this.resolve(tx, latest, p.sourceId);
-    if (this.gate && !this.gate.allows(rule, p.marketId)) {
-      throw new DomainError(
-        'RULE_VIOLATION',
-        'POSTING_RULE_NOT_APPROVED',
-        'This posting rule has not been approved for this market.',
-      );
-    }
-
     let built;
     try {
       built = rule.build(p.input);
@@ -119,6 +126,19 @@ export class PostingService implements OnModuleInit {
       throw error;
     }
     if (built.length === 0) return null;
+    // Thrown inside the caller's transaction, so its business change rolls back with it.
+    if (
+      this.gate &&
+      !this.gate.allows(rule, p.marketId) &&
+      !(await this.isPosted(tx, rule, p.sourceId))
+    ) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'POSTING_RULE_NOT_APPROVED',
+        'This posting rule has not been approved for this market.',
+        [{ field: 'postingRule', issue: rule.key }],
+      );
+    }
     const out = built
       .filter((l) => l.code === 'platform_cash' && l.side === 'CREDIT')
       .reduce((sum, l) => sum + l.amountMinor, 0n);

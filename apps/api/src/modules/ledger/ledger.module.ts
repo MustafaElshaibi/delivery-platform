@@ -12,7 +12,11 @@ import { LedgerParties } from './application/ledger-parties.js';
 import { PartyNames } from './application/party-names.js';
 import { AdjustmentService } from './application/adjustment.service.js';
 import { AdminAdjustmentsController } from './presentation/admin-adjustments.controller.js';
-import { PostingService } from './application/posting.service.js';
+import { POSTING_RULE_GATE, PostingService } from './application/posting.service.js';
+import { productionPostingGate } from './application/production-posting-gate.js';
+import { PostingRulesReadiness } from './application/posting-rules-readiness.js';
+import { APP_ENV } from '../../config/config.module.js';
+import type { AppEnv } from '../../config/env.js';
 import { LedgerService } from './application/ledger.service.js';
 import { AccountingReportsService } from './application/accounting-reports.service.js';
 import { LedgerReportsService } from './application/ledger-reports.service.js';
@@ -49,6 +53,12 @@ import { LedgerStaffWork } from './application/staff-work.js';
   providers: [
     LedgerService,
     PostingService,
+    {
+      provide: POSTING_RULE_GATE,
+      useFactory: (env: AppEnv) => productionPostingGate(env.NODE_ENV),
+      inject: [APP_ENV],
+    },
+    PostingRulesReadiness,
     CashDrawer,
     DebtRepayments,
     AdjustmentService,

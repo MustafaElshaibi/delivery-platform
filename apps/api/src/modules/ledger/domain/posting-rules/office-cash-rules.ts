@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { AccountCode } from '../account-catalogue.js';
 import type { LedgerSide } from '../posting-rules.js';
-import { defineRule, line, type RuleLine } from './rule.js';
+import { defineRule, line, type ProductionGate, type RuleLine } from './rule.js';
 
 /**
  * Office and courier cash, version 1 (T-SETTLEMENT-008; D-173a to D-173h, D-074e, D-074h).
@@ -35,6 +35,7 @@ function transfer<I extends { amountMinor: bigint }>(
   accounts: readonly AccountCode[],
   entry: (i: I) => { debit: [AccountCode, string | null]; credit: [AccountCode, string | null] },
   example: { name: string; input: I; lines: readonly RuleLine[] },
+  productionGate: ProductionGate = 'ALWAYS_POSTS',
 ) {
   return defineRule<I>({
     key,
@@ -43,6 +44,7 @@ function transfer<I extends { amountMinor: bigint }>(
     sourceType: OFFICE_CASH_SOURCE_TYPE,
     accounts,
     review: { status: 'DEVELOPMENT' },
+    productionGate,
     input,
     build: (i) => {
       const { debit, credit } = entry(i);
@@ -82,6 +84,7 @@ export const DEPOSIT_CONFIRMED = defineRule({
   sourceType: OFFICE_CASH_SOURCE_TYPE,
   accounts: ['bank_clearing', 'platform_cash', 'office_cash_suspense', 'cash_in_transit'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ bankReceivedMinor: part, returnedMinor: part, shortMinor: part }),
   build: ({ bankReceivedMinor, returnedMinor, shortMinor }) => [
     ...line('bank_clearing', null, 'DEBIT', bankReceivedMinor),
@@ -141,6 +144,7 @@ export const SHORTAGE_LOSS = transfer(
     input: { amountMinor: 2000n },
     lines: [l('expense_cash_loss', 'DEBIT', 2000n), l('office_cash_suspense', 'CREDIT', 2000n)],
   },
+  'NEEDS_APPROVAL',
 );
 
 /** D-173b: with proven fault, the reviewed shortage is that person's debt. */
@@ -160,6 +164,7 @@ export const SHORTAGE_EMPLOYEE_DEBT = transfer(
       l('office_cash_suspense', 'CREDIT', 2000n),
     ],
   },
+  'NEEDS_APPROVAL',
 );
 
 /** D-173c: money held from a count goes back to its owner. */
@@ -199,6 +204,7 @@ export const SHORTAGE_BROUGHT = defineRule({
   sourceType: OFFICE_CASH_SOURCE_TYPE,
   accounts: ['platform_cash', 'cash_remittance_suspense', 'cash_collection_suspense'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ source: z.enum(['REMITTANCE', 'COLLECTION']), amountMinor: amount }),
   build: ({ source, amountMinor }) => [
     ...line('platform_cash', null, 'DEBIT', amountMinor),

@@ -66,8 +66,14 @@ export class OnlinePostingsService {
     });
   }
 
+  /** Whether this payment's completion was recorded as delivered by the store's courier (P3m). */
+  async completedByStoreCourier(tx: TransactionClient, paymentId: string): Promise<boolean> {
+    const rule = await this.posting.postedRule(tx, 'payment', 'online.order_completed', paymentId);
+    return rule === 'online.order_completed.merchant_courier';
+  }
+
   /**
-   * P3 at COMPLETED. The open prepayment is computed per order: the PRIMARY captured amount minus
+   * P3 or P3m at COMPLETED. The open prepayment is computed per order: the PRIMARY captured amount minus
    * the prepayment refund liability already booked against it (never the platform-wide balance).
    */
   async postCompleted(
@@ -97,7 +103,12 @@ export class OnlinePostingsService {
       SELECT COALESCE(SUM(amount_minor), 0)::bigint AS total FROM refunds
        WHERE attempt_id = ${attempt.id}::uuid AND liability = 'PREPAYMENT' AND root_refund_id = id`;
     await this.posting.record(tx, {
-      rule: 'online.order_completed.platform_courier',
+      // By who delivered (the caller passes PLATFORM_ONLY for a platform courier), not by the
+      // order's configured mode: a store-first order may end up with either.
+      rule:
+        input.deliveryMode === 'PLATFORM_ONLY'
+          ? 'online.order_completed.platform_courier'
+          : 'online.order_completed.merchant_courier',
       sourceId: payment.id,
       marketId: input.marketId,
       currency: input.currency,

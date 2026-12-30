@@ -31,6 +31,7 @@ export const ONLINE_CAPTURED = defineRule({
   sourceType: 'payment_attempt',
   accounts: ['payment_provider_clearing', 'customer_prepayments'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ capturedMinor: minor }),
   build: ({ capturedMinor }): RuleLine[] => {
     if (capturedMinor <= 0n) throw onlinePostingRefused('a capture must be positive');
@@ -60,6 +61,7 @@ export const ONLINE_PROVIDER_FEE = defineRule({
   sourceType: 'payment_attempt',
   accounts: ['expense_processing_fees', 'payment_provider_clearing'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ feeMinor: minor }),
   build: ({ feeMinor }): RuleLine[] => {
     if (feeMinor < 0n) throw onlinePostingRefused('a fee cannot be negative');
@@ -165,6 +167,7 @@ export const ONLINE_ORDER_COMPLETED_PLATFORM_COURIER = defineRule({
     'revenue_delivery_fee',
   ],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: completedSchema,
   build: (i): RuleLine[] => {
     if (i.deliveryMode !== 'PLATFORM_ONLY') {
@@ -222,12 +225,11 @@ export const ONLINE_ORDER_COMPLETED_PLATFORM_COURIER = defineRule({
 });
 
 /**
- * P3m (settlement-lifecycle §3.3, proposed extension of P3): online completion with a merchant
- * courier. The platform still holds the online money, but the delivery fee F belongs to the
- * merchant: Dr customer_prepayments E; Dr expense_platform_discount Dp; Cr merchant_payable
- * B − C + F; Cr revenue_commission C. NOT WIRED: the order adapter calls P3 only, which refuses a
- * merchant-courier order (ONLINE_POSTING_UNSUPPORTED), until payment S6 / T-DELIVERY-011 wire it
- * and accounting reviews the agent presentation (settlement-lifecycle §12 question 1).
+ * P3m (settlement-lifecycle §3.3, D-056): online completion of an order the store's own courier
+ * delivered. Agent model: the platform holds the online money but only the commission is its
+ * income, and the delivery fee F belongs to the merchant: Dr customer_prepayments E; Dr
+ * expense_platform_discount Dp; Cr merchant_payable B − C + F; Cr revenue_commission C.
+ * Checkout allows such an order only where `payments.online_store_courier` is on.
  */
 export const ONLINE_ORDER_COMPLETED_MERCHANT_COURIER = defineRule({
   key: 'online.order_completed.merchant_courier',
@@ -241,6 +243,7 @@ export const ONLINE_ORDER_COMPLETED_MERCHANT_COURIER = defineRule({
     'revenue_commission',
   ],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: completedSchema,
   build: (i): RuleLine[] => {
     if (i.deliveryMode === 'PLATFORM_ONLY') {
@@ -277,7 +280,9 @@ export const ONLINE_ORDER_COMPLETED_MERCHANT_COURIER = defineRule({
 /**
  * P12: the provider pays its balance out to the bank, net of fees. Dr bank_clearing / Cr
  * payment_provider_clearing. Registered so the clearing account has a defined exit; NOT WIRED
- * until a provider payout/balance feed exists (T-SETTLEMENT; D-018a). Not to be confused with
+ * until a provider payout/balance feed exists (T-SETTLEMENT; D-018a), which also decides the
+ * reference used as the source id. The amount is the net received (D-057): fees were booked at
+ * capture. Not to be confused with
  * `payout.settled.provider`, which pays a merchant or courier.
  */
 export const PROVIDER_PAYOUT_SETTLED = defineRule({
@@ -287,6 +292,7 @@ export const PROVIDER_PAYOUT_SETTLED = defineRule({
   sourceType: 'provider_payout',
   accounts: ['bank_clearing', 'payment_provider_clearing'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ netPayoutMinor: minor }),
   build: ({ netPayoutMinor }): RuleLine[] => {
     if (netPayoutMinor <= 0n) throw onlinePostingRefused('a provider payout must be positive');

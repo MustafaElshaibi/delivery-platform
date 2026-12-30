@@ -24,6 +24,8 @@ export const refundErrorsEn = {
   ALLOCATION_REQUIRED: 'This order was completed: state who bears the refund.',
   ALLOCATION_UNBALANCED:
     'The parts do not add up to the refund plus the platform discount reversal.',
+  ALLOCATION_DELIVERY_FEE_NOT_PLATFORM:
+    'The store delivered this order and received its delivery fee. Put that amount in the merchant part.',
   ALLOCATION_NOT_APPLICABLE: 'An overpayment refund has no allocation: it is the customer’s money.',
   NOTE_REQUIRED: 'Enter a note (at least 3 characters).',
   CASH_REFUND_NOT_ALLOWED:

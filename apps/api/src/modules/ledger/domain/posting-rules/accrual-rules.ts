@@ -26,6 +26,7 @@ export const COURIER_ADDITION_ACCRUED_COST = defineRule({
   sourceType: 'courier_pay_addition',
   accounts: ['expense_courier_cost', 'courier_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: additionInput,
   build: ({ courierId, amountMinor }) => {
     if (amountMinor < 0n) throw postingRefused('negative courier pay addition');
@@ -55,6 +56,7 @@ export const COURIER_ADDITION_ACCRUED_COMPENSATION = defineRule({
   sourceType: 'courier_pay_addition',
   accounts: ['expense_courier_compensation', 'courier_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: additionInput,
   build: ({ courierId, amountMinor }) => {
     if (amountMinor < 0n) throw postingRefused('negative courier pay addition');
@@ -91,6 +93,7 @@ export const COMPENSATION_ACCRUED_MERCHANT = defineRule({
   sourceType: 'compensation_proposal',
   accounts: ['expense_merchant_compensation', 'merchant_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: compensationInput,
   build: ({ beneficiaryId, amountMinor }) => {
     if (amountMinor < 0n) throw postingRefused('negative compensation');
@@ -125,6 +128,7 @@ export const COMPENSATION_ACCRUED_COURIER = defineRule({
   sourceType: 'compensation_proposal',
   accounts: ['expense_courier_compensation', 'courier_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: compensationInput,
   build: ({ beneficiaryId, amountMinor }) => {
     if (amountMinor < 0n) throw postingRefused('negative compensation');

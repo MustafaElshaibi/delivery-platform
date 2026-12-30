@@ -39,6 +39,7 @@ const define = (
     sourceType: 'ledger_adjustment',
     accounts: [debit, credit],
     review: { status: 'DEVELOPMENT' },
+    productionGate: 'NEEDS_APPROVAL',
     input,
     build: ({ partyId, amountMinor }): RuleLine[] => [
       ...line(debit, ownerOf(debit, partyId), 'DEBIT', amountMinor),
