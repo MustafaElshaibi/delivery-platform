@@ -1,4 +1,5 @@
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import { pdfTexts } from '../../../test/helpers/pdf-texts.js';
 import { unzip } from '../../../test/helpers/unzip.js';
 import { directionOf, joinLetters, keepOrder, rightToLeft, visualLine } from './arabic.js';
 import { decodePng } from './image.js';
@@ -193,5 +194,75 @@ describe('files', () => {
     const from = first.index + first[0].length;
     const to = text.indexOf('endstream', from);
     expect(() => inflateSync(file.subarray(from, to))).not.toThrow();
+  });
+});
+
+describe('what a real report showed wrong (T-SETTLEMENT-010)', () => {
+  const titled = async (title: string) => {
+    const parts = unzip(await renderDocument('xlsx', { ...content('en'), title }, design, AT));
+    return /<sheet name="([^"]*)"/.exec(parts.get('xl/workbook.xml')!.toString('utf8'))![1];
+  };
+
+  it('Excel: a title of any kind still gives a sheet name Excel accepts', async () => {
+    expect(await titled("'Trial' [balance]: of the whole month")).toBe(
+      "Trial'  balance   of the whole",
+    );
+    expect(await titled("''")).toBe('Report');
+    expect(await titled('History')).toBe('Report');
+    // The thirty-first character is an apostrophe.
+    expect(await titled(`${'a'.repeat(30)}'b`)).toBe('a'.repeat(30));
+  });
+
+  it('Excel: a text that looks like an escaped character is kept as written', async () => {
+    const written = content('en');
+    written.tables[0]!.rows[0]!.cells[0] = 'Shop _x0041_x0042_';
+    const parts = unzip(await renderDocument('xlsx', written, design, AT));
+    expect(parts.get('xl/worksheets/sheet1.xml')!.toString('utf8')).toContain(
+      '>Shop _x005F_x0041_x005F_x0042_<',
+    );
+  });
+
+  /** Many wide figures, as a reconciliation in a small currency has. */
+  const crowded = (): DocumentContent => {
+    const columns = Array.from({ length: 9 }, (_, i) => ({
+      key: `c${i}`,
+      label: 'Transactions',
+      kind: 'money' as const,
+    }));
+    const figure = (i: number) => `900719925474099${i}.11`;
+    return {
+      ...content('en'),
+      tables: [
+        {
+          title: null,
+          columns,
+          rows: [{ role: 'total', cells: columns.map((_, i) => figure(i)) }],
+          empty: 'Nothing',
+        },
+      ],
+    };
+  };
+  const figures = crowded().tables[0]!.rows[0]!.cells.map((c) => groupDigits(c!));
+
+  it('PDF: no figure and no column title is cut in two', async () => {
+    const drawn = pdfTexts(await renderDocument('pdf', crowded(), design, AT));
+    for (const figure of figures) expect(drawn).toContain(figure);
+    expect(drawn.filter((text) => text === 'Transactions')).toHaveLength(9);
+  });
+
+  it('Word: every column is wide enough for its longest figure', async () => {
+    const parts = unzip(await renderDocument('docx', crowded(), design, AT));
+    const body = parts.get('word/document.xml')!.toString('utf8');
+    const grids = body.split('<w:tblGrid>').map((part) => part.split('</w:tblGrid>')[0]!);
+    const widths = grids
+      .map((grid) => [...grid.matchAll(/w:w="(\d+)"/g)].map((m) => Number(m[1])))
+      .find((grid) => grid.length === 9)!;
+    const run = body.split('<w:r>').find((r) => r.includes(figures[0]!))!;
+    const size = Number(/<w:sz w:val="(\d+)"\/>/.exec(run)![1]);
+    // Arial: a digit is 0.556 of the text size wide, a comma or point half that.
+    const needed = Array.from(figures[0]!, (c) => (/\d/.test(c) ? 0.556 : 0.278));
+    const twips = needed.reduce((a, b) => a + b, 0) * size * 10 + 160;
+    expect(widths).toHaveLength(9);
+    for (const width of widths) expect(width).toBeGreaterThanOrEqual(twips);
   });
 });

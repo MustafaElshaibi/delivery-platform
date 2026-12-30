@@ -134,11 +134,16 @@ export async function renderDocx({ content, design, createdAt }: RenderInput): P
   for (const t of content.tables) {
     const heading = t.title ? run(t.title, { bold: true, size: Math.round(size * 1.2) }) : '';
     body.push(paragraph(heading, 'start', heading ? '<w:keepNext/>' : '', 60, heading ? 240 : 0));
-    const widths = share(t, inner);
+    const { widths, textSize } = fit(t, inner, size);
     const head = t.columns.map((c, i) =>
       cell(
         widths[i]!,
-        paragraph(run(c.label, { bold: true }), isNumeric(c.kind) ? 'end' : 'start', '', 0),
+        paragraph(
+          run(c.label, { bold: true, size: textSize }),
+          isNumeric(c.kind) ? 'end' : 'start',
+          '',
+          0,
+        ),
         'F1ECE7',
       ),
     );
@@ -146,8 +151,11 @@ export async function renderDocx({ content, design, createdAt }: RenderInput): P
     for (const row of t.rows) {
       written += 1;
       if (written % SLICE === 0) await breathe();
-      const look: RunLook =
-        row.role === 'total' ? { bold: true } : row.role === 'detail' ? { color: MUTED } : {};
+      const look: RunLook = {
+        size: textSize,
+        bold: row.role === 'total',
+        ...(row.role === 'detail' ? { color: MUTED } : {}),
+      };
       const cells = t.columns.map((c, i) => {
         const text = displayValue(row.cells[i] ?? null, c.kind);
         const indent = row.role === 'detail' && i === 0 ? '<w:ind w:left="200"/>' : '';
@@ -247,22 +255,58 @@ export async function renderDocx({ content, design, createdAt }: RenderInput): P
   );
 }
 
-/** Column widths by what each column holds, adding up to the page. */
-function share(table: DocumentTable, inner: number): number[] {
-  const weights = table.columns.map((c, i) => {
-    const word = Math.max(...c.label.split(' ').map((w) => w.length));
-    const texts = table.rows
-      .slice(0, 500)
-      .map((r) => displayValue(r.cells[i] ?? null, c.kind).length);
-    const longest = Math.max(word, ...texts);
-    return isNumeric(c.kind) || c.kind === 'instant' || c.kind === 'day'
-      ? Math.max(9, longest + 2)
-      : Math.min(34, Math.max(10, longest));
+/** A cell's side margins, and a little to spare. In twentieths of a point, as every width here. */
+const CELL_PADDING = 200;
+/** How far a detail line starts in from its column's edge. */
+const INDENT = 200;
+
+/** Arial's widths, in shares of the text size: digits and separators exactly, letters at most. */
+function emWidth(text: string): number {
+  let em = 0;
+  for (const c of text) {
+    em += c >= '0' && c <= '9' ? 0.556 : ',.: '.includes(c) ? 0.278 : c === '-' ? 0.333 : 0.65;
+  }
+  return em;
+}
+
+/**
+ * Column widths that add up to the page, and the text size they hold at. No figure, date or column
+ * title is cut in two: the text columns give up room first, then the text of the table gets smaller.
+ */
+function fit(
+  table: DocumentTable,
+  inner: number,
+  size: number,
+): { widths: number[]; textSize: number } {
+  const columns = table.columns.map((c, i) => {
+    // Figures never break; a date and its time may part, at the space between them.
+    const whole = isNumeric(c.kind) || c.kind === 'instant' || c.kind === 'day';
+    const title = Math.max(...c.label.split(' ').map(emWidth));
+    let widest = 0;
+    let indent = 0;
+    for (const row of table.rows) {
+      const text = displayValue(row.cells[i] ?? null, c.kind);
+      if (i === 0 && row.role === 'detail') indent = INDENT;
+      widest = Math.max(widest, emWidth(text));
+    }
+    const solid = Math.max(title, ...(whole ? [widest] : [Math.min(widest, 5)]));
+    return { solid, wanted: Math.max(solid, whole ? widest : Math.min(widest, 18)), indent };
   });
-  const total = weights.reduce((a, b) => a + b, 0);
-  const widths = weights.map((w) => Math.floor((w / total) * inner));
-  widths[widths.length - 1]! += inner - widths.reduce((a, b) => a + b, 0);
-  return widths;
+  const fixed = columns.reduce((sum, c) => sum + CELL_PADDING + c.indent, 0);
+  const solid = columns.reduce((sum, c) => sum + c.solid, 0);
+  // One half point of text is ten twentieths of a point wide per unit of width.
+  const textSize = Math.max(6, Math.min(size, Math.floor((inner - fixed) / (solid * 10))));
+  const least = columns.map((c) => c.solid * textSize * 10 + CELL_PADDING + c.indent);
+  const more = columns.map((c) => (c.wanted - c.solid) * textSize * 10);
+  const total = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const spare = Math.max(0, inner - total(least));
+  const taken = total(more) > 0 ? Math.min(1, spare / total(more)) : 0;
+  const asked = least.map((w, i) => w + more[i]! * taken);
+  // What is still free goes to every column alike, so the table spans the page.
+  const scale = inner / total(asked);
+  const widths = asked.map((w) => Math.floor(w * scale));
+  widths[widths.length - 1]! += inner - total(widths);
+  return { widths, textSize };
 }
 
 function styles(size: number, language: string): string {
