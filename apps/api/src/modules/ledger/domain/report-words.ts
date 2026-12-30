@@ -34,6 +34,23 @@ export const KIND_WORDS: Readonly<Record<string, Words>> = {
     'استرداد دين مندوب من أرباحه',
     'Courier debt recovered from earnings',
   ),
+  'office.deposit_sent': w('إيداع نقدي في الطريق إلى البنك', 'Cash sent to the bank'),
+  'office.deposit_confirmed': w('تأكيد الإيداع البنكي', 'Bank deposit confirmed'),
+  'office.count_short': w('عجز في جرد المكتب', 'Office count short'),
+  'office.count_over': w('فائض في جرد المكتب', 'Office count over'),
+  'office.shortage_loss': w('عجز المكتب خسارة', 'Office shortage written off'),
+  'office.shortage_employee_debt': w(
+    'عجز المكتب دين على موظف',
+    'Office shortage charged to an employee',
+  ),
+  'office.overage_returned': w('إعادة فائض المكتب لصاحبه', 'Office overage returned to its owner'),
+  'office.debt_repaid': w('سداد المندوب دينه نقدًا', 'Courier debt repaid in cash'),
+  'office.shortage_brought': w('إحضار المندوب النقد الناقص', 'Missing cash brought by the courier'),
+  'office.extra_cash_received': w('نقد زائد من المندوب', 'Extra cash from a courier'),
+  'office.extra_cash_released': w('تسليم النقد الزائد لصاحبه', 'Extra cash paid to its owner'),
+  'office.company_transfer_out': w('تحويل إلى دفاتر الشركة', 'Transfer to the company books'),
+  'office.company_transfer_in': w('تحويل من دفاتر الشركة', 'Transfer from the company books'),
+  'office.bank_charge': w('رسوم بنكية', 'Bank charge'),
 };
 
 /** A kind without words (an old or a new one) is shown as it is stored. */
@@ -45,6 +62,7 @@ export const OWNER_WORDS: Readonly<Record<string, Words>> = {
   MERCHANT: w('تاجر', 'Merchant'),
   COURIER: w('مندوب', 'Courier'),
   CUSTOMER: w('عميل', 'Customer'),
+  EMPLOYEE: w('موظف', 'Employee'),
 };
 
 export const ACCOUNT_TYPE_WORDS: Readonly<Record<string, Words>> = {

@@ -6478,7 +6478,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -6656,7 +6657,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -8407,7 +8409,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -8644,7 +8647,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -8786,7 +8790,7 @@
     },
     "/api/v1/files/uploads": {
       "post": {
-        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with store.settings. HOME_BANNER (public, PNG/JPEG/WebP, 2 MiB, 4096 px a side) needs banners.manage. MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
+        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with store.settings. HOME_BANNER (public, PNG/JPEG/WebP, 2 MiB, 4096 px a side) needs banners.manage. MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. OFFICE_CASH_EVIDENCE (private, same types) needs office_cash.record or office_cash.approve and is read only through the office cash routes. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
         "operationId": "Files_start",
         "parameters": [],
         "requestBody": {
@@ -20057,6 +20061,891 @@
           }
         },
         "summary": "A 5-minute link to the evidence file (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/overview": {
+      "get": {
+        "operationId": "AdminOfficeCash_overview",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashOverviewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Balances, the company transfer limit and what waits, for one market",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records": {
+      "get": {
+        "operationId": "AdminOfficeCash_list",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BANK_DEPOSIT",
+                "OFFICE_COUNT",
+                "SHORTAGE_RESOLUTION",
+                "OVERAGE_RETURN",
+                "DEBT_REPAYMENT",
+                "SHORTAGE_PAYMENT",
+                "EXTRA_CASH",
+                "EXTRA_CASH_RETURN",
+                "COMPANY_TRANSFER",
+                "BANK_CHARGE",
+                "REVERSAL"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PROPOSED",
+                "CONFIRMED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The nextCursor of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordPageDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Office cash records, newest first",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminOfficeCash_propose",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeOfficeCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record office cash; a second person decides it. Only a bank deposit posts here",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records/{recordId}": {
+      "get": {
+        "operationId": "AdminOfficeCash_get",
+        "parameters": [
+          {
+            "name": "recordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One office cash record",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records/{recordId}/evidence": {
+      "get": {
+        "operationId": "AdminOfficeCash_evidence",
+        "parameters": [
+          {
+            "name": "recordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "which",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PROPOSAL",
+                "DECISION"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashEvidenceLinkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A short-lived link to a record’s evidence file (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records/{recordId}/confirm": {
+      "post": {
+        "operationId": "AdminOfficeCash_confirm",
+        "parameters": [
+          {
+            "name": "recordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmOfficeCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm a record (not its maker); the posting is made once",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records/{recordId}/reject": {
+      "post": {
+        "operationId": "AdminOfficeCash_reject",
+        "parameters": [
+          {
+            "name": "recordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectOfficeCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a record (not its maker); a bank deposit cannot be rejected",
         "tags": [
           "admin"
         ]
@@ -58773,7 +59662,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -63207,6 +64097,7 @@
               "REFUND_EVIDENCE",
               "PAYOUT_EVIDENCE",
               "LEDGER_ADJUSTMENT_EVIDENCE",
+              "OFFICE_CASH_EVIDENCE",
               "INCIDENT_EVIDENCE"
             ]
           },
@@ -63250,6 +64141,7 @@
               "REFUND_EVIDENCE",
               "PAYOUT_EVIDENCE",
               "LEDGER_ADJUSTMENT_EVIDENCE",
+              "OFFICE_CASH_EVIDENCE",
               "INCIDENT_EVIDENCE"
             ]
           },
@@ -68208,6 +69100,674 @@
         "required": [
           "url",
           "expiresAt"
+        ]
+      },
+      "OfficeCashFlowsDto": {
+        "type": "object",
+        "properties": {
+          "bankDeposits": {
+            "type": "boolean"
+          },
+          "officeCounts": {
+            "type": "boolean"
+          },
+          "debtRepayments": {
+            "type": "boolean"
+          },
+          "shortagePayments": {
+            "type": "boolean"
+          },
+          "extraCash": {
+            "type": "boolean"
+          },
+          "companyTransfers": {
+            "type": "boolean"
+          },
+          "bankCharges": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bankDeposits",
+          "officeCounts",
+          "debtRepayments",
+          "shortagePayments",
+          "extraCash",
+          "companyTransfers",
+          "bankCharges"
+        ]
+      },
+      "OfficeCashBalancesDto": {
+        "type": "object",
+        "properties": {
+          "platformCash": {
+            "type": "string"
+          },
+          "cashInTransit": {
+            "type": "string"
+          },
+          "bankClearing": {
+            "type": "string"
+          },
+          "officeCashSuspense": {
+            "type": "string"
+          },
+          "overageHeld": {
+            "type": "string"
+          },
+          "extraCashHeld": {
+            "type": "string"
+          },
+          "employeeReceivable": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "platformCash",
+          "cashInTransit",
+          "bankClearing",
+          "officeCashSuspense",
+          "overageHeld",
+          "extraCashHeld",
+          "employeeReceivable"
+        ]
+      },
+      "CompanyTransferLimitDto": {
+        "type": "object",
+        "properties": {
+          "limitMinor": {
+            "type": "string",
+            "description": "The most that may move to the company books now"
+          },
+          "moneyMinor": {
+            "type": "string",
+            "description": "Office cash plus the bank"
+          },
+          "owedMinor": {
+            "type": "string",
+            "description": "Every liability, party by party"
+          },
+          "resultMinor": {
+            "type": "string",
+            "description": "Revenue minus expense"
+          },
+          "transferredOutMinor": {
+            "type": "string"
+          },
+          "notThereMinor": {
+            "type": "string",
+            "description": "Receivables and suspense: not there"
+          }
+        },
+        "required": [
+          "limitMinor",
+          "moneyMinor",
+          "owedMinor",
+          "resultMinor",
+          "transferredOutMinor",
+          "notThereMinor"
+        ]
+      },
+      "OfficeShortageDto": {
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL"
+            ]
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "recordId",
+          "type",
+          "amountMinor",
+          "createdAt"
+        ]
+      },
+      "OfficeHeldMoneyDto": {
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL"
+            ]
+          },
+          "courierId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "remainingMinor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "recordId",
+          "type",
+          "courierId",
+          "courierName",
+          "remainingMinor",
+          "createdAt"
+        ]
+      },
+      "OfficeCourierShortageDto": {
+        "type": "object",
+        "properties": {
+          "discrepancyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "remainingMinor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "discrepancyId",
+          "courierId",
+          "courierName",
+          "remainingMinor",
+          "createdAt"
+        ]
+      },
+      "OfficeCashOverviewDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "enabled": {
+            "$ref": "#/components/schemas/OfficeCashFlowsDto"
+          },
+          "bankName": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedForThisEnvironment": {
+            "type": "boolean",
+            "description": "False in production until an accountant confirms the rules"
+          },
+          "balances": {
+            "$ref": "#/components/schemas/OfficeCashBalancesDto"
+          },
+          "transferLimit": {
+            "$ref": "#/components/schemas/CompanyTransferLimitDto"
+          },
+          "shortages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeShortageDto"
+            }
+          },
+          "held": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeHeldMoneyDto"
+            }
+          },
+          "courierShortages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeCourierShortageDto"
+            }
+          }
+        },
+        "required": [
+          "marketId",
+          "currency",
+          "enabled",
+          "bankName",
+          "approvedForThisEnvironment",
+          "balances",
+          "transferLimit",
+          "shortages",
+          "held",
+          "courierShortages"
+        ]
+      },
+      "OfficeCashRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROPOSED",
+              "CONFIRMED",
+              "REJECTED"
+            ]
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "parentType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL",
+              null
+            ]
+          },
+          "discrepancyId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "courierId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "employeeId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "countedMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "resolution": {
+            "type": "string",
+            "nullable": true
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true
+          },
+          "moneyPlace": {
+            "type": "string",
+            "nullable": true
+          },
+          "bankName": {
+            "type": "string",
+            "nullable": true
+          },
+          "bankReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "bankReceivedMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "returnedMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "beneficiary": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "hasEvidence": {
+            "type": "boolean"
+          },
+          "hasDecisionEvidence": {
+            "type": "boolean"
+          },
+          "reversed": {
+            "type": "boolean"
+          },
+          "proposedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decidedBy": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "rejectReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "marketId",
+          "currency",
+          "type",
+          "status",
+          "amountMinor",
+          "parentId",
+          "parentType",
+          "discrepancyId",
+          "courierId",
+          "courierName",
+          "employeeId",
+          "employeeName",
+          "countedMinor",
+          "bookMinor",
+          "resolution",
+          "direction",
+          "moneyPlace",
+          "bankName",
+          "bankReference",
+          "bankReceivedMinor",
+          "returnedMinor",
+          "beneficiary",
+          "reason",
+          "hasEvidence",
+          "hasDecisionEvidence",
+          "reversed",
+          "proposedBy",
+          "decidedBy",
+          "decidedAt",
+          "rejectReason",
+          "version",
+          "createdAt"
+        ]
+      },
+      "OfficeCashRecordPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeCashRecordDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "OfficeCashEvidenceLinkDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
+        ]
+      },
+      "ProposeOfficeCashDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL"
+            ]
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          },
+          "amountMinor": {
+            "type": "string",
+            "description": "Whole minor units, at most 15 digits"
+          },
+          "countedMinor": {
+            "type": "string",
+            "description": "OFFICE_COUNT: the cash counted, zero allowed"
+          },
+          "parentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The record a review or release completes"
+          },
+          "discrepancyId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "SHORTAGE_PAYMENT: the cash difference"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "DEBT_REPAYMENT and EXTRA_CASH"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "EMPLOYEE_DEBT: the staff account"
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "LOSS",
+              "EMPLOYEE_DEBT"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUT",
+              "IN"
+            ],
+            "description": "COMPANY_TRANSFER: to or from the books"
+          },
+          "moneyPlace": {
+            "type": "string",
+            "enum": [
+              "OFFICE",
+              "BANK"
+            ]
+          },
+          "bankReference": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100
+          },
+          "beneficiary": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200,
+            "description": "Who the money is paid to"
+          },
+          "evidenceFileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A finished private evidence upload by the same account"
+          }
+        },
+        "required": [
+          "type",
+          "marketId",
+          "reason"
+        ]
+      },
+      "ConfirmOfficeCashDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "bankReceivedMinor": {
+            "type": "string",
+            "description": "BANK_DEPOSIT: what the bank counted"
+          },
+          "returnedMinor": {
+            "type": "string",
+            "description": "BANK_DEPOSIT: what came back to the office"
+          },
+          "bankReference": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100
+          },
+          "evidenceFileId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "RejectOfficeCashDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
         ]
       },
       "PaymentCaseDto": {
@@ -81013,6 +82573,10 @@
             "type": "string",
             "description": "collected − expected (negative = short)"
           },
+          "broughtMinor": {
+            "type": "string",
+            "description": "Missing cash the courier brought before the review; the review covers the rest"
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -81091,6 +82655,7 @@
           "expectedMinor",
           "collectedMinor",
           "differenceMinor",
+          "broughtMinor",
           "note",
           "recordedBy",
           "createdAt",
@@ -87067,7 +88632,8 @@
               "PLATFORM",
               "MERCHANT",
               "COURIER",
-              "CUSTOMER"
+              "CUSTOMER",
+              "EMPLOYEE"
             ]
           },
           "accounts": {

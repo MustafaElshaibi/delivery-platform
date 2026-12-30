@@ -37,7 +37,7 @@ export const CHOICES_PAGE = 50;
 /** With more parties than this, the names are walked instead of the parties. */
 const FEW_PARTIES = 5_000;
 
-type PartyType = 'MERCHANT' | 'COURIER' | 'CUSTOMER';
+type PartyType = 'MERCHANT' | 'COURIER' | 'CUSTOMER' | 'EMPLOYEE';
 
 const onlyThis = (id: string | undefined) => (id ? [id] : undefined);
 
@@ -162,7 +162,8 @@ export class StaffChoices {
       limit: CHOICES_PAGE,
       next: async (after, take) => {
         if (query.ownerType !== 'MERCHANT') {
-          const role = query.ownerType;
+          // An employee debt is a platform staff member's (D-173b).
+          const role = query.ownerType === 'EMPLOYEE' ? 'STAFF' : query.ownerType;
           return this.accounts.choices(
             { role: only ? undefined : role, q: query.q, only },
             after,
@@ -212,7 +213,7 @@ export class StaffChoices {
 
   private async partyItems(type: PartyType, ids: string[]): Promise<Choice[]> {
     if (type === 'COURIER') return this.courierItems(ids);
-    if (type === 'CUSTOMER') return this.accountItems(ids);
+    if (type === 'CUSTOMER' || type === 'EMPLOYEE') return this.accountItems(ids);
     const rows = await this.merchants.merchantChoices({ only: ids }, ids.length || 1);
     return this.merchantItems(rows);
   }

@@ -11,6 +11,7 @@ import {
   validatePostingRegistry,
 } from '../domain/posting-rules/registry.js';
 import type { AnyPostingRule } from '../domain/posting-rules/rule.js';
+import { CashDrawer } from './cash-drawer.js';
 import { LedgerService, type LedgerMetadata, type PostingResult } from './ledger.service.js';
 
 /** The rule registry, injectable so a test can deploy a later version or a broken rule. */
@@ -49,6 +50,7 @@ export class PostingService implements OnModuleInit {
     private readonly ledger: LedgerService,
     @Optional() @Inject(POSTING_RULE_REGISTRY) rules?: readonly AnyPostingRule[],
     @Optional() @Inject(POSTING_RULE_GATE) private readonly gate?: PostingRuleGate,
+    @Optional() @Inject(CashDrawer) private readonly drawer?: CashDrawer,
   ) {
     this.rules = rules ?? POSTING_RULES;
   }
@@ -117,6 +119,16 @@ export class PostingService implements OnModuleInit {
       throw error;
     }
     if (built.length === 0) return null;
+    const out = built
+      .filter((l) => l.code === 'platform_cash' && l.side === 'CREDIT')
+      .reduce((sum, l) => sum + l.amountMinor, 0n);
+    if (out > 0n && this.drawer && !(await this.isPosted(tx, rule, p.sourceId))) {
+      await this.drawer.assertCovers(tx, {
+        marketId: p.marketId,
+        currency: p.currency,
+        amountMinor: out,
+      });
+    }
 
     const lines: PostingLine[] = [];
     for (const l of built) {
@@ -149,6 +161,11 @@ export class PostingService implements OnModuleInit {
       metadata: p.metadata,
       rule: { key: rule.key, version: rule.version },
     });
+  }
+
+  /** A replay moves nothing, so it needs no cover. */
+  private async isPosted(tx: TransactionClient, rule: AnyPostingRule, sourceId: string) {
+    return this.ledger.hasPosting(rule.kind, rule.sourceType, sourceId, tx);
   }
 
   /**

@@ -10,6 +10,8 @@ import { FilesModule } from '../files/files.public.js';
 import { OutgoingMoneyModule } from '../outgoing-money/outgoing-money.public.js';
 import { keyRing } from '../../common/security/key-rings.js';
 import { RefundOutgoingWaiting } from './infrastructure/refund-outgoing-waiting.js';
+import { OfficeCashService } from './application/office-cash.service.js';
+import { AdminOfficeCashController } from './presentation/admin-office-cash.controller.js';
 import { CashRefundsService } from './application/cash-refunds.service.js';
 import { AdminCashRefundsController } from './presentation/admin-cash-refunds.controller.js';
 import { CashAnswerService } from './application/cash-answers.service.js';
@@ -53,7 +55,7 @@ import { PaymentsStaffWork } from './application/staff-work.js';
 
 /**
  * Payments (T-PAY-CASH-001, D-005, D-018). Owns: payments,
- * customer_cash_answers and their reviews. Cash obligations now; online payments
+ * customer_cash_answers and their reviews and office_cash_records (office and courier cash). Cash obligations now; online payments
  * behind provider interfaces once a provider is approved (D-018a). Cash custody postings to the
  * ledger (T-PAY-CASH-003) through CashPostingsService.
  */
@@ -70,6 +72,7 @@ import { PaymentsStaffWork } from './application/staff-work.js';
   controllers: [
     AdminCashAnswersController,
     AdminCashRefundsController,
+    AdminOfficeCashController,
     AdminPaymentCasesController,
     AdminPaymentProvidersController,
     AdminRefundsController,
@@ -83,6 +86,7 @@ import { PaymentsStaffWork } from './application/staff-work.js';
     CashReviewService,
     CashHandInService,
     CashAnswerService,
+    OfficeCashService,
     OrderPaymentRegistry,
     OnlinePostingsService,
     ProviderFeeService,
