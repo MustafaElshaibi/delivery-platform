@@ -138,7 +138,7 @@ export class PayoutReturnService {
 
   /**
    * A different person approves: reverses N12/N13 and marks the payout RETURNED. When the policy
-   * says so, its destination needs verification again, in the same transaction (D-052, open).
+   * says so, its destination needs verification again, in the same transaction (D-052).
    */
   async approve(
     tx: TransactionClient,

@@ -2635,7 +2635,7 @@ test('Finance: an UNKNOWN payout blocks a second payment until the outcome is co
   await pageB.context().close();
 });
 
-test('Finance: after a bank return the account is verified again, when the policy says so', async ({
+test('Finance: after a bank return the account is verified again before the next payout', async ({
   page,
   browser,
 }) => {
@@ -2644,17 +2644,6 @@ test('Finance: after a bank return the account is verified again, when the polic
   const a = finA!;
   const b = finB!;
   const world = finWorld!;
-  const admin = await adminApiToken(
-    ADMIN_EMAIL,
-    ADMIN_PASSWORD,
-    await nextCode(ADMIN_EMAIL, adminTotp!),
-  );
-  await seedApi(
-    'PUT',
-    `/admin/policies/settlement.destination_after_return/scopes/MARKET?subjectId=${world.marketId}`,
-    { value: { requireReverification: true }, reason: 'E2E finance', expectedRevision: 0 },
-    admin,
-  );
   const paidId = await withDb(async (db) => {
     const r = await db.query<{ id: string }>(
       `SELECT id FROM settlement_payouts WHERE party_id = $1 AND status = 'SUCCEEDED'

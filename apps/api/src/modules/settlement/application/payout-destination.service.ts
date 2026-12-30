@@ -163,8 +163,8 @@ export class PayoutDestinationService {
   }
 
   /**
-   * D-052 (open, so behind `settlement.destination_after_return`, off by default): a returned
-   * payout makes its bank account need verification again. Called inside the approval of the
+   * D-052 (setting `settlement.destination_after_return`, on by default): a returned payout
+   * makes its bank account need verification again. Called inside the approval of the
    * return, BEFORE the payout is locked, so that the order stays slot → party → payout, as
    * verifying and retiring take only the slot lock. Returns null when the policy is off;
    * otherwise a function that marks the destinations, to call once the payout is RETURNED.

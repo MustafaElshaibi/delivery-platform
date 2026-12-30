@@ -471,7 +471,7 @@ stateDiagram-v2
 
 ### 5.5 Payout destinations
 
-- **Table.** `payout_destinations`: party, market, currency, method, version, status (`PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `RETIRED`, and `REVERIFICATION_REQUIRED` after a bank return when [the policy says so](#after-a-bank-return-t-settlement-007-d-052-open)).
+- **Table.** `payout_destinations`: party, market, currency, method, version, status (`PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `RETIRED`, and `REVERIFICATION_REQUIRED` after [a bank return](#after-a-bank-return-t-settlement-007-d-052)).
 - **Details.** Encrypted details (AES-GCM with `PAYOUT_DETAILS_KEY`, write-only like ADR-0033 credentials) and a masked display (last 4).
 - **Four eyes.** Proposed by Finance (or a merchant OWNER through the portal, later) and verified by a different person (`verified_by ≠ proposed_by`).
 - **One active per method.** At most one `VERIFIED` destination per (party, market, method): partial unique index.
@@ -953,11 +953,11 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Evidence read:** `GET /payouts/:id/return-evidence` returns an audited 5-minute link to the private `PAYOUT_EVIDENCE` file (`payouts.reconcile`; no behavioural test yet, it needs SeaweedFS).
 - **Not built:** the T-GEO-011 rule-status readiness check; a webhook sweeper (the outbox gives durability). `PROVIDER` is allowed in the policy but `prepare` refuses it in production and without `PAYOUT_PROVIDER=fake-sandbox`; startup refuses the fake in production.
 
-### After a bank return (T-SETTLEMENT-007, D-052 open)
+### After a bank return (T-SETTLEMENT-007, D-052)
 
-D-052 is **not approved**. Its recommendation is built behind the policy `settlement.destination_after_return` (`requireReverification`, platform or market). The default is `false`: the account stays verified, as before. Migration `20270223100000_payout_followups`; evidence `settlement-payout-followups.int-spec.ts`.
+D-052 is approved as a development rule (owner, 2026-12-30, D-173): a returned account is verified again before the next payout. The policy `settlement.destination_after_return` (`requireReverification`, platform or market) keeps the choice; its default is `true`, and `false` leaves the account verified. Migration `20270223100000_payout_followups`; evidence `settlement-payout-followups.int-spec.ts`.
 
-When it is `true` for the payout's market, approving a return also does this, in the same transaction:
+Unless it is `false` for the payout's market, approving a return also does this, in the same transaction:
 
 - The payout's destination moves `VERIFIED → REVERIFICATION_REQUIRED` and records the returned payout. So does any other verified destination of the same party and market that names the same account (IBAN or account number); one whose details cannot be read is marked too.
 - Preparing, approving, executing and `mark-sent` are refused with `PAYOUT_DESTINATION_REVERIFICATION_REQUIRED`. The payout stays as it is, so it can continue after the account is verified again.

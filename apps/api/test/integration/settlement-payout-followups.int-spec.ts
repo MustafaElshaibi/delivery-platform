@@ -26,8 +26,8 @@ import { ordering } from '../helpers/ordering.js';
 import { withOwner } from '../helpers/outgoing-money.js';
 
 /**
- * T-SETTLEMENT-007: re-verification of a payout destination after a bank return (D-052, open, off
- * by default) and payout provider accounts with rotatable secrets, against real PostgreSQL.
+ * T-SETTLEMENT-007: re-verification of a payout destination after a bank return (D-052, on by
+ * default) and payout provider accounts with rotatable secrets, against real PostgreSQL.
  */
 
 type Owner = 'PLATFORM' | 'MERCHANT';
@@ -119,8 +119,9 @@ describe('Settlement payout follow-ups (real API and PostgreSQL)', () => {
       proposalExpiryHours: 72,
       feeBearer: 'PLATFORM',
     });
-    if (reverify) {
-      await set(finance, POLICY, 'MARKET', m.id, { requireReverification: true });
+    // On is the default; only a market that keeps the account verified needs a setting.
+    if (!reverify) {
+      await set(finance, POLICY, 'MARKET', m.id, { requireReverification: false });
     }
     return m;
   }
@@ -279,8 +280,8 @@ describe('Settlement payout follow-ups (real API and PostgreSQL)', () => {
       },
     });
 
-  describe('a destination after a bank return (D-052, open)', () => {
-    it('stays verified by default', async () => {
+  describe('a destination after a bank return (D-052)', () => {
+    it('stays verified where the setting is turned off', async () => {
       const o = await owed(50_000n, 'BANK_TRANSFER', false);
       await returned(o, 50_000n);
       expect(await destinationRow(o.destinationId)).toMatchObject({
@@ -291,7 +292,7 @@ describe('Settlement payout follow-ups (real API and PostgreSQL)', () => {
       expect(await marks(o.destinationId)).toBe(0);
     });
 
-    it('needs verification with the policy on: refused until verified again, by the existing rules', async () => {
+    it('needs verification by default: refused until verified again, by the existing rules', async () => {
       const o = await owed(80_000n);
       const paid = await succeeded(o, 30_000n);
       // Two more payouts were on their way: one only prepared, one approved.
