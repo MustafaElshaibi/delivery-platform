@@ -331,7 +331,7 @@ It runs in the same statement as the refund change, so the invariant holds **wit
      3. If it is `CREATED` or `UNKNOWN` from a failed create, reuse it (same key).
      4. If it is `PENDING`, return `409 PAYMENT_IN_PROGRESS`.
      5. Otherwise, if under `max_attempts` and no PRIMARY exists, resolve the route **for a new attempt only** and insert attempt n+1 `CREATED` (A1).
-   - **Outside a tx:** `provider.initiate({attemptId, idempotencyKey, paymentId, marketId, money, returnUrls, expiresAt: payment_deadline})`.
+   - **Outside a tx:** `provider.initiate({attemptId, idempotencyKey, paymentId, marketId, money, returnUrls, expiresAt: payment_deadline, attemptCreatedAt})`. Everything sent must be the same on a replay; a time the adapter derives (Stripe's `expires_at`) counts from `attemptCreatedAt`, never from the clock. A definitive 4xx refusal is `DECLINED` (A4).
    - **Tx B:** lock again, then apply A2, A3 or A4, and record a transition.
    - **Response:** `{ redirectUrl, expiresAt, attemptId }`. The URL is the only sensitive datum, it is returned only to the order's customer, and it is not logged.
 4. **Return page.** `GET /orders/:id/payment` returns the obligation and attempt status. It **never** accepts a success claim. If the attempt is non-terminal, it may append a rate-limited `payment.sync_requested` outbox event: a provider *read*, applied through the same function.

@@ -230,16 +230,7 @@ export class OnlinePaymentsService {
       if (!adapter) throw conflict('PAYMENT_METHOD_UNAVAILABLE', 'Online payment is unavailable.');
       let outcome: PaymentProviderOutcome;
       try {
-        outcome = await adapter.initiate({
-          attemptId: step.attempt.id,
-          idempotencyKey: step.attempt.idempotencyKey,
-          paymentId: step.attempt.paymentId,
-          marketId: step.attempt.marketId,
-          orderId,
-          money: { amountMinor: step.attempt.amountMinor, currency: step.attempt.currency },
-          returnUrls: this.returnUrls(orderId),
-          expiresAt: step.paymentDeadline,
-        });
+        outcome = await adapter.initiate(this.createRequest(step.attempt, step.paymentDeadline));
       } catch {
         outcome = { kind: 'UNKNOWN', code: 'PROVIDER_ERROR' };
       }
@@ -538,6 +529,7 @@ export class OnlinePaymentsService {
       money: { amountMinor: attempt.amountMinor, currency: attempt.currency },
       returnUrls: this.returnUrls(attempt.orderId),
       expiresAt: paymentDeadline,
+      attemptCreatedAt: attempt.createdAt,
     };
   }
 

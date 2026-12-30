@@ -244,7 +244,9 @@ export class StripeGatewayStub implements StripeGateway {
     const i = this.failures.findIndex((f) => f.op === op);
     if (i < 0) return null;
     const [failure] = this.failures.splice(i, 1);
-    const error = new StripeGatewayError(failure!.kind, null, null);
+    // A refusal is an answer from Stripe and carries its status; the other failures may not.
+    const status = failure!.kind === 'invalid_request' ? 400 : null;
+    const error = new StripeGatewayError(failure!.kind, null, status);
     if (failure!.afterEffect) return error; // thrown by the caller after the effect
     throw error;
   }

@@ -36,6 +36,11 @@ export interface PaymentMutation {
   readonly returnUrls?: { readonly success: string; readonly cancel: string };
   /** The hosted session must not outlive the order's payment deadline. */
   readonly expiresAt?: Date;
+  /**
+   * When the attempt was committed. A replay of a create must send exactly the parameters of the
+   * first call, so anything time-based is derived from this and never from the clock.
+   */
+  readonly attemptCreatedAt?: Date;
 }
 
 /** Operation key for expire, void, capture and refund calls (ADR-0036 §9.3). */
