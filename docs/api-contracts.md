@@ -1023,3 +1023,28 @@ Two optional policies (D-021), **off until set**; no amount is approved or seede
 Counted in the window (by `placedAt`): cash orders in `PLACED`, `ACCEPTED`, `PREPARING`, `READY`, `COMPLETED`; `CANCELLED` with `CUSTOMER_REQUEST` (not when the store had reported a missing item on it) or `CUSTOMER_ASKED_SUPPORT` (not when support recorded another party as responsible); `FULFILLMENT_FAILED` only once the incident is resolved as customer-caused. An order whose delivery failed and awaits resolution is not counted either. Not counted: `REJECTED`, `EXPIRED`, and every other cancellation or failure.
 
 Not built, because the owner has not defined them: restriction for suspected fraud and for an unresolved financial obligation.
+
+## Wrong or missing items (T-PAYMENT-009)
+
+Claims about an item of a **delivered cash order**. Development rules (D-173i to D-173l): no accountant has approved them. The server computes every amount. Off unless the market's policy `orders.item_claims` is on. Lists are [paged](#capped-finance-lists); amounts are strings of minor units. `openapi.json` is authoritative for bodies.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/orders/:orderId/claims` | C (own) | `{canClaim, reason, deadline, currency, items[] (claimableQuantity), claims[]}`; `reason` is `NOT_OFFERED`, `NOT_DELIVERED`, `NOT_CASH`, `CASH_NOT_RECORDED`, `TOO_LATE` or `NOTHING_LEFT` |
+| POST | `/orders/:orderId/claims` **(I)** | C (own) | `{kind: WRONG\|MISSING, items: [{orderItemId, quantity}], photoFileId, note?}`; 409 `CLAIM_<reason>`, `ITEM_ALREADY_CLAIMED`; 422 `CLAIM_ITEMS_INVALID`, `EVIDENCE_NOT_ATTACHABLE` |
+| POST | `/orders/:orderId/claims/:claimId/replacement-response` | C (own) | `{accept}` |
+| POST | `/orders/:orderId/claims/:claimId/replacement-received` | C (own) | `{received}` |
+| GET | `/merchant/stores/:storeId/claims` | member with `orders.handle` | The branch's claims: items and amounts, no customer identity |
+| GET | `/merchant/stores/:storeId/claims/:claimId/photo` | same | A 5-minute link |
+| POST | `/merchant/stores/:storeId/claims/:claimId/answer` | same | `{response: AGREE\|DISAGREE\|UNSURE, note?}`, once (409 `CLAIM_ALREADY_ANSWERED`) |
+| POST | `/merchant/stores/:storeId/claims/:claimId/replacement`, `/merchant/stores/:storeId/claims/:claimId/replacement/withdraw` | same | Offer to send the item, once (409 `REPLACEMENT_ALREADY_OFFERED`), or take the offer back |
+| GET | `/courier/claims` | courier who collected the cash | Items only: no amounts, photo or customer |
+| POST | `/courier/claims/:claimId/answer` | same | As the store's answer |
+| GET | `/admin/claims?marketId&status&orderId`, `/admin/claims/:claimId`, `/admin/claims/:claimId/photo` | `payments.read` | The photo link is audited |
+| POST | `/admin/claims/:claimId/proposals` **(I)** | `refunds.propose`, recent sign-in | `{result: STORE_AT_FAULT\|PLATFORM_AT_FAULT\|NOT_PROVED\|CAUSE_UNKNOWN, goodwill?, note}`; 409 `CLAIM_AWAITING_ANSWERS`, `REPLACEMENT_PENDING`, `NOTHING_TO_REFUND`, `GOODWILL_NOT_SET`, `GOODWILL_NOT_ALLOWED` |
+| POST | `/admin/claim-proposals/:id/approve`, `/admin/claim-proposals/:id/reject` **(I)** | `refunds.approve`, recent sign-in, not the proposer | Approval creates the cash refund and its entry; 409 `CLAIM_AMOUNT_CHANGED`; 422 `CLAIM_REFUNDS_DISABLED` |
+| POST | `/admin/claim-proposals/:id/withdraw` **(I)** | the proposer, `refunds.propose`, recent sign-in | |
+| POST | `/admin/claims/:claimId/replacement-outcome` | `refunds.propose` | `{delivered, note}` for an accepted replacement |
+| POST | `/admin/claims/:claimId/courier-reviews`, `/admin/claim-courier-reviews/:id/confirm\|reject` | `deliveries.manage`, two people | Records a finding; charges nothing |
+
+Paying back uses the existing cash refund routes (`/admin/cash-refunds/…`), reason `ITEM_CLAIM`. `ITEM_CLAIM_PHOTO` is a private upload purpose (PNG or JPEG, 10 MiB). Store types carry `sellsFood` (default true), which picks the claim window. Notification types: `ITEM_CLAIM_TO_ANSWER`, `ITEM_CLAIM_REPLACEMENT_OFFERED`, `ITEM_CLAIM_REPLACEMENT_ACCEPTED`, `ITEM_CLAIM_DECIDED`.

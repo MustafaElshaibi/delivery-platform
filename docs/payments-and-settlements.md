@@ -80,6 +80,7 @@ See the [accounting review package](accounting-review-package.md) and [ADR-0034]
 | `expense_platform_discount` | P | Dr | Platform-funded discounts |
 | `expense_courier_cost` | P | Dr | Courier earnings |
 | `expense_courier_compensation` / `expense_merchant_compensation` | P | Dr | Compensation under an approved policy |
+| `expense_customer_refunds` | P | Dr | Refunds of an item claim the platform bears, and goodwill (T-PAYMENT-009) |
 | `expense_cash_loss` | P | Dr | Approved write-offs |
 | `cash_collection_suspense` | P | Dr | Customer paid less than due, pending review |
 | `cash_remittance_suspense` | P | Dr | Courier remitted less than held, pending review |

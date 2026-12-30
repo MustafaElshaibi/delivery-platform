@@ -49,6 +49,8 @@ D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in 
 - notification template drafts and WhatsApp approval records (publishing is gated);
 - failed-job retry and placing a retention hold (releasing one is gated).
 
+Item claim permissions (T-PAYMENT-009): the customer acts on their own order only (another's is 404); a store member needs `orders.handle` on that branch and sees no customer identity; a courier sees only claims about cash they collected, items only. Staff read with `payments.read`, propose with `refunds.propose` and decide with `refunds.approve` (recent sign-in, `Idempotency-Key`, never one's own proposal: service check plus CHECK); the courier review needs `deliveries.manage` and two people. All routes are in `authz-matrix.ts`; ownership cases are in `test/integration/item-claims.int-spec.ts`.
+
 ## Ownership coverage by module
 
 | Resource | Routes proven against another tenant | Not proven |
