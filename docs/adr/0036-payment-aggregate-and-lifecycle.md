@@ -196,7 +196,7 @@ A real Stripe test account (United States, settles in USD), `stripe@23.2.0` (API
 
 | Fact | Result |
 |---|---|
-| Idempotency | A replay returns the stored session or refund. Other parameters: idempotency error. A call while the first is running: HTTP 409, read as unknown. A **refused** request also uses up its key |
+| Idempotency | A replay returns the stored session or refund. Other parameters: idempotency error. A call while the first is running: HTTP 409, body type `invalid_request_error`, code `idempotency_key_in_use` (the SDK raises `StripeAPIError`), for session and refund creates; read as unknown. 409, 429, that code and `lock_timeout` are never a definitive refusal, whatever the type. A **refused** request also uses up its key |
 | Card minimum | Sessions below about 0.50 USD (converted) are refused. Nothing in the platform checks this before the order is placed |
 | Fee | No balance transaction on the first read after a capture; it appears seconds later (the follow-up of §4.7 is needed) |
 | Fee currency | Always the settlement currency: a EUR or JPY charge has a USD fee. Every capture outside the settlement currency therefore ends in `FEE_CURRENCY_MISMATCH` |

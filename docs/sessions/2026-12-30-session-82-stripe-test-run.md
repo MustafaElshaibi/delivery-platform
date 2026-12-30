@@ -22,6 +22,14 @@ Test mode only (`livemode=false` throughout). Production card payments stay disa
 
 `online-payments.service.ts` now builds its create request with `createRequest`, so both callers send the same thing. None of the files of T-SETTLEMENT-002 changed.
 
+## After review
+
+`DECLINED` (and a refund's `FAILED`) now needs an `invalid_request` with a 4xx status other than 409 and 429; `normalise` reads 409, 429, `idempotency_key_in_use` and `lock_timeout` as not definitive, whatever the type.
+
+Two simultaneous creates with one key, on the real account (checkout sessions and refunds): one succeeds, the others get HTTP 409, type `invalid_request_error`, code `idempotency_key_in_use`, which `stripe@23.2.0` raises as `StripeAPIError`. That was already read as unknown, because the SDK raises its invalid-request error for 400 and 404 only. The new guard covers 400 with those codes and a change in the SDK.
+
+Added: gateway unit tests and `stripe-conflict.int-spec.ts` (create and refund answered 409 through the SDK's HTTP layer, then the replay).
+
 ## For the owner (not decided here)
 
 - Card minimum of about 0.50 USD: nothing stops a smaller card order before it is placed.

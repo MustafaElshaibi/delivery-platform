@@ -1,4 +1,4 @@
-import { createStripeGateway, StripeGatewayError } from './stripe-gateway.js';
+import { createStripeGateway, isDefinitiveRefusal, StripeGatewayError } from './stripe-gateway.js';
 
 type Call = { path: string; method: string; headers: Record<string, string>; body: string };
 
@@ -77,6 +77,33 @@ describe('createStripeGateway (SDK wrapper, stubbed HTTP)', () => {
     expect(body.get('line_items[0][price_data][unit_amount]')).toBe('2500');
     expect(body.get('line_items[0][price_data][currency]')).toBe('usd');
     expect(body.get('client_reference_id')).toBe('att-1');
+  });
+
+  it.each([
+    [409, 'idempotency_key_in_use', 'server'],
+    [400, 'idempotency_key_in_use', 'server'],
+    [400, 'lock_timeout', 'server'],
+    [429, 'lock_timeout', 'rate_limit'],
+    [429, undefined, 'rate_limit'],
+  ])(
+    'never reads HTTP %i (code %s) as a refusal, though it says invalid_request',
+    async (status, code, kind) => {
+      const { client } = fakeHttp(() => ({
+        status,
+        json: { error: { type: 'invalid_request_error', code, message: 'busy' } },
+      }));
+      const gw = createStripeGateway('sk_test_wrapper_key_value', { httpClient: client });
+      const error = await gw.expireCheckoutSession('cs_test_1', 'expire:att-1').catch((e) => e);
+      expect(error).toMatchObject({ kind, statusCode: status });
+      expect(isDefinitiveRefusal(error)).toBe(false);
+    },
+  );
+
+  it('takes only a 4xx invalid request with a status as a definitive refusal', () => {
+    const refusal = (status: number | null) =>
+      isDefinitiveRefusal(new StripeGatewayError('invalid_request', null, status));
+    expect([400, 404].map(refusal)).toEqual([true, true]);
+    expect([null, 409, 429, 500].map(refusal)).toEqual([false, false, false, false]);
   });
 
   it('normalises errors without leaking the SDK message or key', async () => {

@@ -83,6 +83,16 @@ export class StripeGatewayError extends Error {
   }
 }
 
+/**
+ * Stripe answered that it did nothing: a 4xx refusal of the request. Without a status, or for any
+ * other error kind, the outcome of a money call is unknown.
+ */
+export function isDefinitiveRefusal(error: unknown): error is StripeGatewayError {
+  if (!(error instanceof StripeGatewayError) || error.kind !== 'invalid_request') return false;
+  const status = error.statusCode;
+  return status !== null && status >= 400 && status < 500 && status !== 409 && status !== 429;
+}
+
 export interface StripeGateway {
   createCheckoutSession(params: StripeCreateSessionParams): Promise<StripeSessionView>;
   retrieveCheckoutSession(id: string): Promise<StripeSessionView>;
@@ -156,6 +166,12 @@ function normalise(error: unknown): StripeGatewayError {
   const e = error as { type?: string; code?: string; statusCode?: number } | null;
   const code = typeof e?.code === 'string' ? e.code : null;
   const status = typeof e?.statusCode === 'number' ? e.statusCode : null;
+  // Whatever type they come with, these say nothing about what was created: another request with
+  // the same key is still running (409), or Stripe could not take a lock or had too much to do.
+  if (status === 429) return new StripeGatewayError('rate_limit', code, status);
+  if (status === 409 || code === 'idempotency_key_in_use' || code === 'lock_timeout') {
+    return new StripeGatewayError('server', code, status);
+  }
   switch (e?.type) {
     case 'StripeConnectionError':
       return new StripeGatewayError('connection', code, status);

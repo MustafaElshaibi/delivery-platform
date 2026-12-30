@@ -20,6 +20,7 @@ import {
   type PaymentWebhookRequest,
 } from '../../domain/payment-provider.js';
 import {
+  isDefinitiveRefusal,
   StripeGatewayError,
   type StripeGateway,
   type StripePaymentIntentView,
@@ -113,7 +114,7 @@ export class StripePaymentAdapter implements PaymentProvider {
       // A 4xx refusal is definitive (ADR-0036 A4): Stripe created nothing for this key. A replay
       // of a create that succeeded gets the stored success before any validation, and different
       // parameters are an `idempotency` error, so neither ends here.
-      if (error instanceof StripeGatewayError && error.kind === 'invalid_request') {
+      if (isDefinitiveRefusal(error)) {
         return { kind: 'DECLINED', code: (error.code ?? 'STRIPE_REFUSED').slice(0, 64) };
       }
       throw error;
@@ -219,7 +220,7 @@ export class StripePaymentAdapter implements PaymentProvider {
   /**
    * T-PAYMENT-004: one Stripe refund of a PaymentIntent, test mode only, with OUR idempotency key
    * (`refund:<refundId>`) and our ids in the metadata. Only a 4xx Stripe refusal is definitive;
-   * a timeout, 5xx or any unreadable answer is UNKNOWN and never retried with a new key.
+   * a timeout, 409, 429, 5xx or any unreadable answer is UNKNOWN and never retried with a new key.
    */
   async refund(input: PaymentRefundRequest): Promise<PaymentRefundOutcome> {
     if (input.idempotencyKey !== providerOperationKey('refund', input.refundId)) {
@@ -246,7 +247,7 @@ export class StripePaymentAdapter implements PaymentProvider {
         },
       });
     } catch (error) {
-      if (error instanceof StripeGatewayError && error.kind === 'invalid_request') {
+      if (isDefinitiveRefusal(error)) {
         return { kind: 'FAILED', code: (error.code ?? 'STRIPE_REFUSED').slice(0, 64) };
       }
       return {
