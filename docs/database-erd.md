@@ -224,13 +224,14 @@ All three are immutable: the runtime role has SELECT and INSERT only, and trigge
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable (only re-encryption under another key, [ADR-0044](adr/0044-encryption-key-rotation.md)); four-eyes CHECK; one verified version per party, market and method |
+| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable (only re-encryption under another key, [ADR-0044](adr/0044-encryption-key-rotation.md)); four-eyes CHECK; one verified version per party, market and method; `REVERIFICATION_REQUIRED` only after a returned payout of the party |
 | `settlement_payouts` | settlement | Born PREPARED to a verified destination; forward-only transition trigger; four-eyes, state and evidence CHECKs; one retry per payout; deferred sum equals allocations |
 | `settlement_payout_allocations` | settlement | PRIMARY KEY `(payout_id, statement_id)`; written only with their payout; same party, stream, market and currency; reserve and release counters by trigger |
 | `settlement_collections` | settlement | Never above the outstanding receivable; four-eyes CHECK; confirmed amounts counted by trigger |
 | `settlement_payout_cases` | settlement | Open provider cases for payouts (R7): value and proposal CHECKs, guard trigger |
 | `settlement_payout_case_checks` | settlement | (R7) Append-only record of each provider check of a case (triggers; no UPDATE or DELETE) |
 | `payout_webhook_events` | settlement | (R7) Verified payout webhook inbox: UNIQUE (provider, event id); evidence columns fixed by trigger; no delete |
+| `payout_provider_accounts` | settlement | (T-SETTLEMENT-007) One per provider key; webhook secrets encrypted (`v2` sealed, CHECK); previous secret expires at most 7 days after rotation (CHECK); no delete for the application role |
 
 No row of these tables is deleted. The migration also adds the `PAYOUT_PROCESSING → APPROVED` statement edge and lets claims cover `payout.settled` and `settlement.collection_received` lines.
 

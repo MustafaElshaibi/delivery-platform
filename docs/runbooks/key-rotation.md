@@ -9,7 +9,7 @@ Design: [ADR-0044](../adr/0044-encryption-key-rotation.md). Signing keys (JWT) r
 | Variable (current) | Previous keys, read only | Stored in |
 |---|---|---|
 | `MFA_ENCRYPTION_KEY` | `MFA_ENCRYPTION_PREVIOUS_KEYS` | `users.mfa_secret_enc` |
-| `COMMUNICATION_CREDENTIALS_KEY` | `COMMUNICATION_CREDENTIALS_PREVIOUS_KEYS` | `message_providers.encrypted_credentials`, `payment_provider_configs.encrypted_credentials` |
+| `COMMUNICATION_CREDENTIALS_KEY` | `COMMUNICATION_CREDENTIALS_PREVIOUS_KEYS` | `message_providers.encrypted_credentials`, `payment_provider_configs.encrypted_credentials`, `payout_provider_accounts.encrypted_webhook_secret` and `encrypted_previous_webhook_secret` |
 | `PAYOUT_DETAILS_KEY` | `PAYOUT_DETAILS_PREVIOUS_KEYS` | `payout_destinations.encrypted_details` |
 | `OTP_HMAC_SECRET` | `OUTBOX_SEAL_PREVIOUS_SECRETS` | values sealed inside pending outbox events and jobs (see the last section) |
 
