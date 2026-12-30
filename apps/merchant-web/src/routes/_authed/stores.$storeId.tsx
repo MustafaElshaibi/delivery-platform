@@ -80,6 +80,12 @@ function BranchLayout() {
             {t.branch.reviews}
           </Link>
         )}
+        {can('orders.handle') && (
+          <Link to="/stores/$storeId/claims" params={{ storeId }} className="tab">
+            <Icon name="receipt" small />
+            {t.claims.tab}
+          </Link>
+        )}
         {can('offers.manage') && (
           <Link to="/stores/$storeId/offers" params={{ storeId }} className="tab">
             <Icon name="tag" small />

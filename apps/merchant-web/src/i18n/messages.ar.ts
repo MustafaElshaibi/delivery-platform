@@ -1,4 +1,5 @@
 import type { Messages } from './messages.en';
+import { claimErrorsAr, claimsAr } from './claims.ar';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
 import { importErrorsAr, importAr } from './import.ar';
 import { coverageAr } from './coverage.ar';
@@ -36,6 +37,7 @@ export const ar: Messages = {
     noComment: 'بلا تعليق',
     stars: (n: number) => `التقييم ${n} من 5`,
   },
+  claims: claimsAr,
   couriers: couriersAr,
   offers: offersAr,
   receipt: receiptAr,
@@ -144,6 +146,7 @@ export const ar: Messages = {
 
   errors: {
     RECEIPT_NOT_AVAILABLE: 'لا يوجد إيصال إلا للطلب الذي تم تسليمه.',
+    ...claimErrorsAr,
     ...courierErrorsAr,
     PREPARATION_TOO_EARLY:
       'ما زال الوقت مبكرًا: يستطيع العميل إلغاء هذا الطلب. وقت البدء ظاهر على الطلب.',
