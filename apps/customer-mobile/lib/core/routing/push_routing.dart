@@ -73,6 +73,7 @@ void wirePush(Ref ref, GoRouter router, PushController push) {
           DeliveryChatTarget() ||
           OfferTarget() ||
           CashHandInTarget() ||
+          ClaimsTarget() ||
           NotificationsTarget():
         show(Routes.notifications);
     }

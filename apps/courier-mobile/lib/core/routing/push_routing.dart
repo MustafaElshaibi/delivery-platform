@@ -59,6 +59,8 @@ void wirePush(Ref ref, GoRouter router, PushController push) {
         show(Routes.ticket(ticketId));
       case CashHandInTarget():
         show(Routes.cash);
+      case ClaimsTarget():
+        show(Routes.claims);
       // Nothing of these has a screen of its own in the courier app.
       case OrderTarget() ||
           OrderChatTarget() ||
