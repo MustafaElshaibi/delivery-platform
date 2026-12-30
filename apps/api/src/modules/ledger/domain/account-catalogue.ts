@@ -168,6 +168,15 @@ export const ACCOUNT_CATALOGUE = {
     nameEn: 'Cash loss',
     nameAr: 'خسارة النقد',
   },
+  // D-173j: refunds the platform bears are an expense, not a discount.
+  expense_customer_refunds: {
+    owner: 'PLATFORM',
+    type: 'EXPENSE',
+    normalSide: 'DEBIT',
+    nameEn: 'Customer refunds',
+    nameAr: 'مبالغ مردودة للعملاء',
+    proposed: true,
+  },
   expense_processing_fees: {
     owner: 'PLATFORM',
     type: 'EXPENSE',

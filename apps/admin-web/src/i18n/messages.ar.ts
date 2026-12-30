@@ -563,6 +563,7 @@ export const ar: Messages = {
     availabilityOnly: 'التوفر فقط',
     tracked: 'تتبع الكميات',
     asksMissingItems: 'اسأل عما يُفعل عند نقص صنف',
+    sellsFood: 'يبيع الطعام (مهلة أقصر للبلاغ عن صنف)',
     hidesAddress: 'إخفاء العنوان الدقيق عن العملاء',
     regulated: 'خاضع للتنظيم: تُفحص المستندات عند كل طلب',
     requiredDocuments: 'المستندات المطلوبة قبل فتح الفرع',

@@ -579,6 +579,7 @@ export const en = {
     availabilityOnly: 'Availability only',
     tracked: 'Tracked quantities',
     asksMissingItems: 'Ask what to do if an item is missing',
+    sellsFood: 'Sells food (shorter time to report an item)',
     hidesAddress: 'Hide the exact address from customers',
     regulated: 'Regulated: documents are checked on every order',
     requiredDocuments: 'Documents needed before a branch opens',

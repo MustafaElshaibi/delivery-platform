@@ -17,7 +17,7 @@ import {
   type RefundAllocation,
   type RefundLiability,
 } from '../domain/refunds.js';
-import { CASH_OVERPAYMENT_REASON } from '../domain/cash-refunds.js';
+import { CASH_OVERPAYMENT_REASON, ITEM_CLAIM_REASON } from '../domain/cash-refunds.js';
 import { type CashChain, CashRefundsService } from './cash-refunds.service.js';
 import { OrderPaymentRegistry } from './order-payment.port.js';
 import { recordTransition } from './payment-records.js';
@@ -430,7 +430,7 @@ export class RefundRequestsService {
   ): Promise<RefundRequestView> {
     const amountMinor = BigInt(input.amountMinor);
     const { payment } = await this.cashRefunds.lockCashChain(tx, orderId);
-    await this.cashRefunds.assertRefundable(tx, payment, {
+    const { supersedes } = await this.cashRefunds.assertRefundable(tx, payment, {
       amountMinor,
       supersedesRefundId: input.supersedesRefundId ?? null,
     });
@@ -442,7 +442,9 @@ export class RefundRequestsService {
         marketId: payment.marketId,
         currency: payment.currency,
         amountMinor,
-        reasonCode: CASH_OVERPAYMENT_REASON,
+        // A retry of a claim's failed payment keeps the claim.
+        reasonCode: supersedes?.itemClaimId ? ITEM_CLAIM_REASON : CASH_OVERPAYMENT_REASON,
+        itemClaimId: supersedes?.itemClaimId ?? null,
         note: input.note.trim(),
         supersedesRefundId: input.supersedesRefundId ?? null,
         proposedBy: actor.principal.userId,

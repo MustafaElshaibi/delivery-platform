@@ -13,7 +13,8 @@ export type FilePurposeValue =
   | 'INCIDENT_EVIDENCE'
   | 'STORE_LOGO'
   | 'STORE_COVER'
-  | 'HOME_BANNER';
+  | 'HOME_BANNER'
+  | 'ITEM_CLAIM_PHOTO';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -75,6 +76,14 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
     folder: 'home-banners',
     maxImageSide: 4096,
+  },
+  // A customer's photo of a wrong or missing item (T-PAYMENT-009): private, read only through
+  // the claims module.
+  ITEM_CLAIM_PHOTO: {
+    isPublic: false,
+    maxBytes: 10 * MiB,
+    contentTypes: ['image/png', 'image/jpeg'],
+    folder: 'item-claim-photos',
   },
   // A courier's verification documents (D-022): private to the courier and Operations.
   COURIER_DOCUMENT: {

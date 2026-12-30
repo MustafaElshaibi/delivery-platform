@@ -32,6 +32,14 @@ export {
   type OnlinePaymentView,
   type ProviderObservation,
 } from './application/online-payments.service.js';
+export {
+  CashRefundsService,
+  type CashChain,
+  type ClaimPaymentFacts,
+  type ClaimRefundState,
+} from './application/cash-refunds.service.js';
+export type { ClaimSplit } from './application/refund-postings.service.js';
+export { ITEM_CLAIM_REASON } from './domain/cash-refunds.js';
 export { RefundsService } from './application/refunds.service.js';
 export { RefundBackfillService } from './application/refund-backfill.service.js';
 export { OnlinePostingsService } from './application/online-postings.service.js';

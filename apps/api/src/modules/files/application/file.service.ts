@@ -89,6 +89,7 @@ const MODULE_OWNED: ReadonlySet<string> = new Set([
   'PAYOUT_EVIDENCE',
   'LEDGER_ADJUSTMENT_EVIDENCE',
   'INCIDENT_EVIDENCE',
+  'ITEM_CLAIM_PHOTO',
 ]);
 
 /**
@@ -106,6 +107,7 @@ const MODULE_OWNED: ReadonlySet<string> = new Set([
  * uploader gets no read or delete right of their own (a removed member keeps nothing).
  * REFUND_EVIDENCE works the same way: finance evidence, read (audited) only through payments.
  * PAYOUT_EVIDENCE (a bank's return evidence) is finance evidence read only through settlement.
+ * ITEM_CLAIM_PHOTO (a customer's photo of a wrong item) is read only through claims.
  * INCIDENT_EVIDENCE (a courier's or staff photo of a failed delivery) is read only through the
  * delivery module.
  */
@@ -151,6 +153,9 @@ export class FileService {
           principal.permissions.has(Permission.MERCHANT_PORTAL) ||
           principal.permissions.has(Permission.MERCHANTS_MANAGE)
         );
+      case 'ITEM_CLAIM_PHOTO':
+        // Attaching it to a claim checks that the order is the uploader's (ClaimsService).
+        return principal.permissions.has(Permission.ORDERS_OWN);
       case 'REFUND_EVIDENCE':
         return principal.permissions.has(Permission.REFUNDS_DISBURSE);
       case 'PAYOUT_EVIDENCE':
@@ -185,6 +190,7 @@ export class FileService {
       case 'PAYOUT_EVIDENCE':
       case 'LEDGER_ADJUSTMENT_EVIDENCE':
       case 'INCIDENT_EVIDENCE':
+      case 'ITEM_CLAIM_PHOTO':
         return null;
     }
   }

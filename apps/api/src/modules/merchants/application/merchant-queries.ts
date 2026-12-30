@@ -100,6 +100,16 @@ export class MerchantQueries {
     };
   }
 
+  /** Whether the branch's type sells food: the shorter limit for item claims (D-074i). */
+  async sellsFood(storeId: string, db: TransactionClient = this.prisma): Promise<boolean> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      select: { storeType: { select: { sellsFood: true } } },
+    });
+    // Unknown: the shorter limit.
+    return s?.storeType.sellsFood ?? true;
+  }
+
   /**
    * The accounts that may answer a branch's orders now: active members with `orders.handle`
    * whose scope includes it, at a merchant that may still act (T-ORDER-016). For telling them

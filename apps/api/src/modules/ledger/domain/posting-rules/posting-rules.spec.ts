@@ -226,6 +226,24 @@ const accrualInput = (owner: string) =>
   fc.record({ [owner]: fc.constant('x'), amountMinor: amount });
 
 const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
+  [
+    ruleFor('refund.liability.item_claim_store', 1)!,
+    fc
+      .record({
+        customerId: fc.constant('c'),
+        merchantId: fc.constant('m'),
+        merchantDebitMinor: amount,
+        commissionMinor: amount,
+      })
+      .filter((i) => i.merchantDebitMinor + i.commissionMinor > 0n),
+  ],
+  [
+    ruleFor('refund.liability.item_claim_platform', 1)!,
+    fc.record({
+      customerId: fc.constant('c'),
+      amountMinor: fc.bigInt({ min: 1n, max: 10n ** 12n }),
+    }),
+  ],
   ...(['payout.settled.bank', 'payout.settled.provider', 'payout.settled.cash'] as const).map(
     (key): [AnyPostingRule, fc.Arbitrary<unknown>] => [
       ruleFor(key, 1)!,

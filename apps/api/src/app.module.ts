@@ -5,6 +5,7 @@ import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { BannersModule } from './modules/banners/banners.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { FavouriteStoresModule } from './modules/customers/favourite-stores.module.js';
+import { ClaimsModule } from './modules/claims/claims.module.js';
 import { RetentionModule } from './modules/retention/retention.module.js';
 import { ConfigurationModule } from './modules/configuration/configuration.module.js';
 import { DeliveryModule } from './modules/delivery/delivery.module.js';
@@ -78,6 +79,7 @@ import { FilesModule } from './modules/files/files.module.js';
     CommunicationsAdminModule,
     RetentionModule,
     SupportModule,
+    ClaimsModule,
     ReviewsModule,
     InsightsModule,
     AuditLogModule,

@@ -210,6 +210,10 @@ export const ROUTES: Record<string, string[]> = {
     GET /orders/:orderId/delivery-pin
     POST /orders/:orderId/delivery-pin
     POST /orders/:orderId/cash-answer
+    GET /orders/:orderId/claims
+    POST /orders/:orderId/claims
+    POST /orders/:orderId/claims/:claimId/replacement-response
+    POST /orders/:orderId/claims/:claimId/replacement-received
   `),
   'merchant.portal': lines(`
     GET /merchant/applications
@@ -275,6 +279,11 @@ export const ROUTES: Record<string, string[]> = {
     POST /merchant/orders/:orderId/start-preparing
     POST /merchant/orders/:orderId/ready
     POST /merchant/orders/:orderId/confirm-return
+    GET /merchant/stores/:storeId/claims
+    GET /merchant/stores/:storeId/claims/:claimId/photo
+    POST /merchant/stores/:storeId/claims/:claimId/answer
+    POST /merchant/stores/:storeId/claims/:claimId/replacement
+    POST /merchant/stores/:storeId/claims/:claimId/replacement/withdraw
   `),
   'courier.work': lines(`
     GET /courier/me
@@ -305,6 +314,8 @@ export const ROUTES: Record<string, string[]> = {
     GET /courier/deliveries/:deliveryId/incident-evidence
     POST /courier/deliveries/:deliveryId/incident-evidence
     POST /courier/deliveries/:deliveryId/incident-evidence/:evidenceId/supersede
+    GET /courier/claims
+    POST /courier/claims/:claimId/answer
   `),
   'audit.read': [
     'GET /admin/system/storage',
@@ -455,6 +466,9 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/orders/:orderId/refunds
     GET /admin/payment-cases
     GET /admin/payment-cases/:id
+    GET /admin/claims
+    GET /admin/claims/:claimId
+    GET /admin/claims/:claimId/photo
   `),
   'payments.reconcile': lines(`
     POST /admin/payment-cases/:id/recheck
@@ -475,10 +489,15 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/orders/:orderId/cash-refund-requests
     POST /admin/orders/:orderId/refund-requests
     POST /admin/refund-requests/:id/cancel
+    POST /admin/claims/:claimId/proposals
+    POST /admin/claim-proposals/:proposalId/withdraw
+    POST /admin/claims/:claimId/replacement-outcome
   `),
   'refunds.approve': lines(`
     POST /admin/refund-requests/:id/approve
     POST /admin/refund-requests/:id/reject
+    POST /admin/claim-proposals/:proposalId/approve
+    POST /admin/claim-proposals/:proposalId/reject
   `),
   'refunds.disburse': lines(`
     GET /admin/refund-disbursements/:id/evidence
@@ -561,6 +580,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/delivery-incidents/:incidentId/resolve
     POST /admin/delivery-incidents/:incidentId/evidence
     POST /admin/delivery-incidents/:incidentId/evidence/:evidenceId/supersede
+    POST /admin/claims/:claimId/courier-reviews
+    POST /admin/claim-courier-reviews/:reviewId/confirm
+    POST /admin/claim-courier-reviews/:reviewId/reject
   `),
   'geo.manage': lines(`
     GET /admin/geo/countries
@@ -1036,6 +1058,29 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/cash-discrepancies/:id/approve': yes,
   'POST /admin/cash-discrepancies/:id/reject': yes,
   'POST /admin/cash-answers/:id/review': yes,
+  'POST /orders/:orderId/claims': no(OWN_ORDER),
+  'POST /orders/:orderId/claims/:claimId/replacement-response': no(OWN_ORDER),
+  'POST /orders/:orderId/claims/:claimId/replacement-received': no(OWN_ORDER),
+  'POST /merchant/stores/:storeId/claims/:claimId/answer': no(
+    'the store says what happened; moves no money',
+  ),
+  'POST /merchant/stores/:storeId/claims/:claimId/replacement': no(
+    'offers to send an item; moves no money',
+  ),
+  'POST /merchant/stores/:storeId/claims/:claimId/replacement/withdraw': no(
+    'takes back an offer; moves no money',
+  ),
+  'POST /courier/claims/:claimId/answer': no(COURIER),
+  'POST /admin/claims/:claimId/proposals': yes,
+  'POST /admin/claim-proposals/:proposalId/withdraw': yes,
+  'POST /admin/claim-proposals/:proposalId/approve': yes,
+  'POST /admin/claim-proposals/:proposalId/reject': yes,
+  'POST /admin/claims/:claimId/replacement-outcome': no(
+    'records what happened; a decision still needs two people',
+  ),
+  'POST /admin/claims/:claimId/courier-reviews': no('a finding only; nothing is charged'),
+  'POST /admin/claim-courier-reviews/:reviewId/confirm': no('a finding only; nothing is charged'),
+  'POST /admin/claim-courier-reviews/:reviewId/reject': no('a finding only; nothing is charged'),
 
   // Settlement, payouts, destinations, collections, ledger corrections.
   'POST /admin/settlements/runs': yes,
@@ -1174,6 +1219,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'courier.cash_remittance': true,
   'courier.own_change': true,
   'payments.cash_answer': true,
+  'orders.item_claims': true,
   'payments.reconciliation': true,
   'payments.webhooks': true,
   'retention.payment_webhook_payloads': true,

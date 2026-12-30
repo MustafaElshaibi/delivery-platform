@@ -160,6 +160,26 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'Do not prepare it.',
   ),
   DELIVERY_CANCELLED: pair('أُلغي التوصيل', 'Delivery cancelled', 'Delivery cancelled.'),
+  ITEM_CLAIM_TO_ANSWER: pair(
+    'بلاغ عن صنف يحتاج ردّك',
+    'An item report needs your answer',
+    'Open the app to answer it.',
+  ),
+  ITEM_CLAIM_REPLACEMENT_OFFERED: pair(
+    'المتجر يعرض إرسال الصنف',
+    'The store offers to send the item',
+    'Open the app to answer.',
+  ),
+  ITEM_CLAIM_REPLACEMENT_ACCEPTED: pair(
+    'قبل العميل استلام الصنف البديل',
+    'The customer accepted a replacement',
+    'Open the portal to see it.',
+  ),
+  ITEM_CLAIM_DECIDED: pair(
+    'تم البت في بلاغك',
+    'Your item report was decided',
+    'Open the app to see it.',
+  ),
   SUPPORT_TICKET_REPLIED: pair('رد من الدعم', 'Support replied', 'Open the app to read it.'),
   SUPPORT_TICKET_RESOLVED: pair(
     'تم حل طلب الدعم',

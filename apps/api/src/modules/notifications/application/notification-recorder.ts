@@ -57,7 +57,9 @@ export class NotificationRecorder implements OnModuleInit {
     const storeId =
       event.eventType === 'order.acceptance_reminder_due' && orderId
         ? await this.parties.waitingForStore(orderId, tx)
-        : storeCancellationType(event, parties)
+        : storeCancellationType(event, parties) ||
+            event.eventType === 'claim.opened' ||
+            event.eventType === 'claim.replacement_answered'
           ? (parties?.storeId ?? null)
           : null;
     const handlers = storeId ? await this.merchants.orderHandlers(storeId, tx) : [];
