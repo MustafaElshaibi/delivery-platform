@@ -73231,6 +73231,10 @@
               "ONLINE"
             ]
           },
+          "onlineAvailable": {
+            "type": "boolean",
+            "description": "Whether this order could be paid online, whatever method the quote is for. Ask for a new quote to change the method"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -73308,6 +73312,7 @@
           "deliveryProvider",
           "currency",
           "paymentMethod",
+          "onlineAvailable",
           "lines",
           "itemsSubtotalMinor",
           "discountMinor",

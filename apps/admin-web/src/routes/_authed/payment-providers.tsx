@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Alert, Badge, Button, Card, TextField } from '../../components/ui';
 import { MarketSelect, useMarketSubjects } from '../../components/finance';
 import { CountryField, ListField } from '../../components/choices';
+import { StripeKeys } from '../../components/stripe-keys';
 import { useDescribeError, useLocale } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { hasPermission } from '../../lib/permissions';
@@ -119,26 +120,36 @@ function PaymentProvidersPage() {
                     {p.webhookStatus} · {label('Reconciliation', 'المطابقة')}:{' '}
                     {p.reconciliationStatus}
                   </p>
-                  <form
-                    className="flex flex-wrap items-end gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      mutation.mutate(() =>
-                        updateFn({ data: { id: p.id, credentials: { secret } } }),
-                      );
-                      setSecret('');
-                    }}
-                  >
-                    <TextField
-                      label={label('Replace secret', 'استبدال السر')}
-                      type="password"
-                      value={secret}
-                      onChange={(e) => setSecret(e.target.value)}
+                  {p.providerKey === 'stripe' ? (
+                    <StripeKeys
+                      configId={p.id}
+                      label={label}
+                      onSave={(credentials) =>
+                        mutation.mutate(() => updateFn({ data: { id: p.id, credentials } }))
+                      }
                     />
-                    <Button type="submit" disabled={!secret}>
-                      {label('Save', 'حفظ')}
-                    </Button>
-                  </form>
+                  ) : (
+                    <form
+                      className="flex flex-wrap items-end gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        mutation.mutate(() =>
+                          updateFn({ data: { id: p.id, credentials: { secret } } }),
+                        );
+                        setSecret('');
+                      }}
+                    >
+                      <TextField
+                        label={label('Replace secret', 'استبدال السر')}
+                        type="password"
+                        value={secret}
+                        onChange={(e) => setSecret(e.target.value)}
+                      />
+                      <Button type="submit" disabled={!secret}>
+                        {label('Save', 'حفظ')}
+                      </Button>
+                    </form>
+                  )}
                 </li>
               ))}
             </ul>

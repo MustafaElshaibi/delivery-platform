@@ -13,6 +13,8 @@ import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/ui.dart';
 import '../later/order_window_card.dart';
+import '../payment/order_payment_card.dart';
+import '../payment/payment_strings.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import '../support/support_pages.dart';
@@ -133,6 +135,9 @@ class OrderScreen extends ConsumerWidget {
                     gap,
                   ],
                   _Journey(key: ValueKey(orderId), order: order),
+                  if (order.paymentMethod == OrderDtoPaymentMethod.online &&
+                      order.status == OrderDtoStatus.awaitingPayment)
+                    OrderPaymentCard(orderId: orderId),
                   OrderWindowCard(order: order),
                   OrderSellerAndReceipt(order: order),
                   if (ended != null)
@@ -241,7 +246,9 @@ class OrderScreen extends ConsumerWidget {
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(
-                            s.payCash,
+                            order.paymentMethod == OrderDtoPaymentMethod.online
+                                ? PaymentStrings.of(context).paidOnline
+                                : s.payCash,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

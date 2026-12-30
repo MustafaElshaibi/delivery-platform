@@ -12,3 +12,12 @@ final diallerProvider = Provider<Dialler>(
         mode: LaunchMode.externalApplication,
       ),
 );
+
+/// Opens the provider's payment page over the app, where closing it leads back to the order.
+/// Replaced in tests.
+typedef PaymentPageOpener = Future<bool> Function(Uri page);
+
+final paymentPageProvider = Provider<PaymentPageOpener>(
+  (ref) =>
+      (page) => launchUrl(page, mode: LaunchMode.inAppBrowserView),
+);

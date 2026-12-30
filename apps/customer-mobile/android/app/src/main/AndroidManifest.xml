@@ -52,6 +52,8 @@
     <queries>
         <!-- Call the courier (T-DELIVERY-015). -->
         <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
+        <!-- The payment page opens over the app (T-PAYMENT-010). -->
+        <intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

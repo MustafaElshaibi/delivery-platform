@@ -20,12 +20,15 @@ import '../later/later_strings.dart';
 import '../later/window_picker.dart';
 import '../orders/order_tracking.dart';
 import '../orders/seller_line.dart';
+import '../payment/order_payment_card.dart';
+import '../payment/payment_method_section.dart';
+import '../payment/payment_strings.dart';
 import '../shop_providers.dart';
 import 'checkout_address.dart';
 import 'delivery_instructions.dart';
 import 'pays_with.dart';
 
-/// Review the server's quote for the cart and place a cash order.
+/// Review the server's quote for the cart and place the order.
 ///
 /// - **One Idempotency-Key per quote.** A retry after a lost response sends the same key and
 ///   body, so the server replays the first result instead of creating a second order. A new
@@ -39,6 +42,9 @@ import 'pays_with.dart';
 /// - **A later time** (T-ORDER-011) is offered only when the store says so. A chosen time that
 ///   stops working never turns into an order for now: the order button goes away and the
 ///   customer chooses again. The cart is not touched.
+/// - **Card** (T-PAYMENT-010) is offered only when the quote says so, and for an order for now
+///   (D-113). Another method is another quote. The order is placed first; its payment page opens
+///   then, and the order screen can open it again.
 /// - **A verified phone** is required to place an order (D-021): unverified customers confirm
 ///   first and come back here.
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -67,6 +73,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   ({String? paysWith, String instructions})? _sent;
 
   Set<PlaceOrderDtoDeliveryInstructionsItemValue> _instructions = const {};
+
+  /// Whether the quotes are asked for paying by card.
+  bool _online = false;
+
+  /// Why the method is not the one asked for.
+  String? _methodNotice;
 
   /// The code the shown quote was asked with.
   String? _code;
@@ -97,14 +109,37 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     super.dispose();
   }
 
-  /// A quote with the kept code. A refused code is dropped, said next to the field, and the
-  /// quote is the one without it.
+  /// A quote with the kept code and method. A method the server refuses is changed to the other
+  /// one when that is possible, and said.
   Future<QuoteDto> _quoteWithCode(String addressId, AppStrings s) async {
+    try {
+      return await _quoteForMethod(addressId, s);
+    } on ServerRejection catch (e) {
+      if (_online && e.code == 'PAYMENT_METHOD_UNAVAILABLE') {
+        _online = false;
+        _methodNotice = PaymentStrings.forLocale(s.locale).notNow;
+      } else if (!_online &&
+          _windowStart == null &&
+          e.details.any(
+            (d) => d.field == 'alternative' && d.issue == 'ONLINE',
+          )) {
+        _online = true;
+        _methodNotice = failureMessage(e, s);
+      } else {
+        rethrow;
+      }
+      return _quoteForMethod(addressId, s);
+    }
+  }
+
+  /// A refused code is dropped, said next to the field, and the quote is the one without it.
+  Future<QuoteDto> _quoteForMethod(String addressId, AppStrings s) async {
     final orders = ref.read(orderRepositoryProvider);
     final start = _windowStart;
     try {
       return await orders.quote(
         addressId,
+        online: _online,
         promoCode: _code,
         windowStartsAt: start,
       );
@@ -112,7 +147,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (_code == null || !e.code.startsWith('PROMO_CODE_')) rethrow;
       _code = null;
       _codeError = failureMessage(e, s);
-      return orders.quote(addressId, windowStartsAt: start);
+      return orders.quote(addressId, online: _online, windowStartsAt: start);
     }
   }
 
@@ -172,10 +207,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (addressId == null || _applying || _busy) return;
     final s = AppStrings.of(context);
     final before = _windowStart;
+    final wasOnline = _online;
     setState(() {
       _applying = true;
       _error = null;
+      _methodNotice = null;
       _windowStart = start;
+      // D-113: an order for a later time is paid in cash.
+      if (start != null) _online = false;
     });
     try {
       final quote = await _quoteWithCode(addressId, s);
@@ -203,6 +242,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
       setState(() {
         _windowStart = before;
+        _online = wasOnline;
         final message = failureMessage(error, s);
         if (_choosing case final choosing?) {
           _choosing = _Choosing(message, picker: choosing.picker);
@@ -250,6 +290,32 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (picked != null && mounted) await _useTime(picked.startsAt);
   }
 
+  /// Prices the cart for the other way of paying. A failure leaves what is shown.
+  Future<void> _useMethod(bool online) async {
+    final addressId = _addressId;
+    if (addressId == null || _applying || _busy) return;
+    final s = AppStrings.of(context);
+    final before = _online;
+    setState(() {
+      _applying = true;
+      _error = null;
+      _methodNotice = null;
+      _online = online;
+    });
+    try {
+      final quote = await _quoteWithCode(addressId, s);
+      if (mounted) setState(() => _adopt(quote, changed: false));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _online = before;
+        _error = failureMessage(error, s);
+      });
+    } finally {
+      if (mounted) setState(() => _applying = false);
+    }
+  }
+
   /// Applies [code], or removes the kept one when null. A refusal leaves the shown quote as it is.
   Future<void> _useCode(String? code) async {
     final addressId = _addressId;
@@ -263,7 +329,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     try {
       final quote = await ref
           .read(orderRepositoryProvider)
-          .quote(addressId, promoCode: code, windowStartsAt: _windowStart);
+          .quote(
+            addressId,
+            online: _online,
+            promoCode: code,
+            windowStartsAt: _windowStart,
+          );
       if (!mounted) return;
       setState(() {
         _code = code;
@@ -302,6 +373,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _quote = null;
       _choosing = null;
       _windowStart = null;
+      _methodNotice = null;
     });
     try {
       final address = await ref.read(deliveryAddressProvider.future);
@@ -406,12 +478,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return;
     }
 
-    final paysWith = paysWithMinor(
-      _paysWith,
-      _paysWithField.text,
-      payableMinor: quote.payableMinor,
-      exponent: store.currency.exponent.toInt(),
-    );
+    final online = _online;
+    final paysWith = online
+        ? (minor: null, valid: true)
+        : paysWithMinor(
+            _paysWith,
+            _paysWithField.text,
+            payableMinor: quote.payableMinor,
+            exponent: store.currency.exponent.toInt(),
+          );
     if (!paysWith.valid) {
       // Said on the field, which is the last thing in the list: a line in the bottom bar would
       // not fit a small phone, and a snack bar would cover the button.
@@ -451,6 +526,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             quoteId: quote.quoteId,
             addressId: addressId,
             idempotencyKey: key,
+            online: online,
             missingItemsPolicy: store.type.asksMissingItems
                 ? _missingItems
                 : null,
@@ -462,6 +538,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final push = ref.read(pushProvider);
       if (push != null) unawaited(push.requestPermissionOnce());
       if (mounted) context.go(Routes.order(order.id));
+      if (online) {
+        // The order exists whatever happens here: its screen offers to pay again.
+        unawaited(
+          openPaymentPage(providers, order.id).catchError((_) => false),
+        );
+      }
     } on ServerRejection catch (e) {
       if (e.code == 'QUOTE_ALREADY_USED') providers.invalidate(cartProvider);
       await _refused(e, s);
@@ -597,6 +679,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             localEnd: window.localEnd,
             languageCode: t.languageCode,
           );
+    final pay = PaymentStrings.of(context);
     const gap = SizedBox(height: WasselSpace.s3);
     return Column(
       children: [
@@ -705,29 +788,43 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     Row(
                       children: [
                         Icon(
-                          Icons.payments_outlined,
+                          _online
+                              ? Icons.credit_card_rounded
+                              : Icons.payments_outlined,
                           color: context.palette.success,
                         ),
                         const SizedBox(width: WasselSpace.s3),
-                        Expanded(child: Text(s.payCash)),
+                        Expanded(
+                          child: Text(_online ? pay.paidOnline : s.payCash),
+                        ),
                       ],
                     ),
                     if (window != null) _laterSummary(t, q, window, windowText),
                   ],
                 ),
               ),
-              gap,
-              PaysWithSection(
-                choice: _paysWith,
-                amount: _paysWithField,
-                showError: _paysWithError,
-                enabled: !_busy,
-                onChanged: (v) => setState(() {
-                  _paysWith = v;
-                  _paysWithError = false;
-                  _error = null;
-                }),
-              ),
+              if (q.onlineAvailable || _online) ...[
+                gap,
+                PaymentMethodSection(
+                  online: _online,
+                  enabled: !_busy && !_applying,
+                  onChanged: _useMethod,
+                ),
+              ],
+              if (!_online) ...[
+                gap,
+                PaysWithSection(
+                  choice: _paysWith,
+                  amount: _paysWithField,
+                  showError: _paysWithError,
+                  enabled: !_busy,
+                  onChanged: (v) => setState(() {
+                    _paysWith = v;
+                    _paysWithError = false;
+                    _error = null;
+                  }),
+                ),
+              ],
             ],
           ),
         ),
@@ -739,6 +836,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 icon: Icons.price_change_outlined,
                 message: s.quoteChanged,
               ),
+              gap,
+            ],
+            if (_methodNotice case final notice?) ...[
+              Notice(key: const Key('method-notice'), message: notice),
               gap,
             ],
             ErrorText(_error),
@@ -759,7 +860,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
             const SizedBox(height: WasselSpace.s2),
             BusyButton(
-              label: s.placeOrder,
+              label: _online ? pay.orderAndPay : s.placeOrder,
               busy: _busy || _applying,
               onPressed: () => _place(store),
             ),

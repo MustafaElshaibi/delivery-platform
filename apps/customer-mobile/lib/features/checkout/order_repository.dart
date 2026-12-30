@@ -4,7 +4,7 @@ import 'package:dp_mobile_core/map.dart' show MapPlace;
 
 typedef CourierContact = OrdersCourierResponse200Data;
 
-/// Quotes and cash orders. Prices, fees, rounding and totals all come from the server
+/// Quotes, orders and their payment. Prices, fees, rounding and totals all come from the server
 /// (plan §19.4); the app never adds anything up.
 class OrderRepository {
   OrderRepository(this._mobile);
@@ -14,14 +14,16 @@ class OrderRepository {
   /// A fresh, server-computed price for the current cart delivered to [addressId].
   Future<QuoteDto> quote(
     String addressId, {
+    bool online = false,
     String? promoCode,
     DateTime? windowStartsAt,
   }) async => (await callApi(
     () => _mobile.api.orders.cartQuote(
       body: QuoteRequestDto(
         addressId: addressId,
-        // D-018a: cash only until online payments exist.
-        paymentMethod: QuoteRequestDtoPaymentMethod.cash,
+        paymentMethod: online
+            ? QuoteRequestDtoPaymentMethod.online
+            : QuoteRequestDtoPaymentMethod.cash,
         promoCode: promoCode,
         // Null: an order for now, and the field is not sent.
         windowStartsAt: windowStartsAt,
@@ -44,12 +46,13 @@ class OrderRepository {
       (await callApi(() => _mobile.api.orders.ordersQuote(quoteId: quoteId)))
           .data;
 
-  /// Places a cash order for [quoteId]. The same [idempotencyKey] with the same body replays the
+  /// Places an order for [quoteId]. The same [idempotencyKey] with the same body replays the
   /// first result, so a retry after a lost response never creates a second order.
   Future<OrderDto> place({
     required String quoteId,
     required String addressId,
     required String idempotencyKey,
+    bool online = false,
     PlaceOrderDtoMissingItemsPolicy? missingItemsPolicy,
     String? customerPaysWithMinor,
     List<PlaceOrderDtoDeliveryInstructionsItemValue> deliveryInstructions =
@@ -60,7 +63,9 @@ class OrderRepository {
       body: PlaceOrderDto(
         quoteId: quoteId,
         addressId: addressId,
-        paymentMethod: PlaceOrderDtoPaymentMethod.cash,
+        paymentMethod: online
+            ? PlaceOrderDtoPaymentMethod.online
+            : PlaceOrderDtoPaymentMethod.cash,
         missingItemsPolicy: missingItemsPolicy,
         customerPaysWithMinor: customerPaysWithMinor,
         deliveryInstructions: deliveryInstructions.isEmpty
@@ -71,6 +76,23 @@ class OrderRepository {
               ],
       ),
     ),
+  )).data;
+
+  /// Starts or resumes paying for an online order: the provider's page to open. Never keep, log
+  /// or share its address.
+  Future<CheckoutSessionDto> startPayment(
+    String orderId, {
+    required String idempotencyKey,
+  }) async => (await callApi(
+    () => _mobile.api.payments.customerPaymentCheckoutSession(
+      orderId: orderId,
+      idempotencyKey: idempotencyKey,
+    ),
+  )).data;
+
+  /// What the server knows about the online payment of an order.
+  Future<OnlinePaymentDto> payment(String orderId) async => (await callApi(
+    () => _mobile.api.payments.customerPaymentStatus(orderId: orderId),
   )).data;
 
   /// Cancels the order (D-007: no fee while it is not accepted; the server decides). The same
