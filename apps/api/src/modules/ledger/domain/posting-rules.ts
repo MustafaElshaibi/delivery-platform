@@ -12,7 +12,7 @@ import { DomainError, type ErrorDetail } from '../../../common/errors/domain-err
  */
 
 export type LedgerSide = 'DEBIT' | 'CREDIT';
-export type LedgerOwnerType = 'PLATFORM' | 'MERCHANT' | 'COURIER' | 'CUSTOMER';
+export type LedgerOwnerType = 'PLATFORM' | 'MERCHANT' | 'COURIER' | 'CUSTOMER' | 'EMPLOYEE';
 
 export interface PostingLine {
   accountId: string;

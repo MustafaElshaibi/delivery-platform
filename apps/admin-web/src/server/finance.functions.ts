@@ -28,6 +28,8 @@ export type Destination = Schemas['DestinationDto'];
 export type Collection = Schemas['CollectionDto'];
 export type Adjustment = Schemas['AdjustmentDto'];
 export type PostingRule = Schemas['PostingRuleDto'];
+export type OfficeCashRecord = Schemas['OfficeCashRecordDto'];
+export type OfficeCashOverview = Schemas['OfficeCashOverviewDto'];
 export type FinancialPosition = Schemas['FinancialPositionDto'];
 export type IncomeSummary = Schemas['IncomeSummaryDto'];
 export type Movements = Schemas['MovementsReportDto'];
@@ -213,6 +215,51 @@ export const finAdjustments = createServerFn({ method: 'GET' })
     ),
   );
 
+const OFFICE_CASH_TYPES = [
+  'BANK_DEPOSIT',
+  'OFFICE_COUNT',
+  'SHORTAGE_RESOLUTION',
+  'OVERAGE_RETURN',
+  'DEBT_REPAYMENT',
+  'SHORTAGE_PAYMENT',
+  'EXTRA_CASH',
+  'EXTRA_CASH_RETURN',
+  'COMPANY_TRANSFER',
+  'BANK_CHARGE',
+  'REVERSAL',
+] as const;
+
+export const finOfficeCashOverview = createServerFn({ method: 'GET' })
+  .validator(z.object({ marketId: uuid }))
+  .handler(async ({ data }): Promise<Result<OfficeCashOverview>> =>
+    call((api) => api.GET('/api/v1/admin/office-cash/overview', { params: { query: data } })),
+  );
+
+export const finOfficeCashRecords = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({
+      marketId: uuid,
+      type: z.enum(OFFICE_CASH_TYPES).optional(),
+      status: z.enum(['PROPOSED', 'CONFIRMED', 'REJECTED']).optional(),
+      cursor,
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<Page<OfficeCashRecord>>> =>
+    call((api) =>
+      api.GET('/api/v1/admin/office-cash/records', { params: { query: { ...data, limit: 50 } } }),
+    ),
+  );
+
+export const finOfficeCashEvidence = createServerFn({ method: 'GET' })
+  .validator(z.object({ recordId: uuid, which: z.enum(['PROPOSAL', 'DECISION']) }))
+  .handler(async ({ data }): Promise<Result<{ url: string }>> =>
+    call((api) =>
+      api.GET('/api/v1/admin/office-cash/records/{recordId}/evidence', {
+        params: { path: { recordId: data.recordId }, query: { which: data.which } },
+      }),
+    ),
+  );
+
 export const finPostingRules = createServerFn({ method: 'GET' }).handler(
   async (): Promise<Result<PostingRule[]>> =>
     call((api) => api.GET('/api/v1/admin/accounting/posting-rules')),
@@ -234,6 +281,7 @@ export const EVIDENCE_PURPOSES = [
   'PAYOUT_EVIDENCE',
   'LEDGER_ADJUSTMENT_EVIDENCE',
   'REFUND_EVIDENCE',
+  'OFFICE_CASH_EVIDENCE',
 ] as const;
 export const EVIDENCE_FILE_TYPES = ['image/png', 'image/jpeg', 'application/pdf'] as const;
 export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
@@ -290,6 +338,17 @@ export const FINANCE_ACTIONS = {
   'adjustment.propose': { path: '/adjustments', idem: true, ledger: true },
   'adjustment.approve': { path: '/adjustments/:id/approve', idem: true, ledger: true },
   'adjustment.reject': { path: '/adjustments/:id/reject', idem: true, ledger: true },
+  'officeCash.propose': { path: '/records', idem: true, root: '/api/v1/admin/office-cash' },
+  'officeCash.confirm': {
+    path: '/records/:id/confirm',
+    idem: true,
+    root: '/api/v1/admin/office-cash',
+  },
+  'officeCash.reject': {
+    path: '/records/:id/reject',
+    idem: true,
+    root: '/api/v1/admin/office-cash',
+  },
 } as const;
 export type FinanceAction = keyof typeof FINANCE_ACTIONS;
 const ACTION_KEYS = Object.keys(FINANCE_ACTIONS) as [FinanceAction, ...FinanceAction[]];
@@ -311,7 +370,8 @@ export const finAct = createServerFn({ method: 'POST' })
     }),
   )
   .handler(async ({ data }): Promise<Result<Json>> => {
-    const spec: { path: string; idem: boolean; ledger?: boolean } = FINANCE_ACTIONS[data.action];
+    const spec: { path: string; idem: boolean; ledger?: boolean; root?: string } =
+      FINANCE_ACTIONS[data.action];
     if (spec.path.includes(':id') && !data.id) {
       return { ok: false, error: { code: 'VALIDATION_FAILED', message: 'An id is required.' } };
     }
@@ -321,7 +381,7 @@ export const finAct = createServerFn({ method: 'POST' })
         error: { code: 'VALIDATION_FAILED', message: 'An idempotency key is required.' },
       };
     }
-    const root = spec.ledger ? '/api/v1/admin/ledger' : '/api/v1/admin/settlements';
+    const root = spec.root ?? (spec.ledger ? '/api/v1/admin/ledger' : '/api/v1/admin/settlements');
     const path = `${root}${spec.path.replace(':id', data.id ?? '')}`;
     return call((api) =>
       (api as unknown as LooseClient).POST(path, {

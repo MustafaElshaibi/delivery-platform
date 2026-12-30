@@ -117,7 +117,10 @@ describe('Item claims (real API + PostgreSQL)', () => {
   }
 
   /** A finished private upload of `auth` (the bytes are not needed here). */
-  async function upload(auth: Auth, purpose: 'ITEM_CLAIM_PHOTO' | 'REFUND_EVIDENCE') {
+  async function upload(
+    auth: Auth,
+    purpose: 'ITEM_CLAIM_PHOTO' | 'REFUND_EVIDENCE' | 'OFFICE_CASH_EVIDENCE',
+  ) {
     const owner = await userId(auth);
     const id = randomUUID();
     await prisma.storedFile.create({
@@ -677,6 +680,106 @@ describe('Item claims (real API + PostgreSQL)', () => {
     expect(next.periodNetMinor).toBe(-108_000n);
     // Nothing asks the store for money.
     expect(await prisma.settlementCollection.count({ where: { statementId: next.id } })).toBe(0);
+  });
+
+  /** The office cash records (T-SETTLEMENT-008), every flow on. */
+  const useOfficeCash = (marketId: string) =>
+    orders.setPolicy(financeA, 'accounting.office_cash', 'MARKET', marketId, {
+      bankDeposits: true,
+      officeCounts: true,
+      debtRepayments: true,
+      shortagePayments: true,
+      extraCash: true,
+      companyTransfers: true,
+      bankCharges: true,
+      bankName: 'Test Bank',
+    });
+  const officeRecord = (body: object) =>
+    post(financeA, '/admin/office-cash/records', { reason: 'Item claim test', ...body }).expect(
+      201,
+    );
+  const officeOverview = async (marketId: string) =>
+    (await get(financeB, `/admin/office-cash/overview?marketId=${marketId}`).expect(200)).body.data;
+
+  it('a cash handover needs that much in the office, and is paid once it is there', async () => {
+    const t = await delivered();
+    await useOfficeCash(t.marketId);
+    // All the collected cash leaves for the bank: the office holds nothing.
+    await officeRecord({
+      type: 'BANK_DEPOSIT',
+      marketId: t.marketId,
+      amountMinor: t.payable.toString(),
+    });
+    const claimId = await opened(t);
+    await answerBoth(t, claimId);
+    const decided = await decide(t, claimId, 'STORE_AT_FAULT');
+    const recorded = await post(financeA, `/admin/refunds/${decided.refundId!}/disbursement`, {
+      channel: 'CASH_HANDOVER',
+      evidenceFileId: await upload(financeA, 'REFUND_EVIDENCE'),
+    }).expect(201);
+    const disbursementId = recorded.body.data.id as string;
+    const confirmIt = () =>
+      post(financeB, `/admin/refund-disbursements/${disbursementId}/confirm`, {
+        expectedVersion: 0,
+      });
+    const state = async () => ({
+      claim: (await get(financeA, `/admin/claims/${claimId}`).expect(200)).body.data as Staff,
+      refund: await prisma.refund.findUniqueOrThrow({ where: { id: decided.refundId! } }),
+      disbursement: await prisma.refundDisbursement.findUniqueOrThrow({
+        where: { id: disbursementId },
+      }),
+      books: await balances(t.marketId),
+      drawer: await balance('platform_cash', t.marketId),
+    });
+    const before = await state();
+
+    expect(code(await confirmIt())).toEqual([422, 'OFFICE_CASH_INSUFFICIENT']);
+    expect(await state()).toEqual(before);
+    expect([before.claim.status, before.claim.refundState, before.disbursement.status]).toEqual([
+      'DECIDED',
+      'WAITING',
+      'RECORDED',
+    ]);
+
+    // Money comes back to the office: the same record can be confirmed.
+    const back = await officeRecord({
+      type: 'COMPANY_TRANSFER',
+      marketId: t.marketId,
+      amountMinor: UNIT.toString(),
+      direction: 'IN',
+      moneyPlace: 'OFFICE',
+      bankReference: 'BOOKS-1',
+      evidenceFileId: await upload(financeA, 'OFFICE_CASH_EVIDENCE'),
+    });
+    await post(financeB, `/admin/office-cash/records/${back.body.data.id}/confirm`, {
+      expectedVersion: 1,
+    }).expect(200);
+    await confirmIt().expect(200);
+    const after = await state();
+    expect([after.claim.refundState, after.refund.status]).toEqual(['PAID', 'SUCCEEDED']);
+    expect([after.books.owed, after.drawer]).toEqual([0n, 0n]);
+  });
+
+  it('an approved, unpaid claim is owed money and lowers the company transfer limit', async () => {
+    const t = await delivered();
+    await useOfficeCash(t.marketId);
+    const claimId = await opened(t);
+    await answerBoth(t, claimId);
+    const before = (await officeOverview(t.marketId)).transferLimit;
+    await decide(t, claimId, 'PLATFORM_AT_FAULT');
+    const after = (await officeOverview(t.marketId)).transferLimit;
+    const moved = (field: string) => BigInt(after[field]) - BigInt(before[field]);
+    // refunds_payable is owed; expense_customer_refunds comes off the earnings.
+    expect([moved('moneyMinor'), moved('owedMinor'), moved('resultMinor')]).toEqual([
+      0n,
+      UNIT,
+      -UNIT,
+    ]);
+    const free = BigInt(after.moneyMinor) - BigInt(after.owedMinor);
+    const earned = BigInt(after.resultMinor);
+    const expected = free < earned ? free : earned;
+    expect(after.limitMinor).toBe((expected > 0n ? expected : 0n).toString());
+    expect(BigInt(after.limitMinor)).toBeLessThanOrEqual(BigInt(before.limitMinor));
   });
 
   it('is refused in production until the rules are confirmed', () => {

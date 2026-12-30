@@ -311,6 +311,15 @@ export const envSchema = z
       .default('false')
       .transform((v) => v === 'true'),
     /**
+     * T-SETTLEMENT-008: the office and courier cash records (D-173) use posting rules no
+     * accountant has confirmed. While false they are refused in production, whatever the market
+     * policy says. No effect elsewhere.
+     */
+    OFFICE_CASH_PRODUCTION_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    /**
      * Email without a configured provider route (T-NOTIFY-004): Mailpit in development, e.g.
      * smtp://127.0.0.1:1025. smtps:// for implicit TLS. Production always requires TLS.
      */

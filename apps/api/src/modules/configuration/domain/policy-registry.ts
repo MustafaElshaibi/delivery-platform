@@ -374,6 +374,24 @@ const settlementReconciliation = z
   })
   .strict();
 
+/**
+ * Office and courier cash postings (T-SETTLEMENT-008, D-173a to D-173h). Every flow is off until
+ * Finance switches it on for a market; in production they also need the deployment gate.
+ */
+const officeCash = z
+  .object({
+    bankDeposits: z.boolean(),
+    officeCounts: z.boolean(),
+    debtRepayments: z.boolean(),
+    shortagePayments: z.boolean(),
+    extraCash: z.boolean(),
+    companyTransfers: z.boolean(),
+    bankCharges: z.boolean(),
+    // The bank is not chosen (D-074e): a setting, never a name in the code.
+    bankName: z.string().trim().min(2).max(100).optional(),
+  })
+  .strict();
+
 const orderAcceptance = z
   .object({ timeoutMinutes: int(2, 120), reminderMinutes: int(1, 60) })
   .strict()
@@ -1645,6 +1663,51 @@ export const POLICIES = {
     fields: [{ name: 'enabled', label: 'Allow recovery adjustments', unit: 'flag', kind: 'bool' }],
     defaultValue: { enabled: false },
     appliesTo: 'Recovery adjustments proposed or approved after the change.',
+  }),
+  'accounting.office_cash': define({
+    key: 'accounting.office_cash',
+    family: 'platform',
+    title: 'Office and courier cash',
+    description:
+      'Which office and courier cash records Finance may make (D-173). Each needs two people. Development posting rules that no accountant has reviewed: in production they stay refused until the deployment allows them. All off by default.',
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: officeCash,
+    fields: [
+      { name: 'bankDeposits', label: 'Bank deposits', unit: 'flag', kind: 'bool' },
+      { name: 'officeCounts', label: 'Office cash counts', unit: 'flag', kind: 'bool' },
+      {
+        name: 'debtRepayments',
+        label: 'Courier repays a debt in cash',
+        unit: 'flag',
+        kind: 'bool',
+      },
+      {
+        name: 'shortagePayments',
+        label: 'Courier brings missing cash',
+        unit: 'flag',
+        kind: 'bool',
+      },
+      { name: 'extraCash', label: 'Extra cash from a courier', unit: 'flag', kind: 'bool' },
+      {
+        name: 'companyTransfers',
+        label: 'Transfers with the company books',
+        unit: 'flag',
+        kind: 'bool',
+      },
+      { name: 'bankCharges', label: 'Bank charges', unit: 'flag', kind: 'bool' },
+      { name: 'bankName', label: 'Bank for deposits', unit: 'none', kind: 'text', optional: true },
+    ],
+    defaultValue: {
+      bankDeposits: false,
+      officeCounts: false,
+      debtRepayments: false,
+      shortagePayments: false,
+      extraCash: false,
+      companyTransfers: false,
+      bankCharges: false,
+    },
+    appliesTo: 'Records made, and confirmations given, after the change.',
   }),
   'promotions.limits': define({
     key: 'promotions.limits',

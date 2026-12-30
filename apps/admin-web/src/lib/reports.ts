@@ -30,7 +30,7 @@ export const LEDGER_MOMENT_REPORTS = [
 
 const id = z.uuid();
 const instant = z.iso.datetime();
-const OWNERS = ['MERCHANT', 'COURIER', 'CUSTOMER'] as const;
+const OWNERS = ['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE'] as const;
 
 /** One report and what it covers. The API says what is missing or not allowed. */
 export const reportQuestion = z.discriminatedUnion('report', [

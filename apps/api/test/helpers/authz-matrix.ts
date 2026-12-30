@@ -43,6 +43,8 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payout_destinations.manage': ['FINANCE', 'SUPER_ADMIN'],
   'ledger.adjustments.propose': ['FINANCE', 'SUPER_ADMIN'],
   'ledger.adjustments.approve': ['FINANCE', 'SUPER_ADMIN'],
+  'office_cash.record': ['FINANCE', 'SUPER_ADMIN'],
+  'office_cash.approve': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'payments.outgoing.hold': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -429,7 +431,18 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/ledger/adjustments/:adjustmentId/approve
     POST /admin/ledger/adjustments/:adjustmentId/reject
   `),
+  'office_cash.record': lines(`
+    POST /admin/office-cash/records
+  `),
+  'office_cash.approve': lines(`
+    POST /admin/office-cash/records/:recordId/confirm
+    POST /admin/office-cash/records/:recordId/reject
+  `),
   'accounting.read': lines(`
+    GET /admin/office-cash/overview
+    GET /admin/office-cash/records
+    GET /admin/office-cash/records/:recordId
+    GET /admin/office-cash/records/:recordId/evidence
     GET /admin/accounting/report-documents/:report
     GET /admin/accounting/report-documents/:report/file
     GET /admin/choices/ledger-accounts
@@ -1120,6 +1133,9 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/ledger/adjustments': yes,
   'POST /admin/ledger/adjustments/:adjustmentId/approve': yes,
   'POST /admin/ledger/adjustments/:adjustmentId/reject': yes,
+  'POST /admin/office-cash/records': yes,
+  'POST /admin/office-cash/records/:recordId/confirm': yes,
+  'POST /admin/office-cash/records/:recordId/reject': yes,
 
   // Configuration: policies, pricing, providers.
   'PUT /admin/policies/:key/scopes/:scope': byPolicy,
@@ -1218,6 +1234,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'settlement.reconciliation': true,
   'settlement.destination_after_return': true,
   'ledger.adjustments': true,
+  'accounting.office_cash': true,
   'settlement.courier_receivable_offset': true,
   'courier.cash_limit': true,
   'merchant.debt_limit': true,

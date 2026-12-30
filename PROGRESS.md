@@ -6,6 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
+- **80, office and courier cash** (2026-12-30): bank deposits, office counts, courier repayments, extra cash, company transfers and bank charges, each decided by a second person (T-SETTLEMENT-008). Development posting rules, off by default and refused in production until an accountant confirms them. Two migrations. Deploy the API before the console. [Note](docs/sessions/2026-12-30-session-80-office-cash.md)
 - **77, payout follow-ups** (2026-12-30): a bank account is verified again after a returned payout (D-052, on by default), the payout provider's webhook secret can be replaced safely, and a bank return can be approved from the console again (T-SETTLEMENT-007). One migration. Deploy the API before the console. Only D-050 is still open. [Note](docs/sessions/2026-12-30-session-77-payout-followups.md)
 - **78, checking the reports** (2026-12-30): browser suite, screens and files of T-SETTLEMENT-010 checked, seven defects fixed. No migration. Not yet opened in Microsoft Office. [Note](docs/sessions/2026-12-30-session-78-report-checks.md)
 - **Phase 8 accounting choices** (2026-12-30): the owner approved D-173a to D-173l, D-052, D-055, D-056, D-057 and D-060 as development rules. An accountant must still confirm them. See [`docs/open-decisions.md`](docs/open-decisions.md).

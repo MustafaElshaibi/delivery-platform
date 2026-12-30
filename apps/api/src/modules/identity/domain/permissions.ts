@@ -49,6 +49,10 @@ export const Permission = {
   /** Approve or reject a ledger adjustment (step-up; never one's own). Finance, SUPER_ADMIN. */
   LEDGER_ADJUSTMENTS_APPROVE: 'ledger.adjustments.approve',
   PAYMENTS_PROVIDERS_MANAGE: 'payments.providers.manage',
+  /** Record office and courier cash (deposit, count, repayment, transfer; step-up). Finance. */
+  OFFICE_CASH_RECORD: 'office_cash.record',
+  /** Confirm or reject another person's office cash record (step-up; never one's own). Finance. */
+  OFFICE_CASH_APPROVE: 'office_cash.approve',
   /** Payment, attempt and refund views and the refund proposal list (ADR-0036 §9.2). */
   PAYMENTS_READ: 'payments.read',
   /** Propose a manual refund (step-up; never decides one's own proposal). */
@@ -223,6 +227,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.LEDGER_ADJUSTMENTS_APPROVE,
     Permission.PAYMENTS_PROVIDERS_READ,
     Permission.PAYMENTS_PROVIDERS_MANAGE,
+    Permission.OFFICE_CASH_RECORD,
+    Permission.OFFICE_CASH_APPROVE,
     Permission.PAYMENTS_READ,
     Permission.REFUNDS_PROPOSE,
     Permission.REFUNDS_APPROVE,

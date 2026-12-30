@@ -176,6 +176,7 @@ export const FINANCE_TABS: FinanceGroup[] = [
     title: 'books',
     pages: [
       { to: '/finance/adjustments', label: (t) => t.finance.tabs.adjustments, all: BOOKS },
+      { to: '/finance/office-cash', label: (t) => t.officeCash.tab, all: BOOKS },
       { to: '/finance/posting-rules', label: (t) => t.finance.tabs.postingRules, all: BOOKS },
       { to: '/accounting', label: (t) => t.finance.tabs.accounting, all: BOOKS },
       { to: '/ledger-reports', label: (t) => t.finance.tabs.ledger, all: BOOKS },

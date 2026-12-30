@@ -362,6 +362,8 @@ enum LedgerOwnerType {
   MERCHANT
   COURIER
   CUSTOMER
+  /// A platform staff member who owes money after a proven fault (T-SETTLEMENT-008).
+  EMPLOYEE
 }
 
 enum LedgerSide {
@@ -419,6 +421,8 @@ model LedgerTransaction {
   /// The adjustment that produced this transaction, and any proposals to reverse it (R8).
   adjustment           LedgerAdjustment?  @relation("AdjustmentPosting")
   adjustmentsReversing LedgerAdjustment[] @relation("AdjustmentReverses")
+  officeCashDeparture  OfficeCashRecord?  @relation("OfficeCashDeparture")
+  officeCashPosting    OfficeCashRecord?  @relation("OfficeCashPosting")
 
   @@unique([sourceType, sourceId, kind])
   @@map("ledger_transactions")
@@ -580,10 +584,11 @@ model Market {
   ledgerAdjustments     LedgerAdjustment[]
   supportTickets        SupportTicket[]
 
-  reviews    Review[]
-  storeTypes StoreTypeMarket[]
-  promotions Promotion[]
-  banners    Banner[]
+  reviews           Review[]
+  storeTypes        StoreTypeMarket[]
+  promotions        Promotion[]
+  banners           Banner[]
+  officeCashRecords OfficeCashRecord[]
 
   @@map("markets")
 }
@@ -2655,6 +2660,7 @@ model CashDiscrepancy {
   /// Copied from the payment; MERCHANT differences only take NO_LEDGER_EFFECT.
   custody            CashCustody            @default(PLATFORM)
   coverage           CourierCashCoverage[]
+  officeCashRecords  OfficeCashRecord[]
 
   @@index([status, createdAt])
   @@index([marketId, status])
@@ -3044,6 +3050,7 @@ enum FilePurpose {
   STORE_COVER
   HOME_BANNER
   ITEM_CLAIM_PHOTO
+  OFFICE_CASH_EVIDENCE
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
@@ -3892,6 +3899,58 @@ model LedgerAdjustment {
   @@index([status, expiresAt])
   @@index([partyId, partyType])
   @@map("ledger_adjustments")
+}
+
+/// Owner: payments (T-SETTLEMENT-008; D-173). One office or courier cash record, made by one person
+/// and decided by another. CHECKs, partial indexes and the guard triggers are hand-written.
+model OfficeCashRecord {
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  marketId               String             @map("market_id") @db.Uuid
+  market                 Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency               String             @db.Char(3)
+  type                   String
+  /// PROPOSED | CONFIRMED | REJECTED
+  status                 String             @default("PROPOSED")
+  amountMinor            BigInt             @map("amount_minor")
+  parentId               String?            @map("parent_id") @db.Uuid
+  parent                 OfficeCashRecord?  @relation("OfficeCashChildren", fields: [parentId], references: [id], onDelete: Restrict)
+  children               OfficeCashRecord[] @relation("OfficeCashChildren")
+  discrepancyId          String?            @map("discrepancy_id") @db.Uuid
+  discrepancy            CashDiscrepancy?   @relation(fields: [discrepancyId], references: [id], onDelete: Restrict)
+  courierId              String?            @map("courier_id") @db.Uuid
+  employeeId             String?            @map("employee_id") @db.Uuid
+  countedMinor           BigInt?            @map("counted_minor")
+  bookMinor              BigInt?            @map("book_minor")
+  /// LOSS | EMPLOYEE_DEBT
+  resolution             String?
+  /// OUT | IN (company books)
+  direction              String?
+  /// OFFICE | BANK
+  moneyPlace             String?            @map("money_place")
+  bankName               String?            @map("bank_name")
+  bankReference          String?            @map("bank_reference")
+  bankReceivedMinor      BigInt?            @map("bank_received_minor")
+  returnedMinor          BigInt?            @map("returned_minor")
+  beneficiary            String?
+  reason                 String
+  evidenceFileId         String?            @map("evidence_file_id") @db.Uuid
+  decisionEvidenceFileId String?            @map("decision_evidence_file_id") @db.Uuid
+  proposedBy             String             @map("proposed_by") @db.Uuid
+  decidedBy              String?            @map("decided_by") @db.Uuid
+  decidedAt              DateTime?          @map("decided_at") @db.Timestamptz(3)
+  rejectReason           String?            @map("reject_reason")
+  departureTransactionId String?            @unique @map("departure_transaction_id") @db.Uuid
+  departureTransaction   LedgerTransaction? @relation("OfficeCashDeparture", fields: [departureTransactionId], references: [id], onDelete: Restrict)
+  postingTransactionId   String?            @unique @map("posting_transaction_id") @db.Uuid
+  postingTransaction     LedgerTransaction? @relation("OfficeCashPosting", fields: [postingTransactionId], references: [id], onDelete: Restrict)
+  version                Int                @default(1)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([marketId, type, status])
+  @@index([parentId])
+  @@index([discrepancyId])
+  @@index([courierId, marketId])
+  @@map("office_cash_records")
 }
 
 // ─── Support (module: support; T-SUPPORT-001, ADR-0040) ─────────────────────

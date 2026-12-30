@@ -86,6 +86,17 @@ Each template is a registry rule (`adjustment.<template>`, kind the same, source
 
 Questions for the accountant: the classification of goodwill as compensation expense (merchant and courier), whether commission corrections belong in `revenue_commission` in the current period, and the write-off account.
 
+## Office and courier cash (T-SETTLEMENT-008; DEVELOPMENT rules, not accountant-approved)
+
+The rules `office.*` and their accounts are in [settlement-lifecycle §13](settlement-lifecycle.md#13-office-and-courier-cash-t-settlement-008).
+They stay refused in production until confirmed. Please confirm:
+
+1. The accounts: cash in transit, office cash suspense, employee receivable, held surplus, held extra
+   courier cash, the company books account as equity, and bank charges as their own expense.
+2. A short bank count treated like an office shortage (suspense, then loss or employee debt).
+3. The limit on transfers to the company books (§13.3): is anything missing from what must stay?
+4. How long unclaimed money stays held, and how an employee debt is collected.
+
 ## Worked scenarios (minor units, illustrative only)
 
 1. **Platform courier:** merchandise B 10,000, commission C 1,000, delivery fee F 2,000, no discount or rounding. Customer pays K = R = 12,000. Dr courier cash 12,000; Cr merchant payable 9,000, commission revenue 1,000, delivery revenue 2,000. Courier earns 500: Dr courier expense 500 / Cr courier payable 500. Handover 12,000: Dr platform cash / Cr courier cash 12,000.

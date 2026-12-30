@@ -684,6 +684,7 @@ All events carry minimal payloads (ids only); notifications and realtime follow 
 | `settlement.payouts`                                          | PLATFORM, MARKET | `policies.finance.manage` | `methods` ⊆ {`BANK_TRANSFER`, `CASH`, `PROVIDER`}; `proposalExpiryHours` (1–720); `feeBearer` (only `PLATFORM` accepted until D-041); `maxSinglePayoutMinor` (optional)                                                                                                      | methods: none (no payouts until set); 72 h                                                  |
 | `settlement.reconciliation`                                   | PLATFORM, MARKET | `policies.finance.manage` | As `payments.reconciliation` (D-033 shape), plus `processingStaleSeconds`                                                                                                                                                                                                    | Same proposals as D-033                                                                     |
 | `settlement.courier_receivable_offset`                        | MARKET           | `policies.finance.manage` | `enabled` (D-038 approved: `true` allowed; it only permits a per-case, four-eyes `COURIER_RECEIVABLE_RECOVERY` adjustment, never an automatic deduction)                                                                                                                     | `false`                                                                                     |
+| `accounting.office_cash`                                      | MARKET           | `policies.finance.manage` | One flag per flow of section 13; `bankName` (2–100)                                                                                                                                                                                                                          | all `false`                                                                                 |
 | `merchant.debt_limit` (D-074)                                 | MARKET, MERCHANT | `policies.finance.manage` | `limit` (money), `warnAtPercent` (1–100, default 80). At or above it, orders the store's own couriers would collect stop ([contract](api-contracts.md#store-debt-limit-d-074))                                                                                              | **None.** Without a limit nothing is refused                                                |
 | `ledger.adjustments`                                          | PLATFORM         | `policies.finance.manage` | `proposalExpiryHours`; `enabledTemplates` (refuses templates gated by an open decision: `COURIER_PAY_REDUCTION`, `MERCHANT_RECEIVABLE_WRITE_OFF`; `REVERSAL` is listed here too)                                                                                             | 72 h; the commission and goodwill templates and `REVERSAL`                                  |
 
@@ -1076,3 +1077,67 @@ These are questions for the qualified accountant and the owner. They extend the 
 10. **Cash refund and cash payout rounding (D-043).** Is the platform's rounding loss on cash disbursements booked to `cash_rounding_result`?
 11. **Back-posted accruals (D-040).** Are approvals from earlier periods posted with today's date and a reference to the original approval time (proposed), or is a prior-period adjustment needed?
 12. **Statement cut-off.** A late-committed entry is reported in the next statement. Is that acceptable for merchant agreements, or must each statement show it as a prior-period line (as proposed)?
+
+## 13. Office and courier cash (T-SETTLEMENT-008)
+
+Built to D-173 (development rules the owner approved on 2026-12-30). **No accountant has reviewed or
+approved them.** Every record is one row of `office_cash_records`, made by one person and decided by
+another; a reversal is a new record that posts reversing entries. Each flow is off by default per
+market (`accounting.office_cash`, scope MARKET, `policies.finance.manage`; `bankName` is the
+market's bank, none is hard-coded) and, in production, refused unless
+`OFFICE_CASH_PRODUCTION_ENABLED=true` (`OFFICE_CASH_NOT_APPROVED`).
+
+### 13.1 Records and posting rules (all `office.*`, version 1, source `office_cash_record`)
+
+| Record | Posted when | Debit | Credit |
+|---|---|---|---|
+| `BANK_DEPOSIT` (D-173a) | recorded | `cash_in_transit` | `platform_cash` |
+| …its confirmation, with bank evidence | confirmed | `bank_clearing` (counted), `platform_cash` (handed back), `office_cash_suspense` (the rest) | `cash_in_transit` |
+| `OFFICE_COUNT` short (D-173b) | confirmed | `office_cash_suspense` | `platform_cash` |
+| `OFFICE_COUNT` over (D-173c) | confirmed | `platform_cash` | `office_overage_held` |
+| `SHORTAGE_RESOLUTION` loss | confirmed | `expense_cash_loss` | `office_cash_suspense` |
+| `SHORTAGE_RESOLUTION` employee debt | confirmed | `employee_receivable` (the person) | `office_cash_suspense` |
+| `OVERAGE_RETURN` | confirmed | `office_overage_held` | `platform_cash` |
+| `DEBT_REPAYMENT` (D-173d) | confirmed | `platform_cash` | `courier_receivable` |
+| `SHORTAGE_PAYMENT` (D-173e) | confirmed | `platform_cash` | `cash_remittance_suspense` or `cash_collection_suspense` |
+| `EXTRA_CASH` (D-173f) | confirmed | `platform_cash` | `courier_extra_cash_held` |
+| `EXTRA_CASH_RETURN` | confirmed | `courier_extra_cash_held` | `platform_cash` |
+| `COMPANY_TRANSFER` out (D-173g) | confirmed | `company_books_account` | `platform_cash` or `bank_clearing` |
+| `COMPANY_TRANSFER` in | confirmed | `platform_cash` or `bank_clearing` | `company_books_account` |
+| `BANK_CHARGE` (D-173h) | confirmed | `expense_bank_charges` | `bank_clearing` |
+
+`company_books_account` is equity; an employee debt is recorded and **not collected** (how is not
+decided). A confirmed tip is not posted (D-074g). Unclaimed money stays held (legal advice pending).
+
+### 13.2 Rules that hold for every record
+
+- Two different people, never the courier or employee the record is about (service and CHECK).
+- A record is `PROPOSED` then `CONFIRMED` or `REJECTED`, once; never deleted (trigger). A bank
+  deposit cannot be rejected: the money already left. A count is confirmed only while the books are
+  as they were when it was made (`OFFICE_COUNT_STALE`).
+- No posting takes an asset or held-money account below zero; checked in the same transaction under
+  the market's office cash lock. In a market with any flow on, **every** posting that credits
+  `platform_cash` (cash payouts and cash refunds too) needs that much cash in the books.
+- Lock order: courier cash, that courier's books, the market's office cash, the record row.
+- While missing cash is waiting for confirmation, the discrepancy review waits
+  (`CASH_PAYMENT_PENDING`); the review then covers only the rest.
+- A record with something built on it cannot be reversed until that is undone.
+
+### 13.3 What may move to the company books (D-173g)
+
+```
+limit = max(0, min(money − owed, result − transferredOut − notThere))
+money          = platform_cash + bank_clearing
+owed           = every LIABILITY account balance that is owed, added up account by account (no netting)
+result         = all revenue − all expense, to date
+transferredOut = confirmed, not reversed, transfers out
+notThere       = merchant_receivable + courier_receivable + employee_receivable
+                 + cash_collection_suspense + cash_remittance_suspense + office_cash_suspense
+```
+
+The cautious side everywhere: cash in transit, cash couriers still hold and money at a payment
+provider do not count as money; a transfer in never raises the earnings; receivables and suspense
+are taken off the earnings. The limit is checked when a transfer out is recorded and again when it
+is confirmed. **Not in the formula:** obligations the books do not hold yet (pay or refunds not
+accrued, taxes, outside bills).
+

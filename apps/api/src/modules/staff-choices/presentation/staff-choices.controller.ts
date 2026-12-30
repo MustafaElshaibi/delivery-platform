@@ -5,7 +5,7 @@ import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/
 import { Permission, RequirePermissions } from '../../identity/identity.public.js';
 import { StaffChoices } from '../application/staff-choices.service.js';
 
-const OWNERS = ['MERCHANT', 'COURIER', 'CUSTOMER'] as const;
+const OWNERS = ['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE'] as const;
 const ACCOUNT_ROLES = ['CUSTOMER', 'STAFF'] as const;
 
 class ChoicesQuery {

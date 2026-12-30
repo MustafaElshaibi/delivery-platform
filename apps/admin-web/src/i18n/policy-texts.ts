@@ -392,6 +392,22 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'الاقتراحات الجديدة في هذا السوق.',
     fields: { enabled: 'السماح بتسويات الاسترداد' },
   },
+  'accounting.office_cash': {
+    title: 'نقد المكتب والمندوبين',
+    description:
+      'سجلات نقد المكتب والمندوبين التي يجوز للمالية إنشاؤها (D-173). كل سجل يحتاج شخصين. قواعد ترحيل تطويرية لم يراجعها محاسب: في الإنتاج تبقى مرفوضة حتى يسمح بها إعداد النشر. كلها متوقفة افتراضيًا.',
+    appliesTo: 'السجلات المنشأة والتأكيدات المعطاة بعد التغيير.',
+    fields: {
+      bankDeposits: 'الإيداع في البنك',
+      officeCounts: 'جرد نقد المكتب',
+      debtRepayments: 'سداد المندوب دينه نقدًا',
+      shortagePayments: 'إحضار المندوب النقد الناقص',
+      extraCash: 'نقد زائد من المندوب',
+      companyTransfers: 'التحويلات مع دفاتر الشركة',
+      bankCharges: 'رسوم البنك',
+      bankName: 'بنك الإيداع',
+    },
+  },
   'payments.reconciliation': {
     title: 'مطابقة المدفوعات غير المؤكدة',
     description:

@@ -60,7 +60,7 @@ Cash behaviour is unchanged by it. The online posting matrix (its §8) is implem
 
 See the [accounting review package](accounting-review-package.md) and [ADR-0034](adr/0034-accounting-chart-and-reports.md) for the code catalogue, report design and open principal-or-agent decision.
 
-`owner` P = platform, M = merchant, C = courier, U = customer. All accounts exist per currency and market.
+`owner` P = platform, M = merchant, C = courier, U = customer, E = employee. All accounts exist per currency and market.
 
 | Code | Owner | Normal | Meaning |
 |---|---|---|---|
@@ -78,6 +78,13 @@ See the [accounting review package](accounting-review-package.md) and [ADR-0034]
 | `revenue_delivery_fee` | P | Cr | Delivery fees owned by the platform |
 | `cash_rounding_result` | P | Cr | Cash rounding gains (credit) and losses (debit) |
 | `expense_platform_discount` | P | Dr | Platform-funded discounts |
+| `cash_in_transit` | P | Dr | Office cash on its way to the bank, not yet confirmed (D-173a) |
+| `office_cash_suspense` | P | Dr | Office or deposit shortage waiting for review |
+| `employee_receivable` | E | Dr | Owed by a staff member after a proven fault; recorded only |
+| `office_overage_held` | P | Cr | Office surplus held for its owner; never income by itself |
+| `courier_extra_cash_held` | C | Cr | Extra cash from a courier, held for its owner |
+| `company_books_account` | P | Cr (equity) | Money moved to and from the company books |
+| `expense_bank_charges` | P | Dr | Bank charges not linked to a payout |
 | `expense_courier_cost` | P | Dr | Courier earnings |
 | `expense_courier_compensation` / `expense_merchant_compensation` | P | Dr | Compensation under an approved policy |
 | `expense_customer_refunds` | P | Dr | Refunds of an item claim the platform bears, and goodwill (T-PAYMENT-009) |
@@ -165,6 +172,10 @@ Net: the merchant owes 21793. Cross-check: it holds 310000 and is entitled to B 
 | **Change returned** | Recorded on the payment (`change_returned_minor`); collected = R | – |
 | **Merchant collection discrepancy** (merchant courier; short, over or disputed) | No ledger change; `cash_discrepancies` row with `custody = MERCHANT` for review | `NO_LEDGER_EFFECT` only, four eyes; no platform refund of an overpayment |
 | **Disputed collection / cash loss** | `cash_collection_suspense` | Review; approved write-off only |
+
+Missing cash a courier brings before the review reduces the suspense, and the review covers only
+the rest (D-173e). Cash that leaves or reaches the office outside a hand-in is in
+[settlement-lifecycle §13](settlement-lifecycle.md#13-office-and-courier-cash-t-settlement-008).
 
 ### 4.6 Other cases
 

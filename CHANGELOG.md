@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-30): office and courier cash (T-SETTLEMENT-008, D-173)
+
+- **Finance, Office cash** (Arabic and English): bank deposits in transit, office counts, a courier repaying a debt or bringing missing cash, extra cash, transfers with the company books, and bank charges. One person records and another decides. Off by default per market (`accounting.office_cash`) and refused in production until `OFFICE_CASH_PRODUCTION_ENABLED=true`: no accountant has confirmed the posting rules.
+- **Company transfers** out are limited to money the platform earned and does not owe to anyone.
+- **Changed:** in a market that uses any of these records, no payout or refund can take more cash from the office than the books hold. The review of a cash shortage covers only what the courier has not brought yet, and waits while brought cash is unconfirmed.
+- API: `/api/v1/admin/office-cash`, permissions `office_cash.record` and `office_cash.approve`, field `broughtMinor` on cash differences. Migrations `20270225100000_office_cash_types` and `20270225110000_office_cash_records`. Deploy the migrations and the API before the console.
+
 ### Added (2026-12-30): payout follow-ups (T-SETTLEMENT-007, D-052)
 
 - **After a bank return** the account must be verified again before the next payout is prepared, approved or sent. The admin console shows why and links the returned payout. Policy `settlement.destination_after_return` is on by default; a market can turn it off.
