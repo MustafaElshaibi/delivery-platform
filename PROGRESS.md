@@ -6,6 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
+- **82, Stripe against a real test account** (2026-12-30): the adapter, refunds and webhooks ran against Stripe test mode, and three defects were fixed (T-PAYMENT-007). No migration. Stripe's hosted page and delivery to a real webhook endpoint are not tried yet; production card payments stay disabled. [Note](docs/sessions/2026-12-30-session-82-stripe-test-run.md)
 - **79, wrong or missing items** (2026-12-30): customers report an item with a photo, the store and courier answer, and two people decide (T-PAYMENT-009). Development posting rules, off by default and refused in production until an accountant confirms them. One migration. Not yet tried on a real phone. [Note](docs/sessions/2026-12-30-session-79-item-claims.md)
 - **80, office and courier cash** (2026-12-30): bank deposits, office counts, courier repayments, extra cash, company transfers and bank charges, each decided by a second person (T-SETTLEMENT-008). Development posting rules, off by default and refused in production until an accountant confirms them. Two migrations. Deploy the API before the console. [Note](docs/sessions/2026-12-30-session-80-office-cash.md)
 - **77, payout follow-ups** (2026-12-30): a bank account is verified again after a returned payout (D-052, on by default), the payout provider's webhook secret can be replaced safely, and a bank return can be approved from the console again (T-SETTLEMENT-007). One migration. Deploy the API before the console. Only D-050 is still open. [Note](docs/sessions/2026-12-30-session-77-payout-followups.md)
@@ -66,7 +67,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 21/23 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
 | P7 Notifications and maps | 11/14 | Real delivery tests (T-NOTIFY-007); Photon data and route check in Aden (T-MAPS-004); the new app maps on a phone (T-MAPS-006) |
-| P8 Payments and settlements | 14/19 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
+| P8 Payments and settlements | 14/20 | Accountant approval of the posting rules (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007); open choices on office cash (T-SETTLEMENT-008); a phone test and the goodwill limit for item claims (T-PAYMENT-009); Stripe's hosted page and a real webhook endpoint (T-PAYMENT-007); opening the report files in Microsoft Office (T-SETTLEMENT-010) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
 | P11 Growth | 18/23 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
@@ -121,7 +122,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 - Early versions of both apps ran on one Android phone (last in session 29). Screens built since were not seen on a device, iOS was never tried, and push with the app closed needs a Firebase project.
 - The map was built and served on a development machine only; it needs the first server, and its licence points need confirming ([`docs/maps.md`](docs/maps.md)).
 - No real SMS, WhatsApp or email message was sent, so production sign-in codes and invitation emails do not work yet (D-019).
-- Stripe was tested with a fake provider and stubs, never with a live test account.
+- Stripe was tried with a real test account through its API (T-PAYMENT-007). Its hosted payment page and delivery to a real webhook endpoint were not.
 - Alerts have rules and tests but no metrics service or alert channel. Load scripts have no measured run on a server.
 - The image publishing workflow has never run, and no production key rotation was done.
 - Production retention purges stay off until the legal review (D-023).

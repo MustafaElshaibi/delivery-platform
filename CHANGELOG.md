@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-30): card payments in Stripe test mode (T-PAYMENT-007)
+
+- Retrying the start of a payment no longer fails when the payment window is short.
+- The customer is charged in the order's currency: Stripe's currency conversion is off.
+- A payment page Stripe refuses to create is reported as refused at once. A conflict or lock timeout still counts as unknown, because the page may exist.
+- Found by running the adapter, refunds and webhooks against a real Stripe test account. Production card payments stay disabled. No migration.
+
 ### Added (2026-12-30): wrong or missing items (T-PAYMENT-009, D-173)
 
 - **Customers** can report a wrong or missing item on a delivered cash order, with a photo and inside the time limit. The store and the courier answer. One person proposes the result and another approves it.
