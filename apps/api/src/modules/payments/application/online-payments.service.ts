@@ -230,9 +230,7 @@ export class OnlinePaymentsService {
       if (!adapter) throw conflict('PAYMENT_METHOD_UNAVAILABLE', 'Online payment is unavailable.');
       let outcome: PaymentProviderOutcome;
       try {
-        outcome = await adapter.initiate(
-          this.createRequest(step.attempt, step.paymentDeadline),
-        );
+        outcome = await adapter.initiate(this.createRequest(step.attempt, step.paymentDeadline));
       } catch {
         outcome = { kind: 'UNKNOWN', code: 'PROVIDER_ERROR' };
       }

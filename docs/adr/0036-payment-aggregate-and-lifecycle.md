@@ -135,7 +135,7 @@ Test mode only. Hosted Checkout (`ui_mode: hosted_page`, `mode: payment`), cards
 
 Consequences found while implementing:
 - An open Checkout Session has **no PaymentIntent** until the customer pays. The port's `REQUIRES_ACTION.providerPaymentId` is therefore optional (S1 stored it as the payment reference, which would have stored a `cs_` id there). Search by PaymentIntent metadata cannot find an unpaid session, so `findByAttempt` lists sessions by creation time and filters on `metadata.attempt_id` (consistent), and uses the Search API only for paid intents.
-- `PaymentProvider.findByAttempt` (optional) implements §12a 1 at adapter level (`FOUND`, `NONE`, `INCONCLUSIVE`). **Wiring it into the "after the replay window" branch of `OnlinePaymentsService` is not done in S2** (that branch still opens `ATTEMPT_CREATE_UNKNOWN`); it belongs to the service owner (S1/S5).
+- `PaymentProvider.findByAttempt` (optional) implements §12a 1 at adapter level (`FOUND`, `NONE`, `INCONCLUSIVE`). **Wiring it into the "after the replay window" branch of `OnlinePaymentsService` is not done in S2** (that branch still opens `ATTEMPT_CREATE_UNKNOWN`); it belongs to the service owner (S1/S5). *(Wired since: `OnlinePaymentsService.lookupAttempt`.)*
 - A session cannot outlive the payment deadline, but Stripe's minimum is 30 minutes: the adapter clamps `expires_at` into [attempt created + 35 min, attempt created + 23 h 59 min]; the deadline job still expires the session at the deadline. It counts from the attempt, not the clock, so every replay sends the same value (changed 2026-12-30, see the last addendum).
 
 ### §12 verification (sources: Stripe docs read 2026-12-11)
@@ -154,7 +154,7 @@ Consequences found while implementing:
 | Webhook tolerance | Documented default is 5 minutes (relayed from a summarised page; confirm). Payload size limit: not stated. S3. |
 | Eligibility of a Yemen-based business; Connect | **Not eligible as far as the docs show**: Yemen is not on Stripe's supported-country list. Production stays disabled. Needs an owner decision (D-018a). |
 
-An optional live suite (`stripe-live.spec.ts`) runs only when `STRIPE_TEST_SECRET_KEY` is set; it creates and expires an unpaid session, moving no money.
+An optional live suite (`stripe-live.spec.ts`) runs only when `STRIPE_TEST_SECRET_KEY` is set. It was widened and first run on 2026-12-30 (last addendum), which supersedes the "Not verified" rows above where it says so.
 
 ## Addendum: S5 results, reconciliation (T-PAYMENT-005, 2026-12-12)
 
