@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/account/account_screen.dart';
 import '../../features/account/security_page.dart';
 import '../../features/cash/my_cash_screen.dart';
+import '../../features/claims/claims_screen.dart';
 import '../../features/jobs/customer_chat.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/second_factor_page.dart';
@@ -99,6 +100,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.notifications,
         builder: (_, _) => const NotificationsScreen(),
       ),
+      GoRoute(path: Routes.claims, builder: (_, _) => const ClaimsScreen()),
       GoRoute(
         path: Routes.nominations,
         builder: (_, _) => const NominationsScreen(),

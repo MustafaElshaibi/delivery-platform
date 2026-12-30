@@ -3,6 +3,7 @@
  * provide every key (the compiler checks it). Functions take the values a text includes.
  */
 import { coverageEn } from './coverage.en';
+import { claimErrorsEn, claimsEn } from './claims.en';
 import { courierErrorsEn, couriersEn } from './couriers.en';
 import { importErrorsEn, importEn } from './import.en';
 import { laterEn } from './later.en';
@@ -31,6 +32,7 @@ export const en = {
     noComment: 'No comment',
     stars: (n: number) => `Rated ${n} out of 5`,
   },
+  claims: claimsEn,
   couriers: couriersEn,
   offers: offersEn,
   receipt: receiptEn,
@@ -139,6 +141,7 @@ export const en = {
 
   errors: {
     RECEIPT_NOT_AVAILABLE: 'A receipt exists only for a delivered order.',
+    ...claimErrorsEn,
     ...courierErrorsEn,
     PREPARATION_TOO_EARLY:
       'Too early: the customer can still cancel this order. The time you can start is on the order.',

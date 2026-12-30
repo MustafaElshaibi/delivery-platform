@@ -113,6 +113,14 @@ void main() {
         const TicketTarget(id),
       );
       expect(
+        pushTarget({'type': 'ITEM_CLAIM_DECIDED', 'orderId': id}),
+        const OrderTarget(id),
+      );
+      expect(
+        pushTarget({'type': 'ITEM_CLAIM_TO_ANSWER', 'claimId': id}),
+        const ClaimsTarget(),
+      );
+      expect(
         pushTarget({'type': 'CASH_HAND_IN_TO_CONFIRM', 'handoverId': id}),
         const CashHandInTarget(),
       );

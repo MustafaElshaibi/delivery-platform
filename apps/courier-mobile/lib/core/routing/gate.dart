@@ -13,6 +13,7 @@ abstract final class Routes {
   static const statements = '/earnings/statements';
   static const notifications = '/notifications';
   static const nominations = '/nominations';
+  static const claims = '/claims';
 
   /// The courier's cash (T-SETTLEMENT-009).
   static const cash = '/cash';

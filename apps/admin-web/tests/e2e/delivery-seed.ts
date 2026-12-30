@@ -345,9 +345,16 @@ export async function reviewOrder(
   });
 }
 
+/** The session of an order seeded by `placeOrder`, to act as its customer. */
+export function customerOf(orderId: string): string {
+  const token = customerTokens.get(orderId);
+  if (!token) throw new Error(`No customer session for order ${orderId}`);
+  return token;
+}
+
 /** Uploads a finished picture as the holder of `token`; returns its file id. */
 export async function uploadPicture(
-  purpose: 'STORE_LOGO' | 'STORE_COVER' | 'PRODUCT_IMAGE',
+  purpose: 'STORE_LOGO' | 'STORE_COVER' | 'PRODUCT_IMAGE' | 'ITEM_CLAIM_PHOTO',
   bytes: Buffer,
   token: string,
 ): Promise<string> {
@@ -371,6 +378,7 @@ export async function uploadPicture(
 export async function placeOrder(
   branch: DeliveryBranch,
   choices: { deliveryInstructions?: string[] } = {},
+  quantity = 1,
 ): Promise<string> {
   const customer = await verifiedAccount('Customer');
   const address = await api<{ id: string }>(
@@ -390,7 +398,7 @@ export async function placeOrder(
   await api(
     'POST',
     '/cart/items',
-    { storeId: branch.storeId, productId: branch.productId, quantity: 1 },
+    { storeId: branch.storeId, productId: branch.productId, quantity },
     customer.token,
   );
   const quote = await api<{ quoteId: string }>(

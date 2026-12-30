@@ -13,6 +13,7 @@ import type { Principal, RequestContext } from '../../identity/identity.public.j
 import { LedgerService } from '../../ledger/ledger.public.js';
 import {
   CASH_OVERPAYMENT_REASON,
+  ITEM_CLAIM_REASON,
   openOverpaymentMinor,
   payableFor,
   type DisbursementChannel,
@@ -22,7 +23,7 @@ import type { RefundStatus } from '../domain/refunds.js';
 import { CASH_KINDS } from './cash-postings.service.js';
 import { type LockedOrder, OrderPaymentRegistry } from './order-payment.port.js';
 import { recordTransition } from './payment-records.js';
-import { RefundPostingsService } from './refund-postings.service.js';
+import { type ClaimSplit, RefundPostingsService } from './refund-postings.service.js';
 import { refundLimitExceeded } from './refunds.service.js';
 import {
   CAPPED_PAGE_SIZE,
@@ -42,6 +43,27 @@ export interface CashChain {
   order: LockedOrder;
   payment: Payment;
 }
+
+/** The failed cash refund a retry continues. */
+export interface Superseded {
+  id: string;
+  rootRefundId: string;
+  /** Set when the chain's liability is a claim's (T-PAYMENT-009). */
+  itemClaimId: string | null;
+}
+
+/** What a claim needs to know about an order's cash (T-PAYMENT-009). */
+export interface ClaimPaymentFacts {
+  status: string;
+  currency: string;
+  /** Who collected the cash, and whose it is (D-012); null before collection. */
+  courierId: string | null;
+  ownCourier: boolean;
+  /** What claims may still give back on this order. */
+  roomMinor: bigint;
+}
+
+export type ClaimRefundState = 'WAITING' | 'PAID' | 'FAILED';
 
 export interface DisbursementView {
   id: string;
@@ -160,11 +182,11 @@ export class CashRefundsService {
     tx: TransactionClient,
     payment: Payment,
     input: { amountMinor: bigint; supersedesRefundId?: string | null; exceptRequestId?: string },
-  ): Promise<{ supersedes?: { id: string; rootRefundId: string } }> {
+  ): Promise<{ supersedes?: Superseded }> {
     if (input.amountMinor <= 0n) {
       throw new DomainError('INVALID_INPUT', 'INVALID_AMOUNT', 'The amount is not valid.');
     }
-    let supersedes: { id: string; rootRefundId: string } | undefined;
+    let supersedes: Superseded | undefined;
     if (input.supersedesRefundId) {
       const prev = await tx.refund.findUnique({ where: { id: input.supersedesRefundId } });
       if (prev?.method === 'PROVIDER') throw d031();
@@ -188,7 +210,17 @@ export class CashRefundsService {
       if (successor > 0 || pending > 0) {
         throw conflict('REFUND_NOT_SUPERSEDABLE', 'This failed refund already has a retry.');
       }
-      supersedes = { id: prev.id, rootRefundId: prev.rootRefundId };
+      const claim =
+        prev.liability === 'ITEM_CLAIM'
+          ? await tx.refundRequest.findUniqueOrThrow({ where: { id: prev.refundRequestId! } })
+          : null;
+      supersedes = {
+        id: prev.id,
+        rootRefundId: prev.rootRefundId,
+        itemClaimId: claim?.itemClaimId ?? null,
+      };
+      // A claim's money is the platform's own debt to the customer: nothing to have held.
+      if (claim) return { supersedes };
     }
     await this.assertOverpaymentHeld(tx, payment);
     if (!supersedes && input.amountMinor > (await this.openCashOverpayment(tx, payment))) {
@@ -245,7 +277,8 @@ export class CashRefundsService {
   private async openCashOverpayment(tx: TransactionClient, payment: Payment): Promise<bigint> {
     const [booked] = await tx.$queryRaw<{ total: bigint }[]>`
       SELECT COALESCE(SUM(amount_minor), 0)::bigint AS total FROM refunds
-       WHERE payment_id = ${payment.id}::uuid AND method = 'CASH' AND root_refund_id = id`;
+       WHERE payment_id = ${payment.id}::uuid AND liability = 'CASH_OVERPAYMENT'
+         AND root_refund_id = id`;
     return openOverpaymentMinor(
       payment.collectedMinor ?? 0n,
       payment.expectedMinor,
@@ -280,12 +313,32 @@ export class CashRefundsService {
     input: {
       amountMinor: bigint;
       refundRequestId: string;
-      supersedes?: { id: string; rootRefundId: string };
+      supersedes?: Superseded;
+      actorId: string;
+      requestId: string | null;
+    },
+  ): Promise<string> {
+    return this.insertRefund(tx, chain, {
+      ...input,
+      itemClaim: Boolean(input.supersedes?.itemClaimId),
+    });
+  }
+
+  private async insertRefund(
+    tx: TransactionClient,
+    chain: CashChain,
+    input: {
+      amountMinor: bigint;
+      refundRequestId: string;
+      supersedes?: Superseded;
+      itemClaim: boolean;
       actorId: string;
       requestId: string | null;
     },
   ): Promise<string> {
     const { order, payment } = chain;
+    const reason = input.itemClaim ? ITEM_CLAIM_REASON : CASH_OVERPAYMENT_REASON;
+    const liability = input.itemClaim ? 'ITEM_CLAIM' : 'CASH_OVERPAYMENT';
     const [row] = await tx.$queryRaw<{ id: string }[]>`SELECT uuidv7()::text AS id`;
     const id = row!.id;
     try {
@@ -297,13 +350,17 @@ export class CashRefundsService {
         VALUES
           (${id}::uuid, ${payment.id}::uuid, ${payment.orderId}::uuid, ${payment.marketId}::uuid,
            ${payment.currency}, 'CASH', ${input.amountMinor}::bigint, 'MANUAL',
-           ${CASH_OVERPAYMENT_REASON}, ${input.refundRequestId}::uuid, ${`refund:${id}`},
+           ${reason}, ${input.refundRequestId}::uuid, ${`refund:${id}`},
            ${input.supersedes?.id ?? null}::uuid, ${input.supersedes?.rootRefundId ?? id}::uuid,
-           'CASH_OVERPAYMENT', now())`;
+           ${liability}, now())`;
     } catch (error) {
       const text =
         error instanceof Error ? `${error.message} ${JSON.stringify(error)}` : String(error);
-      if (/refunds_cash_overpayment_limit|payments_refund_counters_check/.test(text)) {
+      if (
+        /refunds_cash_overpayment_limit|refunds_item_claim_limit|payments_refund_counters_check/.test(
+          text,
+        )
+      ) {
         throw refundLimitExceeded();
       }
       throw error;
@@ -316,10 +373,11 @@ export class CashRefundsService {
       to: 'REQUESTED',
       actor: { type: 'USER', id: input.actorId },
       source: 'ADMIN',
-      reasonCode: CASH_OVERPAYMENT_REASON,
+      reasonCode: reason,
       requestId: input.requestId,
     });
-    if (!input.supersedes) {
+    // A claim's liability is posted by its own rule, by the caller (`createClaimRefund`).
+    if (!input.supersedes && !input.itemClaim) {
       await this.postings.cashLiability(tx, {
         rootRefundId: id,
         marketId: payment.marketId,
@@ -331,6 +389,134 @@ export class CashRefundsService {
       });
     }
     return id;
+  }
+
+  // ── claims (T-PAYMENT-009) ────────────────────────────────────────────────
+
+  /**
+   * What claims of this order may still give back: never more than was paid for the order, less
+   * what earlier claims were already granted. Zero unless the cash was collected.
+   */
+  async claimRoom(tx: TransactionClient, payment: Payment): Promise<bigint> {
+    if (payment.status !== 'COLLECTED') return 0n;
+    const collected = payment.collectedMinor ?? 0n;
+    const paid = collected < payment.expectedMinor ? collected : payment.expectedMinor;
+    const [booked] = await tx.$queryRaw<{ total: bigint }[]>`
+      SELECT COALESCE(SUM(amount_minor), 0)::bigint AS total FROM refunds
+       WHERE payment_id = ${payment.id}::uuid AND liability = 'ITEM_CLAIM' AND root_refund_id = id`;
+    const left = paid - (booked?.total ?? 0n);
+    return left > 0n ? left : 0n;
+  }
+
+  async claimPayment(
+    orderId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<ClaimPaymentFacts | null> {
+    const payment = await db.payment.findFirst({ where: { orderId, method: 'CASH' } });
+    return payment
+      ? {
+          status: payment.status,
+          currency: payment.currency,
+          courierId: payment.collectedBy,
+          ownCourier: payment.cashCustody === 'MERCHANT',
+          roomMinor: await this.claimRoom(db, payment),
+        }
+      : null;
+  }
+
+  /** Where each claim refund stands, by the refund first created (retries share its chain). */
+  async claimRefundStates(
+    refundIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, ClaimRefundState>> {
+    const rows = await db.refund.findMany({
+      where: { rootRefundId: { in: [...refundIds] } },
+      select: { rootRefundId: true, status: true },
+    });
+    const states = new Map<string, ClaimRefundState>();
+    for (const row of rows) {
+      const current = states.get(row.rootRefundId!);
+      if (row.status === 'SUCCEEDED') states.set(row.rootRefundId!, 'PAID');
+      else if (current === 'PAID') continue;
+      else if (row.status !== 'FAILED') states.set(row.rootRefundId!, 'WAITING');
+      else if (!current) states.set(row.rootRefundId!, 'FAILED');
+    }
+    return states;
+  }
+
+  /**
+   * The refund of an approved claim, in the decision's transaction (order → payment already
+   * locked): the proposal pair of a cash refund (the same two people as the claim's decision),
+   * the refund and its liability. The claim's decision row must already be APPROVED: the database
+   * checks it. Paying it back is the ordinary two-person disbursement.
+   */
+  async createClaimRefund(
+    tx: TransactionClient,
+    chain: CashChain,
+    input: {
+      claimId: string;
+      amountMinor: bigint;
+      split: ClaimSplit;
+      note: string;
+      proposerId: string;
+      approverId: string;
+      requestId: string | null;
+    },
+  ): Promise<string> {
+    const { order, payment } = chain;
+    if (input.amountMinor <= 0n || input.amountMinor > (await this.claimRoom(tx, payment))) {
+      throw refundLimitExceeded();
+    }
+    // The commission being given back must be in the books first.
+    if (!(await this.ledger.hasPosting(CASH_KINDS.delivered, 'payment', payment.id, tx))) {
+      throw conflict(
+        'CASH_DELIVERY_NOT_IN_BOOKS',
+        'This delivery is not in the books yet, so its money cannot be given back through them.',
+      );
+    }
+    const request = await tx.refundRequest.create({
+      data: {
+        paymentId: payment.id,
+        method: 'CASH',
+        orderId: payment.orderId,
+        marketId: payment.marketId,
+        currency: payment.currency,
+        amountMinor: input.amountMinor,
+        reasonCode: ITEM_CLAIM_REASON,
+        itemClaimId: input.claimId,
+        note: input.note,
+        proposedBy: input.proposerId,
+      },
+    });
+    const refundId = await this.insertRefund(tx, chain, {
+      amountMinor: input.amountMinor,
+      refundRequestId: request.id,
+      itemClaim: true,
+      actorId: input.approverId,
+      requestId: input.requestId,
+    });
+    await tx.refundRequest.update({
+      where: { id: request.id },
+      data: {
+        status: 'APPROVED',
+        decidedBy: input.approverId,
+        decidedAt: order.now,
+        refundId,
+        version: { increment: 1 },
+      },
+    });
+    await this.postings.claimLiability(tx, {
+      rootRefundId: refundId,
+      marketId: payment.marketId,
+      currency: payment.currency,
+      orderId: payment.orderId,
+      paymentId: payment.id,
+      customerId: order.customerId,
+      merchantId: order.merchantId,
+      claimId: input.claimId,
+      split: input.split,
+    });
+    return refundId;
   }
 
   // ── reads ───────────────────────────────────────────────────────────────────

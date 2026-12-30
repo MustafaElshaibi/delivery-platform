@@ -94,6 +94,7 @@ export const refundsEn = {
     GOODWILL: 'Goodwill',
     OTHER: 'Other',
     CASH_OVERPAYMENT_KEPT: 'Customer paid more, courier kept it',
+    ITEM_CLAIM: 'Claim for a wrong or missing item',
   } as Record<string, string>,
   origin: { AUTOMATIC: 'Automatic', MANUAL: 'Proposed by staff' } as Record<string, string>,
   channel: {

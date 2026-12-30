@@ -9,6 +9,8 @@ export interface MarketPostingUse {
   onlineStoreCourier: boolean;
   adjustments: boolean;
   officeCash: boolean;
+  /** Wrong or missing item claims (T-PAYMENT-009). */
+  itemClaims: boolean;
 }
 
 const CASH = /^(cash\.|refund\.disbursed\.cash$|refund\.liability\.cash_overpayment$)/;
@@ -21,6 +23,7 @@ const CARD =
  */
 export function ruleUsed(key: string, use: MarketPostingUse): boolean {
   if (key === 'online.order_completed.merchant_courier') return use.card && use.onlineStoreCourier;
+  if (key.startsWith('refund.liability.item_claim_')) return use.itemClaims;
   if (CASH.test(key)) return use.cashOnDelivery;
   if (CARD.test(key)) return use.card;
   if (key.startsWith('adjustment.')) return use.adjustments;

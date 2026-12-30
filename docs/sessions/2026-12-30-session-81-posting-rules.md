@@ -4,7 +4,7 @@
 
 ## Built
 
-- Production posting gate (D-055). Each rule declares `productionGate`; 35 are `ALWAYS_POSTS`, 16
+- Production posting gate (D-055). Each rule declares `productionGate`; 35 are `ALWAYS_POSTS`, 18
   `NEEDS_APPROVAL` (pinned in `gate.spec.ts`). In production an unapproved `NEEDS_APPROVAL` posting
   answers `422 POSTING_RULE_NOT_APPROVED` and rolls back its business change; replays pass. Market
   readiness reports `postingRules` and `onlinePaymentRules`. Outside production nothing changes.
@@ -25,7 +25,8 @@
 - A server running with `NODE_ENV=production` (the API image's default, so a staging server too)
   offers no online payment and refuses the `NEEDS_APPROVAL` postings in every market: online order
   completion, statement approval that normalises, adjustments, manual courier additions,
-  compensation, refunds after completion, discrepancy resolutions, office loss and employee debt.
+  compensation, refunds after completion, claim decisions, discrepancy resolutions, office loss and
+  employee debt.
   Cash completions, pickups, captures, refunds paid out and payouts still post. A new market cannot
   be activated there.
 
@@ -49,10 +50,12 @@
 4. An online order placed and paid before its rule lost approval cannot be completed until the rule
    is approved again.
 
-## After merging T-PAYMENT-009
+## Merged with T-PAYMENT-009
 
-Its two new rules need `productionGate: 'NEEDS_APPROVAL'` and an entry in `gate.spec.ts`, or the
-type check and that test fail.
+The two claim rules (`refund.liability.item_claim_store`, `..._platform`) are `NEEDS_APPROVAL` and
+count for readiness only where `orders.item_claims` is on. A refused decision leaves the claim
+`PROPOSED` and it can be approved later. `ITEM_CLAIM_REFUNDS_PRODUCTION_ENABLED` still refuses on
+its own.
 
 ## Checks
 

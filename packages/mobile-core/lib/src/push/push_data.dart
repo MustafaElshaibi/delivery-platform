@@ -66,6 +66,11 @@ final class OfferTarget extends PushTarget {
   String get id => offerId;
 }
 
+/// The courier's item reports to answer (T-PAYMENT-009).
+final class ClaimsTarget extends PushTarget {
+  const ClaimsTarget();
+}
+
 final class CashHandInTarget extends PushTarget {
   const CashHandInTarget();
 }
@@ -97,6 +102,8 @@ const _orderTypes = {
   'ORDER_ON_THE_WAY',
   'ORDER_DELIVERED',
   'ORDER_NOT_DELIVERED',
+  'ITEM_CLAIM_REPLACEMENT_OFFERED',
+  'ITEM_CLAIM_DECIDED',
 };
 
 const _deliveryTypes = {
@@ -143,6 +150,8 @@ PushTarget pushTarget(Map<String, Object?> data) {
       return id == null ? other : TicketTarget(id);
     case 'CASH_HAND_IN_TO_CONFIRM':
       return const CashHandInTarget();
+    case 'ITEM_CLAIM_TO_ANSWER':
+      return const ClaimsTarget();
     case 'COURIER_APPLICATION_APPROVED' ||
         'COURIER_APPLICATION_REJECTED' ||
         'COURIER_SUSPENDED' ||

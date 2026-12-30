@@ -69,6 +69,8 @@ const NEEDS_APPROVAL = [
   'online.order_completed.merchant_courier',
   'online.order_completed.platform_courier',
   'refund.liability.completed',
+  'refund.liability.item_claim_platform',
+  'refund.liability.item_claim_store',
   'settlement.normalised.merchant',
 ];
 
@@ -81,6 +83,7 @@ const nothing: MarketPostingUse = {
   onlineStoreCourier: false,
   adjustments: false,
   officeCash: false,
+  itemClaims: false,
 };
 
 describe('production posting gate (D-055)', () => {

@@ -29,6 +29,7 @@ export interface StoreTypeInput {
   status?: 'ACTIVE' | 'INACTIVE';
   defaultInventoryMode: InventoryModeValue;
   asksMissingItems?: boolean;
+  sellsFood?: boolean;
   hidesAddress?: boolean;
   regulated?: boolean;
   requiredDocuments?: MerchantDocumentTypeValue[];
@@ -49,6 +50,7 @@ export interface StoreTypeView {
   status: 'ACTIVE' | 'INACTIVE';
   defaultInventoryMode: InventoryModeValue;
   asksMissingItems: boolean;
+  sellsFood: boolean;
   hidesAddress: boolean;
   regulated: boolean;
   requiredDocuments: MerchantDocumentTypeValue[];
@@ -106,6 +108,8 @@ export class StoreTypesAdminService {
             status: input.status ?? 'ACTIVE',
             defaultInventoryMode: input.defaultInventoryMode,
             asksMissingItems: input.asksMissingItems ?? false,
+            // The shorter limit unless said otherwise (D-074i).
+            sellsFood: input.sellsFood ?? true,
             hidesAddress: input.hidesAddress ?? false,
             regulated: input.regulated ?? false,
             requiredDocuments: [...new Set(input.requiredDocuments ?? [])],

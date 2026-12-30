@@ -38,12 +38,14 @@ export class PostingRulesReadiness implements OnModuleInit {
     const storeCourier = await this.policies.get('payments.online_store_courier', scope, db);
     const adjustments = await this.policies.get('ledger.adjustments', scope, db);
     const office = await this.policies.get('accounting.office_cash', scope, db);
+    const claims = await this.policies.get('orders.item_claims', scope, db);
     const { keys } = unapprovedRules(this.rules, {
       cashOnDelivery: methods.cashOnDelivery,
       card: methods.card === true,
       onlineStoreCourier: storeCourier?.enabled === true,
       adjustments: (adjustments?.enabledTemplates.length ?? 0) > 0,
       officeCash: Object.values(office ?? {}).some((v) => v === true),
+      itemClaims: claims?.enabled === true,
     });
     const items: ReadinessItem[] = [
       {
