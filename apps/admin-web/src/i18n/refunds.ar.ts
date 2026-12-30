@@ -82,6 +82,7 @@ export const refundsAr: typeof refundsEn = {
     GOODWILL: 'ترضية',
     OTHER: 'سبب آخر',
     CASH_OVERPAYMENT_KEPT: 'دفع العميل أكثر واحتفظ المندوب بالزيادة',
+    ITEM_CLAIM: 'بلاغ عن صنف خاطئ أو ناقص',
   },
   origin: { AUTOMATIC: 'تلقائي', MANUAL: 'اقترحه موظف' } as Record<string, string>,
   channel: {

@@ -17,6 +17,7 @@ import { refundErrorsEn, refundsEn } from './refunds.en';
 import { bannerErrorsEn, bannersEn } from './banners.en';
 import { promotionErrorsEn, promotionsEn } from './promotions.en';
 import { cashAnswerErrorsEn, cashAnswersEn } from './cash-answers.en';
+import { claimErrorsEn, claimsEn } from './claims.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
@@ -28,6 +29,7 @@ export const en = {
   refunds: refundsEn,
   merchantCouriers: merchantCouriersEn,
   cashAnswers: cashAnswersEn,
+  claims: claimsEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -180,6 +182,7 @@ export const en = {
     REVIEW_NOT_HIDDEN: 'This review is not hidden.',
     ...merchantCourierErrorsEn,
     ...cashAnswerErrorsEn,
+    ...claimErrorsEn,
     SUPPORT_TICKET_NOT_FOUND: 'This ticket does not exist.',
     SUPPORT_TICKET_CHANGED:
       'Someone else changed this ticket. It was reloaded: check it and try again.',

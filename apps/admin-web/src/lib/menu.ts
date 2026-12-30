@@ -152,6 +152,7 @@ export const FINANCE_TABS: FinanceGroup[] = [
     title: 'customers',
     pages: [
       { to: '/finance/refunds', label: (t) => t.refunds.tabs.refunds, all: PAYMENTS },
+      { to: '/finance/claims', label: (t) => t.claims.tab, all: PAYMENTS },
       { to: '/finance/payment-cases', label: (t) => t.refunds.tabs.cases, all: PAYMENTS },
     ],
   },

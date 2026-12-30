@@ -57,6 +57,7 @@ import { Route as AuthedCustomersCustomerIdRouteImport } from './routes/_authed/
 import { Route as AuthedFinanceIndexRouteImport } from './routes/_authed/finance.index'
 import { Route as AuthedFinanceAdjustmentsRouteImport } from './routes/_authed/finance.adjustments'
 import { Route as AuthedFinanceCasesRouteImport } from './routes/_authed/finance.cases'
+import { Route as AuthedFinanceClaimsRouteImport } from './routes/_authed/finance.claims'
 import { Route as AuthedFinanceCollectionsRouteImport } from './routes/_authed/finance.collections'
 import { Route as AuthedFinanceDestinationsRouteImport } from './routes/_authed/finance.destinations'
 import { Route as AuthedFinanceOutgoingMoneyRouteImport } from './routes/_authed/finance.outgoing-money'
@@ -334,6 +335,11 @@ const AuthedFinanceCasesRoute = AuthedFinanceCasesRouteImport.update({
   path: '/cases',
   getParentRoute: () => AuthedFinanceRoute,
 } as any)
+const AuthedFinanceClaimsRoute = AuthedFinanceClaimsRouteImport.update({
+  id: '/claims',
+  path: '/claims',
+  getParentRoute: () => AuthedFinanceRoute,
+} as any)
 const AuthedFinanceCollectionsRoute =
   AuthedFinanceCollectionsRouteImport.update({
     id: '/collections',
@@ -540,6 +546,7 @@ export interface FileRoutesByFullPath {
   '/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/finance/adjustments': typeof AuthedFinanceAdjustmentsRoute
   '/finance/cases': typeof AuthedFinanceCasesRoute
+  '/finance/claims': typeof AuthedFinanceClaimsRoute
   '/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/finance/destinations': typeof AuthedFinanceDestinationsRoute
   '/finance/outgoing-money': typeof AuthedFinanceOutgoingMoneyRoute
@@ -618,6 +625,7 @@ export interface FileRoutesByTo {
   '/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/finance/adjustments': typeof AuthedFinanceAdjustmentsRoute
   '/finance/cases': typeof AuthedFinanceCasesRoute
+  '/finance/claims': typeof AuthedFinanceClaimsRoute
   '/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/finance/destinations': typeof AuthedFinanceDestinationsRoute
   '/finance/outgoing-money': typeof AuthedFinanceOutgoingMoneyRoute
@@ -699,6 +707,7 @@ export interface FileRoutesById {
   '/_authed/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/_authed/finance/adjustments': typeof AuthedFinanceAdjustmentsRoute
   '/_authed/finance/cases': typeof AuthedFinanceCasesRoute
+  '/_authed/finance/claims': typeof AuthedFinanceClaimsRoute
   '/_authed/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/_authed/finance/destinations': typeof AuthedFinanceDestinationsRoute
   '/_authed/finance/outgoing-money': typeof AuthedFinanceOutgoingMoneyRoute
@@ -780,6 +789,7 @@ export interface FileRouteTypes {
     | '/customers/$customerId'
     | '/finance/adjustments'
     | '/finance/cases'
+    | '/finance/claims'
     | '/finance/collections'
     | '/finance/destinations'
     | '/finance/outgoing-money'
@@ -858,6 +868,7 @@ export interface FileRouteTypes {
     | '/customers/$customerId'
     | '/finance/adjustments'
     | '/finance/cases'
+    | '/finance/claims'
     | '/finance/collections'
     | '/finance/destinations'
     | '/finance/outgoing-money'
@@ -938,6 +949,7 @@ export interface FileRouteTypes {
     | '/_authed/customers/$customerId'
     | '/_authed/finance/adjustments'
     | '/_authed/finance/cases'
+    | '/_authed/finance/claims'
     | '/_authed/finance/collections'
     | '/_authed/finance/destinations'
     | '/_authed/finance/outgoing-money'
@@ -1326,6 +1338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedFinanceCasesRouteImport
       parentRoute: typeof AuthedFinanceRoute
     }
+    '/_authed/finance/claims': {
+      id: '/_authed/finance/claims'
+      path: '/claims'
+      fullPath: '/finance/claims'
+      preLoaderRoute: typeof AuthedFinanceClaimsRouteImport
+      parentRoute: typeof AuthedFinanceRoute
+    }
     '/_authed/finance/collections': {
       id: '/_authed/finance/collections'
       path: '/collections'
@@ -1542,6 +1561,7 @@ declare module '@tanstack/react-router' {
 interface AuthedFinanceRouteChildren {
   AuthedFinanceAdjustmentsRoute: typeof AuthedFinanceAdjustmentsRoute
   AuthedFinanceCasesRoute: typeof AuthedFinanceCasesRoute
+  AuthedFinanceClaimsRoute: typeof AuthedFinanceClaimsRoute
   AuthedFinanceCollectionsRoute: typeof AuthedFinanceCollectionsRoute
   AuthedFinanceDestinationsRoute: typeof AuthedFinanceDestinationsRoute
   AuthedFinanceOutgoingMoneyRoute: typeof AuthedFinanceOutgoingMoneyRoute
@@ -1562,6 +1582,7 @@ interface AuthedFinanceRouteChildren {
 const AuthedFinanceRouteChildren: AuthedFinanceRouteChildren = {
   AuthedFinanceAdjustmentsRoute: AuthedFinanceAdjustmentsRoute,
   AuthedFinanceCasesRoute: AuthedFinanceCasesRoute,
+  AuthedFinanceClaimsRoute: AuthedFinanceClaimsRoute,
   AuthedFinanceCollectionsRoute: AuthedFinanceCollectionsRoute,
   AuthedFinanceDestinationsRoute: AuthedFinanceDestinationsRoute,
   AuthedFinanceOutgoingMoneyRoute: AuthedFinanceOutgoingMoneyRoute,

@@ -280,6 +280,19 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'كل توصيل نقدي لم يُرد عليه، بما فيه ما سُلِّم من قبل.',
     fields: { hours: 'الرد خلال' },
   },
+  'orders.item_claims': {
+    title: 'بلاغات الأصناف الخاطئة أو الناقصة',
+    description:
+      'يبلّغ العميل عن صنف خاطئ أو ناقص في طلب نقدي مُسلَّم (D-074i، D-173). متوقفة ما لم تُفعَّل. قواعد تطويرية لم يؤكدها محاسب.',
+    appliesTo: 'البلاغات الجديدة. البلاغات المفتوحة تُكمل.',
+    fields: {
+      enabled: 'مفعّلة',
+      foodWindowHours: 'مهلة البلاغ للطعام (ساعات)',
+      otherWindowHours: 'مهلة البلاغ لغير الطعام (ساعات)',
+      answerWindowHours: 'مهلة رد المتجر والمندوب (ساعات)',
+      goodwillLimit: 'حد الترضية',
+    },
+  },
   'courier.own_change': {
     title: 'فكة المندوب الخاصة',
     description:

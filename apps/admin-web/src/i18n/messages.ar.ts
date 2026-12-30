@@ -10,6 +10,7 @@ import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
 import { cashAnswerErrorsAr, cashAnswersAr } from './cash-answers.ar';
+import { claimErrorsAr, claimsAr } from './claims.ar';
 import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
 import { bannerErrorsAr, bannersAr } from './banners.ar';
 import { promotionErrorsAr, promotionsAr } from './promotions.ar';
@@ -33,6 +34,7 @@ export const ar: Messages = {
   refunds: refundsAr,
   merchantCouriers: merchantCouriersAr,
   cashAnswers: cashAnswersAr,
+  claims: claimsAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -183,6 +185,7 @@ export const ar: Messages = {
     REVIEW_NOT_HIDDEN: 'هذا التقييم غير مخفي.',
     ...merchantCourierErrorsAr,
     ...cashAnswerErrorsAr,
+    ...claimErrorsAr,
     SUPPORT_TICKET_NOT_FOUND: 'هذه التذكرة غير موجودة.',
     SUPPORT_TICKET_CHANGED: 'غيّر شخص آخر هذه التذكرة. أُعيد تحميلها: راجعها وحاول مجددًا.',
     SUPPORT_TICKET_CLOSED: 'هذه التذكرة مغلقة.',
