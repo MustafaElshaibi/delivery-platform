@@ -19,6 +19,16 @@ Refund of a wrong or missing item on a delivered cash order, on the owner's deve
 - The production refusal applies to decisions that give money; "not proved" can still be recorded.
 - Answers are accepted until the claim is decided. A courier review exists only where the platform or its courier was at fault and the courier is the platform's.
 
+## Checked
+
+On the final code, after merging `claude/nice-heisenberg-o21y4s` (aa20f12):
+
+- Lint, format, types, plan rules, `db:drift`, build: pass. `openapi.json` exported with no diff; `openapi:lint` and docs coverage pass.
+- Unit: 994 passed, 3 skipped. API end to end: 18 passed. Integration: 2065 passed, 2 skipped (one suite skipped).
+- Admin: 207 unit tests, 57 browser journeys. Merchant: 85 unit tests, 20 browser journeys. Both on production builds, on a reset test database.
+- Mobile: analyze and format clean; mobile-core 126, customer 468, courier 218 tests passed.
+- CI did not run.
+
 ## Still open
 
 - A check on a real phone, including the iOS camera and photo permission texts.
