@@ -90,11 +90,9 @@ export function ClaimCard({ claim, viewer }: { claim: Claim; viewer: Profile }) 
       {claim.status === 'OPEN' && !claim.readyToPropose && (
         <p className="ws-caption text-text-muted">{c.waiting}</p>
       )}
-      {!open &&
-        hasPermission(viewer, 'refunds.propose') &&
-        (claim.readyToPropose || claim.status === 'REPLACEMENT_OFFERED') && (
-          <Propose claim={claim} />
-        )}
+      {!open && claim.readyToPropose && hasPermission(viewer, 'refunds.propose') && (
+        <Propose claim={claim} />
+      )}
       {claim.refundState && (
         <p className="ws-body-sm">
           {c.refund[claim.refundState]}{' '}

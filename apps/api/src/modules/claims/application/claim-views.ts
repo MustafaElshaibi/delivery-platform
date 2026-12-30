@@ -1,13 +1,14 @@
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
 import type { ClaimOrderFacts } from '../../ordering/ordering.public.js';
 import type { ClaimRefundState } from '../../payments/payments.public.js';
-import type {
-  ClaimKind,
-  ClaimParty,
-  ClaimResponse,
-  ClaimResult,
-  ClaimStatus,
-  CourierFinding,
+import {
+  type ClaimKind,
+  type ClaimParty,
+  type ClaimResponse,
+  type ClaimResult,
+  type ClaimStatus,
+  type CourierFinding,
+  readyToPropose,
 } from '../domain/claims.js';
 
 export const CLAIM_INCLUDE = {
@@ -240,11 +241,14 @@ export function courierView(claim: ClaimRow, order: ClaimOrderFacts): CourierCla
   };
 }
 
+/** Both answered; a claim without a courier needs the store only. */
+const everyoneAnswered = (claim: ClaimRow): boolean =>
+  answer(claim, 'STORE') !== null &&
+  (claim.courierId === null || answer(claim, 'COURIER') !== null);
+
 /** Both answered, or the time to answer is over: a silent party never blocks the decision. */
 export const answersSettled = (claim: ClaimRow, now: Date): boolean =>
-  now >= claim.answersDueAt ||
-  (answer(claim, 'STORE') !== null &&
-    (claim.courierId === null || answer(claim, 'COURIER') !== null));
+  now >= claim.answersDueAt || everyoneAnswered(claim);
 
 export function staffView(
   claim: ClaimRow,
@@ -268,7 +272,12 @@ export function staffView(
     claimDeadline: claim.claimDeadline,
     storeAnswer: answer(claim, 'STORE'),
     courierAnswer: answer(claim, 'COURIER'),
-    readyToPropose: claim.status === 'OPEN' && answersSettled(claim, now),
+    readyToPropose: readyToPropose({
+      status: claim.status as ClaimStatus,
+      answersDueAt: claim.answersDueAt,
+      now,
+      answered: everyoneAnswered(claim),
+    }),
     replacement: replacement(claim),
     proposals: claim.proposals.map((p) => ({
       id: p.id,

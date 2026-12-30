@@ -5,6 +5,8 @@ import {
   decisionAmounts,
   isWholeOrder,
   type OrderLine,
+  readyToPropose,
+  type ClaimStatus,
 } from './claims.js';
 
 const line = (id: string, quantity: number, total: bigint, discount = 0n): OrderLine => ({
@@ -178,5 +180,29 @@ describe('claim amounts (D-074j, D-173)', () => {
       ),
       { numRuns: 1000 },
     );
+  });
+});
+
+describe('when a result may be proposed', () => {
+  const due = new Date('2026-01-01T12:00:00Z');
+  const before = new Date('2026-01-01T11:59:00Z');
+  const at = (status: ClaimStatus, now: Date, answered = false) =>
+    readyToPropose({ status, answersDueAt: due, now, answered });
+
+  it('waits for both answers or the end of the time to answer', () => {
+    expect(at('OPEN', before)).toBe(false);
+    expect(at('OPEN', before, true)).toBe(true);
+    expect(at('OPEN', due)).toBe(true);
+  });
+
+  it('waits for an offered replacement until the offer lapses', () => {
+    expect(at('REPLACEMENT_OFFERED', before, true)).toBe(false);
+    expect(at('REPLACEMENT_OFFERED', due)).toBe(true);
+  });
+
+  it('never for an accepted replacement, an open proposal or a closed claim', () => {
+    for (const status of ['REPLACEMENT_ACCEPTED', 'PROPOSED', 'DECIDED', 'REPLACED'] as const) {
+      expect(at(status, due, true)).toBe(false);
+    }
   });
 });

@@ -162,3 +162,18 @@ export function decisionAmounts(input: {
       return { ...none, amountMinor: full, expenseMinor: full };
   }
 }
+
+/**
+ * Whether a result may be proposed now. An open claim waits for both answers or for the time to
+ * answer to end; a replacement offer the customer never answered lapses at that same moment.
+ */
+export function readyToPropose(claim: {
+  status: ClaimStatus;
+  answersDueAt: Date;
+  now: Date;
+  answered: boolean;
+}): boolean {
+  const timeUp = claim.now >= claim.answersDueAt;
+  if (claim.status === 'OPEN') return claim.answered || timeUp;
+  return claim.status === 'REPLACEMENT_OFFERED' && timeUp;
+}

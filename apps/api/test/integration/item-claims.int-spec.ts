@@ -216,6 +216,26 @@ describe('Item claims (real API + PostgreSQL)', () => {
     }).expect(200);
   }
 
+  /** Lets the time to answer pass (only the owner of the table can move it). */
+  async function endAnswerTime(claimId: string) {
+    const url = new URL(process.env.MIGRATION_DATABASE_URL!);
+    url.search = '';
+    const owner = new pg.Client({ connectionString: url.toString() });
+    await owner.connect();
+    try {
+      await owner.query('BEGIN');
+      await owner.query('ALTER TABLE item_claims DISABLE TRIGGER item_claims_guard');
+      await owner.query(
+        "UPDATE item_claims SET answers_due_at = now() - interval '1 minute' WHERE id = $1",
+        [claimId],
+      );
+      await owner.query('ALTER TABLE item_claims ENABLE TRIGGER item_claims_guard');
+      await owner.query('COMMIT');
+    } finally {
+      await owner.end();
+    }
+  }
+
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
@@ -407,25 +427,23 @@ describe('Item claims (real API + PostgreSQL)', () => {
     const t = await delivered();
     const claimId = await opened(t);
     expect((await get(financeA, `/admin/claims/${claimId}`)).body.data.readyToPropose).toBe(false);
-    // Let the time to answer pass (only the owner of the table can move it).
-    const url = new URL(process.env.MIGRATION_DATABASE_URL!);
-    url.search = '';
-    const owner = new pg.Client({ connectionString: url.toString() });
-    await owner.connect();
-    try {
-      await owner.query('BEGIN');
-      await owner.query('ALTER TABLE item_claims DISABLE TRIGGER item_claims_guard');
-      await owner.query(
-        "UPDATE item_claims SET answers_due_at = now() - interval '1 minute' WHERE id = $1",
-        [claimId],
-      );
-      await owner.query('ALTER TABLE item_claims ENABLE TRIGGER item_claims_guard');
-      await owner.query('COMMIT');
-    } finally {
-      await owner.end();
-    }
+    await endAnswerTime(claimId);
     expect((await get(financeA, `/admin/claims/${claimId}`)).body.data.readyToPropose).toBe(true);
     await propose(financeA, claimId, 'NOT_PROVED').expect(201);
+  });
+
+  it('an offer the customer never answered lapses with the time to answer', async () => {
+    const t = await delivered();
+    const claimId = await opened(t);
+    await post(t.owner, `/merchant/stores/${t.storeId}/claims/${claimId}/replacement`, {}).expect(
+      200,
+    );
+    const ready = async () =>
+      (await get(financeA, `/admin/claims/${claimId}`)).body.data.readyToPropose as boolean;
+    expect(await ready()).toBe(false);
+    await endAnswerTime(claimId);
+    expect(await ready()).toBe(true);
+    await propose(financeA, claimId, 'STORE_AT_FAULT').expect(201);
   });
 
   it('one of two approvers wins', async () => {
@@ -473,6 +491,8 @@ describe('Item claims (real API + PostgreSQL)', () => {
     await answerBoth(t, claimId);
     const storePath = `/merchant/stores/${t.storeId}/claims/${claimId}`;
     await post(t.owner, `${storePath}/replacement`, { note: 'Within the hour' }).expect(200);
+    // Both answered, but the offer is still waiting for the customer.
+    expect((await get(financeA, `/admin/claims/${claimId}`)).body.data.readyToPropose).toBe(false);
     expect(code(await propose(financeA, claimId, 'STORE_AT_FAULT'))).toEqual([
       409,
       'REPLACEMENT_PENDING',
