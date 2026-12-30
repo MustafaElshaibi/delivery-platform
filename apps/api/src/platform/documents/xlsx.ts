@@ -65,7 +65,9 @@ function serial(iso: string): number {
 
 function textCell(at: string, text: string, look: number): string {
   // Always a string: a text beginning with "=" is never a formula.
-  return `<c r="${at}" s="${look}" t="inlineStr"><is><t xml:space="preserve">${xmlText(text)}</t></is></c>`;
+  // A spreadsheet reads "_x0041_" as the character it names: the first "_" is written as one itself.
+  const literal = text.replace(/_(?=x[0-9a-fA-F]{4}_)/g, '_x005F_');
+  return `<c r="${at}" s="${look}" t="inlineStr"><is><t xml:space="preserve">${xmlText(literal)}</t></is></c>`;
 }
 
 function valueCell(at: string, value: string | null, kind: ValueKind, shift: number): string {
@@ -270,12 +272,14 @@ export async function renderXlsx({ content, design, createdAt }: RenderInput): P
   );
 }
 
-/** 31 characters, and none of the ones a sheet name may not hold. */
-const sheetName = (title: string) =>
-  title
-    .replace(/[\\/?*[\]:]/g, ' ')
+/** 31 characters, none a sheet name may not hold, no apostrophe at either end, never "History". */
+function sheetName(title: string): string {
+  const name = title
+    .replace(/[\\/?*[\]:\p{Cc}]/gu, ' ')
     .slice(0, 31)
-    .trim();
+    .replace(/^[\s']+|[\s']+$/g, '');
+  return name === '' || name.toLowerCase() === 'history' ? 'Report' : name;
+}
 
 /** Characters each column needs, within reason: long texts wrap. */
 function columnWidths(
@@ -291,7 +295,11 @@ function columnWidths(
       if (!column) continue;
       const lengthOf = (row: DocumentRow) =>
         displayValue(row.cells[i] ?? null, column.kind).length + (row.role === 'total' ? 2 : 0);
-      most = Math.max(most, column.label.length, ...table.rows.slice(0, 1000).map(lengthOf));
+      // Every line, the total at the end included: a number too wide for its column shows as ####.
+      most = table.rows.reduce(
+        (widest, row) => Math.max(widest, lengthOf(row)),
+        Math.max(most, column.label.length),
+      );
     }
     return Math.min(46, Math.max(11, most + 3));
   });

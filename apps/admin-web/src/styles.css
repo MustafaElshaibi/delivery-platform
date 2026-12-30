@@ -203,6 +203,8 @@
     --sheet-muted: #6b625c;
     --sheet-line: #d9d2cc;
     display: grid;
+    /* A wide table scrolls in its own box; without this it would widen the paper and the page. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     max-inline-size: 56rem;
     margin-inline: auto;
@@ -240,8 +242,11 @@
     justify-content: space-between;
   }
   .sheet__logo {
+    /* Fitted into its box as the files fit it: a small picture is enlarged. */
+    block-size: 4.5rem;
+    inline-size: auto;
     max-inline-size: 12rem;
-    max-block-size: 4.5rem;
+    flex: none;
     object-fit: contain;
   }
   .sheet__company {

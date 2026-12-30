@@ -24,6 +24,16 @@ export const KIND_WORDS: Readonly<Record<string, Words>> = {
   'settlement.collection_received': w('تحصيل مستلم', 'Collection received'),
   'payout.settled': w('صرف مكتمل', 'Payout settled'),
   'payout.fee': w('رسوم صرف', 'Payout fee'),
+  'ledger.reversal': w('عكس قيد', 'Reversal'),
+  'adjustment.commission_undercharged': w('عمولة محتسبة بأقل من اللازم', 'Commission undercharged'),
+  'adjustment.commission_overcharged': w('عمولة محتسبة بأكثر من اللازم', 'Commission overcharged'),
+  'adjustment.merchant_goodwill_credit': w('رصيد حسن نية للتاجر', 'Merchant goodwill credit'),
+  'adjustment.courier_goodwill_credit': w('رصيد حسن نية للمندوب', 'Courier goodwill credit'),
+  'adjustment.courier_pay_reduction': w('تخفيض أجر المندوب', 'Courier pay reduction'),
+  'adjustment.courier_receivable_recovery': w(
+    'استرداد دين مندوب من أرباحه',
+    'Courier debt recovered from earnings',
+  ),
 };
 
 /** A kind without words (an old or a new one) is shown as it is stored. */
