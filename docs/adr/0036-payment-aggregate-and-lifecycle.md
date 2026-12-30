@@ -205,6 +205,7 @@ A real Stripe test account (United States, settles in USD), `stripe@23.2.0` (API
 | Amount exponents (from Stripe's own refusal messages) | Confirmed: EUR, GBP, AED, SAR (2), JPY, KRW (0), YER (2); USD by the captures |
 | BHD, KWD, OMR | **Not verifiable:** this account refuses them without a bank account in that currency |
 | YER | Accepted as a presentment currency by this account. **Still `UNSUPPORTED` here:** adding it means FX at settlement, an owner decision. The published currency page could not be read (blocked host) |
+| Refund `succeeded` then `failed` | **Observed** with Stripe's test method `pm_card_refundFail`: `refund.failed` came more than five minutes after the `succeeded` answer (`failure_reason: expired_or_canceled_card`). Our parser reads the real event as a refund failure; the inbox then opens `REFUND_FAILED_AFTER_SUCCESS` (D-030, open). A settled refund is not read again by reconciliation, so without the webhook the platform does not learn of it |
 | Declined card (API) | The intent stays `requires_payment_method` and is never read as captured |
 
-**Still not verified** (needs the hosted page or time): `checkout.session.completed` from a real payment; that a session's PaymentIntent carries `payment_intent_data.metadata`; that a decline inside Checkout leaves the session open; a refund that turns `failed` (the test card for it had not turned during the run); delivery by Stripe to a real endpoint.
+**Still not verified** (needs the hosted page or time): `checkout.session.completed` from a real payment; that a session's PaymentIntent carries `payment_intent_data.metadata`; that a decline inside Checkout leaves the session open; delivery by Stripe to a real endpoint.
