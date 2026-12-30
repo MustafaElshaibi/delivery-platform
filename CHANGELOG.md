@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added (2026-12-30): production gate for posting rules (T-SETTLEMENT-002, D-055 to D-057, D-060)
 
-- **Changed behaviour with `NODE_ENV=production`, in every market, a staging server included:** postings that can wait are refused with 422 `POSTING_RULE_NOT_APPROVED` until an accountant approves their rule, online payment is not offered while its completion rule is unapproved, and a new market cannot be activated. Cash deliveries, pickups, captures, refunds paid out and payouts still post.
+- **Changed behaviour with `NODE_ENV=production`, in every market** (not with `NODE_ENV=staging`)**:** postings that can wait are refused with 422 `POSTING_RULE_NOT_APPROVED` until an accountant approves their rule, online payment is not offered while its completion rule is unapproved, and a new market cannot be activated. Cash deliveries, pickups, captures, refunds paid out and payouts still post.
 - Market readiness shows which posting rules and online payment rules are missing approval.
 - Online payment at branches with their own couriers, off by default per market (`payments.online_store_courier`).
 - The provider's fee on a capture that does not match its order is recorded once, as a processing expense.
