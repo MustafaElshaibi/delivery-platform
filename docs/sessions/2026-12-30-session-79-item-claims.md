@@ -21,13 +21,17 @@ Refund of a wrong or missing item on a delivered cash order, on the owner's deve
 
 ## Checked
 
-On the final code, after merging `claude/nice-heisenberg-o21y4s` (aa20f12):
+On `abfac71`, after merging `claude/nice-heisenberg-o21y4s` with T-SETTLEMENT-008 (abc55d6):
 
 - Lint, format, types, plan rules, `db:drift`, build: pass. `openapi.json` exported with no diff; `openapi:lint` and docs coverage pass.
-- Unit: 994 passed, 3 skipped. API end to end: 18 passed. Integration: 2065 passed, 2 skipped (one suite skipped).
-- Admin: 207 unit tests, 57 browser journeys. Merchant: 85 unit tests, 20 browser journeys. Both on production builds, on a reset test database.
+- Unit: 1012 passed, 3 skipped. API end to end: 18 passed. Integration: 2085 passed, 2 skipped (one suite skipped).
+- Admin: 207 unit tests, 58 browser journeys. Merchant: 85 unit tests, 20 browser journeys. Both on production builds, on a reset test database.
 - Mobile: analyze and format clean; mobile-core 126, customer 468, courier 218 tests passed.
 - CI did not run.
+
+Before that merge (base at aa20f12) the same gate passed: unit 994 passed, 3 skipped; integration 2065 passed, 2 skipped; browser journeys 57 and 20.
+
+Run integration files with `--maxWorkers=1`, as `pnpm test:integration` does: in parallel they share one database, and `cash-answers` (which compares every ledger transaction in it) then fails.
 
 ## Still open
 
@@ -42,6 +46,12 @@ On the final code, after merging `claude/nice-heisenberg-o21y4s` (aa20f12):
 - Merchant console, phone width: the open tab could stay off screen when it needs a permission (it appears after the branch loads). Fixed.
 - Browser journeys added. Admin (`claims.spec.ts`): store at fault with two people up to the waiting refund; replacement leaves nothing to propose. The store answers there through the API. Merchant: the store answers and sees the decision; it sends the item, and a proposal is then refused. CI runs each console by itself, so no journey drives both.
 - Admin and merchant claim screens looked at in Arabic and English at 1366 and 390 pixels: no sideways overflow; the tab fault above was the one thing to fix.
+
+## With office cash records (T-SETTLEMENT-008)
+
+- A claim refund handed over in cash is confirmed only if the office holds that much (`OFFICE_CASH_INSUFFICIENT`); claim, refund and disbursement stay as they were and can be confirmed later.
+- An approved, unpaid claim counts as money owed in the company transfer limit.
+- Both covered in `item-claims.int-spec.ts`.
 
 ## Deploy
 
