@@ -120,6 +120,8 @@ const DESTINATION = {
   proposedBy: true,
   verifiedBy: true,
   closeReason: true,
+  reverificationRequiredAt: true,
+  reverificationPayoutId: true,
   createdAt: true,
 } satisfies Prisma.PayoutDestinationSelect;
 
@@ -129,6 +131,7 @@ const destinationView = (d: DestinationRow, names: ReadonlyMap<string, string>) 
   ...d,
   partyName: PartyNames.nameOf(names, d),
   createdAt: d.createdAt.toISOString(),
+  reverificationRequiredAt: iso(d.reverificationRequiredAt),
 });
 
 type CollectionRow = Prisma.SettlementCollectionGetPayload<object>;

@@ -1,12 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { keyRing } from '../../../common/security/key-rings.js';
-import { encryptSecret } from '../../../common/security/secret-box.js';
+import { decryptSecret, encryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
-import { type DestinationDetails, maskedDetails, normaliseDetails } from '../domain/destination.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
+import {
+  type DestinationDetails,
+  maskedDetails,
+  normaliseDetails,
+  sameBankAccount,
+} from '../domain/destination.js';
 import type { PartyType } from '../domain/statement.js';
 import { type Actor, fourEyesRequired } from './settlement-actor.js';
 import { reasonOf } from './statement-lock.js';
@@ -32,6 +38,9 @@ const notFound = () =>
 const wrongState = (message: string) =>
   new DomainError('CONFLICT', 'PAYOUT_DESTINATION_STATE', message);
 
+/** The methods that pay into a bank account: a returned account may be stored under either. */
+const BANK_METHODS = ['BANK_TRANSFER', 'PROVIDER'] as const;
+
 /**
  * Where parties are paid (settlement-lifecycle §5.5). A destination is proposed by one person and
  * verified by another; verifying a new version retires the previous one. Payouts are not touched
@@ -42,6 +51,7 @@ const wrongState = (message: string) =>
 export class PayoutDestinationService {
   constructor(
     private readonly audit: AuditLogService,
+    private readonly policies: PolicyResolver,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -103,10 +113,14 @@ export class PayoutDestinationService {
     return created.id;
   }
 
-  /** PENDING_VERIFICATION → VERIFIED by a second person; the previous version is retired. */
+  /**
+   * PENDING_VERIFICATION or REVERIFICATION_REQUIRED → VERIFIED by someone other than the proposer;
+   * the previous version is retired.
+   */
   async verify(tx: TransactionClient, destinationId: string, actor: Actor): Promise<void> {
     const found = await this.locked(tx, destinationId);
-    if (found.status !== 'PENDING_VERIFICATION') {
+    const again = found.status === 'REVERIFICATION_REQUIRED';
+    if (found.status !== 'PENDING_VERIFICATION' && !again) {
       throw wrongState('Only a destination awaiting verification can be verified.');
     }
     if (found.proposedBy === actor.userId) {
@@ -118,7 +132,8 @@ export class PayoutDestinationService {
         partyId: found.partyId,
         marketId: found.marketId,
         method: found.method,
-        status: 'VERIFIED',
+        status: { in: ['VERIFIED', 'REVERIFICATION_REQUIRED'] },
+        id: { not: destinationId },
       },
       data: {
         status: 'RETIRED',
@@ -129,10 +144,101 @@ export class PayoutDestinationService {
     });
     await tx.payoutDestination.update({
       where: { id: destinationId },
-      data: { status: 'VERIFIED', verifiedBy: actor.userId, verifiedAt: new Date() },
+      data: {
+        status: 'VERIFIED',
+        verifiedBy: actor.userId,
+        verifiedAt: new Date(),
+        reverificationRequiredAt: null,
+        reverificationPayoutId: null,
+      },
       select: { id: true },
     });
-    await this.record(tx, actor, destinationId, 'settlement.destination_verified');
+    await this.record(
+      tx,
+      actor,
+      destinationId,
+      'settlement.destination_verified',
+      again ? { afterReturnOfPayoutId: found.reverificationPayoutId! } : undefined,
+    );
+  }
+
+  /**
+   * D-052 (open, so behind `settlement.destination_after_return`, off by default): a returned
+   * payout makes its bank account need verification again. Called inside the approval of the
+   * return, BEFORE the payout is locked, so that the order stays slot → party → payout, as
+   * verifying and retiring take only the slot lock. Returns null when the policy is off;
+   * otherwise a function that marks the destinations, to call once the payout is RETURNED.
+   *
+   * Marked: the payout's destination, and any other verified destination of the same party and
+   * market that names the same account (a newer version, or the other bank method). A version
+   * still awaiting verification is left alone: it is checked by a person before any payout.
+   */
+  async reverificationAfterReturn(
+    tx: TransactionClient,
+    payoutId: string,
+    actor: Actor,
+  ): Promise<((now: Date) => Promise<void>) | null> {
+    const payout = await tx.settlementPayout.findUnique({
+      where: { id: payoutId },
+      select: { partyType: true, partyId: true, marketId: true, destinationId: true },
+    });
+    if (!payout) return null;
+    const { partyType, partyId, marketId, destinationId } = payout;
+    const settings = await this.policies.require(
+      'settlement.destination_after_return',
+      { marketId },
+      tx,
+    );
+    if (!settings.requireReverification) return null;
+    for (const method of BANK_METHODS) {
+      await this.lockSlot(tx, { partyType, partyId, marketId, method });
+    }
+    return async (now) => {
+      const select = { id: true, status: true, encryptedDetails: true } as const;
+      const returned = await tx.payoutDestination.findUniqueOrThrow({
+        where: { id: destinationId },
+        select,
+      });
+      const verified = await tx.payoutDestination.findMany({
+        where: {
+          partyType,
+          partyId,
+          marketId,
+          method: { in: [...BANK_METHODS] },
+          status: 'VERIFIED',
+        },
+        select,
+        orderBy: { id: 'asc' },
+      });
+      const account = this.readDetails(returned.encryptedDetails);
+      for (const row of verified) {
+        const other = row.id === destinationId ? null : this.readDetails(row.encryptedDetails);
+        // Details that cannot be read cannot be shown to differ: the row is marked.
+        if (other && account && !sameBankAccount(account, other)) continue;
+        await tx.payoutDestination.update({
+          where: { id: row.id },
+          data: {
+            status: 'REVERIFICATION_REQUIRED',
+            reverificationRequiredAt: now,
+            reverificationPayoutId: payoutId,
+          },
+          select: { id: true },
+        });
+        await this.record(tx, actor, row.id, 'settlement.destination_reverification_required', {
+          payoutId,
+        });
+      }
+    };
+  }
+
+  private readDetails(sealed: string): DestinationDetails | null {
+    const ring = keyRing(this.env, 'payout-details');
+    if (!ring) return null;
+    try {
+      return JSON.parse(decryptSecret(ring, sealed)) as DestinationDetails;
+    } catch {
+      return null;
+    }
   }
 
   async reject(
@@ -150,7 +256,7 @@ export class PayoutDestinationService {
     reason: string,
     actor: Actor,
   ): Promise<void> {
-    const from = ['PENDING_VERIFICATION', 'VERIFIED'];
+    const from = ['PENDING_VERIFICATION', 'VERIFIED', 'REVERIFICATION_REQUIRED'];
     await this.close(tx, destinationId, 'RETIRED', from, reason, actor);
   }
 
@@ -190,6 +296,7 @@ export class PayoutDestinationService {
       status: true,
       version: true,
       proposedBy: true,
+      reverificationPayoutId: true,
     } as const;
     const slot = await tx.payoutDestination.findUnique({ where: { id }, select });
     if (!slot) throw notFound();

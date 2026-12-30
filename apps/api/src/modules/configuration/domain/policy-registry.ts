@@ -1458,6 +1458,26 @@ export const POLICIES = {
     defaultValue: { methods: [], proposalExpiryHours: 72, feeBearer: 'PLATFORM' },
     appliesTo: 'Payouts prepared after the change.',
   }),
+  'settlement.destination_after_return': define({
+    key: 'settlement.destination_after_return',
+    family: 'merchants',
+    title: 'Payout account after a bank return',
+    description:
+      'Whether a returned payout makes its bank account need verification again before the next payout. D-052 is open: its recommendation is not approved, so this is off.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schema: z.object({ requireReverification: z.boolean() }).strict(),
+    fields: [
+      {
+        name: 'requireReverification',
+        label: 'Verify the account again after a bank return',
+        unit: 'flag',
+        kind: 'bool',
+      },
+    ],
+    defaultValue: { requireReverification: false },
+    appliesTo: 'Returns approved after the change.',
+  }),
   'settlement.reconciliation': define({
     key: 'settlement.reconciliation',
     family: 'platform',

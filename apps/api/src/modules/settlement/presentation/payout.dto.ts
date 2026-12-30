@@ -307,12 +307,19 @@ export class DestinationDto {
   @ApiProperty() currency!: string;
   @ApiProperty() method!: string;
   @ApiProperty() version!: number;
-  @ApiProperty({ enum: ['PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'RETIRED'] })
+  @ApiProperty({
+    enum: ['PENDING_VERIFICATION', 'VERIFIED', 'REVERIFICATION_REQUIRED', 'REJECTED', 'RETIRED'],
+    description:
+      'REVERIFICATION_REQUIRED: a payout to this account was returned by the bank; no payout is prepared, approved or sent to it until it is verified again (only with the policy settlement.destination_after_return).',
+  })
   status!: string;
   @ApiProperty({ description: 'Last four characters only' }) maskedDetails!: string;
   @Id() proposedBy!: string;
   @NullableId() verifiedBy!: string | null;
   @NullableText() closeReason!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  reverificationRequiredAt!: string | null;
+  @NullableId() reverificationPayoutId!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 
