@@ -17,3 +17,11 @@ ADR-0036 §12a kept card payment inside automated tests until a failed delivery 
 - No run with a real Stripe account: the live suite was skipped (no key).
 - Not seen on a phone, and no Android build was made.
 - Nothing deployed. Setup: [Stripe in test mode](../runbooks/stripe-test-mode.md).
+
+## Before the pull request (2026-12-31)
+
+- Rebased onto main after T-MAPS-008. The decision is now **D-174**: the Phase 8 branches use D-173 for the accounting choices.
+- Checked on the rebased code: API unit 975 (3 skipped), HTTP 18, integration 2,007 (2 skipped, they need a Stripe key), console unit tests 211 and 85, customer app 484, courier app 217, mobile-core 126, lint, format, types, contract, build.
+- Admin browser tests: all 54 passed, but the language switch test failed once and then passed twice without a change (nothing here touches it).
+- Not run here: the merchant console's browser tests and the Android build (both run in CI).
+- The Phase 8 branches change some of the same payment files. Whichever merges second resolves the task files and `docs/open-decisions.md`.
