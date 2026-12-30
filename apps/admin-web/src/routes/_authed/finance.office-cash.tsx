@@ -20,6 +20,7 @@ import {
   useMarketChoice,
   useMarketMoney,
 } from '../../components/finance';
+import { Dialog } from '../../components/dialog';
 import { AccountField, CourierField } from '../../components/choices';
 import { Notice } from '../../components/ui';
 import { useT } from '../../i18n/i18n';
@@ -111,7 +112,7 @@ function OfficeCashPage() {
   return (
     <div className="space-y-5">
       <Card title={o.title}>
-        <p className="ws-body-sm text-text-muted">{o.intro}</p>
+        <p className="mb-3 ws-body-sm text-text-muted">{o.intro}</p>
         <MarketSelect
           value={marketId}
           onChange={(id) => {
@@ -170,7 +171,7 @@ function Overview({
       {!data.approvedForThisEnvironment && <Notice>{o.notApproved}</Notice>}
       {!anyFlow && <Notice data-testid="office-cash-off">{o.noFlows}</Notice>}
       <Card title={o.balancesTitle}>
-        <p className="ws-caption text-text-muted">
+        <p className="mb-3 ws-caption text-text-muted">
           {data.bankName ? o.bank(data.bankName) : o.noBank}
         </p>
         <dl className="grid gap-3 sm:grid-cols-4" data-testid="office-cash-balances">
@@ -363,7 +364,7 @@ function RecordForm({
   };
 
   return (
-    <Card title={reversal ? o.reverseTitle : o.newTitle}>
+    <Card title={reversal ? o.reverseTitle : startable ? o.newTitle : o.types[type]}>
       <form
         className="grid gap-3 sm:grid-cols-2"
         data-testid="office-cash-form"
@@ -390,9 +391,7 @@ function RecordForm({
             </select>
           </label>
         ) : (
-          <p className="ws-body-sm sm:col-span-2">
-            <strong>{o.types[type]}</strong> {draft.about}
-          </p>
+          <p className="ws-body-sm sm:col-span-2">{draft.about}</p>
         )}
         {needsCourier && (
           <CourierField
@@ -577,11 +576,11 @@ function Records({ marketId, onStart }: { marketId: string; onStart: (draft: Dra
           <tbody>
             {list.items.map((r) => (
               <tr key={r.id} data-testid={`office-cash-${r.id}`} data-type={r.type}>
-                <td>
+                <td className="min-w-40">
                   <div>{o.types[r.type]}</div>
                   <div className="max-w-xs ws-caption text-text-muted">{r.reason}</div>
                 </td>
-                <td className="ws-caption">
+                <td className="min-w-52 ws-caption">
                   <Details record={r} />
                 </td>
                 <td className="ws-end whitespace-nowrap">
@@ -713,11 +712,17 @@ function RowActions({
       </p>
     );
   }
-  if (open) {
-    return <Decision record={r} action={open} onClose={() => setOpen(null)} />;
-  }
   return (
     <div className="flex flex-wrap gap-2">
+      {open && (
+        <Dialog
+          kind="box"
+          label={`${open === 'confirm' ? o.confirm : o.reject}: ${o.types[r.type]}`}
+          onClose={() => setOpen(null)}
+        >
+          <Decision record={r} action={open} onClose={() => setOpen(null)} />
+        </Dialog>
+      )}
       <Button data-testid="office-cash-confirm" onClick={() => setOpen('confirm')}>
         {o.confirm}
       </Button>
@@ -772,7 +777,7 @@ function Decision({
   };
   return (
     <form
-      className="space-y-2 rounded-control border border-border p-3"
+      className="space-y-3 p-4"
       data-testid={`office-cash-${action}-form`}
       noValidate
       onSubmit={(e) => {
@@ -780,7 +785,10 @@ function Decision({
         submit();
       }}
     >
-      <p className="ws-body-sm font-medium">{action === 'confirm' ? o.confirm : o.reject}</p>
+      <p className="ws-body-sm font-medium">
+        {action === 'confirm' ? o.confirm : o.reject}: {o.types[r.type]}{' '}
+        <Money minor={r.amountMinor} currency={r.currency} />
+      </p>
       {action === 'reject' && (
         <TextField label={o.reason} value={reason} onChange={(e) => setReason(e.target.value)} />
       )}
