@@ -1,5 +1,14 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../../src/app.module.js';
+import { parseEnv } from '../../src/config/env.js';
+import { productionPostingGate } from '../../src/modules/ledger/application/production-posting-gate.js';
+import {
+  POSTING_RULE_GATE,
+  type PostingRuleGate,
+} from '../../src/modules/ledger/application/posting.service.js';
+import { configureApp } from '../../src/platform/http/configure-app.js';
 import pg from 'pg';
 import { assertClaimRefundsEnabled } from '../../src/modules/claims/application/claim-decisions.service.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
@@ -11,7 +20,6 @@ import { APP_ENV } from '../../src/config/config.module.js';
 import type { AppEnv } from '../../src/config/env.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
-import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
 
@@ -34,6 +42,12 @@ describe('Item claims (real API + PostgreSQL)', () => {
   let financeB: Auth;
   const http = () => world.http();
   const key = () => `k-${randomUUID()}`;
+  // Nothing is refused, except while a test puts the posting gate in production (D-055).
+  const production = productionPostingGate('production');
+  let inProduction = false;
+  const gate: PostingRuleGate = {
+    allows: (rule, marketId) => !inProduction || production.allows(rule, marketId),
+  };
   const near = { lat: CRATER.lat + 0.002, lng: CRATER.lng };
   const UNIT = 120_000n;
   const FEE = 50_000n;
@@ -240,7 +254,13 @@ describe('Item claims (real API + PostgreSQL)', () => {
   }
 
   beforeAll(async () => {
-    app = await createTestApp();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(POSTING_RULE_GATE)
+      .useValue(gate)
+      .compile();
+    app = moduleRef.createNestApplication({ logger: false, rawBody: true });
+    configureApp(app, parseEnv(process.env));
+    await app.init();
     prisma = app.get(PrismaService);
     dispatch = app.get(DispatchService);
     const redis = app.get(RedisService);
@@ -780,6 +800,38 @@ describe('Item claims (real API + PostgreSQL)', () => {
     const expected = free < earned ? free : earned;
     expect(after.limitMinor).toBe((expected > 0n ? expected : 0n).toString());
     expect(BigInt(after.limitMinor)).toBeLessThanOrEqual(BigInt(before.limitMinor));
+  });
+
+  it('a decision the posting gate refuses leaves the claim proposed, and it can be approved later', async () => {
+    for (const result of ['STORE_AT_FAULT', 'PLATFORM_AT_FAULT']) {
+      const t = await delivered();
+      const claimId = await opened(t);
+      await answerBoth(t, claimId);
+      const proposalId = openProposal((await propose(financeA, claimId, result).expect(201)).body);
+      const state = async () => ({
+        claim: (await prisma.itemClaim.findUniqueOrThrow({ where: { id: claimId } })).status,
+        refunds: await prisma.refund.count({ where: { orderId: t.orderId } }),
+        postings: await prisma.ledgerTransaction.count({
+          where: { marketId: t.marketId, kind: 'refund.liability' },
+        }),
+      });
+      const before = await state();
+      expect(before).toEqual({ claim: 'PROPOSED', refunds: 0, postings: 0 });
+      const idem = key();
+      const path = `/admin/claim-proposals/${proposalId}/approve`;
+      inProduction = true;
+      try {
+        expect(code(await post(financeB, path, {}, idem))).toEqual([
+          422,
+          'POSTING_RULE_NOT_APPROVED',
+        ]);
+      } finally {
+        inProduction = false;
+      }
+      expect(await state()).toEqual(before);
+      await post(financeB, path, {}, idem).expect(200);
+      expect(await state()).toEqual({ claim: 'DECIDED', refunds: 1, postings: 1 });
+    }
   });
 
   it('is refused in production until the rules are confirmed', () => {

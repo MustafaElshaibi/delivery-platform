@@ -17,6 +17,7 @@ import {
   COMPENSATION_ACCRUED_MERCHANT,
   COURIER_ADDITION_ACCRUED_COMPENSATION,
   COURIER_ADDITION_ACCRUED_COST,
+  COURIER_ADDITION_ACCRUED_MANUAL,
 } from './accrual-rules.js';
 import { OFFICE_CASH_RULES } from './office-cash-rules.js';
 import { currentVersion, POSTING_RULES, ruleFor, validatePostingRegistry } from './registry.js';
@@ -304,6 +305,7 @@ const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
   [CASH_DELIVERED_MERCHANT_COURIER as AnyPostingRule, merchantCourierInput],
   [COURIER_ADDITION_ACCRUED_COST as AnyPostingRule, accrualInput('courierId')],
   [COURIER_ADDITION_ACCRUED_COMPENSATION as AnyPostingRule, accrualInput('courierId')],
+  [COURIER_ADDITION_ACCRUED_MANUAL as AnyPostingRule, accrualInput('courierId')],
   [COMPENSATION_ACCRUED_MERCHANT as AnyPostingRule, accrualInput('beneficiaryId')],
   [COMPENSATION_ACCRUED_COURIER as AnyPostingRule, accrualInput('beneficiaryId')],
   [CASH_DELIVERED_PLATFORM_COURIER as AnyPostingRule, deliveredInput],
@@ -408,8 +410,11 @@ describe('merchant courier cash rule (N6, N6′)', () => {
 describe('accrual rules (N7, N8; D-040)', () => {
   it('classifies failed-delivery pay as compensation and every other addition as cost', () => {
     expect(additionRuleKey('FAILED_DELIVERY')).toBe('courier.addition_accrued.compensation');
-    for (const kind of ['WAITING_TIME', 'RETURN_TRIP', 'BONUS', 'ADJUSTMENT']) {
+    for (const kind of ['WAITING_TIME', 'RETURN_TRIP']) {
       expect(additionRuleKey(kind)).toBe('courier.addition_accrued.cost');
+    }
+    for (const kind of ['BONUS', 'ADJUSTMENT']) {
+      expect(additionRuleKey(kind)).toBe('courier.addition_accrued.manual');
     }
     expect(compensationRuleKey('MERCHANT')).toBe('compensation.accrued.merchant');
     expect(compensationRuleKey('COURIER')).toBe('compensation.accrued.courier');

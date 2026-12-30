@@ -1214,6 +1214,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'order.acceptance': false,
   'order.scheduled': false,
   'payment.methods': true,
+  'payments.online_store_courier': true,
   'payments.online_collection': true,
   'order.minimum': true,
   'ordering.amendments': false,

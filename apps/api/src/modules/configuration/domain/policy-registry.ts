@@ -356,6 +356,7 @@ const ledgerAdjustments = z
   .strict();
 /** D-038 (approved): courier debt is never deducted automatically; this only allows a per-case adjustment. */
 const settlementCourierReceivableOffset = z.object({ enabled: z.boolean() }).strict();
+const onlineStoreCourier = z.object({ enabled: z.boolean() }).strict();
 // R7 added the cadence and the not-found rules; every new field has a default so a revision saved
 // with only notFoundMinAgeSeconds (R6) still reads. The values are the payment ones proposed in
 // D-033 (development values, nothing here approves a business rule).
@@ -920,6 +921,20 @@ export const POLICIES = {
     defaultValue: { cashOnDelivery: true },
     appliesTo:
       'Quotes and orders made after the change, including confirming an earlier quote. Placed orders keep their method.',
+  }),
+  'payments.online_store_courier': define({
+    key: 'payments.online_store_courier',
+    family: 'orders',
+    title: 'Online payment with store couriers',
+    description:
+      "Whether customers may pay online at branches that deliver with their own couriers (D-056). The platform's income is then the commission only; the delivery fee belongs to the store. A development posting rule that no accountant has reviewed. Off by default.",
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: onlineStoreCourier,
+    fields: [{ name: 'enabled', label: 'Allow online payment', unit: 'flag', kind: 'bool' }],
+    defaultValue: { enabled: false },
+    appliesTo:
+      'Quotes and orders made after the change. Online orders already placed are still delivered and recorded.',
   }),
   'payments.online_collection': define({
     key: 'payments.online_collection',

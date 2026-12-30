@@ -31,6 +31,7 @@ export const SETTLEMENT_NORMALISED_MERCHANT = defineRule({
   sourceType: 'settlement_statement',
   accounts: ['merchant_payable', 'merchant_receivable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input,
   build: ({ merchantId, offsetMinor }) => lines(merchantId, offsetMinor),
   examples: [
@@ -83,6 +84,7 @@ export const PAYOUT_SETTLED_BANK = defineRule<PayoutInput>({
   sourceType: 'settlement_payout',
   accounts: ['merchant_payable', 'courier_payable', 'bank_clearing'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: payoutInput,
   build: (p) => payoutLines('bank_clearing', p),
   examples: [
@@ -120,6 +122,7 @@ export const PAYOUT_SETTLED_PROVIDER = defineRule<PayoutInput>({
   sourceType: 'settlement_payout',
   accounts: ['merchant_payable', 'courier_payable', 'bank_clearing'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: payoutInput,
   build: (p) => payoutLines('bank_clearing', p),
   examples: [
@@ -142,6 +145,7 @@ export const PAYOUT_SETTLED_CASH = defineRule<PayoutInput>({
   sourceType: 'settlement_payout',
   accounts: ['merchant_payable', 'courier_payable', 'platform_cash'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: payoutInput,
   build: (p) => payoutLines('platform_cash', p),
   examples: [
@@ -169,6 +173,7 @@ export const PAYOUT_FEE_PLATFORM = defineRule({
   sourceType: 'settlement_payout',
   accounts: ['expense_processing_fees', 'bank_clearing'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ amountMinor: z.bigint().positive() }),
   build: ({ amountMinor }) => [
     ...line('expense_processing_fees', null, 'DEBIT', amountMinor),
@@ -201,6 +206,7 @@ const collectionRule = (channel: 'bank' | 'cash', into: 'bank_clearing' | 'platf
     sourceType: 'settlement_collection',
     accounts: [into, 'merchant_receivable'],
     review: { status: 'DEVELOPMENT' },
+    productionGate: 'ALWAYS_POSTS',
     input: collectionInput,
     // The receivable line is second: its entry is claimed by the statement.
     build: ({ merchantId, amountMinor }) => [

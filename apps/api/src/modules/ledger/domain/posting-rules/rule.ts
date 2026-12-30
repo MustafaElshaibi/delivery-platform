@@ -11,6 +11,16 @@ export type RuleReview =
   | { readonly status: 'DEVELOPMENT' }
   | { readonly status: 'ACCOUNTING_APPROVED'; readonly ref: string; readonly date: string };
 
+/**
+ * D-055: what the production gate does with a rule no accountant has approved. Every rule declares
+ * it. `ALWAYS_POSTS`: the entry records money that has already moved (the provider took it, a
+ * courier, office or bank holds or paid it), or is written in the same transaction as such an
+ * entry, so refusing it would leave that money out of the books. `NEEDS_APPROVAL`: a business
+ * posting that can wait; its whole business change is refused until the rule is approved.
+ */
+export const PRODUCTION_GATES = ['ALWAYS_POSTS', 'NEEDS_APPROVAL'] as const;
+export type ProductionGate = (typeof PRODUCTION_GATES)[number];
+
 /** One line of a rule's output: the account by code and owner, the side and a positive amount. */
 export interface RuleLine {
   readonly code: AccountCode;
@@ -40,6 +50,7 @@ export interface PostingRule<I> {
   /** The only account codes the rule may emit. */
   readonly accounts: readonly AccountCode[];
   readonly review: RuleReview;
+  readonly productionGate: ProductionGate;
   readonly input: ZodType<I>;
   /** Pure. Parses its input with `input` first, so a non-bigint amount is rejected. */
   build(input: unknown): RuleLine[];

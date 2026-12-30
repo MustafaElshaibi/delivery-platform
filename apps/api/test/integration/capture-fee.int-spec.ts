@@ -434,19 +434,38 @@ describe('Capture fee follow-up (real API + PostgreSQL, fake sandbox provider)',
     expect(await trialBalance()).toBe(0n);
   });
 
-  scenario('an unapplied capture without P10 gets no P2', async () => {
-    // Another amount than the attempt's: P11a, never P10.
-    const order = await checkedOut();
-    const { amountMinor } = await attemptRow(order.attemptId);
-    w.fake.pay(refOf(order.attemptId), { amountMinor: amountMinor + 100n });
-    await webhook(order.attemptId);
-    expect(Object.keys(await lines(order.attemptId))).toEqual(['online.unapplied_receipt']);
-    expect(await requested(order.attemptId)).toBe(0);
-    w.fake.reportFee(refOf(order.attemptId), FEE);
-    expect(await followUp.run(order.attemptId)).toBe(false);
-    await apply(order.attemptId, await reportOf(order.attemptId));
-    expect(await feePostings(order.attemptId)).toBe(0);
+  scenario(
+    'a mismatched capture booked by P11a gets its fee once, late or at capture',
+    async () => {
+      // Another amount than the attempt's: P11a, never P10. The provider still charged (D-060).
+      const order = await checkedOut();
+      const { amountMinor } = await attemptRow(order.attemptId);
+      w.fake.pay(refOf(order.attemptId), { amountMinor: amountMinor + 100n });
+      await webhook(order.attemptId);
+      expect(Object.keys(await lines(order.attemptId))).toEqual(['online.unapplied_receipt']);
+      expect(await requested(order.attemptId)).toBe(1);
+      w.fake.reportFee(refOf(order.attemptId), FEE);
+      const report = await reportOf(order.attemptId);
+      await Promise.all([
+        followUp.run(order.attemptId),
+        ...Array.from({ length: 5 }, () => apply(order.attemptId, { ...report })),
+      ]);
+      await due(order.attemptId);
+      await followUp.run(order.attemptId);
+      expect((await lines(order.attemptId))['online.provider_fee']).toEqual(feeLines(FEE));
+      expect(await feePostings(order.attemptId)).toBe(1);
 
+      const atCapture = await checkedOut();
+      w.fake.pay(refOf(atCapture.attemptId), { amountMinor: amountMinor + 100n, feeMinor: FEE });
+      await online.syncAttempt(atCapture.attemptId, 'SYSTEM');
+      await online.syncAttempt(atCapture.attemptId, 'SYSTEM');
+      expect((await lines(atCapture.attemptId))['online.provider_fee']).toEqual(feeLines(FEE));
+      expect(await feePostings(atCapture.attemptId)).toBe(1);
+      expect(await trialBalance()).toBe(0n);
+    },
+  );
+
+  scenario('a capture that is not ours gets P11a and no fee', async () => {
     // Not our metadata: P11a, and the fee is not even recorded.
     const foreign = await checkedOut();
     w.fake.pay(refOf(foreign.attemptId), { feeMinor: FEE, attemptIdInMetadata: randomUUID() });

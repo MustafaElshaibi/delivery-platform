@@ -36,6 +36,7 @@ import {
 } from '../../promotions/promotions.public.js';
 import { StoreDebts } from '../../store-debt/store-debt.public.js';
 import { computeQuote, type QuoteComponents } from '../domain/quote.js';
+import { onlineCompletionRules, PostingService } from '../../ledger/ledger.public.js';
 import { PricingRulesService } from './pricing-rules.service.js';
 
 export type PaymentMethodValue = 'CASH' | 'ONLINE';
@@ -187,6 +188,7 @@ export class QuoteService {
     private readonly promotions: PromotionPricing,
     private readonly storeDebts: StoreDebts,
     private readonly laterOrders: LaterOrders,
+    private readonly postings: PostingService,
   ) {}
 
   async price(
@@ -241,8 +243,7 @@ export class QuoteService {
       );
     }
     if (request.paymentMethod === 'ONLINE') {
-      // Online payment with merchant couriers needs its own settlement rule (D-056, open).
-      if (store.deliveryMode !== 'PLATFORM_ONLY') {
+      if (!(await this.onlineAllowedFor(db, store.marketId, store.deliveryMode))) {
         throw rule(
           'PAYMENT_METHOD_UNAVAILABLE',
           'Online payment is not available for this store.',
@@ -475,6 +476,23 @@ export class QuoteService {
   }
 
   /**
+   * D-056: a branch that may deliver with its own couriers takes online payment only where Finance
+   * switched it on. Completion does not ask again: a placed order is always recorded.
+   */
+  private async onlineAllowedFor(
+    db: TransactionClient,
+    marketId: string,
+    deliveryMode: PricedQuote['deliveryMode'],
+  ): Promise<boolean> {
+    // D-055: never take money online for an order whose completion could not be recorded.
+    const rules = onlineCompletionRules(deliveryMode);
+    if (!rules.every((rule) => this.postings.allows(rule, marketId))) return false;
+    if (deliveryMode === 'PLATFORM_ONLY') return true;
+    const policy = await this.policies.get('payments.online_store_courier', { marketId }, db);
+    return policy?.enabled === true;
+  }
+
+  /**
    * DC-003: the address decides the market and the branch must belong to it; a branch never
    * overrides it. The binding must still serve the pin; an unbound address is resolved here and
    * never guessed between markets.
@@ -514,7 +532,7 @@ export class QuoteService {
 
   /** Whether this order could be paid online instead (market, provider route, delivery mode). */
   async onlineAvailable(db: TransactionClient, priced: PricedQuote): Promise<boolean> {
-    if (priced.deliveryMode !== 'PLATFORM_ONLY') return false;
+    if (!(await this.onlineAllowedFor(db, priced.marketId, priced.deliveryMode))) return false;
     const methods = await this.policies.require(
       'payment.methods',
       { marketId: priced.marketId },

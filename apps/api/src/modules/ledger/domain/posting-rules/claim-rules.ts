@@ -34,6 +34,7 @@ export const REFUND_LIABILITY_ITEM_CLAIM_STORE = defineRule({
   sourceType: 'refund',
   accounts: ['merchant_payable', 'revenue_commission', 'refunds_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: storeSchema,
   build: (i: Store): RuleLine[] => [
     ...line('merchant_payable', i.merchantId, 'DEBIT', i.merchantDebitMinor),
@@ -65,6 +66,7 @@ export const REFUND_LIABILITY_ITEM_CLAIM_PLATFORM = defineRule({
   sourceType: 'refund',
   accounts: ['expense_customer_refunds', 'refunds_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: platformSchema,
   build: (i: Platform): RuleLine[] => [
     ...line('expense_customer_refunds', null, 'DEBIT', i.amountMinor),

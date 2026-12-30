@@ -73,7 +73,7 @@ export class CaptureFeeFollowUpService {
   }
 
   /**
-   * CAPTURED attempts whose capture is in the books (PRIMARY, or unapplied with P10) and that have
+   * CAPTURED attempts whose capture is in the books (PRIMARY, or unapplied with P10 or P11a) and that have
    * no fee recorded. Also an unapplied capture whose fee was recorded before P2 was posted for
    * unapplied money: it needs the posting only, no provider read.
    */
@@ -89,7 +89,8 @@ export class CaptureFeeFollowUpService {
              OR (a.capture_role = 'UNAPPLIED' AND (a.fee_minor IS NULL OR a.fee_minor > 0)
                  AND EXISTS (SELECT 1 FROM refunds r
                               WHERE r.trigger_key = 'unapplied:' || a.id::text
-                                AND r.liability = 'UNAPPLIED_IDENTIFIED')))
+                                AND r.liability IN
+                                    ('UNAPPLIED_IDENTIFIED', 'UNAPPLIED_RECEIPT'))))
            AND (a.fee_minor IS NOT NULL
              OR (a.provider_key = ANY(${keys}::text[]) AND a.provider_payment_ref IS NOT NULL))
          ORDER BY a.fee_next_check_at NULLS FIRST, a.created_at

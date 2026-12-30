@@ -23,7 +23,7 @@ export interface LateFeeReport extends CaptureReport {
  * The provider's fee of an applied capture (docs/payment-lifecycle.md §4.7). Everything here runs in
  * the caller's transaction, which holds the order, payment and attempt locks. A fee is recorded
  * once, in the attempt's currency, and P2 is posted only for money the books already hold: a
- * PRIMARY capture (P1) or an identified unapplied capture (P10).
+ * PRIMARY capture (P1) or an unapplied capture (P10 or P11a; D-060).
  */
 @Injectable()
 export class ProviderFeeService {
@@ -133,7 +133,7 @@ export class ProviderFeeService {
   async postIfBooked(tx: TransactionClient, attempt: Attempt): Promise<void> {
     if (attempt.feeMinor === null) return;
     const unapplied = attempt.captureRole === 'UNAPPLIED';
-    if (unapplied && !(await this.unappliedIdentified(tx, attempt.id))) return;
+    if (unapplied && !(await this.unappliedBooked(tx, attempt.id))) return;
     await this.postings.postProviderFee(tx, {
       attemptId: attempt.id,
       paymentId: attempt.paymentId,
@@ -149,7 +149,7 @@ export class ProviderFeeService {
   async requestFollowUp(tx: TransactionClient, attempt: Attempt): Promise<void> {
     if (attempt.feeMinor !== null || !attempt.providerPaymentRef) return;
     if (!this.registry.adapterFor(attempt.providerKey)?.capabilities.reportsFee) return;
-    if (attempt.captureRole === 'UNAPPLIED' && !(await this.unappliedIdentified(tx, attempt.id))) {
+    if (attempt.captureRole === 'UNAPPLIED' && !(await this.unappliedBooked(tx, attempt.id))) {
       return;
     }
     await this.outbox.append(tx, {
@@ -166,9 +166,13 @@ export class ProviderFeeService {
        WHERE id = ${attemptId}::uuid`;
   }
 
-  private async unappliedIdentified(tx: TransactionClient, attemptId: string): Promise<boolean> {
+  /** P10 or P11a is in the books: each is written with its automatic refund, in one savepoint. */
+  private async unappliedBooked(tx: TransactionClient, attemptId: string): Promise<boolean> {
     const booked = await tx.refund.count({
-      where: { triggerKey: `unapplied:${attemptId}`, liability: 'UNAPPLIED_IDENTIFIED' },
+      where: {
+        triggerKey: `unapplied:${attemptId}`,
+        liability: { in: ['UNAPPLIED_IDENTIFIED', 'UNAPPLIED_RECEIPT'] },
+      },
     });
     return booked > 0;
   }

@@ -506,7 +506,7 @@ describe('PostingService (real PostgreSQL, runtime role)', () => {
       ).rejects.toMatchObject({ code: 'LEDGER_POSTING_CONFLICT' });
     });
 
-    it('P3 still refuses a merchant-courier order (P3m is not wired)', async () => {
+    it('P3 refuses a merchant-courier order: P3m takes it', async () => {
       await expect(
         post('online.order_completed.platform_courier', randomUUID(), {
           ...completed,
@@ -521,6 +521,32 @@ describe('PostingService (real PostgreSQL, runtime role)', () => {
       expect((await entriesOf('provider_payout', source, 'provider.payout_settled')).lines).toEqual(
         ['CREDIT payment_provider_clearing - 300650', 'DEBIT bank_clearing - 300650'],
       );
+    });
+
+    it('P12 records the payout at the net received: clearing closes, once (D-057)', async () => {
+      const attempt = randomUUID();
+      const payout = randomUUID();
+      await post('online.captured', attempt, { capturedMinor: 309950n });
+      await post('online.provider_fee', attempt, { feeMinor: 9300n });
+      const settle = (netPayoutMinor: bigint) =>
+        post('provider.payout_settled', payout, { netPayoutMinor });
+      const results = await Promise.all([settle(300650n), settle(300650n), settle(300650n)]);
+      expect(new Set(results.map((r) => r?.transactionId)).size).toBe(1);
+      await expect(settle(309950n)).rejects.toMatchObject({ code: 'LEDGER_POSTING_CONFLICT' });
+
+      const clearing = await prisma.ledgerEntry.findMany({
+        where: {
+          transaction: { sourceId: { in: [attempt, payout] } },
+          account: { code: 'payment_provider_clearing' },
+        },
+      });
+      expect(clearing).toHaveLength(3);
+      expect(
+        clearing.reduce(
+          (sum, e) => sum + (e.direction === 'DEBIT' ? e.amountMinor : -e.amountMinor),
+          0n,
+        ),
+      ).toBe(0n);
     });
   });
 });
