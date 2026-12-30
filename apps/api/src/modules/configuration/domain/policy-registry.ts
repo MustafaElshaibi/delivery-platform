@@ -1463,7 +1463,7 @@ export const POLICIES = {
     family: 'merchants',
     title: 'Payout account after a bank return',
     description:
-      'Whether a returned payout makes its bank account need verification again before the next payout. On by default (D-052, approved as a development rule under D-173).',
+      'Whether a returned payout makes its bank account need verification again before the next payout. On by default (D-052, approved as a development choice); a market can turn it off.',
     scopes: ['PLATFORM', 'MARKET'],
     permission: 'policies.finance.manage',
     schema: z.object({ requireReverification: z.boolean() }).strict(),

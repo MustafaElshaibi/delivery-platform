@@ -294,6 +294,12 @@ describe('Settlement payout follow-ups (real API and PostgreSQL)', () => {
 
     it('needs verification by default: refused until verified again, by the existing rules', async () => {
       const o = await owed(80_000n);
+      // No stored setting reaches this market: the default alone applies.
+      expect(
+        await prisma.policyRevision.count({
+          where: { key: POLICY, OR: [{ scope: 'PLATFORM' }, { subjectId: o.m.id }] },
+        }),
+      ).toBe(0);
       const paid = await succeeded(o, 30_000n);
       // Two more payouts were on their way: one only prepared, one approved.
       const prepared = await prepare(o, 20_000n);

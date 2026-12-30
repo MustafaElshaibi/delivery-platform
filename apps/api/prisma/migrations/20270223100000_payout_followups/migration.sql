@@ -1,5 +1,5 @@
 -- T-SETTLEMENT-007: a payout destination can be marked for re-verification after a bank return
--- (D-052, open: only when the policy `settlement.destination_after_return` is on), and payout
+-- (D-052; a market can turn it off with `settlement.destination_after_return`), and payout
 -- providers get an account whose webhook secret can be rotated with a bounded overlap.
 -- Expand only. No applied migration is edited; the destination guard function is replaced.
 
