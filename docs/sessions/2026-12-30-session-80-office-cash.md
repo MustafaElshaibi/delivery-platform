@@ -28,9 +28,14 @@ flow is off by default per market and refused in production.
 
 ## Open
 
-- What the accountant must confirm: accounting-review-package, "Office and courier cash".
-- How an employee debt is collected; what happens to unclaimed money; obligations the books do not
-  hold yet are outside the transfer limit.
+- The bank in Aden is not chosen (the policy's `bankName` holds it once it is).
+- The accountant has not confirmed any account or `office.*` rule
+  (accounting-review-package, "Office and courier cash").
+- Not built: collecting an employee debt, deciding unclaimed money, posting a confirmed tip.
+- Obligations the books do not hold yet are outside the transfer limit.
+- Not tested in the browser: counts with a surplus, courier cash repayments, extra cash, bank
+  charges, reversals and the policy switches (the API tests cover the flows, not their screens).
+- The market picker cuts a long market name at phone width (shared component, not changed).
 
 ## Checks
 
