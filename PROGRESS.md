@@ -6,6 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
+- **81, production gate for posting rules** (2026-12-30): a production server refuses postings that can wait, and does not offer online payment, until an accountant approves the rules; online orders at store-courier branches post correctly, off by default (T-SETTLEMENT-002). All rules are still development rules. [Note](docs/sessions/2026-12-30-session-81-posting-rules.md)
 - **82, Stripe against a real test account** (2026-12-30): the adapter, refunds and webhooks ran against Stripe test mode, and three defects were fixed (T-PAYMENT-007). No migration. Stripe's hosted page and delivery to a real webhook endpoint are not tried yet; production card payments stay disabled. [Note](docs/sessions/2026-12-30-session-82-stripe-test-run.md)
 - **79, wrong or missing items** (2026-12-30): customers report an item with a photo, the store and courier answer, and two people decide (T-PAYMENT-009). Development posting rules, off by default and refused in production until an accountant confirms them. One migration. Not yet tried on a real phone. [Note](docs/sessions/2026-12-30-session-79-item-claims.md)
 - **80, office and courier cash** (2026-12-30): bank deposits, office counts, courier repayments, extra cash, company transfers and bank charges, each decided by a second person (T-SETTLEMENT-008). Development posting rules, off by default and refused in production until an accountant confirms them. Two migrations. Deploy the API before the console. [Note](docs/sessions/2026-12-30-session-80-office-cash.md)
@@ -109,7 +110,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 ## Open issues
 
 - **CI runs in two places since 2026-12-27.** GitHub Actions is on again (the repository is public, so its runners are free) and the owner's Woodpecker server still runs the same checks ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)). A branch made before 2026-12-23 must merge `main` first.
-- **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
+- **No posting rule is approved.** Every rule is DEVELOPMENT until an accountant reviews it. A production server refuses the postings that can wait and does not offer online payment, but cash deliveries still post (D-055). Payouts are refused in production unless enabled by a setting.
 - **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 7 medium and 10 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
 - **Web sessions:** token-refresh de-duplication is per process, so several instances need sticky sessions or a shared store. The merchant web server code is a copy of the admin one, so security fixes go into both.
@@ -118,7 +119,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 
 ## Not done or not verified
 
-- No server exists yet. Deployment, HTTPS with a local certificate, backups and restore were tried locally only; Let's Encrypt and the firewall rules were not tried (T-OPS-005), and no recovery time is claimed.
+- No production server exists yet; a staging server is mentioned in sessions 63 and 76. Deployment, HTTPS with a local certificate, backups and restore were tried locally only; Let's Encrypt and the firewall rules were not tried (T-OPS-005), and no recovery time is claimed.
 - Early versions of both apps ran on one Android phone (last in session 29). Screens built since were not seen on a device, iOS was never tried, and push with the app closed needs a Firebase project.
 - The map was built and served on a development machine only; it needs the first server, and its licence points need confirming ([`docs/maps.md`](docs/maps.md)).
 - No real SMS, WhatsApp or email message was sent, so production sign-in codes and invitation emails do not work yet (D-019).
