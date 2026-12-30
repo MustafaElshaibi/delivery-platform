@@ -32,7 +32,7 @@ export const reportsAr: typeof reportsEn = {
     utc: 'الأيام بالتوقيت العالمي.',
     ownerType: 'حسابات من',
     everyone: 'الجميع',
-    owners: { MERCHANT: 'التجار', COURIER: 'المندوبون', CUSTOMER: 'العملاء' },
+    owners: { MERCHANT: 'التجار', COURIER: 'المندوبون', CUSTOMER: 'العملاء', EMPLOYEE: 'الموظفون' },
     zero: 'تضمين الأرصدة الصفرية',
     names: {
       account: 'كشف حساب',

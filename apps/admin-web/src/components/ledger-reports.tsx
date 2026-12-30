@@ -13,7 +13,7 @@ import { MarketSelect, useMarketChoice, useMarketMoney } from './finance';
 import { ReportView } from './report';
 import { Card, CheckField, SelectField, TextField } from './ui';
 
-const OWNERS: PartyType[] = ['MERCHANT', 'COURIER', 'CUSTOMER'];
+const OWNERS: PartyType[] = ['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE'];
 const monthBefore = (day: string) =>
   new Date(Date.parse(day) - 30 * 86_400_000).toISOString().slice(0, 10);
 

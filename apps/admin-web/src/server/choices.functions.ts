@@ -17,7 +17,7 @@ const page = {
 };
 const marketId = z.uuid().optional();
 
-export const PARTY_TYPES = ['MERCHANT', 'COURIER', 'CUSTOMER'] as const;
+export const PARTY_TYPES = ['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE'] as const;
 
 export const merchantChoices = createServerFn({ method: 'POST' })
   .validator(z.object({ ...page, marketId }))

@@ -6,6 +6,7 @@ import { overviewAr } from './overview.ar';
 import { laterAr } from './later.ar';
 import { liveMapAr } from './live-map.ar';
 import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
+import { officeCashAr, officeCashErrorsAr } from './office-cash.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
@@ -29,6 +30,7 @@ export const ar: Messages = {
   banners: bannersAr,
   finance: financeAr,
   handIns: cashHandInsAr,
+  officeCash: officeCashAr,
   outgoing: outgoingAr,
   refunds: refundsAr,
   merchantCouriers: merchantCouriersAr,
@@ -157,6 +159,7 @@ export const ar: Messages = {
 
   errors: {
     ...cashHandInErrorsAr,
+    ...officeCashErrorsAr,
     ...promotionErrorsAr,
     ...bannerErrorsAr,
     STORE_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
