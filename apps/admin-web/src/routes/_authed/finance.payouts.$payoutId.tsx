@@ -162,7 +162,9 @@ function Actions({
 }) {
   const t = useT();
   const has = (permission: string) => permissions.includes(permission);
-  const returnPending = p.status === 'SUCCEEDED' && p.returnEvidenceReference && !p.returnedAt;
+  // A proposed return lives on its case; the payout itself carries it only once approved.
+  const returnCase = p.cases.find((c) => c.kind === 'RETURN_REPORTED' && c.proposedBy);
+  const returnPending = p.status === 'SUCCEEDED' && returnCase?.status === 'OPEN';
   const baseActions = payoutActions(p.status, p.method).filter(
     (a) => !(returnPending && a.action === 'payout.returnPropose'),
   );
@@ -222,9 +224,7 @@ function Actions({
           ))}
         </div>
       )}
-      {p.status === 'SUCCEEDED' && p.returnEvidenceReference && has('payouts.reconcile') && (
-        <EvidenceLink payoutId={p.id} />
-      )}
+      {returnCase && has('payouts.reconcile') && <EvidenceLink payoutId={p.id} />}
     </Card>
   );
 }

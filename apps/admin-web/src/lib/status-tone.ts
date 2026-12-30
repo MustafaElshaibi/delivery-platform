@@ -38,6 +38,7 @@ const STATUSES: Record<Exclude<StatusTone, 'plain'>, string[]> = {
     'RECORDED',
     'REQUIRES_ACTION',
     'RETURN_REPORTED',
+    'REVERIFICATION_REQUIRED',
     'SEARCHING',
     'SUBMITTED',
     'TEMPORARILY_CLOSED',

@@ -356,6 +356,7 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'payments.providers.read': lines(`
     GET /admin/payment-providers
+    GET /admin/settlements/payout-providers
   `),
   'settlements.read': lines(`
     GET /admin/settlements/statements/:statementId/document
@@ -459,6 +460,8 @@ export const ROUTES: Record<string, string[]> = {
     PATCH /admin/payment-providers/:id
     PUT /admin/payment-providers/routes
     POST /admin/payment-providers/:id/test-connection
+    PUT /admin/settlements/payout-providers/:providerKey/webhook-secret
+    DELETE /admin/settlements/payout-providers/:providerKey/previous-webhook-secret
   `),
   'payments.read': lines(`
     GET /admin/cash-refunds
@@ -1083,6 +1086,8 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/claim-courier-reviews/:reviewId/reject': no('a finding only; nothing is charged'),
 
   // Settlement, payouts, destinations, collections, ledger corrections.
+  'PUT /admin/settlements/payout-providers/:providerKey/webhook-secret': yes,
+  'DELETE /admin/settlements/payout-providers/:providerKey/previous-webhook-secret': yes,
   'POST /admin/settlements/runs': yes,
   'POST /admin/settlements/statements/:statementId/submit': yes,
   'POST /admin/settlements/statements/:statementId/void': yes,
@@ -1211,6 +1216,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'settlement.courier_schedule': true,
   'settlement.payouts': true,
   'settlement.reconciliation': true,
+  'settlement.destination_after_return': true,
   'ledger.adjustments': true,
   'settlement.courier_receivable_offset': true,
   'courier.cash_limit': true,

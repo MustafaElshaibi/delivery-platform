@@ -127,6 +127,8 @@ Also outside these suites: other public routes, renewing a stale sign-in (`step-
 | `POST /admin/settlements/payouts/:payoutId/approve`, `/reject` | `PAYOUTS_APPROVE` (`payouts.approve`), recent sign-in | Finance and SUPER_ADMIN; never the preparer |
 | `POST /admin/settlements/payouts/:payoutId/mark-sent`, `/confirm`, `/report-failed`, `/report-unknown`; `POST /admin/settlements/collections*` | `PAYOUTS_EXECUTE` (`payouts.execute`), recent sign-in | Finance and SUPER_ADMIN; outcome never by the sender, collection never confirmed by its recorder |
 | `POST /admin/settlements/destinations*` | `PAYOUT_DESTINATIONS_MANAGE` (`payout_destinations.manage`), recent sign-in | Finance and SUPER_ADMIN; never verified by the proposer |
+| `GET /admin/settlements/payout-providers` | `PAYMENTS_PROVIDERS_READ` (`payments.providers.read`) | Never returns a secret |
+| `PUT`, `DELETE /admin/settlements/payout-providers/:providerKey/*` | `PAYMENTS_PROVIDERS_MANAGE` (`payments.providers.manage`), recent sign-in | Payout webhook secrets; audited without the secret |
 | `GET /admin/ledger/adjustments`, `/:adjustmentId` | `ACCOUNTING_READ` (`accounting.read`) | Finance and SUPER_ADMIN |
 | `POST /admin/ledger/adjustments` | `LEDGER_ADJUSTMENTS_PROPOSE` (`ledger.adjustments.propose`), recent sign-in | Finance and SUPER_ADMIN; only templates enabled by the `ledger.adjustments` policy; a reversal never of a settlement or payout posting |
 | `POST /admin/ledger/adjustments/:adjustmentId/approve`, `/reject` | `LEDGER_ADJUSTMENTS_APPROVE` (`ledger.adjustments.approve`), recent sign-in | Finance and SUPER_ADMIN; never the proposer (user id in the service and a CHECK) |

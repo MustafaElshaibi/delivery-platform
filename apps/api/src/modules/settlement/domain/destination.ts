@@ -65,6 +65,13 @@ export function normaliseDetails(
   };
 }
 
+/** Do two stored (normalised) bank details name one account? By IBAN or by account number. */
+export function sameBankAccount(a: DestinationDetails, b: DestinationDetails): boolean {
+  const numbers = (d: DestinationDetails) => [d.iban, d.accountNumber].filter(Boolean);
+  const theirs = numbers(b);
+  return numbers(a).some((n) => theirs.includes(n));
+}
+
 /** The last four characters only. */
 export function maskedDetails(
   method: 'BANK_TRANSFER' | 'CASH' | 'PROVIDER',

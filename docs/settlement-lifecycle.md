@@ -475,7 +475,7 @@ stateDiagram-v2
 
 ### 5.5 Payout destinations
 
-- **Table.** `payout_destinations`: party, market, currency, method, version, status (`PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `RETIRED`).
+- **Table.** `payout_destinations`: party, market, currency, method, version, status (`PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `RETIRED`, and `REVERIFICATION_REQUIRED` after [a bank return](#after-a-bank-return-t-settlement-007-d-052)).
 - **Details.** Encrypted details (AES-GCM with `PAYOUT_DETAILS_KEY`, write-only like ADR-0033 credentials) and a masked display (last 4).
 - **Four eyes.** Proposed by Finance (or a merchant OWNER through the portal, later) and verified by a different person (`verified_by ≠ proposed_by`).
 - **One active per method.** At most one `VERIFIED` destination per (party, market, method): partial unique index.
@@ -948,7 +948,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 
 **R7 built** (migration `20270106100000_settlement_payout_provider`; evidence `settlement-payout-provider.int-spec.ts`, 17 tests). Deviations from the design above, each deliberate:
 
-- **Provider identity** is `provider_key` (`fake-sandbox`), not a provider-config table; the webhook inbox is unique on (`provider_key`, `provider_event_id`); the secret is env `PAYOUT_WEBHOOK_SECRET`, the timestamp tolerance is `payments.webhooks`.
+- **Provider identity** is `provider_key` (`fake-sandbox`), not a provider-config table; the webhook inbox is unique on (`provider_key`, `provider_event_id`); the secret is env `PAYOUT_WEBHOOK_SECRET` until one is stored in [the provider account](#provider-accounts-t-settlement-007), the timestamp tolerance is `payments.webhooks`.
 - **Call mark:** `provider_call_at` is committed before `initiate`. Before it, a changed destination or terms cancels the payout at execution (`PROCESSING→CANCELLED`, DB-guarded); after it a payout is never cancelled, only reconciled.
 - **RETURNED changes no counter** (design §6.5, X10). The reversal entry stays unclaimed and the next statement takes it as a period line, so the amount is due again. `reverse(payout.settled)` is allowed; R8 must not forbid it in the database.
 - **Cases:** escalation is the column `escalated_at`, not a status. `AMOUNT_MISMATCH` and `CONTRADICTORY_EVIDENCE` cases post nothing and have no resolution route yet (open). `recheck` only makes the case due; the job reads the provider.
@@ -956,6 +956,33 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Fee (N14):** one fee per payout, at most the payout amount, never for cash, recorded by a person other than the sender (service and CHECK) or taken from the provider's confirmed report (an unusable provider fee is left out and opens a case); no claim. A cash payout is never returned (service and DB guard). `payout.settled.provider` credits `bank_clearing` (accounting question: a separate provider clearing account?).
 - **Evidence read:** `GET /payouts/:id/return-evidence` returns an audited 5-minute link to the private `PAYOUT_EVIDENCE` file (`payouts.reconcile`; no behavioural test yet, it needs SeaweedFS).
 - **Not built:** the T-GEO-011 rule-status readiness check; a webhook sweeper (the outbox gives durability). `PROVIDER` is allowed in the policy but `prepare` refuses it in production and without `PAYOUT_PROVIDER=fake-sandbox`; startup refuses the fake in production.
+
+### After a bank return (T-SETTLEMENT-007, D-052)
+
+D-052 is approved as a development rule (owner, 2026-12-30, D-173): a returned account is verified again before the next payout. The policy `settlement.destination_after_return` (`requireReverification`, platform or market) keeps the choice; its default is `true`, and `false` leaves the account verified. Migration `20270223100000_payout_followups`; evidence `settlement-payout-followups.int-spec.ts`.
+
+Unless it is `false` for the payout's market, approving a return also does this, in the same transaction:
+
+- The payout's destination moves `VERIFIED → REVERIFICATION_REQUIRED` and records the returned payout. So does any other verified destination of the same party and market that names the same account (IBAN or account number); one whose details cannot be read is marked too.
+- Preparing, approving, executing and `mark-sent` are refused with `PAYOUT_DESTINATION_REVERIFICATION_REQUIRED`. The payout stays as it is, so it can continue after the account is verified again.
+- Finance verifies it again with `POST /destinations/:id/verify`: the same permission, recent sign-in, and not the person who proposed it. Or retires it and records a new version.
+- The return takes the destination slot locks before the payout lock, in the order prepare and verify use, so it cannot interleave with them.
+
+Limits:
+
+- A transfer already sent, or a provider call already made, cannot be stopped. A provider payout that was queued but not yet called is cancelled by the existing changed-destination rule; one already called becomes `UNKNOWN` and is not sent again.
+- A replayed return changes nothing. Turning the policy off later does not clear a mark already made.
+- The database allows `REVERIFICATION_REQUIRED` only for a party with a returned payout, and back to `VERIFIED` only with a new verification time.
+
+### Provider accounts (T-SETTLEMENT-007)
+
+`payout_provider_accounts` holds one row per provider key, following the payment registry ([ADR-0033](adr/0033-stripe-test-mode-and-provider-registry.md)): the webhook signing secret is encrypted under `COMMUNICATION_CREDENTIALS_KEY`, written but never returned, logged or audited.
+
+- **Without a row**, `PAYOUT_WEBHOOK_SECRET` is used, so existing environments keep working. Once a secret is stored, the variable is no longer read for that provider, even if the stored value cannot be decrypted.
+- **Rotation:** `PUT /admin/settlements/payout-providers/:providerKey/webhook-secret` with `overlapHours` (0 to 168) and `expectedVersion`. During the overlap, webhooks signed with the previous secret are accepted. On the first rotation the previous secret is the environment one. A second rotation during an overlap drops the oldest secret.
+- **Ending the overlap early:** `DELETE …/previous-webhook-secret`.
+- Changes need `payments.providers.manage` and a recent sign-in, and are audited without the secret. There is no console screen.
+- Only the fake sandbox exists. This adds no real provider and no production payouts. Provider accounting (D-050) is unchanged.
 
 ### R8: Adjustments (built, session 51)
 

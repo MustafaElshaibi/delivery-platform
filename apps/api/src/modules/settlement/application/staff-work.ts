@@ -59,7 +59,10 @@ export class SettlementStaffWork implements OnModuleInit {
         permission: Permission.PAYOUT_DESTINATIONS_MANAGE,
         count: async (userId) => ({
           count: await prisma.payoutDestination.count({
-            where: { status: 'PENDING_VERIFICATION', proposedBy: { not: userId } },
+            where: {
+              status: { in: ['PENDING_VERIFICATION', 'REVERIFICATION_REQUIRED'] },
+              proposedBy: { not: userId },
+            },
           }),
         }),
       },

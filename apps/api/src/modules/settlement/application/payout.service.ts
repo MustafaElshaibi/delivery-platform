@@ -108,6 +108,12 @@ function textOf(value: string, field: string): string {
   return text;
 }
 
+const reverificationRequired = () =>
+  invalid(
+    'PAYOUT_DESTINATION_REVERIFICATION_REQUIRED',
+    'A payout to this account was returned by the bank: verify the destination again first.',
+  );
+
 /**
  * The manual payout state machine (settlement-lifecycle §5). Every transition runs in the caller's
  * transaction and locks in the §7.1 order: the party, its allocated statements by id, the payout,
@@ -176,6 +182,14 @@ export class PayoutService {
     }
 
     const destination = await this.destination(tx, input.destinationId);
+    if (
+      destination?.status === 'REVERIFICATION_REQUIRED' &&
+      destination.partyType === input.partyType &&
+      destination.partyId === input.partyId &&
+      destination.marketId === input.marketId
+    ) {
+      throw reverificationRequired();
+    }
     if (
       !destination ||
       destination.status !== 'VERIFIED' ||
@@ -257,6 +271,7 @@ export class PayoutService {
     if (payout.expiresAt <= new Date()) {
       throw new DomainError('CONFLICT', 'PAYOUT_EXPIRED', 'This proposal has expired.');
     }
+    await this.assertDestinationNotReturned(tx, payout);
     await this.assertWaited(tx, payout);
     if (await this.cancelIfChanged(tx, payout, actor)) return { materialChange: true };
     await this.move(tx, payout.id, {
@@ -328,6 +343,7 @@ export class PayoutService {
       );
     }
     this.assertVersion(payout, input);
+    await this.assertDestinationNotReturned(tx, payout);
     await this.assertWaited(tx, payout);
     if (await this.cancelIfChanged(tx, payout, actor)) return { materialChange: true };
     await this.move(tx, payout.id, {
@@ -844,6 +860,18 @@ export class PayoutService {
         status: true,
       },
     });
+  }
+
+  /**
+   * A destination awaiting verification after a bank return refuses the step and keeps the payout
+   * and its reservation: it goes on once staff verified the account again, or is cancelled.
+   */
+  async assertDestinationNotReturned(
+    tx: TransactionClient,
+    payout: { destinationId: string },
+  ): Promise<void> {
+    const destination = await this.destination(tx, payout.destinationId);
+    if (destination?.status === 'REVERIFICATION_REQUIRED') throw reverificationRequired();
   }
 
   /** §5.1: a replaced or retired destination (or any changed term) cancels the payout. */

@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-30): payout follow-ups (T-SETTLEMENT-007, D-052)
+
+- **After a bank return** the account must be verified again before the next payout is prepared, approved or sent. The admin console shows why and links the returned payout. Policy `settlement.destination_after_return` is on by default; a market can turn it off.
+- **Payout provider accounts:** the webhook secret is stored encrypted and can be replaced while the old one still works for up to 7 days (`/admin/settlements/payout-providers`, no screen yet). `PAYOUT_WEBHOOK_SECRET` still works until a secret is stored.
+- **Fixed:** a proposed bank return can now be approved from the admin console.
+- API: destination status `REVERIFICATION_REQUIRED`, fields `reverificationRequiredAt` and `reverificationPayoutId`, error `PAYOUT_DESTINATION_REVERIFICATION_REQUIRED`. Migration `20270223100000_payout_followups`. Deploy the migration and the API before the console.
+
 ### Fixed (2026-12-30): report files and preview (T-SETTLEMENT-010)
 
 - **Preview:** a long or wide report no longer widens the page, and a small logo shows as it does in the files.

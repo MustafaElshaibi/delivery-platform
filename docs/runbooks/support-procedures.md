@@ -248,7 +248,7 @@ For a **cash** dispute (the customer says they paid, the courier recorded less o
 1. Open **Finance**, **Payouts**, and the payout. **Cases** lists what waits for a person.
 2. **Manual payout** (bank or cash) with no clear result: **Report outcome unknown**. Then a person **other than the sender** uses **Confirm it arrived** with the bank statement line or receipt, or **Report failed** with the bank's rejection. A failure from "unknown" is only accepted after a waiting period (48 hours by default).
 3. **Provider payout** (test provider only today): **Check again now**; if the provider has nothing, **Propose "not found"**, and a different person approves it.
-4. **Bank returned the money:** **Propose bank return** with evidence; a different person approves. The amount is due again in the next statement. The system keeps the destination verified (D-052 is open), so check it with the payee before paying it again.
+4. **Bank returned the money:** **Propose bank return** with evidence; a different person approves. The amount is due again in the next statement. The account must be verified again before the next payout (D-052): on **Destinations**, check it with the party, then **Verify** it again (not the person who proposed it), or retire it and record the new one. A market that turned `settlement.destination_after_return` off keeps the account verified; check it before the next payout.
 
 **Payee sees:** the statement as "Payout outcome unknown", then paid or failed.
 

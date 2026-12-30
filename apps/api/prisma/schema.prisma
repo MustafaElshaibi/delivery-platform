@@ -3600,28 +3600,32 @@ model SettlementCarry {
 /// Owner: settlement. Where a party is paid. Details are encrypted (PAYOUT_DETAILS_KEY) and
 /// write-only; a change is a new version verified by a second person.
 model PayoutDestination {
-  id               String             @id @default(uuid(7)) @db.Uuid
+  id                       String             @id @default(uuid(7)) @db.Uuid
   /// MERCHANT | COURIER
-  partyType        String             @map("party_type")
-  partyId          String             @map("party_id") @db.Uuid
-  marketId         String             @map("market_id") @db.Uuid
-  market           Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  currency         String             @db.Char(3)
+  partyType                String             @map("party_type")
+  partyId                  String             @map("party_id") @db.Uuid
+  marketId                 String             @map("market_id") @db.Uuid
+  market                   Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency                 String             @db.Char(3)
   /// BANK_TRANSFER | CASH | PROVIDER
-  method           String
-  version          Int
-  /// PENDING_VERIFICATION | VERIFIED | REJECTED | RETIRED
-  status           String             @default("PENDING_VERIFICATION")
-  encryptedDetails String             @map("encrypted_details")
-  maskedDetails    String             @map("masked_details")
-  proposedBy       String             @map("proposed_by") @db.Uuid
-  verifiedBy       String?            @map("verified_by") @db.Uuid
-  verifiedAt       DateTime?          @map("verified_at") @db.Timestamptz(3)
-  closedBy         String?            @map("closed_by") @db.Uuid
-  closedAt         DateTime?          @map("closed_at") @db.Timestamptz(3)
-  closeReason      String?            @map("close_reason")
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  payouts          SettlementPayout[]
+  method                   String
+  version                  Int
+  /// PENDING_VERIFICATION | VERIFIED | REVERIFICATION_REQUIRED | REJECTED | RETIRED
+  status                   String             @default("PENDING_VERIFICATION")
+  encryptedDetails         String             @map("encrypted_details")
+  maskedDetails            String             @map("masked_details")
+  proposedBy               String             @map("proposed_by") @db.Uuid
+  verifiedBy               String?            @map("verified_by") @db.Uuid
+  verifiedAt               DateTime?          @map("verified_at") @db.Timestamptz(3)
+  closedBy                 String?            @map("closed_by") @db.Uuid
+  closedAt                 DateTime?          @map("closed_at") @db.Timestamptz(3)
+  closeReason              String?            @map("close_reason")
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  payouts                  SettlementPayout[]
+  /// Why and since when this destination needs a new verification (a returned payout).
+  reverificationRequiredAt DateTime?          @map("reverification_required_at") @db.Timestamptz(3)
+  reverificationPayoutId   String?            @map("reverification_payout_id") @db.Uuid
+  reverificationPayout     SettlementPayout?  @relation("DestinationReverification", fields: [reverificationPayoutId], references: [id], onDelete: Restrict)
 
   @@unique([partyType, partyId, marketId, method, version], map: "payout_destinations_party_method_version_key")
   @@map("payout_destinations")
@@ -3681,6 +3685,7 @@ model SettlementPayout {
   retryOfPayoutId           String?                      @unique @map("retry_of_payout_id") @db.Uuid
   retryOf                   SettlementPayout?            @relation("PayoutRetry", fields: [retryOfPayoutId], references: [id], onDelete: Restrict)
   retriedBy                 SettlementPayout?            @relation("PayoutRetry")
+  reverificationsCaused     PayoutDestination[]          @relation("DestinationReverification")
   version                   Int                          @default(1)
   createdTxid               BigInt                       @default(dbgenerated("txid_current()")) @map("created_txid")
   createdAt                 DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -3795,6 +3800,22 @@ model PayoutWebhookEvent {
   @@unique([providerKey, providerEventId], map: "payout_webhook_events_provider_event_key")
   @@index([processedAt, receivedAt])
   @@map("payout_webhook_events")
+}
+
+/// Owner: settlement. A payout provider's webhook secret, encrypted and write-only (ADR-0033
+/// pattern). The previous secret is accepted until it expires, at most 7 days after rotation.
+model PayoutProviderAccount {
+  id                             String    @id @default(uuid(7)) @db.Uuid
+  providerKey                    String    @unique @map("provider_key")
+  encryptedWebhookSecret         String    @map("encrypted_webhook_secret")
+  encryptedPreviousWebhookSecret String?   @map("encrypted_previous_webhook_secret")
+  previousSecretExpiresAt        DateTime? @map("previous_secret_expires_at") @db.Timestamptz(3)
+  version                        Int       @default(1)
+  rotatedAt                      DateTime  @map("rotated_at") @db.Timestamptz(3)
+  updatedBy                      String    @map("updated_by") @db.Uuid
+  createdAt                      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("payout_provider_accounts")
 }
 
 /// Owner: payments (ADR-0036 §6.4, S7). How one CASH refund (the liability) was actually paid back:

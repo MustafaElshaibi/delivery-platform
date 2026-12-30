@@ -7,6 +7,7 @@ import { AdminSettlementReportsController } from './presentation/admin-settlemen
 import { AdminSettlementsController } from './presentation/admin-settlements.controller.js';
 import { CourierEarningStatementsController } from './presentation/courier-earnings.controller.js';
 import { MerchantSettlementsController } from './presentation/merchant-settlements.controller.js';
+import { AdminPayoutProvidersController } from './presentation/admin-payout-providers.controller.js';
 import { PayoutWebhooksController } from './presentation/payout-webhooks.controller.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { ReportingModule } from '../reporting/reporting.module.js';
@@ -34,6 +35,7 @@ import { SettlementCoreModule } from './settlement-core.module.js';
   controllers: [
     AdminSettlementsController,
     AdminPayoutsController,
+    AdminPayoutProvidersController,
     AdminSettlementReportsController,
     MerchantSettlementsController,
     CourierEarningStatementsController,

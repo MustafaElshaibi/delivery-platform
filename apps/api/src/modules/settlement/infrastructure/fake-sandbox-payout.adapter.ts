@@ -75,7 +75,7 @@ export class FakeSandboxPayoutAdapter implements PayoutProvider {
   /** Keys the provider declined: a repeat of the same key gets the same answer. */
   private readonly declined = new Map<string, string>();
   private statusErrors = 0;
-  private readonly secret: string;
+  readonly environmentWebhookSecret: string;
 
   constructor(env: Pick<AppEnv, 'NODE_ENV' | 'PAYOUT_WEBHOOK_SECRET'>) {
     if (env.NODE_ENV === 'production') throw new Error('FAKE_PAYOUT_PROVIDER_IN_PRODUCTION');
@@ -83,7 +83,7 @@ export class FakeSandboxPayoutAdapter implements PayoutProvider {
     if (!env.PAYOUT_WEBHOOK_SECRET && env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test') {
       throw new Error('FAKE_PAYOUT_PROVIDER_NEEDS_SECRET');
     }
-    this.secret = env.PAYOUT_WEBHOOK_SECRET ?? DEFAULT_SECRET;
+    this.environmentWebhookSecret = env.PAYOUT_WEBHOOK_SECRET ?? DEFAULT_SECRET;
   }
 
   // ── fault injection and scripting (tests) ─────────────────────────────────────────────────────
@@ -167,8 +167,8 @@ export class FakeSandboxPayoutAdapter implements PayoutProvider {
   }
 
   /** Signs an arbitrary body (for tests that need a verified but unusual event). */
-  sign(timestampSeconds: number, body: string): string {
-    const mac = createHmac('sha256', this.secret)
+  sign(timestampSeconds: number, body: string, secret = this.environmentWebhookSecret): string {
+    const mac = createHmac('sha256', secret)
       .update(`${timestampSeconds}.`)
       .update(body)
       .digest('hex');
@@ -226,14 +226,15 @@ export class FakeSandboxPayoutAdapter implements PayoutProvider {
     const match = /^t=(\d{1,12}),v1=([0-9a-f]{64})$/.exec(input.signatureHeader);
     if (!match) return { kind: 'INVALID' };
     const t = Number(match[1]);
-    const expected = createHmac('sha256', this.secret)
-      .update(`${t}.`)
-      .update(Buffer.from(input.rawBody))
-      .digest();
     const given = Buffer.from(match[2]!, 'hex');
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
-      return { kind: 'INVALID' };
-    }
+    const signedWith = (secret: string) => {
+      const expected = createHmac('sha256', secret)
+        .update(`${t}.`)
+        .update(Buffer.from(input.rawBody))
+        .digest();
+      return given.length === expected.length && timingSafeEqual(given, expected);
+    };
+    if (!input.secrets.some(signedWith)) return { kind: 'INVALID' };
     const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
     if (Math.abs(now - t) > input.toleranceSeconds) return { kind: 'OUTSIDE_TOLERANCE' };
     const event = parseFakeEvent(Buffer.from(input.rawBody));

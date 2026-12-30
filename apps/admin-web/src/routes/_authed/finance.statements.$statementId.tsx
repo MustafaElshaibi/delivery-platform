@@ -387,6 +387,11 @@ function PrepareButton({
   const usable = destinations.data?.ok
     ? destinations.data.value.items.filter((d) => d.status === 'VERIFIED' && d.method === method)
     : [];
+  const returnedAccount =
+    destinations.data?.ok &&
+    destinations.data.value.items.some(
+      (d) => d.status === 'REVERIFICATION_REQUIRED' && d.method === method,
+    );
   const act = useFinanceAct(() => {
     onDone();
     setOpen(false);
@@ -465,7 +470,9 @@ function PrepareButton({
         </select>
         {destinations.data?.ok && usable.length === 0 && (
           <span className="mt-1 block ws-caption text-warning">
-            {t.finance.payouts.noDestination}
+            {returnedAccount
+              ? t.finance.payouts.needsVerifyingAgain
+              : t.finance.payouts.noDestination}
           </span>
         )}
       </label>
