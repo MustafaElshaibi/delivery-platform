@@ -635,6 +635,7 @@ Notes:
 
 - The P8b revised totals are illustrative line-allocation arithmetic. The real revision recomputes through `computeQuote` (ADR-0035), and the posting uses the revision's stored totals.
 - P12 needs provider payout and balance data (a T-SETTLEMENT task, `settlementInfo` capability). It is listed so the clearing account has a defined exit. P12 depends on the D-018a settlement model: with Stripe Connect, flows to merchants differ.
+- The fee of a capture booked to `unapplied_provider_receipts` (P11a) is posted as P2 too, at the capture or when the provider reports it later, once (D-060). A capture that is not identified as ours records no fee.
 - A fee in a currency other than the attempt's is **not posted**. It opens `FEE_CURRENCY_MISMATCH`.
 
 **Accounting-review questions (not decisions):**

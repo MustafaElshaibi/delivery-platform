@@ -333,6 +333,8 @@ export const en = {
     PIN_NOT_AVAILABLE: 'This delivery has no code to confirm any more. It was reloaded.',
     NO_CASH_HELD: 'This courier holds no cash in this market.',
     CASH_CHANGED: "The courier's cash changed since you looked. It was reloaded: count again.",
+    POSTING_RULE_NOT_APPROVED:
+      'An accountant has not approved the posting rule for this step, so nothing was changed. It can be repeated after approval.',
     FOUR_EYES_REQUIRED: 'Someone other than the person who proposed it must approve or reject it.',
     DISCREPANCY_STATE_CONFLICT: 'This difference changed meanwhile. It was reloaded.',
     DISCREPANCY_NOT_RESOLVABLE:

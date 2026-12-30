@@ -233,11 +233,11 @@ Every row below was checked by a script: Σ debit = Σ credit. Zero lines are om
 
 ### 3.2 Merchant-courier cash (N6): coordination with T-DELIVERY-011
 
-- R2 added the rule and tests. **Wired by T-DELIVERY-011** (ADR-0041): the delivered transaction (also "delivered later by support") uses N6 when the store leg delivered and N1 when the platform leg did. Online orders of those branches stay refused (D-056), so P3m is still not wired.
+- R2 added the rule and tests. **Wired by T-DELIVERY-011** (ADR-0041): the delivered transaction (also "delivered later by support") uses N6 when the store leg delivered and N1 when the platform leg did. Online orders of those branches are refused unless the market allows them (D-056, section 3.3).
 - When C + ρ < 0 (zero commission and a rounding loss), the rule posts Cr `merchant_payable` |C + ρ| instead of a negative receivable.
 - The platform never records the merchant courier's cash custody (D-012). The ledger reports already note that the chart has no merchant custody account.
 
-### 3.3 Online completion with a merchant courier (P3m): proposed extension of P3
+### 3.3 Online completion with a merchant courier (P3m)
 
 P3 assumes a platform courier. With a merchant courier, the platform still holds the online money, but F belongs to the merchant.
 
@@ -245,7 +245,15 @@ P3 assumes a platform courier. With a merchant courier, the platform still holds
 | --- | ---------------------------------------- | ------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------- | --------------- |
 | P3m | Online order completed, merchant courier | `online.order_completed` / `payment` | `customer_prepayments` 309950; `expense_platform_discount` 15000 | `merchant_payable` 288207 (B − C + F); `revenue_commission` 36743 | 324950 = 324950 |
 
-It shares P3's kind, so one completion posting per payment. It belongs to payment slice S6 or T-DELIVERY-011, whichever lands second. It is listed for accounting review.
+It shares P3's kind, so one completion posting per payment.
+
+**As built (D-056, development rule; no accountant has approved it).**
+
+- Online payment at a `STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM` branch needs the market policy `payments.online_store_courier` (off by default). Turning it off stops new quotes and orders; placed orders are still delivered and recorded.
+- Completion posts P3m when the store's courier delivered and P3 when the platform's did, whatever the order's delivery mode. The store's statement shows B − C + F as payable to it.
+- A cancellation or a pre-completion amendment refunds from `customer_prepayments` as for any online order.
+- After completion, a refund of the delivery fee on such an order must be in the merchant column. In the platform column it is refused with `ALLOCATION_DELIVERY_FEE_NOT_PLATFORM`, because the platform never had that revenue.
+- The store debt limit (D-074) applies to the branch as before.
 
 ### 3.4 Timing and atomicity
 
@@ -729,9 +737,16 @@ Every route gets authorization-matrix entries (`docs/authorization.md`). Four ey
 | `PAYOUT_PROVIDER=fake-sandbox`                                        | Refused at startup in production                                                                                                                                                                                                          |
 | `PAYOUT_DETAILS_KEY`                                                  | Required when any payout method other than `CASH` is enabled                                                                                                                                                                              |
 
-**As built.** The environment flag, the refusal of the fake adapter and the `PAYOUT_DETAILS_KEY` requirement exist (proposing any destination needs the key, `CASH` included). The posting gate is an unbound seam and market readiness has no rule-review check, so the second row is design only. Fixture rules do not count as market defaults in production.
+**As built.** The environment flag, the refusal of the fake adapter, the `PAYOUT_DETAILS_KEY` requirement (proposing any destination needs the key, `CASH` included) and the posting gate with its readiness check exist. Fixture rules do not count as market defaults in production.
 
-**Open owner question (R9).** Since R9, P1, P2 and P3 post through `PostingService.record`, so they get the market-currency check and, once a production posting gate is bound, the rule-review refusal. A market without approved online rules would then roll back the transaction of a provider-webhook capture of money that is already captured (the provider has the money; the platform books would not). Decide before binding the gate: for example, exempt capture and fee postings (P1, P2, P5), or hold the market's online methods off until its rules are approved. The gate stays a seam that allows everything until then.
+**The posting gate (D-055).** Every rule declares `productionGate`; a rule without it fails startup, and a unit test pins the side of each rule. With `NODE_ENV=production`:
+
+- `NEEDS_APPROVAL`: a new posting of an unapproved rule fails with `422 POSTING_RULE_NOT_APPROVED` (the rule key in `details`), and its whole business change rolls back, so it can be retried after approval. Replays of rows already written are not refused.
+- `ALWAYS_POSTS`: money that has already moved, or the entry that must accompany it: captures, provider fees, refund and payout disbursements, cash in and out, and the refund liabilities that release captured money.
+- The gate applies to **every market** in production, not only markets activated after it shipped, which is stricter than the table above.
+- The readiness item `postingRules` fails while a rule the market's enabled features would use is unapproved.
+
+Outside production neither check does anything. All rules are `DEVELOPMENT` today, so in production every `NEEDS_APPROVAL` posting is refused.
 
 No code, document or UI claims accounting approval. `ACCOUNTING_APPROVED` is set only by a reviewed commit that cites the approval reference.
 
