@@ -39,9 +39,18 @@ flow is off by default per market and refused in production.
 
 ## Checks
 
-- Lint, format, types, plan rules: pass. `db:drift` matches. `openapi.json` has no diff after export; lint passes (6 warnings).
-- Unit: 1000 passed, 3 skipped. API end to end: 18 passed. Integration: 2047 passed, 2 skipped (one suite skipped).
-  One office cash test was added after that run; its file then passed alone, 11 of 11.
-- Admin console: 207 unit tests; browser suite 56 of 56 (production build). Merchant console: unit tests passed; browser suite 18 of 18.
-- Mobile: generate (no diff), analyze (no issues) and tests (all passed; Flutter 3.50.1, downloaded for this run).
-- `pnpm build` passes. No new package. CI was not run.
+On `91be58a` (the last commit that changes code):
+
+- Lint, format, types, plan rules, `db:drift`: pass. `openapi.json` has no diff after export; lint passes (6 warnings).
+- Unit: 1000 passed, 3 skipped. API end to end: 18 passed. Integration: 2048 passed, 2 skipped (one suite skipped).
+  The order-revisions expiry test did not fail.
+- `pnpm build` passes. Admin console: 207 unit tests; browser suite 56 of 56 (production build, fresh test database).
+
+Earlier in the session, on code these paths did not change after: merchant console unit tests 85 and
+browser suite 18 of 18; mobile generate (no diff), analyze and tests (Flutter 3.50.1, downloaded for
+this run). No new package. CI was not run.
+
+The screen was looked at in Arabic and English at 1280 and 390 pixels. Fixed: the second person's
+form opened inside a table cell and widened a phone page by 274 pixels (it is a dialog now); table
+columns were a few characters wide on a phone; a shortage review was headed "New record"; two lines
+had no space after them.
