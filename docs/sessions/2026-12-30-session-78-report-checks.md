@@ -23,6 +23,13 @@ Also corrected: column widths in Excel now count every line, the total included 
   - LibreOffice opened every file; it read no formula, and texts beginning with `=`, `+`, `-` or `@` stayed texts.
   - Every line of the preview is in the Excel and Word files, every amount is in the PDF files, and no amount is split in the PDF files or in LibreOffice's printing of the Word and Excel files.
 
+## Final gate, on the fixed code
+
+- Lint, format, types, plan rules: pass. `openapi.json` unchanged and lint passes. `pnpm build` passes.
+- Unit: 980 passed, 3 skipped. API end to end: 18 passed. Integration: 2005 passed, 2 skipped (one suite skipped).
+- Admin console: 207 unit tests passed; browser suite 54 of 54.
+- The first browser run of the gate stopped at the accounting report journey (43 passed, 1 failed, 10 not run): the file check above had left its own report titles in the local test database. After `db:test:reset` the whole suite passed.
+
 ## Not checked
 
 - **Microsoft Office.** The files have never been opened in real Excel or Word. A person should do that.
