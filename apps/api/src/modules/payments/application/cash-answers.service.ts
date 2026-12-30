@@ -62,9 +62,22 @@ export interface CashAnswerRow {
 
 const conflict = (code: string, message: string) => new DomainError('CONFLICT', code, message);
 
-/** A refund of the payment is reserved or paid: the money goes back to the customer. */
-const refunded = (p: { refundReservedMinor: bigint; refundedMinor: bigint }): boolean =>
-  p.refundReservedMinor > 0n || p.refundedMinor > 0n;
+/**
+ * The extra cash is being given back: the payment holds or has paid a refund that is not a claim's.
+ * A refund of a wrong or missing item (T-PAYMENT-009) is other money and does not count.
+ */
+const refunded = async (
+  db: TransactionClient,
+  p: { id: string; refundReservedMinor: bigint; refundedMinor: bigint },
+): Promise<boolean> => {
+  const held = p.refundReservedMinor + p.refundedMinor;
+  if (held === 0n) return false;
+  const claims = await db.refund.aggregate({
+    where: { paymentId: p.id, liability: 'ITEM_CLAIM', status: { not: 'FAILED' } },
+    _sum: { amountMinor: true },
+  });
+  return held > (claims._sum.amountMinor ?? 0n);
+};
 
 const include = {
   payment: { select: { collectedBy: true, cashCustody: true } },
@@ -102,7 +115,7 @@ export class CashAnswerService {
       tipAmountMinor: answer?.tipAmountMinor?.toString() ?? null,
       answeredAt: answer?.createdAt ?? null,
       canAnswer: !answer && now <= answerBy,
-      canTip: !answer && now <= answerBy && recorded > due && !refunded(payment),
+      canTip: !answer && now <= answerBy && recorded > due && !(await refunded(db, payment)),
       answerBy,
     };
   }
@@ -146,7 +159,7 @@ export class CashAnswerService {
         'The recorded amount is not the one you saw. Check it and answer again.',
       );
     }
-    if (input.answer === 'TIP' && refunded(payment)) {
+    if (input.answer === 'TIP' && (await refunded(tx, payment))) {
       throw conflict(
         'CASH_ANSWER_TIP_REFUNDED',
         'This money is being returned to you, so it cannot also be a tip.',

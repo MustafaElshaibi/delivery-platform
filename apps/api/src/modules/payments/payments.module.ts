@@ -132,6 +132,7 @@ import { PaymentsStaffWork } from './application/staff-work.js';
     },
   ],
   exports: [
+    CashRefundsService,
     PaymentsService,
     CashAnswerService,
     CashPostingsService,

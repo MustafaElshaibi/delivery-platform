@@ -53,6 +53,10 @@ export class CreateStoreTypeDto {
   @IsIn(MODES)
   defaultInventoryMode!: (typeof MODES)[number];
   @ApiPropertyOptional() @IsOptional() @IsBoolean() asksMissingItems?: boolean;
+  @ApiPropertyOptional({ description: 'The shorter time limit for item claims (D-074i)' })
+  @IsOptional()
+  @IsBoolean()
+  sellsFood?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() hidesAddress?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() regulated?: boolean;
   @ApiPropertyOptional({ enum: MERCHANT_DOCUMENT_TYPES, isArray: true })
@@ -81,6 +85,7 @@ export class UpdateStoreTypeDto {
   @IsIn(MODES)
   defaultInventoryMode?: (typeof MODES)[number];
   @ApiPropertyOptional() @Present() @IsBoolean() asksMissingItems?: boolean;
+  @ApiPropertyOptional() @Present() @IsBoolean() sellsFood?: boolean;
   @ApiPropertyOptional() @Present() @IsBoolean() hidesAddress?: boolean;
   @ApiPropertyOptional() @Present() @IsBoolean() regulated?: boolean;
   @ApiPropertyOptional({ enum: MERCHANT_DOCUMENT_TYPES, isArray: true })
@@ -136,6 +141,7 @@ export class StoreTypeDto extends StoreTypeSummaryDto {
   @ApiProperty({ enum: STATUSES }) status!: string;
   @ApiProperty({ enum: MODES }) defaultInventoryMode!: string;
   @ApiProperty() asksMissingItems!: boolean;
+  @ApiProperty() sellsFood!: boolean;
   @ApiProperty() hidesAddress!: boolean;
   @ApiProperty() regulated!: boolean;
   @ApiProperty({ enum: MERCHANT_DOCUMENT_TYPES, isArray: true }) requiredDocuments!: string[];

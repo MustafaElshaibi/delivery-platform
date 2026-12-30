@@ -97,7 +97,7 @@ The courier reports the failure in the courier app. The courier keeps the delive
 
 **Who:** Support or Finance propose (`refunds.propose`); Finance approves (`refunds.approve`) and pays out (`refunds.disburse`).
 
-Today the only cash refund is **an overpayment the courier kept** (the customer paid more and got no change), after the courier has handed that cash in. A cash refund of goods on a completed order (D-032) and repaying a failed online refund in cash (D-031) are refused.
+Cash refunds are **an overpayment the courier kept** (below) or an approved item claim (section 5a). The first is money the customer paid beyond the total and got no change for, after the courier has handed that cash in. A cash refund of goods on a completed order (D-032) and repaying a failed online refund in cash (D-031) are refused.
 
 1. Open the order. Under **Refunds**, **Can still be refunded** shows the kept overpayment that has no refund yet. Choose **Propose a cash refund**, enter the amount and a note, and **Send for approval**. No button means nothing can be proposed. A proposal waiting for approval does not lower the figure: check the list of proposals first.
 2. A different person opens **Finance**, **Refunds** (or **Open in Refunds** on the order) and presses **Approve** or **Reject**. The proposer may **Cancel proposal** while it is undecided.
@@ -112,6 +112,24 @@ A rejected payment leaves the refund failed and still owed: **Propose again** on
 **Never:** hand over money before the approval; pay twice (step 3); confirm what you recorded.
 
 **Escalate:** the amount is disputed, or money was handed over and then rejected.
+
+## 5a. Wrong or missing item (T-PAYMENT-009)
+
+**Who:** Support or Finance propose (`refunds.propose`); a different Finance person approves (`refunds.approve`); Operations review a courier (`deliveries.manage`).
+
+The customer reports it in the app on the delivered cash order, with a photo (24 hours for food, 3 days otherwise, unless the market changed it). Offered only where the policy **Claims for wrong or missing items** is switched on. These are development rules; **refunds from claims are refused in production** until an accountant confirms them.
+
+1. Open **Finance**, **Item claims**. Open the photo and read both answers. Until both answered or their time ended, no result can be proposed.
+2. The store may offer to send the item. If the customer accepts, record **what happened** once it arrives or fails; a delivered replacement ends the claim with no refund. The platform records no courier pay or entry for the second trip: tell Finance.
+3. Choose **Propose a result**: store at fault, platform or its courier at fault, not proved, or cause unknown. Goodwill (cause unknown) needs a limit set for the market and is never given where the store's own courier delivered. The system computes the amounts.
+4. A different person **Approves** or **Rejects**. Approval books the refund; pay it under **Refunds** as in section 5.
+5. Where the platform or its courier was at fault, a courier review may be proposed and confirmed by two people. It records a finding only; nothing is charged to the courier.
+
+**Customer sees:** the claim's status and the amount in the app, and a notification.
+
+**Never:** promise an amount before the approval; charge a courier or ask a store for cash.
+
+**Escalate:** the customer disputes a "not proved" result, or the same customer reports often.
 
 ## 6. Online refund
 

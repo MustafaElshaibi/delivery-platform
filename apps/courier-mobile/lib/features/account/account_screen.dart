@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/routing/gate.dart';
+import '../claims/claim_strings.dart';
 import '../nominations/nominations_entry.dart';
 import '../work/duty_controller.dart';
 
@@ -96,6 +97,16 @@ class AccountScreen extends ConsumerWidget {
               const SizedBox(height: WasselSpace.s3),
             ],
             const NominationsEntry(),
+            Card(
+              margin: const EdgeInsets.only(bottom: WasselSpace.s3),
+              child: ListTile(
+                key: const Key('open-claims'),
+                leading: const Icon(Icons.fact_check_outlined),
+                title: Text(ClaimStrings.of(s.locale.languageCode).title),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(Routes.claims),
+              ),
+            ),
             Card(
               margin: EdgeInsets.zero,
               child: Column(

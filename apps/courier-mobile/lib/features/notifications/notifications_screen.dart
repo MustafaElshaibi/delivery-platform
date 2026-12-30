@@ -95,6 +95,10 @@ class NotificationsScreen extends ConsumerWidget {
       unawaited(context.push(Routes.cash));
       return;
     }
+    if (n.type == 'ITEM_CLAIM_TO_ANSWER') {
+      unawaited(context.push(Routes.claims));
+      return;
+    }
     final deliveryId = n.data['deliveryId'];
     if (n.type == 'DELIVERY_CUSTOMER_MESSAGE' && deliveryId != null) {
       unawaited(context.push(Routes.chat(deliveryId)));

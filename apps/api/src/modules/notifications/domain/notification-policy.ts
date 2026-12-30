@@ -38,6 +38,14 @@ export const NotificationType = {
   /** To the branch's members: staff cancelled a later order the store had accepted (D-140). */
   orderCancelledBySupport: 'ORDER_CANCELLED_BY_SUPPORT',
   deliveryCancelled: 'DELIVERY_CANCELLED',
+  /** To the branch's members and the courier: an item was reported (T-PAYMENT-009). */
+  claimToAnswer: 'ITEM_CLAIM_TO_ANSWER',
+  /** To the customer: the store offers to send the item instead. */
+  claimReplacementOffered: 'ITEM_CLAIM_REPLACEMENT_OFFERED',
+  /** To the branch's members: the customer accepted a replacement, so send it. */
+  claimReplacementAccepted: 'ITEM_CLAIM_REPLACEMENT_ACCEPTED',
+  /** To the customer: the report was decided. Never the amount. */
+  claimDecided: 'ITEM_CLAIM_DECIDED',
   supportReplied: 'SUPPORT_TICKET_REPLIED',
   supportResolved: 'SUPPORT_TICKET_RESOLVED',
   courierApplicationApproved: 'COURIER_APPLICATION_APPROVED',
@@ -85,6 +93,11 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'order.acceptance_reminder_due',
   // No courier takes a delivery; only a later order's customer is told (D-110).
   'delivery.escalated',
+  // A wrong or missing item was reported, answered with a replacement, or decided.
+  'claim.opened',
+  'claim.replacement_offered',
+  'claim.replacement_answered',
+  'claim.decided',
 ] as const;
 
 /** The outbox event as the policy sees it. */
@@ -273,6 +286,45 @@ export function plan(
           data: { orderId, storeId },
         }))
       : [];
+
+  if (eventType.startsWith('claim.')) {
+    const claimId = text(payload, 'claimId');
+    const storeId = text(payload, 'storeId');
+    if (!orderId || !claimId || !parties) return [];
+    const toCustomer = (type: NotificationTypeValue): PlannedNotification[] => [
+      { userId: parties.customerId, app: 'CUSTOMER_APP', type, data: { orderId, claimId } },
+    ];
+    const toMembers = (type: NotificationTypeValue): PlannedNotification[] =>
+      storeId
+        ? storeHandlers.map((userId) => ({
+            userId,
+            app: 'MERCHANT_WEB',
+            type,
+            data: { orderId, claimId, storeId },
+          }))
+        : [];
+    if (eventType === 'claim.replacement_offered') {
+      return toCustomer(NotificationType.claimReplacementOffered);
+    }
+    if (eventType === 'claim.decided') return toCustomer(NotificationType.claimDecided);
+    if (eventType === 'claim.replacement_answered') {
+      return payload['accept'] === true ? toMembers(NotificationType.claimReplacementAccepted) : [];
+    }
+    const courierId = text(payload, 'courierId');
+    return [
+      ...toMembers(NotificationType.claimToAnswer),
+      ...(courierId
+        ? [
+            {
+              userId: courierId,
+              app: 'COURIER_APP' as const,
+              type: NotificationType.claimToAnswer,
+              data: { orderId, claimId },
+            },
+          ]
+        : []),
+    ];
+  }
 
   const orderType = ORDER_EVENTS[eventType];
   if (orderType) {

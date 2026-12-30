@@ -523,6 +523,15 @@ const merchantDebtLimit = z
   .strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 const customerCashAnswer = z.object({ hours: int(1, 720) }).strict();
+const itemClaims = z
+  .object({
+    enabled: z.boolean(),
+    foodWindowHours: int(1, 720),
+    otherWindowHours: int(1, 720),
+    answerWindowHours: int(1, 168),
+    goodwillLimit: positiveMoney.optional(),
+  })
+  .strict();
 const courierOwnChange = z.object({ maximum: positiveMoney }).strict();
 
 // ── Platform identity: Wassel branding (session 28, T-BRAND-001) ─────────────
@@ -1830,6 +1839,53 @@ export const POLICIES = {
     ],
     defaultValue: { hours: 72 },
     appliesTo: 'Every unanswered cash delivery, including ones already delivered.',
+  }),
+  'orders.item_claims': define({
+    key: 'orders.item_claims',
+    family: 'customers',
+    title: 'Wrong or missing item claims',
+    description:
+      'Lets a customer of a delivered cash order claim a wrong or missing item with a photo, within the time limit (D-074i: 24 hours for food, 3 days for other goods). The store and the courier can answer; two staff decide (D-173). The goodwill limit is the most that may be given when the cause is unknown: not set means none is given. Development rules; not confirmed by an accountant.',
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: itemClaims,
+    fields: [
+      { name: 'enabled', label: 'Accept claims', unit: 'flag', kind: 'bool' },
+      {
+        name: 'foodWindowHours',
+        label: 'Time limit for food',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+      },
+      {
+        name: 'otherWindowHours',
+        label: 'Time limit for other goods',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+      },
+      {
+        name: 'answerWindowHours',
+        label: 'Store and courier answer within',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 168,
+      },
+      {
+        name: 'goodwillLimit',
+        label: 'Goodwill limit (unknown cause)',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo:
+      'Claims made from now on. A claim already made keeps its deadlines and is still decided.',
   }),
   'courier.own_change': define({
     key: 'courier.own_change',

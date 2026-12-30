@@ -302,6 +302,15 @@ export const envSchema = z
       .default('false')
       .transform((v) => v === 'true'),
     /**
+     * Production gate for refunds decided from item claims (T-PAYMENT-009): the rules (D-173) are
+     * development rules no accountant has confirmed. While false, such a refund cannot be approved
+     * in production. No effect elsewhere.
+     */
+    ITEM_CLAIM_REFUNDS_PRODUCTION_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    /**
      * T-SETTLEMENT-008: the office and courier cash records (D-173) use posting rules no
      * accountant has confirmed. While false they are refused in production, whatever the market
      * policy says. No effect elsewhere.

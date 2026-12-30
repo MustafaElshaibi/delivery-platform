@@ -277,6 +277,19 @@ The same migration adds `audit_logs (request_id)` (partial, where not null).
 | `review_revisions` | reviews | Earlier versions; unique `(review_id, revision)`; append-only (triggers, REVOKE) |
 | `store_rating_aggregates` | reviews | `rating_sum` BIGINT and `rating_count` per branch, visible reviews only; CHECK sum between count and 5 × count; derived, rebuilt by `reviews:rebuild-aggregates` |
 
+## Implemented: item claims (T-PAYMENT-009; migration `item_claims`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `item_claims` | claims | One photo and at most one refund each; guard trigger: forward-only status, identity and money columns immutable |
+| `item_claim_lines` | claims | Per order line; a trigger keeps the claimed units within the units received |
+| `item_claim_answers` | claims | One per claim and party; append-only |
+| `item_claim_replacements` | claims | One per claim; the customer's answer and the outcome are set once |
+| `item_claim_proposals` | claims | One open per claim; decider ≠ proposer (CHECK); amounts immutable and balanced |
+| `item_claim_courier_reviews` | claims | Decider ≠ proposer (CHECK) |
+
+`refund_requests.item_claim_id` links the request to its claim; the cash refund triggers cap claim refunds at what the customer paid. `store_types.sells_food` picks the claim window.
+
 ## ERD (core MVP flow)
 
 ```mermaid

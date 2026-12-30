@@ -653,6 +653,8 @@ model StoreType {
   defaultInventoryMode InventoryMode          @map("default_inventory_mode")
   /// Checkout must carry the missing-items choice (D-015).
   asksMissingItems     Boolean                @default(false) @map("asks_missing_items")
+  /// D-074i: food has the shorter time to claim a wrong or missing item.
+  sellsFood            Boolean                @default(true) @map("sells_food")
   /// Customers never get the exact address or point (home kitchens).
   hidesAddress         Boolean                @default(false) @map("hides_address")
   /// Quotes and orders also need the required documents; enabling needs the strong permission.
@@ -1482,6 +1484,8 @@ model Order {
 
   reminder OrderReminder?
 
+  itemClaims ItemClaim[]
+
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
   @@index([storeId, status])
@@ -1592,6 +1596,7 @@ model OrderItem {
   options            OrderItemOption[]
   /// This line's part of the order discount (ADR-0048).
   discountShareMinor BigInt            @default(0) @map("discount_share_minor")
+  claimLines         ItemClaimLine[]
 
   @@unique([orderId, position])
   @@map("order_items")
@@ -3044,6 +3049,7 @@ enum FilePurpose {
   STORE_LOGO
   STORE_COVER
   HOME_BANNER
+  ITEM_CLAIM_PHOTO
   OFFICE_CASH_EVIDENCE
 }
 
@@ -3086,6 +3092,8 @@ model StoredFile {
 
   /// Cash refund disbursements this file is the evidence of (owner: payments).
   refundDisbursement RefundDisbursement?
+  /// The claim this photo belongs to (owner: claims).
+  itemClaim          ItemClaim?
 
   @@index([ownerId, purpose])
   @@index([status, uploadExpiresAt])
@@ -3393,6 +3401,7 @@ model Refund {
   createdFor          RefundRequest?         @relation("RequestCreatedRefund")
   webhookEvents       PaymentWebhookEvent[]
   disbursement        RefundDisbursement?
+  itemClaim           ItemClaim?
   /// Which liability posting the chain's root made (P4/P8a, P9, P10, P11b).
   liability           String
   failureCode         String?                @map("failure_code")
@@ -3426,6 +3435,9 @@ model RefundRequest {
   note               String
   /// A retry after a confirmed FAILED refund: posts no second liability.
   supersedesRefundId String?         @map("supersedes_refund_id") @db.Uuid
+  /// Set when an approved item claim created this proposal (T-PAYMENT-009).
+  itemClaimId        String?         @map("item_claim_id") @db.Uuid
+  itemClaim          ItemClaim?      @relation("ClaimRefundRequests", fields: [itemClaimId], references: [id], onDelete: Restrict)
   status             String          @default("PROPOSED")
   proposedBy         String          @map("proposed_by") @db.Uuid
   proposedAt         DateTime        @default(now()) @map("proposed_at") @db.Timestamptz(3)
@@ -4390,4 +4402,130 @@ model Banner {
 
   @@index([marketId, position])
   @@map("banners")
+}
+
+// ─── Wrong or missing item claims (T-PAYMENT-009, D-074, D-173) ─────────────
+// Owner: claims. Constraints, guards and triggers are in the migration.
+
+model ItemClaim {
+  id               String                   @id @default(uuid(7)) @db.Uuid
+  orderId          String                   @map("order_id") @db.Uuid
+  order            Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customerId       String                   @map("customer_id") @db.Uuid
+  merchantId       String                   @map("merchant_id") @db.Uuid
+  storeId          String                   @map("store_id") @db.Uuid
+  marketId         String                   @map("market_id") @db.Uuid
+  currency         String                   @db.Char(3)
+  /// The courier who delivered; ownCourier: it was the store's own, and the store kept the cash.
+  courierId        String?                  @map("courier_id") @db.Uuid
+  ownCourier       Boolean                  @map("own_courier")
+  kind             String
+  note             String?
+  photoFileId      String                   @unique @map("photo_file_id") @db.Uuid
+  photoFile        StoredFile               @relation(fields: [photoFileId], references: [id], onDelete: Restrict)
+  status           String                   @default("OPEN")
+  wholeOrder       Boolean                  @map("whole_order")
+  deliveryFeeMinor BigInt                   @map("delivery_fee_minor")
+  /// After this a missing answer no longer holds back the decision.
+  answersDueAt     DateTime                 @map("answers_due_at") @db.Timestamptz(3)
+  claimDeadline    DateTime                 @map("claim_deadline") @db.Timestamptz(3)
+  refundId         String?                  @unique @map("refund_id") @db.Uuid
+  refund           Refund?                  @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  version          Int                      @default(0)
+  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lines            ItemClaimLine[]
+  answers          ItemClaimAnswer[]
+  replacement      ItemClaimReplacement?
+  proposals        ItemClaimProposal[]
+  courierReviews   ItemClaimCourierReview[]
+  refundRequests   RefundRequest[]          @relation("ClaimRefundRequests")
+
+  @@index([orderId])
+  @@index([storeId, createdAt])
+  @@index([courierId, createdAt])
+  @@index([status, createdAt])
+  @@map("item_claims")
+}
+
+model ItemClaimLine {
+  claimId         String    @map("claim_id") @db.Uuid
+  claim           ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  orderItemId     String    @map("order_item_id") @db.Uuid
+  orderItem       OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  quantity        Int
+  /// What the customer paid for these units, after discounts.
+  amountMinor     BigInt    @map("amount_minor")
+  commissionMinor BigInt    @map("commission_minor")
+
+  @@id([claimId, orderItemId])
+  @@index([orderItemId])
+  @@map("item_claim_lines")
+}
+
+model ItemClaimAnswer {
+  claimId    String    @map("claim_id") @db.Uuid
+  claim      ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  party      String
+  response   String
+  note       String?
+  answeredBy String    @map("answered_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([claimId, party])
+  @@map("item_claim_answers")
+}
+
+model ItemClaimReplacement {
+  claimId       String    @id @map("claim_id") @db.Uuid
+  claim         ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  note          String?
+  offeredBy     String    @map("offered_by") @db.Uuid
+  offeredAt     DateTime  @default(now()) @map("offered_at") @db.Timestamptz(3)
+  accepted      Boolean?
+  respondedAt   DateTime? @map("responded_at") @db.Timestamptz(3)
+  outcome       String?
+  outcomeSource String?   @map("outcome_source")
+  outcomeBy     String?   @map("outcome_by") @db.Uuid
+  outcomeNote   String?   @map("outcome_note")
+  outcomeAt     DateTime? @map("outcome_at") @db.Timestamptz(3)
+
+  @@map("item_claim_replacements")
+}
+
+model ItemClaimProposal {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  claimId            String    @map("claim_id") @db.Uuid
+  claim              ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  result             String
+  amountMinor        BigInt    @map("amount_minor")
+  merchantDebitMinor BigInt    @map("merchant_debit_minor")
+  commissionMinor    BigInt    @map("commission_minor")
+  expenseMinor       BigInt    @map("expense_minor")
+  note               String
+  status             String    @default("PROPOSED")
+  proposedBy         String    @map("proposed_by") @db.Uuid
+  proposedAt         DateTime  @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decidedBy          String?   @map("decided_by") @db.Uuid
+  decidedAt          DateTime? @map("decided_at") @db.Timestamptz(3)
+  decisionNote       String?   @map("decision_note")
+
+  @@index([claimId])
+  @@map("item_claim_proposals")
+}
+
+model ItemClaimCourierReview {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  claimId      String    @map("claim_id") @db.Uuid
+  claim        ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  finding      String
+  note         String
+  status       String    @default("PROPOSED")
+  proposedBy   String    @map("proposed_by") @db.Uuid
+  proposedAt   DateTime  @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decidedBy    String?   @map("decided_by") @db.Uuid
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(3)
+  decisionNote String?   @map("decision_note")
+
+  @@map("item_claim_courier_reviews")
 }
