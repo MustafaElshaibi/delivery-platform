@@ -11,11 +11,13 @@
 | `packages/mobile-core/lib/src/design/wassel_tokens.dart` | Generated: the same values for Flutter (`package:dp_mobile_core/design.dart`)                             |
 | `css/fonts.css`, `css/components.css`                    | Self-hosted font; component classes (`ws-btn`, `ws-store`, `ws-track`…)                                   |
 | `assets/sprite.svg`                                      | Brand mark, icons (`i-*`)                                                                                 |
+| `assets/brand/`                                          | Logos and app icons as SVG and PNG, for print, stores and reports (T-BRAND-004)                           |
 | `assets/map-icons.json`                                  | Shapes on map pins (scooter, car, restaurant, grocery, home…), for the consoles and the apps               |
 | `preview/preview.html` | The preview page; its food drawings are its own (not for the apps) |
 
 ```bash
 pnpm --filter @dp/design-system generate   # after editing tokens.json
+pnpm --filter @dp/design-system brand      # after changing the logo: files in assets/brand and the logo of reports
 pnpm --filter @dp/design-system build      # dist/index.html, opens without a server
 pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colours, left/right
 ```
@@ -44,7 +46,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - `WasselTheme.light(branding)` and `.dark(branding)` build the Material theme; `context.palette` has the colours Material has no role for (header, tiles, success, warning).
 - **Courier app:** `WasselTheme.light(branding, ClientApp.courier)` has a burgundy header and honey accents instead of orange, so the two apps are never confused (T-BRAND-003). For the same reason it follows the dashboard's accent colour, not the primary one, and its logo carries the word "Courier".
 - Shared pieces without text of their own (`Panel`, `Notice`, `StatusPill`, `IconTile`, `ActionBar`, `HeaderBand`, `EmptyPanel`) are in `src/design/wassel_widgets.dart`.
-- **Dashboard colour:** an app keeps this palette while the branding still has the platform's default primary colour (teal), which nobody chose. Any other colour replaces `primary` and the header, in readable shades. A dashboard set to exactly that teal is therefore read as not set; the Branding page says so.
+- **Dashboard colour:** an app keeps this palette while the branding has Wassel's own primary colour (`#D13B00`) or the teal a platform started with before the design system (`#0F766E`), which nobody chose. Any other colour replaces `primary` and the header, in readable shades. The courier app does the same with the accent colour.
 - `WasselLogo` and `WasselMark` draw the logo. The drawing is a copy of `assets/logos.svg`: change both. Each app writes the name out once the dashboard renames the app.
 - Readex Pro is bundled in `packages/mobile-core/fonts` with its licence, so no font is downloaded.
 - `StoreLogo` and `StoreCover` (customer app) show a store's own pictures (T-MERCHANT-008). Without a logo, or when it does not load, the icon tile of its kind stands in; without a cover the store is a row, not an empty photo. Logos are square on white, covers 2:1.
@@ -103,6 +105,7 @@ These files are copies in both consoles; change both.
 - **Status colours:** `src/lib/status-tone.ts` decides the colour of a status code: green is settled, yellow waits for a person, red failed, blue is under way, and anything else stays plain. Use `StatusTag` instead of choosing a colour on a page.
 - **Red buttons** only on the step that does it, in the form that asks for the reason. In lists the same action is an outlined button.
 
+- **Branding (T-BRAND-004):** shows the colours and pictures the apps really use, and offers the platform's logo and icon files. Contact details stay empty until staff fill them in.
 - **Overview (T-WEB-023):** what waits for a person first, then the week of the busiest market the person may see. Every figure links to the page where something can be done.
 
 ## Charts

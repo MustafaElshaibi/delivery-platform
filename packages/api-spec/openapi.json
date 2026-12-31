@@ -87488,7 +87488,7 @@
         "properties": {
           "primary": {
             "type": "string",
-            "example": "#0F766E"
+            "example": "#D13B00"
           },
           "secondary": {
             "type": "string"

@@ -50,10 +50,15 @@ class Branding {
     name: LocalizedName('وصّل', 'Wassel'),
     customerApp: LocalizedName('وصّل', 'Wassel'),
     courierApp: LocalizedName('مندوب وصّل', 'Wassel Courier'),
-    primary: 0xFF0F766E,
-    secondary: 0xFF0F172A,
-    accent: 0xFFF59E0B,
+    primary: 0xFFD13B00,
+    secondary: 0xFF411517,
+    accent: 0xFFFFC629,
   );
+
+  /// Whether nobody chose the primary colour: it is Wassel's, or the one a platform started with
+  /// before the design system.
+  bool get primaryIsWassel => primary == wassel.primary || primary == 0xFF0F766E;
+  bool get accentIsWassel => accent == wassel.accent || accent == 0xFFF59E0B;
 
   final String version;
   final LocalizedName name;

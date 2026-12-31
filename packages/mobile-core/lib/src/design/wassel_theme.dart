@@ -148,15 +148,15 @@ abstract final class WasselTheme {
     ClientApp app = ClientApp.customer,
   ]) => _build(WasselColors.dark, Brightness.dark, branding, app);
 
-  /// The dashboard's colour for [app], or null when the dashboard still has the platform's
-  /// default, which says nothing about the owner's wishes, so the design's palette stays. The
+  /// The dashboard's colour for [app], or null when the dashboard still has Wassel's
+  /// own, so the design's whole palette stays. The
   /// courier app follows the accent instead of the primary colour (T-BRAND-003).
   static Color? ownColour(Branding branding, ClientApp app) {
     final (own, untouched) = switch (app) {
-      ClientApp.customer => (branding.primary, Branding.wassel.primary),
-      ClientApp.courier => (branding.accent, Branding.wassel.accent),
+      ClientApp.customer => (branding.primary, branding.primaryIsWassel),
+      ClientApp.courier => (branding.accent, branding.accentIsWassel),
     };
-    return own == untouched ? null : Color(own);
+    return untouched ? null : Color(own);
   }
 
   static ThemeData _build(

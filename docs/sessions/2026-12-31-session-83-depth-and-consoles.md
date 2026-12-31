@@ -12,6 +12,10 @@ Judged in [design-system.md](../design-system.md), "Animation libraries looked a
 - **Admin console:** a new Overview; notes after every action; loading in the shape of the page; tables as cards, menu and header on a phone.
 - **Merchant portal:** sidebar, rail or bottom bar by width; branch switcher that keeps the page; count of waiting orders; today's and the week's figures on the home page.
 
+## Branding page (T-BRAND-004)
+
+The owner saw colours and icons that are not Wassel's. The policy still had the teal starting palette and no pictures, while the apps drew their own. The defaults, the page, the files and the reports now agree. Contact details are not known and were not made up.
+
 ## Defects found and fixed
 
 - Some forms showed the raw validation JSON of the server.
@@ -24,8 +28,9 @@ Judged in [design-system.md](../design-system.md), "Animation libraries looked a
 - Unit: admin 216, merchant 94, design system 7.
 - Flutter: customer app 486, courier app 218 and the shared package pass; analysis clean.
 - Merchant browser suite: 22 of 23 passed; the last one looked for the merchant's name, which is now on the page twice. The test was changed to the heading and passes.
-- Admin browser suite: running when this was written.
-- Not run: the API suites (no API change).
+- Admin browser suite: 60 passed, before T-BRAND-004; the staff journey ran again after it.
+- T-BRAND-004: API unit 1,034, integration for branding, choices, files and receipts.
+- Not run: the other API integration suites.
 
 ## Not checked
 
@@ -34,6 +39,7 @@ Judged in [design-system.md](../design-system.md), "Animation libraries looked a
 
 ## Open for the owner
 
+- Support phone and email, website, terms, privacy, social pages and the company's legal name (Branding page).
 - A promised arrival time (a range, and what happens when it is late).
 - Adding items or changing the address after ordering.
 - Wallet, subscription and free-delivery campaigns (D-073c, D-070).

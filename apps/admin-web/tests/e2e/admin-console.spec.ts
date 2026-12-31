@@ -197,6 +197,7 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
  * Operations permissions — no staff management, no platform-role grants, but courier onboarding.
  */
 test('super admin creates staff who sets a password and gets least privilege', async ({ page }) => {
+  test.setTimeout(120_000); // signing in waits for a new code, then every settings page
   expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
   const totp = adminTotp!;
   const staffEmail = `ops-${randomInt(0, 1e9)}@example.test`;
@@ -389,6 +390,17 @@ test('super admin creates staff who sets a password and gets least privilege', a
       timeout: 30_000,
     });
     await expect(page.getByLabel('Platform name (English)')).toHaveValue(/Wassel/);
+    // The colours and pictures are the ones the platform really uses (T-BRAND-004).
+    await expect(page.getByLabel('Primary colour').first()).toHaveValue('#D13B00');
+    for (const picture of await page.getByTestId('brand-files').getByRole('img').all()) {
+      await picture.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+    const saved = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download Arabic logo PNG' }).click();
+    expect((await saved).suggestedFilename()).toBe('wassel-logo-ar.png');
     const logo = page.getByTestId('logo-logoLightFileId');
     // An earlier run leaves a logo behind, so its <img> is visible before the upload even starts.
     // Wait for the file to reach storage; the input then stays disabled until the API has checked
@@ -404,7 +416,11 @@ test('super admin creates staff who sets a password and gets least privilege', a
     });
     expect((await stored).ok()).toBe(true);
     await expect(logo.getByLabel(/Upload/)).toBeEnabled();
-    await expect(logo.getByRole('img')).toBeVisible({ timeout: 15_000 });
+    // Not the built-in logo any more.
+    await expect(logo.getByRole('button', { name: 'Remove' })).toBeVisible();
+    await expect(logo.getByRole('img')).not.toHaveAttribute('src', /logo-en-light/, {
+      timeout: 15_000,
+    });
     await page.getByLabel('Platform name (English)').fill('Wassel E2E');
     await page.getByLabel('Reason for the change').fill('E2E branding check');
     await page.getByRole('button', { name: 'Save', exact: true }).click();

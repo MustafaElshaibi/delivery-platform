@@ -10,13 +10,14 @@ import {
   renderDocument,
   type ReportName,
 } from '../../../platform/documents/index.js';
-import { PolicyResolver } from '../../configuration/configuration.public.js';
+import { POLICIES, PolicyResolver } from '../../configuration/configuration.public.js';
 import { FileQueries } from '../../files/files.public.js';
 import {
   AccountDirectory,
   type Principal,
   type RequestContext,
 } from '../../identity/identity.public.js';
+import { WASSEL_LOGO_PNG } from '../domain/wassel-logo.js';
 import { applyReportOptions, type DesignSettings, designFor } from '../domain/report-design.js';
 import { LineBudget } from './line-budget.js';
 
@@ -45,6 +46,15 @@ export interface ReportFileRequest extends ReportRequest {
   };
 }
 
+const WASSEL = POLICIES['platform.branding'].defaultValue;
+
+/** The logo of a platform that has not uploaded one, while it is still called Wassel. */
+function wasselLogo(language: DocumentLanguage): DocumentImage | null {
+  const bytes = Buffer.from(WASSEL_LOGO_PNG[language], 'base64');
+  const size = imageSize(bytes);
+  return size && { bytes, ...size };
+}
+
 /** Logos are never changed in place (a new upload is a new file), so a few are kept in memory. */
 const KEPT_LOGOS = 4;
 
@@ -70,10 +80,13 @@ export class ReportDocuments {
     const { design, settings, logoFileId } = await this.design(request);
     const { logo, ...look } = design;
     const urls = logoFileId ? await this.files.publicFiles('BRANDING_ASSET', [logoFileId]) : null;
+    const logoUrl = logoFileId
+      ? (urls?.get(logoFileId)?.url ?? null)
+      : `data:image/png;base64,${WASSEL_LOGO_PNG[request.language]}`;
     return {
       report: request.report,
       content: applyReportOptions(content, request.report, settings),
-      design: { ...look, logoUrl: logo ? (urls?.get(logoFileId!)?.url ?? null) : null },
+      design: { ...look, logoUrl: logo ? logoUrl : null },
     };
   }
 
@@ -115,13 +128,16 @@ export class ReportDocuments {
       OWN: settings.logoFileId,
       NONE: null,
     }[settings.logoSource];
+    const ownLogo =
+      settings.logoSource === 'BRAND' &&
+      (language === 'ar' ? brand.nameAr === WASSEL?.nameAr : brand.nameEn === WASSEL?.nameEn);
     const printedAt = new Date();
     const design = designFor({
       settings,
       brand,
       report,
       language,
-      logo: logoFileId ? await this.logo(logoFileId) : null,
+      logo: logoFileId ? await this.logo(logoFileId) : ownLogo ? wasselLogo(language) : null,
       printed: { at: printedAt, by: names.get(principal.userId) ?? null },
     });
     return { settings, design, logoFileId, printedAt };

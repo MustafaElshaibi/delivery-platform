@@ -20,8 +20,11 @@ export const WASSEL_BRANDING: Branding = {
     merchant: { ar: 'وصّل للتجار', en: 'Wassel Merchant' },
     admin: { ar: 'إدارة وصّل', en: 'Wassel Admin' },
   },
-  description: { ar: null, en: null },
-  colors: { primary: '#0F766E', secondary: '#0F172A', accent: '#F59E0B' },
+  description: {
+    ar: 'اطلب من المطاعم والبقالات والصيدليات والمتاجر القريبة منك، ويصلك طلبك إلى بابك.',
+    en: 'Order from restaurants, groceries, pharmacies and shops near you, delivered to your door.',
+  },
+  colors: { primary: '#D13B00', secondary: '#411517', accent: '#FFC629' },
   defaultTheme: 'light',
   assets: { logoLight: null, logoDark: null, favicon: null },
   support: { phone: null, email: null },
@@ -35,6 +38,20 @@ export const WASSEL_BRANDING: Branding = {
   },
   companyLegalName: null,
 };
+
+/** What a platform started with before the design system: nobody chose it, so it counts as unset. */
+const STARTING_COLOURS: Branding['colors'] = {
+  primary: '#0F766E',
+  secondary: '#0F172A',
+  accent: '#F59E0B',
+};
+
+/** Whether a colour is Wassel's own and not one that was chosen in the dashboard. */
+export function isWasselColour(which: keyof Branding['colors'], hex: string): boolean {
+  return [WASSEL_BRANDING, { colors: STARTING_COLOURS }].some(
+    (b) => b.colors[which].toLowerCase() === hex.toLowerCase(),
+  );
+}
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 

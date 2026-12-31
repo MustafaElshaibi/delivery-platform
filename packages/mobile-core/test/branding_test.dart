@@ -29,6 +29,22 @@ Map<String, Object?> customJson({String version = 'v2'}) => {
 };
 
 void main() {
+  test('colours nobody chose count as Wassel\'s own, the first ones too', () {
+    Branding of(String primary, String accent) => Branding.fromJson(
+      customJson()
+        ..['colors'] = {
+          'primary': primary,
+          'secondary': '#000000',
+          'accent': accent,
+        },
+    )!;
+    for (final b in [Branding.wassel, of('#0F766E', '#F59E0B')]) {
+      expect((b.primaryIsWassel, b.accentIsWassel), (true, true));
+    }
+    final chosen = of('#112233', '#778899');
+    expect((chosen.primaryIsWassel, chosen.accentIsWassel), (false, false));
+  });
+
   group('Branding.fromJson', () {
     test('reads names, colours and logos', () {
       final b = Branding.fromJson(customJson())!;

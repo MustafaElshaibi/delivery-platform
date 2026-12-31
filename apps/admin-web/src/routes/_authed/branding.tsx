@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isWasselColour, WASSEL_BRANDING } from '@dp/api-client';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Loading, Notice, TextField } from '../../components/ui';
+import { BrandFiles, WASSEL_LOGOS } from '../../components/brand-files';
 import { LogoField, useFileUrl } from '../../components/logo-field';
 import { useFormatTime } from '../../components/support';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
@@ -82,10 +84,21 @@ const ARABIC_FIELDS = new Set([
 
 type Values = Record<string, string>;
 
+const COLOURS = {
+  primaryColor: 'primary',
+  secondaryColor: 'secondary',
+  accentColor: 'accent',
+} as const;
+
+/** Colours nobody chose are shown as what the apps really use, Wassel's own. */
 function toValues(effective: JsonObject | null): Values {
-  return Object.fromEntries(
+  const values = Object.fromEntries(
     Object.entries(effective ?? {}).map(([k, v]) => [k, v === null ? '' : String(v)]),
   );
+  for (const [field, which] of Object.entries(COLOURS)) {
+    if (isWasselColour(which, values[field] ?? '')) values[field] = WASSEL_BRANDING.colors[which];
+  }
+  return values;
 }
 
 function BrandingPage() {
@@ -164,6 +177,9 @@ function BrandingPage() {
     setSaved(false);
     setValues((prev) => ({ ...prev, [name]: value }));
   };
+  const wasselColours = Object.entries(COLOURS).every(([name, which]) =>
+    isWasselColour(which, values[name] ?? ''),
+  );
   const field = (name: string) => {
     if (name === 'defaultTheme') {
       return (
@@ -234,6 +250,19 @@ function BrandingPage() {
         <Card title={t.branding.look}>
           <div className="grid gap-3 md:grid-cols-2">{GROUPS.look.map(field)}</div>
           <p className="mt-3 ws-body-sm ws-muted">{t.branding.colourNote}</p>
+          {!wasselColours && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                for (const [name, which] of Object.entries(COLOURS)) {
+                  set(name, WASSEL_BRANDING.colors[which]);
+                }
+              }}
+            >
+              {t.branding.useWasselColours}
+            </Button>
+          )}
         </Card>
         <Card title={t.branding.logos}>
           <p className="mb-3 ws-body-sm text-text-muted">{t.branding.logosHint}</p>
@@ -244,12 +273,17 @@ function BrandingPage() {
                 name={name}
                 label={label(name)}
                 fileId={values[name] ?? ''}
+                builtIn={WASSEL_LOGOS[locale][name]}
+                dark={name === 'logoDarkFileId'}
                 onChange={(id) => set(name, id)}
               />
             ))}
           </div>
         </Card>
         <Card title={t.branding.contact}>
+          {GROUPS.contact.some((name) => !values[name]?.trim()) && (
+            <p className="mb-3 ws-body-sm ws-muted">{t.branding.contactHint}</p>
+          )}
           <div className="grid gap-3 md:grid-cols-2">{GROUPS.contact.map(field)}</div>
         </Card>
         <p className="ws-body-sm text-text-muted">{t.branding.nativeNote}</p>
@@ -264,6 +298,7 @@ function BrandingPage() {
           {t.common.save}
         </Button>
       </form>
+      <BrandFiles />
       <Card title={t.branding.history}>
         {history.data?.ok && history.data.value.length === 0 && (
           <p className="ws-body-sm text-text-muted">{t.branding.noHistory}</p>
@@ -282,9 +317,9 @@ function BrandingPage() {
   );
 }
 
-/** The colour the apps really use for this value: a readable shade, or Wassel's own orange. */
-const shownPrimary = (value: string) =>
-  (/^#[0-9a-f]{6}$/i.test(value) ? ownColours(value)?.light : null) ?? '#d13b00';
+/** The header the apps really show for this colour: a readable shade, or Wassel's bright orange. */
+const shownHeader = (value: string) =>
+  (/^#[0-9a-f]{6}$/i.test(value) ? ownColours(value)?.light : null) ?? 'var(--ws-flame-500)';
 
 /** What the brand looks like with the values being edited. */
 function Preview({ values }: { values: Values }) {
@@ -296,19 +331,21 @@ function Preview({ values }: { values: Values }) {
     <div
       data-testid="branding-preview"
       className="flex flex-wrap items-center gap-4 rounded-card p-5 text-white"
-      style={{ background: shownPrimary(values.primaryColor ?? '') }}
+      style={{ background: shownHeader(values.primaryColor ?? '') }}
     >
       {logo ? (
         <img src={logo} alt="" className="h-10 w-auto rounded-sm bg-white p-1" />
       ) : (
-        <span className="rounded-sm bg-white/20 px-2 py-1 ws-caption">{t.branding.noLogo}</span>
+        <img src={WASSEL_LOGOS[locale].logoDarkFileId} alt="" className="h-10 w-auto" />
       )}
-      <span className="ws-title-lg">{name}</span>
+      {(logo || name !== WASSEL_BRANDING.name[locale]) && (
+        <span className="ws-title-lg">{name}</span>
+      )}
       <span
         className="ms-auto rounded-full px-4 py-2 font-medium"
         style={{
-          background: values.accentColor || '#F59E0B',
-          color: values.secondaryColor || '#0F172A',
+          background: values.accentColor || WASSEL_BRANDING.colors.accent,
+          color: values.secondaryColor || WASSEL_BRANDING.colors.secondary,
         }}
       >
         {t.branding.sampleButton}

@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-31): the Branding page shows the platform's own identity (T-BRAND-004)
+
+- The built-in colours were an old teal palette, which no app used. They are now Wassel's: `#D13B00`, `#411517`, `#FFC629`. A server where the teal palette was saved is read the same way.
+- The page shows the logos, app icons and colours in use, and offers them as PNG and SVG. Files: `packages/design-system/assets/brand`.
+- A short description in both languages is built in. Support phone, email, links and legal name stay empty until staff fill them in.
+- Reports (preview, PDF, Word, Excel) carry the Wassel logo until another is uploaded, while the platform keeps its name.
+- **Release the consoles and the apps before the API.** An app installed earlier reads the new colours as chosen ones and tints itself with them until it is updated: the courier app most visibly, in a shade of honey. No migration.
+
 ### Added (2026-12-31): livelier apps and better consoles (T-DESIGN-008, T-WEB-023, T-MERCHANT-012)
 
 - **Customer app:** a bag in 3D that turns by hand (empty cart, no favourites, order sent or delivered), kind tiles that press down, offers that lean and banners that turn, amounts that roll, and an add button that ends in a tick. The bottom bar of the customer and courier apps has a sliding marker. Nothing moves where the phone asks for less motion.

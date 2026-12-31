@@ -194,6 +194,31 @@ describe('Lists to choose from and the report design (real API + PostgreSQL)', (
         footerText: 'Kept for ten years',
       });
       expect(printed.content.title).toBe('Cash of the day');
+      // Wassel's own logo while none was uploaded; no logo when the owner wants none.
+      await policies.setPolicy(admin, 'platform.branding', 'PLATFORM', null, null);
+      const logo = async (logoSource: string) =>
+        (
+          await sample({
+            report: 'movements',
+            language: 'ar',
+            design: { ...design, logoSource },
+          }).expect(200)
+        ).body.data.design.logoUrl as string | null;
+      expect(await logo('BRAND')).toMatch(/^data:image\/png;base64,/);
+      expect(await logo('NONE')).toBeNull();
+      const word = await get('cash-reconciliation/document/file', {
+        marketId: geo.marketId,
+        language: 'en',
+        format: 'docx',
+      })
+        .buffer(true)
+        .parse((res, done) => {
+          const parts: Buffer[] = [];
+          res.on('data', (part: Buffer) => parts.push(part));
+          res.on('end', () => done(null, Buffer.concat(parts)));
+        })
+        .expect(200);
+      expect((word.body as Buffer).toString('latin1')).toMatch(/word\/media\/[^/]+\.png/);
     } finally {
       await policies.setPolicy(admin, 'platform.report_design', 'PLATFORM', null, current.override);
     }

@@ -33,7 +33,7 @@ class BrandingAppsDto {
 }
 
 class BrandingColorsDto {
-  @ApiProperty({ example: '#0F766E' }) primary!: string;
+  @ApiProperty({ example: '#D13B00' }) primary!: string;
   @ApiProperty() secondary!: string;
   @ApiProperty() accent!: string;
 }

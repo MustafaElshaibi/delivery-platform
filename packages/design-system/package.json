@@ -11,11 +11,13 @@
     "./components.css": "./css/components.css",
     "./sprite.svg": "./assets/sprite.svg",
     "./icon.svg": "./assets/icon.svg",
+    "./brand/*": "./assets/brand/*",
     "./map-icons.json": "./assets/map-icons.json",
     "./tokens.json": "./tokens/tokens.json"
   },
   "scripts": {
     "generate": "node scripts/generate.mjs",
+    "brand": "node scripts/brand-files.mjs",
     "build": "node scripts/build-preview.mjs",
     "test": "node --test test/*.test.mjs"
   },

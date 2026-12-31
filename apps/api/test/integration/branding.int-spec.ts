@@ -201,7 +201,7 @@ describe('Platform branding (real API + PostgreSQL + storage)', () => {
         .data;
       expect(local.description.en).toBe('Deliveries in Aden');
       const platform = (await http().get('/api/v1/branding').expect(200)).body.data;
-      expect(platform.description.en).toBeNull();
+      expect(platform.description.en).toMatch(/^Order from/);
     } finally {
       await setBranding(admin, 'MARKET', null, geo.marketId);
     }

@@ -1,4 +1,4 @@
-import { WASSEL_BRANDING } from '@dp/api-client';
+import { isWasselColour } from '@dp/api-client';
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -32,10 +32,10 @@ const DARK_GROUND = '#231714';
 
 /**
  * The dashboard's own colour in a shade that reads in each theme, or null while the branding has
- * the platform default, which nobody chose (docs/design-system.md, "Dashboard colour").
+ * Wassel's own (docs/design-system.md, "Dashboard colour").
  */
 export function ownColours(primary: string): { light: string; dark: string } | null {
-  if (primary.toLowerCase() === WASSEL_BRANDING.colors.primary.toLowerCase()) return null;
+  if (isWasselColour('primary', primary)) return null;
   return {
     light: readableOn(primary, LIGHT_GROUND, 0),
     dark: readableOn(primary, DARK_GROUND, 255),

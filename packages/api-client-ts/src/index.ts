@@ -53,6 +53,7 @@ export {
   BrandingCache,
   type BrandingFetchResult,
   fetchBranding,
+  isWasselColour,
   parseBranding,
   WASSEL_BRANDING,
 } from './branding.js';
