@@ -107,6 +107,12 @@ describe('Staff overview (real API + PostgreSQL)', () => {
   });
 
   it('counts an order while the store has not answered, then under way, then finished', async () => {
+    // Orders other suites left waiting would reach their deadline or reminder between two counts.
+    const later = new Date(Date.now() + 3600_000);
+    await prisma.order.updateMany({
+      where: { status: 'PLACED', acceptanceDeadline: { gt: new Date() } },
+      data: { acceptanceDeadline: later, reminderAt: later },
+    });
     const before = await waiting(support, 'ORDERS_UNANSWERED');
     expect(await market()).toMatchObject({ timezone: 'Asia/Aden', open: 0, couriersOnline: 0 });
 
