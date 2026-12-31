@@ -22,6 +22,19 @@
   .link:hover {
     text-decoration-thickness: 2px;
   }
+  /* A small button of text still takes a finger. */
+  @media (pointer: coarse) {
+    button.link,
+    .ws-table .link {
+      position: relative;
+    }
+    button.link::after,
+    .ws-table .link::after {
+      content: '';
+      position: absolute;
+      inset: -11px -4px;
+    }
+  }
 
   /* Page navigation: a rail beside the page, a bar under it on a phone. */
   .nav-item {
@@ -48,6 +61,12 @@
   }
   .nav-item[aria-current] .ws-icon {
     background: var(--ws-primary-soft);
+  }
+
+  @media (width < 48rem) {
+    .ws-toasts {
+      --ws-toasts-above: 5rem;
+    }
   }
 
   /* Sections of one branch. */

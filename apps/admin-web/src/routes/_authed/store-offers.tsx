@@ -23,6 +23,7 @@ import {
 } from '../../components/ui';
 import { StoreField } from '../../components/choices';
 import { useDescribeError, useT } from '../../i18n/i18n';
+import { said, SaidError } from '../../lib/outcome';
 import { hasPermission } from '../../lib/permissions';
 import { actOnStoreOffer, listStoreOffers } from '../../server/promotions.functions';
 
@@ -64,7 +65,7 @@ function StoreOffersPage() {
           ...(pageParam ? { cursor: pageParam } : {}),
         },
       });
-      if (!r.ok) throw new Error(describe(r.error));
+      if (!r.ok) throw new SaidError(describe(r.error));
       return r.value;
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -139,7 +140,7 @@ function StoreOffersPage() {
       {message && (message.ok ? <Notice>{message.text}</Notice> : <Alert>{message.text}</Alert>)}
       <Card>
         {offers.isPending && <Loading>{t.common.loading}</Loading>}
-        {offers.isError && <Alert>{offers.error.message || t.promotions.failed}</Alert>}
+        {offers.isError && <Alert>{said(offers.error, t.promotions.failed)}</Alert>}
         {offers.data && items.length === 0 && (
           <p className="ws-body-sm text-text-muted">{t.promotions.none}</p>
         )}

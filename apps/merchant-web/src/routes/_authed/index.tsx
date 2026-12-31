@@ -3,7 +3,9 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { ApplicationsPanel, useApplications } from '../../components/applications-panel';
+import { BranchToday } from '../../components/branch-today';
 import { Icon } from '../../components/icon';
+import { usePlace } from '../../components/side-nav';
 import { StoreAccount } from '../../components/store-account';
 import {
   Alert,
@@ -17,8 +19,10 @@ import {
   PageHead,
   TextField,
 } from '../../components/ui';
+import { useWaitingByBranch } from '../../components/waiting-orders-alert';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { type MembershipView, membershipsKey, useMemberships } from '../../lib/branch';
+import { merchantSections } from '../../lib/branch-sections';
 import { storeTile } from '../../lib/store-tile';
 import { useHydrated } from '../../lib/use-hydrated';
 import { acceptInvitationSignedIn } from '../../server/portal.functions';
@@ -30,6 +34,8 @@ function HomePage() {
   const describe = useDescribeError();
   const memberships = useMemberships();
   const applications = useApplications();
+  const place = usePlace();
+  const waitingOrders = useWaitingByBranch();
 
   if (memberships.isPending) return <Loading>{t.common.loading}</Loading>;
   if (memberships.isError) return <Alert>{t.home.loadFailed}</Alert>;
@@ -43,7 +49,12 @@ function HomePage() {
       {list.length === 0 && waiting.length === 0 && <Empty icon="store">{t.home.noMerchant}</Empty>}
       <ApplicationsPanel applications={waiting} />
       {list.map((m) => (
-        <Merchant key={m.merchantId} membership={m} />
+        <Merchant
+          key={m.merchantId}
+          membership={m}
+          inSidebar={place?.membership.merchantId === m.merchantId}
+          waiting={waitingOrders}
+        />
       ))}
       <JoinAnotherMerchant />
     </div>
@@ -52,7 +63,15 @@ function HomePage() {
 
 const pill = buttonClass({ variant: 'ghost', size: 'sm' });
 
-function Merchant({ membership: m }: { membership: MembershipView }) {
+function Merchant({
+  membership: m,
+  inSidebar,
+  waiting,
+}: {
+  membership: MembershipView;
+  inSidebar: boolean;
+  waiting: ReadonlyMap<string, number>;
+}) {
   const t = useT();
   const locale = useLocale();
   const params = { merchantId: m.merchantId };
@@ -67,31 +86,14 @@ function Merchant({ membership: m }: { membership: MembershipView }) {
             {m.merchantStatus === 'PENDING_REVIEW' ? t.home.awaitingApproval : m.merchantStatus}
           </Badge>
         )}
-        <div className="flex flex-wrap gap-2 lg:ms-auto">
-          {m.capabilities.includes('settlements.view') && (
-            <Link to="/settlements/$merchantId" params={params} className={pill}>
-              <Icon name="cash" small />
-              {t.settlements.link}
+        {/* On a wide screen the sidebar has these for the merchant it is about. */}
+        <div className={`flex flex-wrap gap-2 lg:ms-auto ${inSidebar ? 'lg:hidden' : ''}`}>
+          {merchantSections(t, m).map(({ to, label, icon }) => (
+            <Link key={to} to={to} params={params as never} className={pill}>
+              <Icon name={icon} small />
+              {label}
             </Link>
-          )}
-          {m.capabilities.includes('couriers.manage') && (
-            <Link to="/couriers/$merchantId" params={params} className={pill}>
-              <Icon name="bike" small />
-              {t.couriers.link}
-            </Link>
-          )}
-          {m.capabilities.includes('members.manage') && (
-            <Link to="/team/$merchantId" params={params} className={pill}>
-              <Icon name="user" small />
-              {t.home.team}
-            </Link>
-          )}
-          {m.role === 'OWNER' && (
-            <Link to="/documents/$merchantId" params={params} className={pill}>
-              <Icon name="receipt" small />
-              {t.home.documents}
-            </Link>
-          )}
+          ))}
         </div>
       </div>
       <div className="mb-3 empty:hidden">
@@ -100,49 +102,62 @@ function Merchant({ membership: m }: { membership: MembershipView }) {
       {m.stores.length === 0 ? (
         <Empty icon="store">{t.home.noBranches}</Empty>
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2" data-testid={`branches-${m.merchantName}`}>
+        <ul
+          className={`grid gap-3 ${m.stores.length > 1 ? 'xl:grid-cols-2' : ''}`}
+          data-testid={`branches-${m.merchantName}`}
+        >
           {m.stores.map((s) => (
             <li
               key={s.id}
-              className="relative flex items-center gap-4 rounded-card bg-surface-sunken p-3 pe-4"
+              className="relative flex flex-col gap-4 rounded-card bg-surface-sunken p-4"
             >
-              <span
-                aria-hidden
-                className={`ws-tile size-16 flex-none text-deep dark:text-on-accent ${
-                  storeTile(s.type.icon).tile
-                }`}
-              >
-                <Icon name={storeTile(s.type.icon).icon} className="size-7" />
-              </span>
-              <div className="min-w-0 flex-1 space-y-1">
-                {/* The whole card opens the branch; the orders button stands above it. */}
-                <Link
-                  to="/stores/$storeId"
-                  params={{ storeId: s.id }}
-                  id={`branch-${s.id}`}
-                  className="ws-title-sm block truncate after:absolute after:inset-0 after:rounded-card hover:underline"
+              <div className="flex items-center gap-4">
+                <span
+                  aria-hidden
+                  className={`ws-tile size-14 flex-none text-deep dark:text-on-accent ${
+                    storeTile(s.type.icon).tile
+                  }`}
                 >
-                  {s.name}
-                </Link>
-                <p className="flex flex-wrap items-center gap-2">
-                  <Badge tone={s.openNow.open ? 'green' : 'amber'}>
-                    {t.openReason[s.openNow.reason] ?? s.openNow.reason}
-                  </Badge>
-                  <span className="ws-caption ws-muted">
-                    {locale === 'ar' ? s.type.nameAr : s.type.name}
-                  </span>
-                </p>
+                  <Icon name={storeTile(s.type.icon).icon} className="size-7" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  {/* The whole card opens the branch; the orders button stands above it. */}
+                  <Link
+                    to="/stores/$storeId"
+                    params={{ storeId: s.id }}
+                    id={`branch-${s.id}`}
+                    className="ws-title-sm block truncate after:absolute after:inset-0 after:rounded-card hover:underline"
+                  >
+                    {s.name}
+                  </Link>
+                  <p className="flex flex-wrap items-center gap-2">
+                    <Badge tone={s.openNow.open ? 'green' : 'amber'}>
+                      {t.openReason[s.openNow.reason] ?? s.openNow.reason}
+                    </Badge>
+                    <span className="ws-caption ws-muted">
+                      {locale === 'ar' ? s.type.nameAr : s.type.name}
+                    </span>
+                  </p>
+                </div>
+                {handlesOrders && (
+                  <Link
+                    to="/stores/$storeId/orders"
+                    params={{ storeId: s.id }}
+                    aria-describedby={`branch-${s.id}`}
+                    className={`${buttonClass({ size: 'sm' })} relative z-10`}
+                  >
+                    {t.branch.orders}
+                  </Link>
+                )}
               </div>
-              {handlesOrders && (
-                <Link
-                  to="/stores/$storeId/orders"
-                  params={{ storeId: s.id }}
-                  aria-describedby={`branch-${s.id}`}
-                  className={`${buttonClass({ size: 'sm' })} relative z-10`}
-                >
-                  {t.branch.orders}
-                </Link>
-              )}
+              {/* Above the card's link, so that the chart answers to the pointer. */}
+              <div className="relative z-10 empty:hidden">
+                <BranchToday
+                  storeId={s.id}
+                  waiting={handlesOrders ? (waiting.get(s.id) ?? 0) : undefined}
+                  maySeeSales={m.capabilities.includes('sales.view')}
+                />
+              </div>
             </li>
           ))}
         </ul>

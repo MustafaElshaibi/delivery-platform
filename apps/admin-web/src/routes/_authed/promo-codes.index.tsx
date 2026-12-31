@@ -23,6 +23,7 @@ import {
   TextField,
 } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { said, SaidError } from '../../lib/outcome';
 import { hasPermission } from '../../lib/permissions';
 import { type CodeForm, codeBody, emptyCodeForm } from '../../lib/promotions';
 import { storeTypeName } from '../../lib/store-types';
@@ -60,7 +61,7 @@ function PromoCodesPage() {
           ...(pageParam ? { cursor: pageParam } : {}),
         },
       });
-      if (!r.ok) throw new Error(describe(r.error));
+      if (!r.ok) throw new SaidError(describe(r.error));
       return r.value;
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -100,7 +101,7 @@ function PromoCodesPage() {
       </div>
       <Card>
         {codes.isPending && <Loading>{t.common.loading}</Loading>}
-        {codes.isError && <Alert>{codes.error.message || t.promotions.failed}</Alert>}
+        {codes.isError && <Alert>{said(codes.error, t.promotions.failed)}</Alert>}
         {codes.data && items.length === 0 && (
           <p className="ws-body-sm text-text-muted">{t.promotions.none}</p>
         )}

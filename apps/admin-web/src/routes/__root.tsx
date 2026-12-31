@@ -2,6 +2,7 @@ import { appName, WASSEL_BRANDING } from '@dp/api-client';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 import type { CSSProperties, ReactNode } from 'react';
+import { Toaster } from '../components/toaster';
 import { I18nProvider, useT } from '../i18n/i18n';
 import { currentLocale, directionOf } from '../i18n/locale';
 import { APP, useBranding } from '../lib/branding';
@@ -69,7 +70,10 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         <HeadContent />
       </head>
       <body className="ws">
-        <I18nProvider locale={locale}>{children}</I18nProvider>
+        <I18nProvider locale={locale}>
+          {children}
+          <Toaster />
+        </I18nProvider>
         <Scripts />
       </body>
     </html>

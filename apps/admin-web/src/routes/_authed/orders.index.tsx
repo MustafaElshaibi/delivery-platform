@@ -136,7 +136,7 @@ function OrdersPage() {
         </form>
       </Card>
       <Card>
-        {orders.isPending && <Loading>{t.common.loading}</Loading>}
+        {orders.isPending && <Loading shape="table">{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {orders.data && !failed && rows.length === 0 && (
           <p className="ws-body-sm text-text-muted" data-testid="no-orders">

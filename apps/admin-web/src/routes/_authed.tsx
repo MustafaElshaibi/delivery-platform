@@ -1,12 +1,13 @@
 import { appName, WASSEL_BRANDING } from '@dp/api-client';
 import { createFileRoute, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { BrandMark } from '../components/brand-mark';
 import { ConnectionBanner } from '../components/connection-banner';
 import { Dialog } from '../components/dialog';
 import { Icon } from '../components/icon';
 import { PageFinder, useFinderKey } from '../components/page-finder';
+import { PageProgress } from '../components/page-progress';
 import { SideNav } from '../components/side-nav';
 import { StepUpDialog } from '../components/step-up-dialog';
 import { Button } from '../components/ui';
@@ -16,6 +17,7 @@ import { LanguageSwitch, messagesFor, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
 import { APP } from '../lib/branding';
 import { pageName } from '../lib/menu';
+import { useTableCards } from '../lib/table-cards';
 import { useHydrated } from '../lib/use-hydrated';
 import { getAuthState, logout } from '../server/auth.functions';
 
@@ -58,6 +60,21 @@ function AuthedLayout() {
   const work = overview.data?.ok ? overview.data.value.work : [];
   // The live map uses the whole window; every other page keeps a readable width.
   const wide = useLocation({ select: (l) => l.pathname === '/live-map' });
+  const page = useRef<HTMLElement>(null);
+  useTableCards(page);
+  const signOut = (
+    <Button
+      variant="quiet"
+      size="sm"
+      onClick={async () => {
+        // A full page load, so nothing read in this session stays in memory (ASVS 14.3.1),
+        // also when the server could not be reached.
+        await logoutFn().finally(() => window.location.assign('/login'));
+      }}
+    >
+      {t.common.signOut}
+    </Button>
+  );
   return (
     <div className="min-h-dvh lg:ps-64 print:ps-0">
       <a
@@ -67,16 +84,16 @@ function AuthedLayout() {
         {t.overview.skip}
       </a>
       <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 lg:-ms-64 print:hidden">
-        <Button
-          variant="quiet"
-          size="sm"
-          className="-ms-3 lg:hidden"
+        <button
+          type="button"
+          className="ws-icon-btn -ms-2 lg:hidden"
+          aria-label={t.nav.menu}
           aria-haspopup="dialog"
           disabled={!hydrated}
           onClick={() => setMenuOpen(true)}
         >
-          {t.nav.menu}
-        </Button>
+          <Icon name="menu" />
+        </button>
         <BrandMark />
         <span
           className="ws-body-sm ws-muted ms-auto hidden truncate md:block"
@@ -84,7 +101,18 @@ function AuthedLayout() {
         >
           {profile.displayName} (<bdi>{profile.email}</bdi>)
         </span>
-        <span className="ms-auto flex flex-none items-center md:ms-2">
+        <button
+          type="button"
+          className="ws-icon-btn ms-auto -me-2 sm:hidden"
+          aria-label={t.overview.finder.title}
+          aria-haspopup="dialog"
+          disabled={!hydrated}
+          onClick={openFinder}
+        >
+          <Icon name="search" />
+        </button>
+        {/* On a phone these are in the menu: the bar keeps room for the name. */}
+        <span className="ms-auto hidden flex-none items-center sm:flex md:ms-2">
           <Button
             variant="quiet"
             size="sm"
@@ -99,17 +127,7 @@ function AuthedLayout() {
             {t.overview.finder.open}
           </Button>
           <LanguageSwitch />
-          <Button
-            variant="quiet"
-            size="sm"
-            onClick={async () => {
-              // A full page load, so nothing read in this session stays in memory (ASVS 14.3.1),
-              // also when the server could not be reached.
-              await logoutFn().finally(() => window.location.assign('/login'));
-            }}
-          >
-            {t.common.signOut}
-          </Button>
+          {signOut}
         </span>
       </header>
       <aside className="fixed start-0 top-16 bottom-0 z-10 hidden w-64 overflow-y-auto border-e border-border bg-surface lg:block print:hidden">
@@ -141,12 +159,18 @@ function AuthedLayout() {
             </Button>
           </div>
           <SideNav profile={profile} work={work} onChoose={() => setMenuOpen(false)} />
+          <div className="flex items-center justify-between border-t border-border px-3 py-3 sm:hidden">
+            <LanguageSwitch />
+            {signOut}
+          </div>
         </Dialog>
       )}
       {finding && <PageFinder profile={profile} onClose={() => setFinding(false)} />}
+      <PageProgress />
       <StepUpDialog />
       <main
         id="page"
+        ref={page}
         tabIndex={-1}
         className={`mx-auto scroll-mt-16 px-4 py-6 outline-none sm:px-6 ${wide ? '' : 'max-w-6xl sm:py-8'}`}
       >

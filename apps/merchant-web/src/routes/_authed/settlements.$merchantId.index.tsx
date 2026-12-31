@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { StoreAccount } from '../../components/store-account';
 import { Alert, Badge, Button, Card, Empty, Loading, PageHead } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { said, SaidError } from '../../lib/outcome';
 import { useMemberships } from '../../lib/branch';
 import { signedMoney } from '../../lib/settlements';
 import { listSettlements } from '../../server/settlements.functions';
@@ -30,7 +31,7 @@ function StatementsPage() {
       const r = await fetchList({
         data: { merchantId, ...(pageParam ? { cursor: pageParam } : {}) },
       });
-      if (!r.ok) throw new Error(describe(r.error));
+      if (!r.ok) throw new SaidError(describe(r.error));
       return r.value;
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -50,8 +51,8 @@ function StatementsPage() {
         intro={t.settlements.intro}
       />
       <StoreAccount merchantId={merchantId} details />
-      {query.isPending && <Loading>{t.common.loading}</Loading>}
-      {query.isError && <Alert>{query.error.message || t.settlements.loadFailed}</Alert>}
+      {query.isPending && <Loading shape="table">{t.common.loading}</Loading>}
+      {query.isError && <Alert>{said(query.error, t.settlements.loadFailed)}</Alert>}
       {query.isSuccess && items.length === 0 && (
         <Card>
           <Empty icon="cash" data-testid="settlements-empty">

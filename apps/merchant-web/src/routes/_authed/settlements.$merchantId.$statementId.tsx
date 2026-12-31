@@ -41,7 +41,7 @@ function StatementPage() {
   const back = (
     <BackLink to="/settlements/$merchantId" params={{ merchantId }} label={t.settlements.back} />
   );
-  if (query.isPending) return <Loading>{t.common.loading}</Loading>;
+  if (query.isPending) return <Loading shape="table">{t.common.loading}</Loading>;
   if (!query.data?.ok) {
     return (
       <div className="space-y-4">

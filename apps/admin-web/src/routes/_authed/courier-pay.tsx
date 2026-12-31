@@ -100,7 +100,7 @@ function MarketPay({ marketId, canManage }: { marketId: string; canManage: boole
     staleTime: 0,
   });
   if (scopes.isPending || rules.isPending) {
-    return <Loading>{t.common.loading}</Loading>;
+    return <Loading shape="table">{t.common.loading}</Loading>;
   }
   if (scopes.data && !scopes.data.ok) return <Alert>{describe(scopes.data.error)}</Alert>;
   if (rules.data && !rules.data.ok) return <Alert>{describe(rules.data.error)}</Alert>;

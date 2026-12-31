@@ -123,7 +123,7 @@ function MarketAdditions({
     staleTime: 0,
   });
   if (scopes.isPending || rules.isPending) {
-    return <Loading>{t.common.loading}</Loading>;
+    return <Loading shape="table">{t.common.loading}</Loading>;
   }
   if (scopes.data && !scopes.data.ok) return <Alert>{describe(scopes.data.error)}</Alert>;
   if (rules.data && !rules.data.ok) return <Alert>{describe(rules.data.error)}</Alert>;
@@ -653,7 +653,7 @@ function AdditionsList({
   const rows = list.data?.ok ? list.data.value.filter((a) => a.marketId === options.marketId) : [];
   return (
     <Card title={t.additions.listTitle}>
-      {list.isPending && <Loading>{t.common.loading}</Loading>}
+      {list.isPending && <Loading shape="table">{t.common.loading}</Loading>}
       {list.data && !list.data.ok && <Alert>{describe(list.data.error)}</Alert>}
       {list.data?.ok && rows.length === 0 && (
         <p className="ws-body-sm text-text-muted">{t.additions.none}</p>

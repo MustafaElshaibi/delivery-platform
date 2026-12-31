@@ -234,6 +234,7 @@ function EvidenceLink({ payoutId }: { payoutId: string }) {
   const describe = useDescribeError();
   const fetchFn = useServerFn(finReturnEvidence);
   const open = useMutation({
+    meta: { quiet: true },
     mutationFn: () => fetchFn({ data: { payoutId } }),
     onSuccess: (r) => {
       if (r.ok) window.open(r.value.url, '_blank', 'noopener');

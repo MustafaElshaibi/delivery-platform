@@ -16,6 +16,7 @@ export function StepUpDialog() {
   const [value, setValue] = useState('');
   const [done, setDone] = useState(false);
   const confirm = useMutation({
+    meta: { quiet: true },
     mutationFn: () =>
       stepUpFn({ data: method === 'password' ? { password: value } : { code: value.trim() } }),
     onSuccess: (result) => {

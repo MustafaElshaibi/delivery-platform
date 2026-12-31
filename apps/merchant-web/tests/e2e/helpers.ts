@@ -1,7 +1,7 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import pg from 'pg';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { adminToken, api } from './admin-session';
 import { apiTestEnv } from './env';
 
@@ -259,6 +259,12 @@ export function adenLocal(offsetMinutes: number): string {
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
+
+/** The link to a section of the open branch: in the sidebar, or in the tabs of a small screen. */
+export const sectionLink = (page: Page, name: string): Locator =>
+  page
+    .getByRole('navigation', { name: /^(Branch sections|أقسام الفرع)$/ })
+    .getByRole('link', { name, exact: true });
 
 /** Fills the login form once React has hydrated (the button is disabled before). */
 export async function signIn(page: Page, email: string, password: string): Promise<void> {

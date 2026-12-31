@@ -2,11 +2,8 @@ import type { overviewEn } from './overview.en';
 
 export const overviewAr: typeof overviewEn = {
   welcome: (name: string) => `مرحبًا، ${name}`,
-  account: 'حسابك',
-  roles: 'الأدوار',
-  twoFactor: 'التحقق بخطوتين',
-  enabled: 'مفعّل',
-  notEnabled: 'غير مفعّل',
+  twoFactorOff: 'التحقق بخطوتين غير مفعّل',
+  fromMenu: 'اختر من القائمة الصفحة التي تعمل عليها.',
 
   attention: 'بانتظارك',
   attentionIntro: 'الأعمال التي يسمح بها دورك فقط. وما اقترحته بنفسك ينتظر زميلًا آخر.',
@@ -55,6 +52,8 @@ export const overviewAr: typeof overviewEn = {
     unsuccessful: 'لم تكتمل',
     couriers: 'مندوبون متصلون',
   },
+  /** Under the number of completed orders: out of how many placed. */
+  outOf: (n: number) => `من ${n}`,
   openHint: 'أُنشئت في أي يوم ولم تنتهِ بعد',
   unsuccessfulHint: 'مرفوضة أو منتهية المهلة أو ملغاة أو لم تُسلَّم',
   week: 'آخر 7 أيام',

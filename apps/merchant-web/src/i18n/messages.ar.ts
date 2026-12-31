@@ -44,6 +44,10 @@ export const ar: Messages = {
   later: laterAr,
   coverage: coverageAr,
   common: {
+    toast: {
+      done: 'تمّ بنجاح.',
+      lost: 'لم يصل رد من الخادم، ولا نعرف إن كان الإجراء قد نُفّذ. تحقق من الاتصال ومن النتيجة قبل أن تعيد المحاولة.',
+    },
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
     unexpected: (code: string) => `حدث خطأ غير متوقع (${code}). حاول مرة أخرى.`,
@@ -300,6 +304,11 @@ export const ar: Messages = {
   days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
 
   shell: {
+    waiting: (n: number) => `بالانتظار: ${n}`,
+    switchBranch: 'المتجر المعروض',
+    merchantPages: (name: string) => `صفحات ${name}`,
+    today: { sales: 'مبيعات اليوم', delivered: 'سُلّمت اليوم', waiting: 'بانتظار ردّك' },
+    week: 'مبيعات آخر 7 أيام',
     pages: 'الصفحات',
     myBranches: 'فروعي',
   },

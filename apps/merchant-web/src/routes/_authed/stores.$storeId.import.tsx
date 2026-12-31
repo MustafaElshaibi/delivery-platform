@@ -43,6 +43,7 @@ function ImportPage() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const download = useMutation({
+    meta: { quiet: true },
     mutationFn: () => fileFn({ data: { storeId, language: locale } }),
     onSuccess: (r) => {
       if (r.ok) saveTextFile(r.value.fileName, r.value.content);
@@ -66,6 +67,7 @@ function ImportPage() {
     },
   });
   const check = useMutation({
+    meta: { quiet: true },
     mutationFn: async (chosen: File) => {
       if (chosen.size > MAX_IMPORT_BYTES) return setProblem(t.catalogImport.tooLarge);
       let fileBase64: string;
@@ -145,7 +147,7 @@ function ImportPage() {
             {t.catalogImport.check}
           </Button>
         </form>
-        {check.isPending && <Loading>{t.catalogImport.checking}</Loading>}
+        {check.isPending && <Loading shape="table">{t.catalogImport.checking}</Loading>}
         {problem && <Alert>{problem}</Alert>}
         {check.isError && <Alert>{t.catalogImport.unreadable}</Alert>}
       </Card>

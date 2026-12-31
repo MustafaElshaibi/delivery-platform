@@ -20,6 +20,7 @@ import {
 } from '../../components/finance';
 import { ReportButton } from '../../components/report';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { said, SaidError } from '../../lib/outcome';
 import { intlLocale } from '../../i18n/locale';
 import {
   isWaiting,
@@ -60,7 +61,7 @@ function StatementDetail() {
     queryFn: () => fetchOne({ data: { statementId } }),
     staleTime: 0,
   });
-  if (query.isPending) return <Loading>{t.finance.common.loading}</Loading>;
+  if (query.isPending) return <Loading shape="table">{t.finance.common.loading}</Loading>;
   if (!query.data?.ok) {
     return (
       <div className="space-y-3">
@@ -277,7 +278,7 @@ function Lines({ statement, canDesign }: { statement: Statement; canDesign: bool
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       const r = await fetchLines({ data: { statementId: statement.id, afterLine: pageParam } });
-      if (!r.ok) throw new Error(describe(r.error));
+      if (!r.ok) throw new SaidError(describe(r.error));
       return r.value;
     },
     getNextPageParam: (last) => last.nextAfterLine ?? undefined,
@@ -299,7 +300,7 @@ function Lines({ statement, canDesign }: { statement: Statement; canDesign: bool
           {t.finance.statements.csv}
         </a>
       </div>
-      {q.error && <Alert>{q.error.message}</Alert>}
+      {q.error && <Alert>{said(q.error, t.overview.connection)}</Alert>}
       <div className="overflow-x-auto">
         <table className="ws-table" data-testid="lines-table">
           <thead>

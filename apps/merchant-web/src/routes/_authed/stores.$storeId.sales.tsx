@@ -56,7 +56,7 @@ function SalesPage() {
         ))}
       </div>
       {query.isPending ? (
-        <Loading>{t.common.loading}</Loading>
+        <Loading shape="table">{t.common.loading}</Loading>
       ) : query.isError ? (
         <Alert>{t.sales.loadFailed}</Alert>
       ) : !query.data.ok ? (

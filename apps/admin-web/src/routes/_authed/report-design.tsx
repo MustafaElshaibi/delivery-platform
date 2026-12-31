@@ -542,6 +542,7 @@ function Sample({ value, report }: { value: JsonObject; report: ReportName }) {
   const refused = sample.data && !sample.data.ok ? sample.data.error : null;
 
   const file = useMutation({
+    meta: { quiet: true },
     mutationFn: async (format: ReportFormat) => {
       const answer = await fetchCsv('/api/reports/sample', (url) =>
         fetch(url, {

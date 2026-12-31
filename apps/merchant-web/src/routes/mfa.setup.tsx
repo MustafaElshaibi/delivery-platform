@@ -36,7 +36,7 @@ export const Route = createFileRoute('/mfa/setup')({
 function MfaSetupPage() {
   const t = useT();
   const describe = useDescribeError();
-  const begin = useMutation({ mutationFn: useServerFn(beginMfaEnrollment) });
+  const begin = useMutation({ meta: { quiet: true }, mutationFn: useServerFn(beginMfaEnrollment) });
   const activateFn = useServerFn(activateMfa);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);

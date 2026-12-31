@@ -38,6 +38,10 @@ export const ar: Messages = {
   cashAnswers: cashAnswersAr,
   claims: claimsAr,
   common: {
+    toast: {
+      done: 'تمّ بنجاح.',
+      lost: 'لم يصل رد من الخادم، ولا نعرف إن كان الإجراء قد نُفّذ. تحقق من الاتصال ومن النتيجة قبل أن تعيد المحاولة.',
+    },
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
     unexpected: (code: string) => `حدث خطأ غير متوقع (${code}). حاول مرة أخرى.`,

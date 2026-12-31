@@ -6,6 +6,7 @@ export type IconName =
   | 'back'
   | 'bag'
   | 'bike'
+  | 'box'
   | 'cash'
   | 'chart'
   | 'chat'
@@ -13,19 +14,27 @@ export type IconName =
   | 'chevron'
   | 'clock'
   | 'close'
+  | 'file'
+  | 'filter'
   | 'home'
   | 'info'
+  | 'leave'
+  | 'map'
+  | 'menu'
   | 'phone'
+  | 'pin'
   | 'plus'
   | 'pot'
   | 'receipt'
+  | 'search'
   | 'star'
   | 'store'
   | 'tag'
+  | 'team'
   | 'user';
 
 /** Icons that point somewhere turn round in Arabic. */
-const DIRECTIONAL = new Set<IconName>(['back', 'chevron']);
+const DIRECTIONAL = new Set<IconName>(['back', 'chevron', 'leave']);
 
 /** A decorative icon of the design system; the text beside it says what it means. */
 export function Icon({

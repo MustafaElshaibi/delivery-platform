@@ -1007,6 +1007,21 @@ select.ws-input {
   white-space: nowrap;
 }
 
+/* A column made of parts, the first at the bottom. */
+.ws-columns__slot > .ws-columns__parts,
+.ws-columns__slot[data-active] > .ws-columns__parts {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  overflow: hidden;
+  max-inline-size: 32px;
+  background: transparent;
+}
+.ws-columns__parts > span {
+  flex-basis: 0;
+  min-block-size: 2px;
+}
+
 /* Console */
 .ws-table {
   inline-size: 100%;
@@ -1036,6 +1051,237 @@ select.ws-input {
 }
 .ws-stat__value {
   font: var(--ws-type-title-lg);
+}
+
+/* Page links, also in the menu on a small screen. */
+.side-link {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--ws-size-touch);
+  padding: var(--ws-space-1) var(--ws-space-3);
+  border-radius: var(--ws-radius-control);
+  color: var(--ws-text-muted);
+  font: var(--ws-type-label);
+}
+.side-link:hover {
+  background: var(--ws-surface-sunken);
+  color: var(--ws-text);
+}
+.side-link[aria-current] {
+  background: var(--ws-primary-soft);
+  color: var(--ws-primary-strong);
+}
+@media (min-width: 64rem) and (pointer: fine) {
+  .side-link {
+    min-block-size: 36px;
+  }
+}
+
+/* A folded group of the menu: its title opens it. */
+.side-group__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-block-size: var(--ws-size-touch);
+  padding-inline: var(--ws-space-3);
+  border-radius: var(--ws-radius-control);
+  color: var(--ws-text-muted);
+  font: var(--ws-type-caption);
+  list-style: none;
+  cursor: pointer;
+}
+.side-group__title::-webkit-details-marker {
+  display: none;
+}
+.side-group__title:hover {
+  background: var(--ws-surface-sunken);
+  color: var(--ws-text);
+}
+.side-group__chevron {
+  margin-inline-start: auto;
+  rotate: 90deg;
+}
+.side-group[open] .side-group__chevron {
+  rotate: -90deg;
+}
+/* In Arabic the icon is mirrored first, so it turns the other way. */
+[dir='rtl'] .side-group__chevron {
+  rotate: -90deg;
+}
+[dir='rtl'] .side-group[open] .side-group__chevron {
+  rotate: 90deg;
+}
+/* Once open, each page carries its own number. */
+.side-group[open] .side-group__count {
+  display: none;
+}
+.side-link {
+  gap: var(--ws-space-3);
+}
+.side-link > .ws-icon,
+.side-group__title > .ws-icon:first-child {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+/* A digit that changed rolls in; the others stay (components/rolling.tsx). */
+.ws-roll {
+  display: inline-flex;
+  overflow: hidden;
+}
+.ws-roll > span {
+  display: inline-block;
+  white-space: pre;
+  animation: ws-roll var(--ws-motion-slow) var(--ws-ease) backwards;
+}
+@keyframes ws-roll {
+  from {
+    translate: 0 70%;
+    opacity: 0;
+  }
+}
+
+/* A share of a whole, as a ring; its number stands inside. */
+.ws-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 132px;
+  block-size: 132px;
+}
+.ws-ring > svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.ws-ring__track {
+  stroke: var(--ws-surface-sunken);
+}
+.ws-ring__value {
+  stroke: var(--ws-success);
+  transition: stroke-dashoffset 700ms var(--ws-ease);
+}
+
+/* Messages that come and go over the page (components/toaster.tsx). */
+.ws-toasts {
+  /* A bar at the bottom of the window (the merchant portal on a phone) raises them. */
+  --ws-toasts-above: 0px;
+  position: fixed;
+  inset: auto;
+  inset-block-end: calc(var(--ws-toasts-above) + var(--ws-space-4));
+  inset-inline-end: var(--ws-space-4);
+  display: grid;
+  gap: var(--ws-space-2);
+  inline-size: min(26rem, calc(100% - 2 * var(--ws-space-4)));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.ws-toasts:empty {
+  display: none;
+}
+.ws-toast--in {
+  animation: ws-toast-in var(--ws-motion-slow) var(--ws-ease);
+}
+@keyframes ws-toast-in {
+  from {
+    translate: 0 24px;
+    scale: 0.96;
+    opacity: 0;
+  }
+}
+.ws-toast__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--ws-radius-full);
+  background: var(--ws-success-soft);
+  color: var(--ws-success);
+}
+.ws-toast--bad .ws-toast__mark {
+  background: var(--ws-danger-soft);
+  color: var(--ws-danger);
+}
+
+/* A line across the top while the next page is on its way; it waits, so quick pages show none. */
+.ws-progress {
+  position: fixed;
+  z-index: 40;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 3px;
+  background: var(--ws-primary);
+  transform-origin: left;
+  animation: ws-progress 6s 150ms var(--ws-ease) both;
+}
+[dir='rtl'] .ws-progress {
+  transform-origin: right;
+}
+@keyframes ws-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
+
+/* A table with more columns than fit becomes a card per line (lib/table-cards.ts): each value
+   says which column it is from. */
+.ws-table[data-cards],
+.ws-table[data-cards] > tbody {
+  display: block;
+}
+.ws-table[data-cards] > thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ws-table[data-cards] > tbody > tr {
+  display: block;
+  margin-block-end: var(--ws-space-3);
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius-control);
+}
+.ws-table[data-cards] > tbody > tr > :is(td, th) {
+  display: block;
+  inline-size: auto;
+  max-inline-size: none;
+  min-block-size: 36px;
+  padding: var(--ws-space-2) 0;
+  border: 0;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ws-table[data-cards] > tbody > tr > [data-label] {
+  position: relative;
+  padding-inline-start: 40%;
+}
+.ws-table[data-cards] > tbody > tr > [data-label]::before {
+  content: attr(data-label);
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: 36%;
+  color: var(--ws-text-muted);
+  font: var(--ws-type-caption);
+}
+.ws-table[data-cards] > tbody > tr > * :not(.ws-btn) {
+  white-space: normal !important;
+}
+.ws-table[data-cards] > tbody > tr > :is(td, th):empty {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

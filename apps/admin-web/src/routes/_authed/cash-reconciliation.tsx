@@ -107,7 +107,7 @@ function MarketCash({
       viewFn({ data: { key: 'courier.cash_limit', scope: 'MARKET', subjectId: marketId } }),
   });
   if (report.isPending || limit.isPending) {
-    return <Loading>{t.common.loading}</Loading>;
+    return <Loading shape="table">{t.common.loading}</Loading>;
   }
   if (report.data && !report.data.ok) return <Alert>{describe(report.data.error)}</Alert>;
   // Without the currency's digits every amount would read a hundred times too big.

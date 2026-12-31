@@ -145,7 +145,7 @@ function GeographyPage() {
         onChanged={() => queryClient.invalidateQueries({ queryKey: MARKETS_KEY })}
       />
       <Card title={t.geo.cities}>
-        {cities.isPending && <Loading>{t.common.loading}</Loading>}
+        {cities.isPending && <Loading shape="table">{t.common.loading}</Loading>}
         {cities.isError && <Alert>{t.geo.citiesLoadFailed}</Alert>}
         {cities.data && !cities.data.ok && <Alert>{describe(cities.data.error)}</Alert>}
         {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
@@ -301,7 +301,7 @@ function CountriesCard({ canActivate }: { canActivate: boolean }) {
   });
   return (
     <Card title={t.geo.countriesTitle}>
-      {query.isPending && <Loading>{t.common.loading}</Loading>}
+      {query.isPending && <Loading shape="table">{t.common.loading}</Loading>}
       {query.data && !query.data.ok && <Alert>{describe(query.data.error)}</Alert>}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
       {list.length > 0 && (
@@ -774,7 +774,7 @@ function MarketsCard({
 
   return (
     <Card title={t.geo.markets}>
-      {loading && <Loading>{t.common.loading}</Loading>}
+      {loading && <Loading shape="table">{t.common.loading}</Loading>}
       {failure && <Alert>{failure}</Alert>}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
       {offer.data && !offer.data.ok && <Alert>{describe(offer.data.error)}</Alert>}

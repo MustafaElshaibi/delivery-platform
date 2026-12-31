@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ENGLISH } from './env';
 import {
+  sectionLink,
   addMember,
   adminAssign,
   courierStep,
@@ -29,13 +30,13 @@ test('the owner reads a delivered order’s review on the branch page', async ({
   await page.getByRole('link', { name: branch.storeName }).click();
 
   await test.step('there is nothing to show yet', async () => {
-    await page.getByRole('link', { name: 'Reviews' }).click();
+    await sectionLink(page, 'Reviews').click();
     await expect(page.getByTestId('reviews-summary')).toHaveText('No rating yet');
     await expect(page.getByTestId('reviews-empty')).toBeVisible();
   });
 
   await test.step('the order is delivered', async () => {
-    await page.getByRole('link', { name: 'Orders' }).click();
+    await sectionLink(page, 'Orders').click();
     await card.getByRole('button', { name: 'Accept' }).click();
     await expect(card.getByTestId('delivery-status')).toHaveText('Courier search starts soon');
     const deliveryId = await startSearch(orderId);
@@ -49,7 +50,7 @@ test('the owner reads a delivered order’s review on the branch page', async ({
   });
 
   await test.step('the receipt of the delivered order opens, in both languages', async () => {
-    await page.getByRole('link', { name: 'Orders' }).click();
+    await sectionLink(page, 'Orders').click();
     await page.getByTestId(`finished-${orderId}`).getByRole('button').click();
     await page.getByRole('link', { name: 'Receipt' }).click();
     const receipt = page.getByTestId('receipt');
@@ -67,7 +68,7 @@ test('the owner reads a delivered order’s review on the branch page', async ({
       courierRating: 2,
       comment: 'Warm and well packed',
     });
-    await page.getByRole('link', { name: 'Reviews' }).click();
+    await sectionLink(page, 'Reviews').click();
     await page.reload();
     await expect(page.getByTestId('reviews-summary')).toHaveText('4.0 out of 5 · 1 review');
     const review = page.getByTestId('review');
@@ -78,7 +79,7 @@ test('the owner reads a delivered order’s review on the branch page', async ({
   });
 
   await test.step('the delivered order is a sale (T-MERCHANT-011)', async () => {
-    await page.getByRole('link', { name: 'Sales' }).click();
+    await sectionLink(page, 'Sales').click();
     const figure = (id: string) => page.getByTestId(`figure-${id}`);
     // One portion; the delivery fee of 500.00 is not a sale.
     await expect(figure('sales')).toContainText('1,500.00 YER');
@@ -104,8 +105,8 @@ test('the owner reads a delivered order’s review on the branch page', async ({
     const own = await context.newPage();
     await signIn(own, staff, password);
     await own.goto(`/stores/${branch.storeId}/orders`);
-    await expect(own.getByRole('link', { name: 'Orders' })).toBeVisible();
-    await expect(own.getByRole('link', { name: 'Sales' })).toHaveCount(0);
+    await expect(sectionLink(own, 'Orders')).toBeVisible();
+    await expect(sectionLink(own, 'Sales')).toHaveCount(0);
     await own.goto(`/stores/${branch.storeId}/sales`);
     await expect(own.getByRole('alert')).toHaveText('Only owners and managers see the sales.');
     await context.close();

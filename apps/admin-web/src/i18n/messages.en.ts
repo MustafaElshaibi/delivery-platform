@@ -33,6 +33,10 @@ export const en = {
   cashAnswers: cashAnswersEn,
   claims: claimsEn,
   common: {
+    toast: {
+      done: 'Done.',
+      lost: 'No answer came from the server, so we do not know whether it was done. Check the connection and the result before trying again.',
+    },
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
     unexpected: (code: string) => `Something went wrong (${code}). Try again.`,

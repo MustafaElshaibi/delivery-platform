@@ -3,6 +3,7 @@ import { createRouter } from '@tanstack/react-router';
 import { createIsomorphicFn, getGlobalStartContext } from '@tanstack/react-start';
 import { PageError } from './components/page-error';
 import { OVERVIEW_KEY } from './lib/staff-work';
+import { outcomeOf, tell } from './lib/outcome';
 import { askStepUp } from './lib/step-up';
 import { routeTree } from './routeTree.gen';
 
@@ -14,8 +15,10 @@ const requestNonce = createIsomorphicFn()
 export function getRouter() {
   const queryClient: QueryClient = new QueryClient({
     mutationCache: new MutationCache({
-      onSuccess: (result) => {
+      onError: (error, _input, _context, mutation) => tell(outcomeOf({ error }, mutation)),
+      onSuccess: (result, _input, _context, mutation) => {
         askStepUp(result);
+        tell(outcomeOf({ result }, mutation));
         // Something may have been dealt with: the counts of waiting work follow at once.
         void queryClient.invalidateQueries({ queryKey: OVERVIEW_KEY });
       },

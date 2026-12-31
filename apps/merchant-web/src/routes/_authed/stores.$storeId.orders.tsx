@@ -238,7 +238,7 @@ function OrdersPage() {
       {upcoming.length > 0 && (
         <UpcomingOrders orders={upcoming} currency={s.currency} onOpen={setSelected} />
       )}
-      <div className="grid gap-3 md:auto-cols-[minmax(13.25rem,1fr)] md:grid-flow-col md:overflow-x-auto md:pb-2">
+      <div className="grid gap-3 md:auto-cols-[minmax(11.5rem,1fr)] md:grid-flow-col md:overflow-x-auto md:pb-2">
         {COLUMNS.map((col) => {
           const items = onBoard.filter(col.holds);
           const title = t.orders.columns[col.key] ?? col.key;

@@ -1,5 +1,6 @@
 import { expect, request, test } from '@playwright/test';
 import {
+  sectionLink,
   adenDay,
   adenLocal,
   adminAssign,
@@ -167,7 +168,7 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
   });
 
   await test.step('builds the menu: category, product with variants, simple product', async () => {
-    await page.getByRole('link', { name: 'Menu & products' }).click();
+    await sectionLink(page, 'Menu & products').click();
     await page.getByLabel('Category name', { exact: true }).fill('Fruit');
     await page.getByRole('button', { name: 'Add category' }).click();
     await expect(page.getByTestId('category-Fruit')).toBeVisible();
@@ -263,7 +264,7 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
   });
 
   await test.step('counts stock; a TRACKED branch has one row per sellable unit', async () => {
-    await page.getByRole('link', { name: 'Stock' }).click();
+    await sectionLink(page, 'Stock').click();
     await expect(page.getByTestId('stock-Mango · 1 kg')).toBeVisible();
     await expect(page.getByTestId('stock-Mango · 2 kg')).toBeVisible();
     const banana = page.getByTestId('stock-Banana');
@@ -345,13 +346,13 @@ test('staff see only what their role allows; the owner can remove them', async (
     await expect(staff.getByText('Minimum order')).toBeVisible();
     await expect(staff.getByText('1,500.50 YER')).toBeVisible();
     await expect(staff.getByRole('button', { name: 'Set busy' })).toBeVisible(); // orders.handle
-    await staff.getByRole('link', { name: 'Stock' }).click();
+    await sectionLink(staff, 'Stock').click();
     await expect(staff.getByTestId('stock-Banana').getByTestId('on-hand')).toHaveText('41');
     await expect(staff.getByRole('button', { name: 'Save count' })).toHaveCount(0);
   });
 
   await test.step('staff mark products sold out but cannot edit the menu', async () => {
-    await staff.getByRole('link', { name: 'Menu & products' }).click();
+    await sectionLink(staff, 'Menu & products').click();
     const mango = staff.getByTestId('product-Mango');
     await expect(mango).toBeVisible();
     await expect(staff.getByRole('button', { name: 'Add category' })).toHaveCount(0);
@@ -389,7 +390,7 @@ test('the branch works customer orders on the board: accept, prepare, ready, rej
   await test.step('a new order appears in the New column with its countdown', async () => {
     await signIn(page, branch.ownerEmail, grillPassword);
     await page.getByRole('link', { name: branch.storeName }).click();
-    await page.getByRole('link', { name: 'Orders' }).click();
+    await sectionLink(page, 'Orders').click();
     const fresh = page.getByTestId('column-PLACED').getByTestId(`order-${first}`);
     await expect(fresh).toBeVisible();
     await expect(fresh).toContainText('2 items');
@@ -468,7 +469,7 @@ test('merchant marks an item unavailable and sees the revised order', async ({ p
   });
   await signIn(page, branch.ownerEmail, password);
   await page.getByRole('link', { name: branch.storeName }).click();
-  await page.getByRole('link', { name: 'Orders' }).click();
+  await sectionLink(page, 'Orders').click();
   await page
     .getByTestId(`order-${orderId}`)
     .getByRole('button', { name: 'Details / reject' })
@@ -497,7 +498,7 @@ test('the board follows the courier; after a failed delivery the branch confirms
   await test.step('after acceptance the card shows the courier search', async () => {
     await signIn(page, branch.ownerEmail, password);
     await page.getByRole('link', { name: branch.storeName }).click();
-    await page.getByRole('link', { name: 'Orders' }).click();
+    await sectionLink(page, 'Orders').click();
     await card.getByRole('button', { name: 'Accept' }).click();
     await expect(deliveryStatus).toHaveText('Courier search starts soon');
     deliveryId = await startSearch(orderId);
@@ -620,8 +621,8 @@ test('the portal is Arabic and right to left by default; English is one click aw
       .getByTestId(`branches-${seeded.merchantName}`)
       .getByRole('link', { name: seeded.storeName })
       .click();
-    await expect(page.getByRole('link', { name: 'الطلبات' })).toBeVisible();
-    await page.getByRole('link', { name: 'الطلبات' }).click();
+    await expect(sectionLink(page, 'الطلبات')).toBeVisible();
+    await sectionLink(page, 'الطلبات').click();
     await expect(page.getByTestId('column-PLACED')).toContainText('جديد');
     await expect(page.getByTestId('live-status')).toHaveText('مباشر', { timeout: 15_000 });
     // The Arabic layout mirrors: the first board column sits on the right.
@@ -634,7 +635,7 @@ test('the portal is Arabic and right to left by default; English is one click aw
     const here = page.url();
     await page.getByTestId('language-switch').click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-    await expect(page.getByRole('link', { name: 'Orders' })).toBeVisible();
+    await expect(sectionLink(page, 'Orders')).toBeVisible();
     expect(page.url()).toBe(here);
     await page.getByTestId('language-switch').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');

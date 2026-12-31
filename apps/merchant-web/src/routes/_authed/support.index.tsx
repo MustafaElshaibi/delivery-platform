@@ -16,6 +16,7 @@ import {
   TextField,
 } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { said, SaidError } from '../../lib/outcome';
 import { intlLocale } from '../../i18n/locale';
 import { useLive } from '../../lib/live';
 import {
@@ -63,7 +64,7 @@ function SupportPage() {
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const r = await listFn({ data: pageParam ? { cursor: pageParam } : {} });
-      if (!r.ok) throw new Error(describe(r.error));
+      if (!r.ok) throw new SaidError(describe(r.error));
       return r.value;
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -90,7 +91,7 @@ function SupportPage() {
       {(writing || orderId) && <NewTicket key={orderId ?? 'none'} orderId={orderId} />}
       <Card>
         {query.isPending && <Loading>{t.common.loading}</Loading>}
-        {query.isError && <Alert>{query.error.message || t.support.loadFailed}</Alert>}
+        {query.isError && <Alert>{said(query.error, t.support.loadFailed)}</Alert>}
         {query.isSuccess && items.length === 0 && (
           <Empty icon="chat" data-testid="tickets-empty">
             {t.support.none}

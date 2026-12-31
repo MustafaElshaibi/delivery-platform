@@ -36,7 +36,7 @@ const SHOWN = 3;
 function useAlertList<T>(
   key: readonly string[],
   read: () => Promise<Result<T[]>>,
-  refetchInterval: number,
+  refetchInterval: number | false,
 ) {
   return useQuery({
     queryKey: key,
@@ -48,6 +48,15 @@ function useAlertList<T>(
     refetchInterval,
     refetchIntervalInBackground: true,
   });
+}
+
+/** How many orders wait for an answer in each branch, from the list the alert keeps fresh. */
+export function useWaitingByBranch(): ReadonlyMap<string, number> {
+  const waitingFn = useServerFn(listWaitingOrders);
+  const waiting = useAlertList(waitingKey, () => waitingFn(), false);
+  const counts = new Map<string, number>();
+  for (const { storeId } of waiting.data ?? []) counts.set(storeId, (counts.get(storeId) ?? 0) + 1);
+  return counts;
 }
 
 /**

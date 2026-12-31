@@ -203,15 +203,47 @@ export function Waiting({ children, ...rest }: { children: ReactNode; 'data-test
   );
 }
 
-/** While a page loads: its text for everyone, and the shape of what is coming. */
-export function Loading({ children }: { children: ReactNode }) {
+const SHAPES = {
+  /** A page of boxes. */
+  cards: (
+    <>
+      <div className="ws-skeleton h-8 w-1/3" />
+      <div className="ws-skeleton h-24 rounded-card" />
+      <div className="ws-skeleton h-24 rounded-card" />
+    </>
+  ),
+  /** Lines of a list or a table. */
+  table: [0, 1, 2, 3, 4].map((line) => (
+    <div key={line} className="flex items-center gap-4 border-b border-border py-2">
+      <div className="ws-skeleton h-4 flex-2" />
+      <div className="ws-skeleton h-4 flex-1" />
+      <div className="ws-skeleton hidden h-4 flex-1 sm:block" />
+      <div className="ws-skeleton h-6 w-20 rounded-full" />
+    </div>
+  )),
+  /** Big numbers with their names. */
+  figures: (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {[0, 1, 2, 3].map((figure) => (
+        <div key={figure} className="ws-skeleton h-24 rounded-card" />
+      ))}
+    </div>
+  ),
+};
+
+/** While something loads: its text for everyone, and the shape of what is coming. */
+export function Loading({
+  children,
+  shape = 'cards',
+}: {
+  children: ReactNode;
+  shape?: keyof typeof SHAPES;
+}) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-testid="loading">
       <p className="ws-body-sm ws-muted">{children}</p>
       <div aria-hidden className="space-y-3">
-        <div className="ws-skeleton h-8 w-1/3" />
-        <div className="ws-skeleton h-24 rounded-card" />
-        <div className="ws-skeleton h-24 rounded-card" />
+        {SHAPES[shape]}
       </div>
     </div>
   );

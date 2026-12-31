@@ -114,3 +114,37 @@ test('a failed connection says so and offers another try', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Reviews' })).toBeVisible();
   await expect(failed).toHaveCount(0);
 });
+
+/** T-WEB-023: tables as cards on a phone, and what an action without an answer says. */
+test('a phone shows a wide table as cards, and a lost answer as a toast', async ({ page }) => {
+  test.setTimeout(90_000);
+  await operationsSignIn(page, await staffAccount('SUPER_ADMIN'), 'SUPER_ADMIN');
+  await page.goto('/geo');
+  const table = page.locator('table.ws-table').first();
+  await expect(table).toBeVisible();
+  await expect(table).not.toHaveAttribute('data-cards');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(table).toHaveAttribute('data-cards');
+  // Every value says its column, and nothing is cut off at the side.
+  await expect(table.locator('tbody td').first()).toHaveAttribute('data-label', 'Code');
+  const cut = await table.evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth);
+  expect(cut).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect(table).not.toHaveAttribute('data-cards');
+
+  await page.goto('/account');
+  // A form that waits for its answer itself, not a mutation the router hears of.
+  const change = page.getByRole('button', { name: 'Change password' });
+  await expect(change).toBeEnabled();
+  await page.getByLabel('Current password').fill('not the password');
+  await page.getByLabel('New password', { exact: true }).fill('another passphrase');
+  await page.getByLabel(/^Repeat/).fill('another passphrase');
+  await page.route('**/_serverFn/**', (route) => route.abort());
+  await change.click();
+  const toast = page.getByTestId('toasts').locator('[data-tone=bad]');
+  await expect(toast).toContainText('No answer came from the server');
+  // It leaves when it is closed, not while it is being read.
+  await toast.getByRole('button', { name: 'Close' }).click();
+  await expect(toast).toHaveCount(0);
+  await page.unroute('**/_serverFn/**');
+});

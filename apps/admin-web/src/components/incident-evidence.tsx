@@ -85,6 +85,7 @@ function EvidenceRow({
   const [marking, setMarking] = useState(false);
   const ids = { incidentId: e.incidentId, evidenceId: e.id };
   const view = useMutation({
+    meta: { quiet: true },
     mutationFn: () => linkFn({ data: ids }),
     onSuccess: (result) => {
       if (result.ok) window.open(result.value.url, '_blank', 'noopener,noreferrer');

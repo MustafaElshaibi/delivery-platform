@@ -168,7 +168,7 @@ function AuditLogPage() {
             {a.since(formatTime(since))}
           </p>
         )}
-        {log.isPending && <Loading>{t.common.loading}</Loading>}
+        {log.isPending && <Loading shape="table">{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {log.data && !failed && rows.length === 0 && (
           <p className="ws-body-sm text-text-muted" data-testid="no-audit">

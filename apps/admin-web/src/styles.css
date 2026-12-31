@@ -22,6 +22,19 @@
   .link:hover {
     text-decoration-thickness: 2px;
   }
+  /* A small button of text still takes a finger. */
+  @media (pointer: coarse) {
+    button.link,
+    .ws-table .link {
+      position: relative;
+    }
+    button.link::after,
+    .ws-table .link::after {
+      content: '';
+      position: absolute;
+      inset: -11px -4px;
+    }
+  }
 
   /* A label or a hint that is not inside a .ws-field still stands on its own line. */
   .ws-field__label,
@@ -56,69 +69,6 @@
     color: var(--ws-primary-strong);
     font: var(--ws-type-label);
     cursor: pointer;
-  }
-
-  /* Page links of the sidebar, and of the menu on a small screen. */
-  .side-link {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--ws-size-touch);
-    padding: var(--ws-space-1) var(--ws-space-3);
-    border-radius: var(--ws-radius-control);
-    color: var(--ws-text-muted);
-    font: var(--ws-type-label);
-  }
-  .side-link:hover {
-    background: var(--ws-surface-sunken);
-    color: var(--ws-text);
-  }
-  .side-link[aria-current] {
-    background: var(--ws-primary-soft);
-    color: var(--ws-primary-strong);
-  }
-  @media (min-width: 64rem) and (pointer: fine) {
-    .side-link {
-      min-block-size: 36px;
-    }
-  }
-
-  /* A folded group of the menu: its title opens it. */
-  .side-group__title {
-    display: flex;
-    align-items: center;
-    gap: var(--ws-space-2);
-    min-block-size: var(--ws-size-touch);
-    padding-inline: var(--ws-space-3);
-    border-radius: var(--ws-radius-control);
-    color: var(--ws-text-muted);
-    font: var(--ws-type-caption);
-    list-style: none;
-    cursor: pointer;
-  }
-  .side-group__title::-webkit-details-marker {
-    display: none;
-  }
-  .side-group__title:hover {
-    background: var(--ws-surface-sunken);
-    color: var(--ws-text);
-  }
-  .side-group__chevron {
-    margin-inline-start: auto;
-    rotate: 90deg;
-  }
-  .side-group[open] .side-group__chevron {
-    rotate: -90deg;
-  }
-  /* In Arabic the icon is mirrored first, so it turns the other way. */
-  [dir='rtl'] .side-group__chevron {
-    rotate: -90deg;
-  }
-  [dir='rtl'] .side-group[open] .side-group__chevron {
-    rotate: 90deg;
-  }
-  /* Once open, each page carries its own number. */
-  .side-group[open] .side-group__count {
-    display: none;
   }
 
   .finder-option {
@@ -339,19 +289,16 @@
     font-size: 0.9em;
   }
 
-  /* Waiting work on the overview: the whole box leads to it. */
+  /* Waiting work on the overview: the whole line leads to it. */
   .work-link {
     display: flex;
     align-items: center;
     gap: var(--ws-space-3);
-    block-size: 100%;
-    min-block-size: 4rem;
+    min-block-size: 3.5rem;
     padding: var(--ws-space-2) var(--ws-space-3);
-    border: 1px solid var(--ws-border);
     border-radius: var(--ws-radius-control);
   }
   .work-link:hover {
-    border-color: var(--ws-border-strong);
     background: var(--ws-surface-sunken);
   }
 

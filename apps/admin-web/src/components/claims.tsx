@@ -122,6 +122,7 @@ function Photo({ claimId }: { claimId: string }) {
   const describe = useDescribeError();
   const linkFn = useServerFn(claimPhotoLink);
   const open = useMutation({
+    meta: { quiet: true },
     mutationFn: () => linkFn({ data: { claimId } }),
     onSuccess: (result) => {
       if (result.ok) window.open(result.value.url, '_blank', 'noopener');

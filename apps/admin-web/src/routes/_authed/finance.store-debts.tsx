@@ -39,7 +39,7 @@ function StoreDebtsPage() {
         />
       </Card>
       {report.error && <Alert>{report.error}</Alert>}
-      {report.loading && <Loading>{t.finance.common.loading}</Loading>}
+      {report.loading && <Loading shape="table">{t.finance.common.loading}</Loading>}
       {list && (
         <Card>
           {list.marketLimitMinor === null && (

@@ -48,7 +48,7 @@ function TeamPage() {
     ? memberships.data.value.find((m) => m.merchantId === merchantId)
     : undefined;
 
-  if (members.isPending) return <Loading>{t.common.loading}</Loading>;
+  if (members.isPending) return <Loading shape="table">{t.common.loading}</Loading>;
   if (members.isError) return <Alert>{t.team.loadFailed}</Alert>;
   if (!members.data.ok) return <Alert>{describe(members.data.error)}</Alert>;
   const storeName = new Map((membership?.stores ?? []).map((s) => [s.id, s.name]));

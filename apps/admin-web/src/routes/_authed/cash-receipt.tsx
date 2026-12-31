@@ -32,7 +32,7 @@ function CashReceiptPage() {
     queryFn: () => receiptFn({ data: { courierId, handoverId: id } }),
     staleTime: 0,
   });
-  if (receipt.isPending) return <Loading>{t.common.loading}</Loading>;
+  if (receipt.isPending) return <Loading shape="table">{t.common.loading}</Loading>;
   if (receipt.data && !receipt.data.ok) return <Alert>{describe(receipt.data.error)}</Alert>;
   if (!receipt.data?.ok) return null;
   const r = receipt.data.value;

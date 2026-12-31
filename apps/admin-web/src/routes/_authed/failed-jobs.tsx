@@ -98,7 +98,7 @@ function FailedJobsPage() {
         </Card>
       )}
       <Card title={t.title}>
-        {list.isPending && !list.isError && <Loading>{texts.common.loading}</Loading>}
+        {list.isPending && !list.isError && <Loading shape="table">{texts.common.loading}</Loading>}
         <div className="overflow-x-auto">
           <table className="ws-table">
             <thead>

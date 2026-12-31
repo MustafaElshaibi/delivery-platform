@@ -4,8 +4,9 @@ import { Icon } from '../../components/icon';
 import { Alert, Badge, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { useBranch } from '../../lib/branch';
+import { branchSections } from '../../lib/branch-sections';
 
-/** One branch: header and tabs. Each tab loads what it needs; the API scopes every call. */
+/** One branch: header, and tabs where there is no sidebar. Each tab loads what it needs; the API scopes every call. */
 export const Route = createFileRoute('/_authed/stores/$storeId')({ component: BranchLayout });
 
 function BranchLayout() {
@@ -52,58 +53,21 @@ function BranchLayout() {
       </div>
       <nav
         ref={tabs}
-        className="ws-row -mx-4 px-4 pb-1 sm:mx-0 sm:px-0"
+        className="ws-row -mx-4 px-4 pb-1 sm:mx-0 sm:px-0 lg:hidden"
         aria-label={t.branch.sections}
       >
-        {can('orders.handle') && (
-          <Link to="/stores/$storeId/orders" params={{ storeId }} className="tab">
-            <Icon name="receipt" small />
-            {t.branch.orders}
+        {branchSections(t, s, can).map(({ to, label, icon, exact = false }) => (
+          <Link
+            key={to}
+            to={to}
+            params={{ storeId } as never}
+            className="tab"
+            activeOptions={{ exact, includeSearch: false }}
+          >
+            <Icon name={icon} small />
+            {label}
           </Link>
-        )}
-        <Link
-          to="/stores/$storeId"
-          params={{ storeId }}
-          className="tab"
-          activeOptions={{ exact: true }}
-        >
-          <Icon name="clock" small />
-          {t.branch.branchAndHours}
-        </Link>
-        {can('sales.view') && (
-          <Link to="/stores/$storeId/sales" params={{ storeId }} className="tab">
-            <Icon name="chart" small />
-            {t.sales.tab}
-          </Link>
-        )}
-        {can('reviews.view') && (
-          <Link to="/stores/$storeId/reviews" params={{ storeId }} className="tab">
-            <Icon name="star" small />
-            {t.branch.reviews}
-          </Link>
-        )}
-        {can('orders.handle') && (
-          <Link to="/stores/$storeId/claims" params={{ storeId }} className="tab">
-            <Icon name="receipt" small />
-            {t.claims.tab}
-          </Link>
-        )}
-        {can('offers.manage') && (
-          <Link to="/stores/$storeId/offers" params={{ storeId }} className="tab">
-            <Icon name="tag" small />
-            {t.offers.tab}
-          </Link>
-        )}
-        <Link to="/stores/$storeId/catalog" params={{ storeId }} className="tab">
-          <Icon name="pot" small />
-          {t.branch.menu}
-        </Link>
-        {s.inventoryMode === 'TRACKED' && (
-          <Link to="/stores/$storeId/stock" params={{ storeId }} className="tab">
-            <Icon name="bag" small />
-            {t.branch.stock}
-          </Link>
-        )}
+        ))}
       </nav>
       <Outlet />
     </div>

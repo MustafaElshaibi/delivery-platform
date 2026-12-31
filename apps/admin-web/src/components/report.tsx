@@ -162,6 +162,7 @@ function ReportTools({
   const describe = useDescribeError();
   const hydrated = useHydrated();
   const save = useMutation({
+    meta: { quiet: true },
     mutationFn: async ({ href, name }: { href: string; name: string }) => {
       const file = await fetchCsv(href);
       if (file.ok) saveFile(file.blob, name);
@@ -284,7 +285,7 @@ export function ReportView({
         csvHref={csvHref}
         canDesign={canDesign}
       />
-      {preview.isPending && <Loading>{t.reportFiles.loading}</Loading>}
+      {preview.isPending && <Loading shape="table">{t.reportFiles.loading}</Loading>}
       {(failed ?? preview.isError) && (
         <div className="space-y-2" data-testid="report-error">
           <Alert>{failed ?? t.common.unexpected('UNEXPECTED')}</Alert>

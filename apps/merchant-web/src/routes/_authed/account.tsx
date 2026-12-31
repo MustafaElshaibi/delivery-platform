@@ -141,7 +141,7 @@ function SecondFactorCard() {
   const codesFn = useServerFn(newRecoveryCodes);
   const offFn = useServerFn(turnOffMfa);
   const [asked, setAsked] = useState(false);
-  const codes = useMutation({ mutationFn: () => codesFn() });
+  const codes = useMutation({ meta: { quiet: true }, mutationFn: () => codesFn() });
   const off = useMutation({
     mutationFn: () => offFn(),
     onSuccess: async (result) => {

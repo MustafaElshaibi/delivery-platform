@@ -19,7 +19,7 @@ function PostingRulesPage() {
   const describe = useDescribeError();
   const fetchFn = useServerFn(finPostingRules);
   const q = useQuery({ queryKey: [FIN, 'posting-rules'], queryFn: () => fetchFn() });
-  if (q.isPending) return <Loading>{t.finance.common.loading}</Loading>;
+  if (q.isPending) return <Loading shape="table">{t.finance.common.loading}</Loading>;
   if (!q.data?.ok)
     return <Alert>{q.data ? describe(q.data.error) : t.finance.common.notFound}</Alert>;
   const rules = q.data.value;

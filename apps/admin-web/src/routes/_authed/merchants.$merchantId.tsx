@@ -116,7 +116,7 @@ function MerchantPage() {
     },
   });
 
-  if (merchant.isPending) return <Loading>{t.common.loading}</Loading>;
+  if (merchant.isPending) return <Loading shape="table">{t.common.loading}</Loading>;
   if (merchant.isError) return <Alert>{t.merchant.loadFailed}</Alert>;
   if (!merchant.data.ok) return <Alert>{describe(merchant.data.error)}</Alert>;
   const m = merchant.data.merchant;

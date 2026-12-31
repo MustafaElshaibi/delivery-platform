@@ -2,10 +2,11 @@ import { Link } from '@tanstack/react-router';
 import { useT } from '../i18n/i18n';
 import { sortWork, type StaffWork, WORK } from '../lib/staff-work';
 import { Icon } from './icon';
+import { Rolling } from './rolling';
 import { Badge } from './ui';
 
 /**
- * What waits for this person, by area. Work that waits is a box leading to the page where it is
+ * What waits for this person, by area. Work that waits is a line leading to the page where it is
  * done; what is clear is named in one quiet line, so nobody wonders whether it was counted.
  */
 export function WorkList({ work }: { work: readonly StaffWork[] }) {
@@ -21,10 +22,10 @@ export function WorkList({ work }: { work: readonly StaffWork[] }) {
       )}
       {waiting.map(({ area, items }) => (
         <section key={area} aria-labelledby={`work-${area}`}>
-          <h3 id={`work-${area}`} className="ws-title-sm mb-2">
+          <h3 id={`work-${area}`} className="ws-caption ws-muted mb-1 px-3">
             {t.overview.areas[area]}
           </h3>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul>
             {items.map(({ key, count, urgent }) => {
               const place = WORK[key];
               return (
@@ -46,7 +47,9 @@ export function WorkList({ work }: { work: readonly StaffWork[] }) {
                     {!!urgent && urgent < count && (
                       <Badge tone="bad">{t.overview.urgent(urgent)}</Badge>
                     )}
-                    <span className="ws-title ws-num">{count}</span>
+                    <span className="ws-title ws-num">
+                      <Rolling value={count} />
+                    </span>
                   </Link>
                 </li>
               );
