@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:dp_customer/core/location/location_source.dart';
 import 'package:dp_customer/features/stores/store_screen.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,7 +94,7 @@ void main() {
       await tapText(tester, 'زربيان');
       final add = find.byKey(const Key('add-to-cart'));
       expect(
-        tester.widget<FilledButton>(add).onPressed,
+        tester.widget<MorphButton>(add).onPressed,
         isNull,
         reason: 'a required option is not chosen',
       );

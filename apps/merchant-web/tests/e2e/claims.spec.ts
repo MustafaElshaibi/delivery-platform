@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { seedClaim } from './claims-seed';
-import { signIn } from './helpers';
+import { sectionLink, signIn } from './helpers';
 
 /**
  * The branch's item claims (T-PAYMENT-009): browser → BFF → API → PostgreSQL and private storage.
@@ -13,7 +13,7 @@ const PASSWORD = 'juniper e2e passphrase 3';
 async function openClaims(page: Page, email: string, storeName: string) {
   await signIn(page, email, PASSWORD);
   await page.getByRole('link', { name: storeName }).click();
-  await page.getByRole('link', { name: 'Item claims' }).click();
+  await sectionLink(page, 'Item claims').click();
 }
 
 test('the store answers a claim and sees the decision and what it pays', async ({ page }) => {
@@ -48,7 +48,7 @@ test('the store answers a claim and sees the decision and what it pays', async (
     // On a phone the open tab is scrolled into view, also after a reload.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await expect(page.getByRole('link', { name: 'Item claims' })).toBeInViewport({ ratio: 1 });
+    await expect(sectionLink(page, 'Item claims')).toBeInViewport({ ratio: 1 });
     await expect(card).toContainText('Decided: the store is at fault');
     await expect(card).toContainText('Taken from your settlement: 1,350.00 YER');
     await expect(card.getByRole('button', { name: 'Offer a replacement' })).toHaveCount(0);

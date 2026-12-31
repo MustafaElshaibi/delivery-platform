@@ -67,6 +67,6 @@ test('an existing account joins a merchant with its password and an emailed code
   await test.step('they sign in with their usual email and password', async () => {
     await signIn(page, account.email, account.password);
     await expect(page.getByRole('heading', { name: 'My branches' })).toBeVisible();
-    await expect(page.getByText(seeded.merchantName)).toBeVisible();
+    await expect(page.getByRole('heading', { name: seeded.merchantName })).toBeVisible();
   });
 });

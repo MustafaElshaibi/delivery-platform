@@ -116,7 +116,7 @@ function ApplicationsPage() {
               : [],
           )}
         </div>
-        {applications.isPending && <Loading>{t.common.loading}</Loading>}
+        {applications.isPending && <Loading shape="table">{t.common.loading}</Loading>}
         {applications.data && !applications.data.ok && (
           <Alert>{describe(applications.data.error)}</Alert>
         )}

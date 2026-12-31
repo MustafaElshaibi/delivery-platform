@@ -92,7 +92,7 @@ function MerchantsPage() {
         }
       />
       <Card title={t.merchants.organisations}>
-        {merchants.isPending && <Loading>{t.common.loading}</Loading>}
+        {merchants.isPending && <Loading shape="table">{t.common.loading}</Loading>}
         {merchants.data && !merchants.data.ok && <Alert>{describe(merchants.data.error)}</Alert>}
         {merchants.data?.ok && merchants.data.merchants.length === 0 && (
           <p className="ws-body-sm text-text-muted">{t.merchants.empty}</p>

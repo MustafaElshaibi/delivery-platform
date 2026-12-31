@@ -70,6 +70,7 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
     onError: () => setError(t.documents.uploadFailed),
   });
   const open = useMutation({
+    meta: { quiet: true },
     mutationFn: async (documentId: string) => {
       const result = await linkFn({ data: { merchantId, documentId } });
       if (!result.ok) return setError(describe(result.error));

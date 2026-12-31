@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { adminToken, api } from './admin-session';
-import { placeOrder, seedOrderingBranch, signIn } from './helpers';
+import { sectionLink, placeOrder, seedOrderingBranch, signIn } from './helpers';
 
 /** "2026-12-23T14:00" in the branch's zone (Asia/Aden, UTC+3 all year), `days` from now. */
 const adenWallTime = (days: number) =>
@@ -14,7 +14,7 @@ test('the owner drafts an offer, activates it and sees it on an order', async ({
 
   await signIn(page, branch.ownerEmail, password);
   await page.getByRole('link', { name: branch.storeName }).click();
-  await page.getByRole('link', { name: 'Offers' }).click();
+  await sectionLink(page, 'Offers').click();
   const form = page.getByTestId('new-offer');
   const fill = async (percent: string) => {
     await form.getByLabel('Name customers see').fill('Lunch offer');
@@ -57,7 +57,7 @@ test('the owner drafts an offer, activates it and sees it on an order', async ({
 
   await test.step('an order gets the discount and the offer holds its amount', async () => {
     const orderId = await placeOrder(branch);
-    await page.getByRole('link', { name: 'Orders' }).click();
+    await sectionLink(page, 'Orders').click();
     await page
       .getByTestId(`order-${orderId}`)
       .getByRole('button', { name: 'Details / reject' })
@@ -65,7 +65,7 @@ test('the owner drafts an offer, activates it and sees it on an order', async ({
     await expect(page.getByTestId('discount-store')).toContainText('−');
     await expect(page.getByTestId('discount-platform')).toHaveCount(0);
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-    await page.getByRole('link', { name: 'Offers' }).click();
+    await sectionLink(page, 'Offers').click();
     await page.reload();
     await expect(offer.getByTestId('offer-reserved')).toHaveText('150.00 YER');
   });

@@ -100,6 +100,7 @@ function TemplatesPage() {
     },
   });
   const preview = useMutation({
+    meta: { quiet: true },
     mutationFn: () => previewFn({ data: { key, channel, title: hasTitle ? title : null, body } }),
   });
   const result = apply.data as { ok: boolean; error?: Parameters<typeof describe>[0] } | undefined;

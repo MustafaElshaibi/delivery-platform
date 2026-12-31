@@ -41,6 +41,7 @@ describe('bundled Wassel identity (T-BRAND-002)', () => {
       secondary: d.secondaryColor,
       accent: d.accentColor,
     });
+    expect(WASSEL_BRANDING.description).toEqual({ ar: d.descriptionAr, en: d.descriptionEn });
     expect(WASSEL_BRANDING.defaultTheme).toBe(d.defaultTheme);
   });
 });

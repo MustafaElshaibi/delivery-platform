@@ -1,4 +1,5 @@
 import type { LinkProps } from '@tanstack/react-router';
+import type { IconName } from '../components/icon';
 import type { Messages } from '../i18n/messages.en';
 import { hasPermission } from './permissions';
 
@@ -7,6 +8,8 @@ type Profile = { permissions: string[] };
 export interface MenuPage {
   to: NonNullable<LinkProps['to']>;
   label: (t: Messages) => string;
+  /** Only in the groups that are always open. */
+  icon?: IconName;
   /** All of these are needed to see the link. */
   all?: string[];
   /** One of these is enough. */
@@ -17,6 +20,7 @@ export interface MenuGroup {
   title: keyof Messages['nav']['groups'] | null;
   /** Closed until it is opened or holds the current page: set once, seldom visited. */
   folded?: boolean;
+  icon?: IconName;
   pages: MenuPage[];
 }
 
@@ -25,33 +29,45 @@ export const MENU: MenuGroup[] = [
   {
     title: null,
     pages: [
-      { to: '/', label: (t) => t.nav.overview },
-      { to: '/insights', label: (t) => t.insights.nav, all: ['insights.read'] },
+      { to: '/', icon: 'home', label: (t) => t.nav.overview },
+      { to: '/insights', icon: 'chart', label: (t) => t.insights.nav, all: ['insights.read'] },
     ],
   },
   {
     title: 'operations',
     pages: [
-      { to: '/orders', label: (t) => t.nav.orders, all: ['orders.read'] },
-      { to: '/deliveries', label: (t) => t.nav.deliveries, all: ['deliveries.manage'] },
+      { to: '/orders', icon: 'receipt', label: (t) => t.nav.orders, all: ['orders.read'] },
+      {
+        to: '/deliveries',
+        icon: 'bag',
+        label: (t) => t.nav.deliveries,
+        all: ['deliveries.manage'],
+      },
       {
         to: '/live-map',
+        icon: 'map',
         label: (t) => t.liveMap.nav,
         all: ['deliveries.manage', 'couriers.manage'],
       },
-      { to: '/support', label: (t) => t.nav.support, all: ['support.read'] },
-      { to: '/reviews', label: (t) => t.nav.reviews, all: ['reviews.read'] },
+      { to: '/support', icon: 'chat', label: (t) => t.nav.support, all: ['support.read'] },
+      { to: '/reviews', icon: 'star', label: (t) => t.nav.reviews, all: ['reviews.read'] },
     ],
   },
   {
     title: 'people',
     pages: [
-      { to: '/customers', label: (t) => t.nav.customers, all: ['users.read'] },
-      { to: '/merchants', label: (t) => t.nav.merchants, all: ['merchants.manage'] },
-      { to: '/applications', label: (t) => t.nav.applications, all: ['merchants.manage'] },
-      { to: '/couriers', label: (t) => t.nav.couriers, all: ['couriers.manage'] },
+      { to: '/customers', icon: 'user', label: (t) => t.nav.customers, all: ['users.read'] },
+      { to: '/merchants', icon: 'store', label: (t) => t.nav.merchants, all: ['merchants.manage'] },
+      {
+        to: '/applications',
+        icon: 'file',
+        label: (t) => t.nav.applications,
+        all: ['merchants.manage'],
+      },
+      { to: '/couriers', icon: 'bike', label: (t) => t.nav.couriers, all: ['couriers.manage'] },
       {
         to: '/courier-directory',
+        icon: 'search',
         label: (t) => t.nav.courierDirectory,
         all: ['deliveries.manage', 'courier_cash.read'],
       },
@@ -62,31 +78,64 @@ export const MENU: MenuGroup[] = [
     pages: [
       {
         to: '/finance',
+        icon: 'cash',
         label: (t) => t.finance.nav,
         any: ['settlements.read', 'accounting.read', 'payments.read', 'payments.outgoing.hold'],
       },
-      { to: '/courier-cash', label: (t) => t.nav.courierCash, all: ['courier_cash.read'] },
+      {
+        to: '/courier-cash',
+        icon: 'bike',
+        label: (t) => t.nav.courierCash,
+        all: ['courier_cash.read'],
+      },
       {
         to: '/cash-reconciliation',
+        icon: 'check',
         label: (t) => t.nav.reconciliation,
         all: ['courier_cash.read'],
       },
-      { to: '/compensation', label: (t) => t.nav.compensation, all: ['compensation.read'] },
-      { to: '/courier-additions', label: (t) => t.nav.additions, all: ['courier.pay.read'] },
-      { to: '/accounting', label: (t) => t.nav.accounting, all: ['accounting.read'] },
-      { to: '/ledger-reports', label: (t) => t.nav.ledgerReports, all: ['accounting.read'] },
+      {
+        to: '/compensation',
+        icon: 'alert',
+        label: (t) => t.nav.compensation,
+        all: ['compensation.read'],
+      },
+      {
+        to: '/courier-additions',
+        icon: 'plus',
+        label: (t) => t.nav.additions,
+        all: ['courier.pay.read'],
+      },
+      { to: '/accounting', icon: 'file', label: (t) => t.nav.accounting, all: ['accounting.read'] },
+      {
+        to: '/ledger-reports',
+        icon: 'chart',
+        label: (t) => t.nav.ledgerReports,
+        all: ['accounting.read'],
+      },
     ],
   },
   {
     title: 'offers',
     pages: [
-      { to: '/promo-codes', label: (t) => t.promotions.nav.codes, all: ['promotions.read'] },
-      { to: '/store-offers', label: (t) => t.promotions.nav.offers, all: ['promotions.read'] },
-      { to: '/banners', label: (t) => t.banners.nav, all: ['banners.manage'] },
+      {
+        to: '/promo-codes',
+        icon: 'tag',
+        label: (t) => t.promotions.nav.codes,
+        all: ['promotions.read'],
+      },
+      {
+        to: '/store-offers',
+        icon: 'store',
+        label: (t) => t.promotions.nav.offers,
+        all: ['promotions.read'],
+      },
+      { to: '/banners', icon: 'info', label: (t) => t.banners.nav, all: ['banners.manage'] },
     ],
   },
   {
     title: 'setup',
+    icon: 'filter',
     folded: true,
     pages: [
       { to: '/delivery-fees', label: (t) => t.nav.deliveryFees, all: ['pricing.manage'] },
@@ -113,6 +162,7 @@ export const MENU: MenuGroup[] = [
   },
   {
     title: 'administration',
+    icon: 'team',
     folded: true,
     pages: [
       { to: '/users', label: (t) => t.nav.users },

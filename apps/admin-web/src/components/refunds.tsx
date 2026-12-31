@@ -772,6 +772,7 @@ function EvidenceButton({ disbursementId }: { disbursementId: string }) {
   const hydrated = useHydrated();
   const linkFn = useServerFn(rfEvidenceLink);
   const open = useMutation({
+    meta: { quiet: true },
     mutationFn: () => linkFn({ data: { disbursementId } }),
     onSuccess: (r) => {
       if (r.ok) window.open(r.value.url, '_blank', 'noopener');

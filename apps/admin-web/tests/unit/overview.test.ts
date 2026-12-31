@@ -131,6 +131,13 @@ describe('orders of the week', () => {
     expect(html).not.toContain('<select');
   });
 
+  it('opens on the market that has orders', async () => {
+    const quiet = { ...market, marketId: 'm0', open: 0, days: [day('2026-12-25', 0, 0, 0)] };
+    const html = await render(createElement(OrderWeek, { markets: [quiet, market] }));
+    expect(html).toMatch(/<option value="m1" selected=""/);
+    expect(html).not.toContain(en.overview.noOrders);
+  });
+
   it('offers a choice only with several markets, and survives none', async () => {
     const two = [market, { ...market, marketId: 'm2', name: 'Mukalla' }];
     expect(await render(createElement(OrderWeek, { markets: two }))).toContain('<select');
@@ -155,7 +162,7 @@ describe('the menu', () => {
 
   it('puts the count beside the link, so the link keeps the name of its page', async () => {
     const html = await render(createElement(SideNav, { profile: allPermissions, work }));
-    expect(html).toMatch(/href="\/orders"[^>]*>Orders<\/a><span[^>]*><span[^>]*>2</);
+    expect(html).toMatch(/href="\/orders"[^>]*><svg.*?<\/svg>Orders<\/a><span[^>]*><span[^>]*>2</);
     expect(html).toContain('2 waiting');
   });
 

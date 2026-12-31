@@ -25,38 +25,33 @@ class AppShell extends ConsumerWidget {
       },
       child: Scaffold(
         body: shell,
-        bottomNavigationBar: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: context.palette.border)),
-          ),
-          child: NavigationBar(
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: (i) {
-              // The tab keeps its place, but not old amounts.
-              if (i == _earnings) ref.invalidate(earningsProvider);
-              shell.goBranch(i, initialLocation: i == shell.currentIndex);
-            },
-            destinations: [
-              NavigationDestination(
-                key: const Key('open-work'),
-                icon: const Icon(Icons.delivery_dining_outlined),
-                selectedIcon: const Icon(Icons.delivery_dining_rounded),
-                label: s.navWork,
-              ),
-              NavigationDestination(
-                key: const Key('open-earnings'),
-                icon: const Icon(Icons.payments_outlined),
-                selectedIcon: const Icon(Icons.payments_rounded),
-                label: s.job.earningsTitle,
-              ),
-              NavigationDestination(
-                key: const Key('open-account'),
-                icon: const Icon(Icons.person_outline_rounded),
-                selectedIcon: const Icon(Icons.person_rounded),
-                label: s.navAccount,
-              ),
-            ],
-          ),
+        bottomNavigationBar: SlidingNavBar(
+          selected: shell.currentIndex,
+          onSelect: (i) {
+            // The tab keeps its place, but not old amounts.
+            if (i == _earnings) ref.invalidate(earningsProvider);
+            shell.goBranch(i, initialLocation: i == shell.currentIndex);
+          },
+          places: [
+            NavPlace(
+              key: const Key('open-work'),
+              icon: Icons.delivery_dining_outlined,
+              selectedIcon: Icons.delivery_dining_rounded,
+              label: s.navWork,
+            ),
+            NavPlace(
+              key: const Key('open-earnings'),
+              icon: Icons.payments_outlined,
+              selectedIcon: Icons.payments_rounded,
+              label: s.job.earningsTitle,
+            ),
+            NavPlace(
+              key: const Key('open-account'),
+              icon: Icons.person_outline_rounded,
+              selectedIcon: Icons.person_rounded,
+              label: s.navAccount,
+            ),
+          ],
         ),
       ),
     );

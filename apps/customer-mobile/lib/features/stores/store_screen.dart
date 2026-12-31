@@ -200,7 +200,7 @@ class _StoreHead extends StatelessWidget {
     return Stack(
       children: [
         if (cover != null)
-          SizedBox(
+          _MovingCover(
             height: photo,
             child: StoreCover(coverUrl: cover, iconKey: iconKey),
           )
@@ -271,6 +271,38 @@ class _StoreHead extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The cover photo stays a little behind as the page moves up, and grows when it is pulled down.
+class _MovingCover extends StatelessWidget {
+  const _MovingCover({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final position = Scrollable.maybeOf(context)?.position;
+    final cover = SizedBox(height: height, child: child);
+    if (position == null || !motionAllowed(context)) return cover;
+    return AnimatedBuilder(
+      animation: position,
+      child: cover,
+      builder: (context, child) {
+        final moved = position.pixels;
+        return Transform.scale(
+          scale: moved < 0 ? 1 - moved / height : 1,
+          alignment: Alignment.bottomCenter,
+          child: ClipRect(
+            child: Transform.translate(
+              offset: Offset(0, moved.clamp(0, height) * 0.4),
+              child: child,
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -588,7 +620,7 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
   String? _variantId;
   final Map<String, Set<String>> _options = {};
   int _quantity = 1;
-  bool _busy = false;
+  MorphState _adding = MorphState.ready;
   String? _error;
 
   PublicProductDto get _p => widget.product;
@@ -624,8 +656,9 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
     final s = AppStrings.of(context);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final sheet = ModalRoute.of(context);
     setState(() {
-      _busy = true;
+      _adding = MorphState.busy;
       _error = null;
     });
     try {
@@ -639,8 +672,12 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
             quantity: _quantity,
             replaceCart: replaceCart,
           );
+      if (mounted && motionAllowed(context)) {
+        setState(() => _adding = MorphState.done);
+        await Future<void>.delayed(MorphButton.showDone);
+      }
       // Closed meanwhile: popping would take the store page away.
-      if (mounted) navigator.pop();
+      if (mounted && (sheet?.isCurrent ?? true)) navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(s.addedToCart)));
     } on ServerRejection catch (e) {
       // Marked since the menu was loaded: load it again, so the button goes.
@@ -648,7 +685,7 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
         ref.invalidate(productsProvider(widget.store.id));
       }
       if (e.code == 'CART_STORE_MISMATCH' && !replaceCart && mounted) {
-        setState(() => _busy = false);
+        setState(() => _adding = MorphState.ready);
         if (await _confirmReplace() && mounted) return _add(replaceCart: true);
       } else if (mounted) {
         setState(() => _error = failureMessage(e, s));
@@ -656,7 +693,10 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
     } catch (error) {
       if (mounted) setState(() => _error = failureMessage(error, s));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      // Once added the tick stays while the sheet goes.
+      if (mounted && _adding != MorphState.done) {
+        setState(() => _adding = MorphState.ready);
+      }
     }
   }
 
@@ -822,17 +862,11 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
                       ),
                       const SizedBox(width: WasselSpace.s3),
                       Expanded(
-                        child: FilledButton(
+                        child: MorphButton(
                           key: const Key('add-to-cart'),
-                          onPressed: _busy || !_complete ? null : _add,
-                          child: _busy
-                              ? const SizedBox.square(
-                                  dimension: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(s.addToCart),
+                          label: s.addToCart,
+                          state: _adding,
+                          onPressed: _complete ? _add : null,
                         ),
                       ),
                     ],

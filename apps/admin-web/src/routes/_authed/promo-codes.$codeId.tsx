@@ -97,7 +97,7 @@ function PromoCodePage() {
     },
   });
 
-  if (code.isPending) return <Loading>{t.common.loading}</Loading>;
+  if (code.isPending) return <Loading shape="table">{t.common.loading}</Loading>;
   if (code.isError || !code.data.ok) {
     return (
       <Alert>{code.data && !code.data.ok ? describe(code.data.error) : t.promotions.failed}</Alert>

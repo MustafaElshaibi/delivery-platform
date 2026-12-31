@@ -1,11 +1,8 @@
 /** The overview, the menu's numbers and the quick finder (T-WEB-018). */
 export const overviewEn = {
   welcome: (name: string) => `Welcome, ${name}`,
-  account: 'Your account',
-  roles: 'Roles',
-  twoFactor: 'Two-factor',
-  enabled: 'Enabled',
-  notEnabled: 'Not enabled',
+  twoFactorOff: 'Two-factor sign-in is off',
+  fromMenu: 'Choose the page you work on from the menu.',
 
   attention: 'Waiting for you',
   attentionIntro: 'Only work your role may do. What you proposed yourself waits for a colleague.',
@@ -55,6 +52,8 @@ export const overviewEn = {
     unsuccessful: 'Not completed',
     couriers: 'Couriers online',
   },
+  /** Under the number of completed orders: out of how many placed. */
+  outOf: (n: number) => `of ${n}`,
   openHint: 'Placed on any day and not finished yet',
   unsuccessfulHint: 'Rejected, expired, cancelled or not delivered',
   week: 'The last 7 days',

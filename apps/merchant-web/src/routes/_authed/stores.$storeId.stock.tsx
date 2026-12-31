@@ -45,7 +45,8 @@ function StockPage() {
       </Card>
     );
   }
-  if (stock.isPending || catalog.isPending) return <Loading>{t.common.loading}</Loading>;
+  if (stock.isPending || catalog.isPending)
+    return <Loading shape="table">{t.common.loading}</Loading>;
   if (stock.isError || catalog.isError) return <Alert>{t.stock.loadFailed}</Alert>;
   if (!stock.data.ok) return <Alert>{describe(stock.data.error)}</Alert>;
 

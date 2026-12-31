@@ -39,6 +39,7 @@ export function SideNav({
               activeOptions={{ exact: page.to === '/' }}
               onClick={onChoose}
             >
+              {page.icon && <Icon name={page.icon} />}
               {page.label(t)}
             </Link>
             {/* Beside the link, not in it: the link keeps the page's name as its own. */}
@@ -62,6 +63,7 @@ export function SideNav({
             open={holdsPath(group, pathname) || undefined}
           >
             <summary className="side-group__title">
+              {group.icon && <Icon name={group.icon} />}
               {t.nav.groups[group.title]}
               <WaitingCount
                 count={group.pages.reduce((sum, page) => sum + waitingAt(work, page.to), 0)}
@@ -69,7 +71,7 @@ export function SideNav({
               />
               <Icon name="chevron" small className="side-group__chevron" />
             </summary>
-            {links(group.pages)}
+            <div className="ps-8">{links(group.pages)}</div>
           </details>
         ) : (
           <div key={group.title ?? 'home'}>

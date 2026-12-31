@@ -149,7 +149,7 @@ function SupportPage() {
         </form>
       </Card>
       <Card>
-        {tickets.isPending && <Loading>{t.common.loading}</Loading>}
+        {tickets.isPending && <Loading shape="table">{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {tickets.data && !failed && rows.length === 0 && (
           <p className="ws-body-sm text-text-muted" data-testid="no-tickets">

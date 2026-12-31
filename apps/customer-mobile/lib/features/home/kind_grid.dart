@@ -39,8 +39,8 @@ class KindGrid extends ConsumerWidget {
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           // A few kinds share the whole width.
           crossAxisCount: math.min(fit, math.max(2, kinds.length)),
-          // Room for the icon and a name on two lines.
-          mainAxisExtent: 92 + scaled * 3.2,
+          // Room for the icon, a name on two lines and the edge below.
+          mainAxisExtent: 97 + scaled * 3.2,
           crossAxisSpacing: WasselSpace.s3,
           mainAxisSpacing: WasselSpace.s3,
         ),
@@ -53,38 +53,34 @@ class KindGrid extends ConsumerWidget {
             index: i,
             child: Semantics(
               button: true,
-              child: Material(
+              child: KeyTile(
                 key: Key('kind-${kind.code}'),
                 color: storeTypeColor(context, iconKey),
-                borderRadius: BorderRadius.circular(WasselRadius.card),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.push(Routes.kind(kind.code)),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(WasselSpace.s3),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            KindArt(iconKey: iconKey, size: 56),
-                            _WholeWords(
-                              localizedName(s, kind.name, kind.nameAr),
-                              style: style!.copyWith(color: palette.onTile),
-                            ),
-                          ],
-                        ),
+                onTap: () => context.push(Routes.kind(kind.code)),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(WasselSpace.s3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          KindArt(iconKey: iconKey, size: 56),
+                          _WholeWords(
+                            localizedName(s, kind.name, kind.nameAr),
+                            style: style!.copyWith(color: palette.onTile),
+                          ),
+                        ],
                       ),
-                      if (withOffer.contains(kind.code))
-                        const PositionedDirectional(
-                          top: 0,
-                          end: 0,
-                          child: _OffersBadge(),
-                        ),
-                    ],
-                  ),
+                    ),
+                    if (withOffer.contains(kind.code))
+                      const PositionedDirectional(
+                        top: 0,
+                        end: 0,
+                        child: _OffersBadge(),
+                      ),
+                  ],
                 ),
               ),
             ),

@@ -17,7 +17,10 @@ export function DeliveryMessages({ deliveryId }: { deliveryId: string }) {
   const describe = useDescribeError();
   const hydrated = useHydrated();
   const listFn = useServerFn(listDeliveryMessages);
-  const read = useMutation({ mutationFn: () => listFn({ data: { deliveryId } }) });
+  const read = useMutation({
+    meta: { quiet: true },
+    mutationFn: () => listFn({ data: { deliveryId } }),
+  });
   const when = new Intl.DateTimeFormat(intlLocale(locale), {
     dateStyle: 'medium',
     timeStyle: 'short',

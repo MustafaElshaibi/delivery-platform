@@ -22,43 +22,39 @@ class AppShell extends StatelessWidget {
       },
       child: Scaffold(
         body: shell,
-        bottomNavigationBar: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: context.palette.border)),
+        bottomNavigationBar: SlidingNavBar(
+          selected: shell.currentIndex,
+          onSelect: (i) => shell.goBranch(
+            i,
+            // Tapping the open tab goes back to its start.
+            initialLocation: i == shell.currentIndex,
           ),
-          child: NavigationBar(
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: (i) => shell.goBranch(
-              i,
-              // Tapping the open tab goes back to its start.
-              initialLocation: i == shell.currentIndex,
+          places: [
+            NavPlace(
+              key: const Key('open-home'),
+              icon: Icons.home_outlined,
+              selectedIcon: Icons.home_rounded,
+              label: s.navHome,
             ),
-            destinations: [
-              NavigationDestination(
-                key: const Key('open-home'),
-                icon: const Icon(Icons.home_outlined),
-                selectedIcon: const Icon(Icons.home_rounded),
-                label: s.navHome,
-              ),
-              NavigationDestination(
-                key: const Key('open-search'),
-                icon: const Icon(Icons.search_rounded),
-                label: s.navSearch,
-              ),
-              NavigationDestination(
-                key: const Key('open-orders'),
-                icon: const Icon(Icons.receipt_long_outlined),
-                selectedIcon: const Icon(Icons.receipt_long_rounded),
-                label: s.navOrders,
-              ),
-              NavigationDestination(
-                key: const Key('open-account'),
-                icon: const Icon(Icons.person_outline_rounded),
-                selectedIcon: const Icon(Icons.person_rounded),
-                label: CourierApplicationStrings.of(context).account,
-              ),
-            ],
-          ),
+            NavPlace(
+              key: const Key('open-search'),
+              icon: Icons.search_rounded,
+              selectedIcon: Icons.search_rounded,
+              label: s.navSearch,
+            ),
+            NavPlace(
+              key: const Key('open-orders'),
+              icon: Icons.receipt_long_outlined,
+              selectedIcon: Icons.receipt_long_rounded,
+              label: s.navOrders,
+            ),
+            NavPlace(
+              key: const Key('open-account'),
+              icon: Icons.person_outline_rounded,
+              selectedIcon: Icons.person_rounded,
+              label: CourierApplicationStrings.of(context).account,
+            ),
+          ],
         ),
       ),
     );

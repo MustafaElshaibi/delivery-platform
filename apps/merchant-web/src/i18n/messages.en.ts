@@ -39,6 +39,10 @@ export const en = {
   later: laterEn,
   coverage: coverageEn,
   common: {
+    toast: {
+      done: 'Done.',
+      lost: 'No answer came from the server, so we do not know whether it was done. Check the connection and the result before trying again.',
+    },
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
     unexpected: (code: string) => `Something went wrong (${code}). Try again.`,
@@ -302,6 +306,11 @@ export const en = {
   days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
 
   shell: {
+    waiting: (n: number) => `${n} waiting`,
+    switchBranch: 'Branch on show',
+    merchantPages: (name: string) => `${name}: pages`,
+    today: { sales: 'Sales today', delivered: 'Delivered today', waiting: 'Waiting for an answer' },
+    week: 'Sales of the last 7 days',
     pages: 'Pages',
     myBranches: 'My branches',
   },

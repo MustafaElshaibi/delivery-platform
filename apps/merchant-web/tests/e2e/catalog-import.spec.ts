@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import { seedOrderingBranch, signIn } from './helpers';
+import { sectionLink, seedOrderingBranch, signIn } from './helpers';
 
 const csv = (name: string, text: string) => ({
   name,
@@ -24,7 +24,7 @@ test('the owner imports the menu from a file, in English and in Arabic', async (
   const branch = await seedOrderingBranch(password);
   await signIn(page, branch.ownerEmail, password);
   await page.getByRole('link', { name: branch.storeName }).click();
-  await page.getByRole('link', { name: 'Menu & products' }).click();
+  await sectionLink(page, 'Menu & products').click();
   await page.getByRole('link', { name: 'Import from a file' }).click();
   await expect(page.getByRole('heading', { name: 'Import the menu from a file' })).toBeVisible();
 
@@ -93,7 +93,7 @@ test('the owner imports the menu from a file, in English and in Arabic', async (
     await chooser.setInputFiles(good);
     await check.click();
     await expect(page.getByTestId('import-errors')).toContainText('already has this product');
-    await page.getByRole('link', { name: 'Menu & products' }).click();
+    await sectionLink(page, 'Menu & products').click();
     await expect(page.getByTestId('category-Drinks')).toContainText('900.00 YER');
     await expect(page.getByTestId('category-Wraps')).toContainText('1,750.00 YER');
   });

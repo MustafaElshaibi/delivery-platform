@@ -11,6 +11,8 @@ export interface Column {
   /** Said when the column is pointed at: what it is, and its exact value. */
   title: string;
   detail: string;
+  /** What the value is made of, from the bottom: a share and its colour. The page has the legend. */
+  parts?: { value: number; colour: string }[];
 }
 
 /**
@@ -87,7 +89,22 @@ export function ColumnChart({
             onPointerEnter={() => setActive(i)}
             onPointerDown={() => setActive(i)}
           >
-            {c.value > 0n && <b style={{ blockSize: `${share(c.value, top)}%` }} />}
+            {c.value > 0n && (
+              <b
+                className={c.parts && 'ws-columns__parts'}
+                style={{ blockSize: `${share(c.value, top)}%` }}
+              >
+                {c.parts
+                  ?.filter((part) => part.value > 0)
+                  .map((part) => (
+                    <span
+                      key={part.colour}
+                      className={part.colour}
+                      style={{ flexGrow: part.value }}
+                    />
+                  ))}
+              </b>
+            )}
           </span>
         ))}
         {shown && (

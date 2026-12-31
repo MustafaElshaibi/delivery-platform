@@ -29,7 +29,17 @@ class FavouritesScreen extends ConsumerWidget {
           if (favourites == null) return const NoAddressPanel();
           final (:stores, :marked) = favourites;
           if (marked == 0) {
-            return EmptyPanel(title: f.emptyTitle, message: f.empty);
+            return EmptyPanel(
+              picture: Bag3D(
+                inside: Icon(
+                  Icons.favorite_rounded,
+                  size: 52,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+              title: f.emptyTitle,
+              message: f.empty,
+            );
           }
           return RefreshIndicator(
             onRefresh: () async {

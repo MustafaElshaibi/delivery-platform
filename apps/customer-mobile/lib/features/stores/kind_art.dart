@@ -45,6 +45,28 @@ class _KindPainter extends CustomPainter {
       const Rect.fromLTWH(10, 56, 44, 6),
       Paint()..color = _ink.withValues(alpha: 0.12),
     );
+    // Its side, in shade: the same drawing a few steps down and away, so it stands off the tile.
+    canvas.saveLayer(
+      const Rect.fromLTWH(-4, -4, 74, 74),
+      Paint()
+        ..colorFilter = ColorFilter.mode(
+          _ink.withValues(alpha: 0.5),
+          BlendMode.srcATop,
+        ),
+    );
+    for (final step in const [2.4, 1.6, 0.8]) {
+      canvas
+        ..save()
+        ..translate(step, step);
+      _draw(canvas);
+      canvas.restore();
+    }
+    canvas.restore();
+    _draw(canvas);
+    canvas.restore();
+  }
+
+  void _draw(Canvas canvas) {
     switch (iconKey) {
       case 'restaurant':
         _burger(canvas);
@@ -67,7 +89,6 @@ class _KindPainter extends CustomPainter {
       default:
         _shopFront(canvas);
     }
-    canvas.restore();
   }
 
   static Paint _fill(Color color) => Paint()

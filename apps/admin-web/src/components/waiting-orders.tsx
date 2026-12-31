@@ -37,7 +37,7 @@ export function WaitingOrders() {
   return (
     <Card title={words.title} data-testid="waiting-orders">
       <p className="mb-4 ws-body-sm text-text-muted">{words.intro}</p>
-      {query.isPending && <Loading>{t.common.loading}</Loading>}
+      {query.isPending && <Loading shape="table">{t.common.loading}</Loading>}
       {query.data && !query.data.ok && <Alert>{describe(query.data.error)}</Alert>}
       {data && rows.length === 0 && <p className="ws-body-sm text-text-muted">{words.none}</p>}
       {data && rows.length > 0 && (

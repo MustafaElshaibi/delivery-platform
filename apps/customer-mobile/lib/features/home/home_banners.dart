@@ -54,6 +54,16 @@ class _HomeBannersState extends ConsumerState<HomeBanners> {
   bool get _atEnd =>
       _scroll.offset >= _scroll.position.maxScrollExtent - 1 && _count > 1;
 
+  /// How far a banner is from where it rests, in banners; negative once it was passed. The last
+  /// one rests at the end of the row, which can be less than a whole step on.
+  double _placesAway(int i) {
+    if (!_scroll.hasClients || !_scroll.position.hasContentDimensions) {
+      return i.toDouble();
+    }
+    final rest = math.min(i * _step, _scroll.position.maxScrollExtent);
+    return (rest - _scroll.offset) / _step;
+  }
+
   void _next() {
     if (!mounted || _count < 2 || !_scroll.hasClients) return;
     if (!motionAllowed(context) || !TickerMode.valuesOf(context).enabled) {
@@ -112,7 +122,11 @@ class _HomeBannersState extends ConsumerState<HomeBanners> {
                         const SizedBox(width: WasselSpace.s3),
                     itemBuilder: (context, i) => SizedBox(
                       width: width,
-                      child: _Banner(banner: banners[i]),
+                      child: CoverTurn(
+                        listenable: _scroll,
+                        offset: () => _placesAway(i),
+                        child: _Banner(banner: banners[i]),
+                      ),
                     ),
                   ),
                 ),

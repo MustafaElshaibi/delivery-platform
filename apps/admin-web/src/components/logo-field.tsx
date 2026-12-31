@@ -27,6 +27,8 @@ export function LogoField({
   fileId,
   onChange,
   types = LOGO_TYPES,
+  builtIn,
+  dark = false,
   wrongType,
 }: {
   name: string;
@@ -36,6 +38,10 @@ export function LogoField({
   /** Fewer types where a picture must also fit in a document. */
   types?: readonly LogoType[];
   wrongType?: string;
+  /** What is shown to people while nothing was uploaded. */
+  builtIn?: string;
+  /** The picture is meant for a dark ground. */
+  dark?: boolean;
 }) {
   const t = useT();
   const describe = useDescribeError();
@@ -81,13 +87,19 @@ export function LogoField({
   return (
     <div className="space-y-2 ws-body-sm" data-testid={`logo-${name}`}>
       <span className="block font-medium text-text">{label}</span>
-      <div className="flex h-20 items-center justify-center rounded-sm border border-dashed border-border bg-surface-sunken">
+      <div
+        className="flex h-20 items-center justify-center rounded-sm border border-dashed border-border bg-surface-sunken px-2"
+        style={{ background: builtIn && `var(--ws-clay-${dark ? 900 : 0})` }}
+      >
         {url ? (
           <img src={url} alt={label} className="max-h-16 max-w-full" />
+        ) : builtIn ? (
+          <img src={builtIn} alt={label} className="max-h-14 max-w-full" />
         ) : (
           <span className="text-text-muted">{t.branding.noLogo}</span>
         )}
       </div>
+      {builtIn && !fileId && <p className="ws-caption ws-muted">{t.branding.builtIn}</p>}
       <input
         type="file"
         className="file-input"

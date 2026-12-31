@@ -38,3 +38,14 @@ export const count = (n: number): string => formatMinor(String(n), 0);
 /** An amount with its currency code, e.g. "1,500.50 YER". */
 export const amount = (minor: string, currency: { code: string; exponent: number }): string =>
   `${formatMinor(minor, currency.exponent)} ${currency.code}`;
+
+/** The market with the most orders in its days; the first one when none has any. */
+export const busiest = <M extends { open: number; days: { placed: number }[] }>(
+  markets: readonly M[],
+): M | undefined => {
+  const orders = (m: M) => m.open + m.days.reduce((sum, d) => sum + d.placed, 0);
+  return markets.reduce<M | undefined>(
+    (most, m) => (!most || orders(m) > orders(most) ? m : most),
+    undefined,
+  );
+};

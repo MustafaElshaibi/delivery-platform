@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Stars } from '../../components/stars';
 import { Alert, Badge, Button, Card, Empty, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { said, SaidError } from '../../lib/outcome';
 import { useBranch } from '../../lib/branch';
 import { orderRef } from '../../lib/order-ref';
 import { listReviews } from '../../server/reviews.functions';
@@ -31,7 +32,7 @@ function ReviewsPage() {
       const r = await fetchReviews({
         data: { storeId, ...(pageParam ? { cursor: pageParam } : {}) },
       });
-      if (!r.ok) throw new Error(describe(r.error));
+      if (!r.ok) throw new SaidError(describe(r.error));
       return r.value;
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -42,7 +43,7 @@ function ReviewsPage() {
   if (!store.data?.ok) return null;
   if (!allowed) return <Alert>{t.reviews.notAllowed}</Alert>;
   if (query.isPending) return <Loading>{t.common.loading}</Loading>;
-  if (query.isError) return <Alert>{query.error.message || t.reviews.loadFailed}</Alert>;
+  if (query.isError) return <Alert>{said(query.error, t.reviews.loadFailed)}</Alert>;
 
   const items = query.data.pages.flatMap((p) => p.items);
   const rating = query.data.pages[0]?.rating ?? null;

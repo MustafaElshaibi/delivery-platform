@@ -66,6 +66,7 @@ export function PageFinder({
   const number = hasPermission(profile, 'orders.read') ? orderNumberIn(typed) : null;
 
   const findOrder = useMutation({
+    meta: { quiet: true },
     mutationFn: (q: string) => listFn({ data: { q } }),
     onSuccess: (result) => {
       // The digits can match a phone number as well: open only an order with this very number.

@@ -1,13 +1,17 @@
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
+import { useRef } from 'react';
 import { BrandMark } from '../components/brand-mark';
 import { Icon } from '../components/icon';
+import { PageProgress } from '../components/page-progress';
+import { SideNav } from '../components/side-nav';
 import { StepUpDialog } from '../components/step-up-dialog';
 import { WaitingOrdersAlert } from '../components/waiting-orders-alert';
 import { Button } from '../components/ui';
 import { LanguageSwitch, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
 import { LiveProvider } from '../lib/live';
+import { useTableCards } from '../lib/table-cards';
 import { getAuthState, logout } from '../server/auth.functions';
 
 /**
@@ -38,10 +42,12 @@ function AuthedLayout() {
   const t = useT();
   const { profile } = Route.useRouteContext();
   const logoutFn = useServerFn(logout);
+  const page = useRef<HTMLElement>(null);
+  useTableCards(page);
   return (
-    // A rail beside the page; on a phone the same links are a bar at the bottom.
-    <div className="min-h-dvh pb-20 md:ps-24 md:pb-0">
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 md:-ms-24">
+    // A sidebar beside the page; a rail on a tablet, and a bar at the bottom on a phone.
+    <div className="min-h-dvh pb-20 md:ps-24 md:pb-0 lg:ps-64 print:p-0">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 md:-ms-24 lg:-ms-64">
         <BrandMark />
         <span
           className="ws-body-sm ws-muted ms-auto hidden truncate lg:block"
@@ -64,9 +70,12 @@ function AuthedLayout() {
           </Button>
         </span>
       </header>
+      <aside className="fixed start-0 top-16 bottom-0 z-10 hidden w-64 overflow-y-auto border-e border-border bg-surface lg:block print:hidden">
+        <SideNav />
+      </aside>
       <nav
         aria-label={t.shell.pages}
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 gap-1 border-t border-border bg-surface px-2 py-1 md:inset-x-auto md:start-0 md:top-16 md:w-24 md:auto-rows-min md:grid-cols-1 md:border-e md:border-t-0 md:py-4"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 gap-1 border-t border-border bg-surface px-2 py-1 md:inset-x-auto md:start-0 md:top-16 md:w-24 md:auto-rows-min md:grid-cols-1 md:border-e md:border-t-0 md:py-4 lg:hidden"
       >
         <Link to="/" className="nav-item" activeOptions={{ exact: true }}>
           <Icon name="store" />
@@ -81,10 +90,14 @@ function AuthedLayout() {
           {t.account.title}
         </Link>
       </nav>
+      <PageProgress />
       <StepUpDialog />
       <WaitingOrdersAlert />
       {/* The order board uses the whole width; everything else keeps a readable one. */}
-      <main className="mx-auto max-w-6xl px-4 py-6 has-data-wide:max-w-none sm:px-6 sm:py-8">
+      <main
+        ref={page}
+        className="mx-auto max-w-6xl px-4 py-6 has-data-wide:max-w-none sm:px-6 sm:py-8"
+      >
         <Outlet />
       </main>
     </div>

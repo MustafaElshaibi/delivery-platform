@@ -33,6 +33,10 @@ export const en = {
   cashAnswers: cashAnswersEn,
   claims: claimsEn,
   common: {
+    toast: {
+      done: 'Done.',
+      lost: 'No answer came from the server, so we do not know whether it was done. Check the connection and the result before trying again.',
+    },
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
     unexpected: (code: string) => `Something went wrong (${code}). Try again.`,
@@ -1706,7 +1710,7 @@ export const en = {
     names: 'Names and description',
     look: 'Colours and theme',
     colourNote:
-      'While the primary colour is #0F766E, the apps and portals use Wassel orange. Any other colour replaces it, a little darker or lighter where that is needed to read it.',
+      'These are the colours of Wassel. While the primary colour is #D13B00, the apps use the whole Wassel palette, with the bright orange header. Any other colour replaces it, a little darker or lighter where that is needed to read it.',
     logos: 'Logos',
     logosHint: 'PNG, JPEG or WebP, up to 2 MB. The file is checked before it can be used.',
     contact: 'Support, links and company',
@@ -1716,6 +1720,32 @@ export const en = {
     history: 'History',
     noHistory: 'No changes yet: the built-in Wassel branding is in use.',
     noLogo: 'No logo',
+    builtIn: 'The logo of Wassel, built in. An upload replaces it.',
+    useWasselColours: 'Use the Wassel colours',
+    contactHint:
+      'Empty fields are not known to the platform yet and are not shown to anyone. Fill in what customers may see.',
+    files: 'Logos, icons and colours of the platform',
+    filesHint:
+      'The files in use now, for print, social media and app stores. PNG for most uses, SVG for printers and designers.',
+    download: 'Download',
+    fileNames: {
+      logoAr: 'Arabic logo',
+      logoArDark: 'Arabic logo, for dark backgrounds',
+      logoEn: 'English logo',
+      logoEnDark: 'English logo, for dark backgrounds',
+      customerIcon: 'Customer app icon',
+      courierIcon: 'Courier app icon',
+      tabIcon: 'Browser tab icon',
+    },
+    palette: 'Colours',
+    paletteNames: {
+      header: 'Header orange',
+      primary: 'Primary: buttons and links',
+      deep: 'Burgundy',
+      accent: 'Honey: offers and stars',
+      cream: 'Cream',
+      ink: 'Text',
+    },
     sampleButton: 'Order now',
     upload: 'Upload',
     uploading: 'Uploading and checking…',

@@ -4,6 +4,23 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-31): the Branding page shows the platform's own identity (T-BRAND-004)
+
+- The built-in colours were an old teal palette, which no app used. They are now Wassel's: `#D13B00`, `#411517`, `#FFC629`. A server where the teal palette was saved is read the same way.
+- The page shows the logos, app icons and colours in use, and offers them as PNG and SVG. Files: `packages/design-system/assets/brand`.
+- A short description in both languages is built in. Support phone, email, links and legal name stay empty until staff fill them in.
+- Reports (preview, PDF, Word, Excel) carry the Wassel logo until another is uploaded, while the platform keeps its name.
+- **Release the consoles and the apps before the API.** An app installed earlier reads the new colours as chosen ones and tints itself with them until it is updated: the courier app most visibly, in a shade of honey. No migration.
+
+### Added (2026-12-31): livelier apps and better consoles (T-DESIGN-008, T-WEB-023, T-MERCHANT-012)
+
+- **Customer app:** a bag in 3D that turns by hand (empty cart, no favourites, order sent or delivered), kind tiles that press down, offers that lean and banners that turn, amounts that roll, and an add button that ends in a tick. The bottom bar of the customer and courier apps has a sliding marker. Nothing moves where the phone asks for less motion.
+- **Admin console:** a new Overview with waiting work and the week of the busiest market. On a phone the menu, search, language and sign-out fit, and wide tables become cards.
+- **Merchant portal:** a sidebar instead of tabs (bottom bar on a phone), a branch switcher, a count of waiting orders, and today's and the week's figures on the home page for those who may see sales.
+- **Both consoles:** a note after every action, good or bad; loading in the shape of the page.
+- **Fixed:** some forms showed the server's raw validation answer; an address with an unknown id did the same.
+- No API change, no migration, no new package.
+
 ### Added (2026-12-30): production gate for posting rules (T-SETTLEMENT-002, D-055 to D-057, D-060)
 
 - **Changed behaviour with `NODE_ENV=production`, in every market** (not with `NODE_ENV=staging`)**:** postings that can wait are refused with 422 `POSTING_RULE_NOT_APPROVED` until an accountant approves their rule, online payment is not offered while its completion rule is unapproved, and a new market cannot be activated. Cash deliveries, pickups, captures, refunds paid out and payouts still post.

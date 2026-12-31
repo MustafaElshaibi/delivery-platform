@@ -16,6 +16,7 @@ import {
   Waiting,
 } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { said, SaidError } from '../../lib/outcome';
 import { intlLocale } from '../../i18n/locale';
 import { catalogKey, type StoreView, useBranch } from '../../lib/branch';
 import { formatMinor, formatMoney } from '../../lib/money';
@@ -67,7 +68,7 @@ function OffersPage() {
       const r = await fetchOffers({
         data: { storeId, ...(pageParam ? { cursor: pageParam } : {}) },
       });
-      if (!r.ok) throw new Error(describe(r.error));
+      if (!r.ok) throw new SaidError(describe(r.error));
       return r;
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -86,7 +87,7 @@ function OffersPage() {
       {message && (message.ok ? <Notice>{message.text}</Notice> : <Alert>{message.text}</Alert>)}
       <Card title={t.offers.title}>
         {offers.isPending && <Loading>{t.common.loading}</Loading>}
-        {offers.isError && <Alert>{offers.error.message || t.offers.loadFailed}</Alert>}
+        {offers.isError && <Alert>{said(offers.error, t.offers.loadFailed)}</Alert>}
         {offers.data && items.length === 0 && (
           <p className="ws-body-sm text-text-muted">{t.offers.none}</p>
         )}

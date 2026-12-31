@@ -546,7 +546,7 @@ const httpsUrl = z
   .max(500)
   .regex(/^https:\/\/[^\s]+$/, 'an https:// address')
   .nullable();
-const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour like #0F766E');
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour like #D13B00');
 const fileRef = z.uuid().nullable();
 const platformBranding = z
   .object({
@@ -2302,7 +2302,8 @@ export const POLICIES = {
       { name: 'xUrl', label: 'X', unit: 'none', kind: 'url' },
       { name: 'companyLegalName', label: 'Company legal name', unit: 'none', kind: 'text' },
     ],
-    // The owner's approved identity (session 28). The colours are a starting palette to replace.
+    // The owner's approved identity (session 28). The colours are the design system's
+    // (D-073a); the clients also know the starting palette before it (`isWasselColour`).
     defaultValue: {
       nameAr: 'وصّل',
       nameEn: 'Wassel',
@@ -2312,11 +2313,13 @@ export const POLICIES = {
       merchantPortalNameEn: 'Wassel Merchant',
       adminPortalNameAr: 'إدارة وصّل',
       adminPortalNameEn: 'Wassel Admin',
-      descriptionAr: null,
-      descriptionEn: null,
-      primaryColor: '#0F766E',
-      secondaryColor: '#0F172A',
-      accentColor: '#F59E0B',
+      descriptionAr:
+        'اطلب من المطاعم والبقالات والصيدليات والمتاجر القريبة منك، ويصلك طلبك إلى بابك.',
+      descriptionEn:
+        'Order from restaurants, groceries, pharmacies and shops near you, delivered to your door.',
+      primaryColor: '#D13B00',
+      secondaryColor: '#411517',
+      accentColor: '#FFC629',
       defaultTheme: 'light',
       logoLightFileId: null,
       logoDarkFileId: null,

@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Badge, Button, Card, Empty, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { said, SaidError } from '../../lib/outcome';
 import { useBranch } from '../../lib/branch';
 import { formatMoney } from '../../lib/money';
 import { orderRef } from '../../lib/order-ref';
@@ -37,7 +38,7 @@ function ClaimsPage() {
       const r = await fetchClaims({
         data: { storeId, ...(pageParam ? { cursor: pageParam } : {}) },
       });
-      if (!r.ok) throw new Error(describe(r.error));
+      if (!r.ok) throw new SaidError(describe(r.error));
       return r.value;
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -48,7 +49,7 @@ function ClaimsPage() {
 
   if (!store.data?.ok || !allowed) return null;
   if (query.isPending) return <Loading>{t.common.loading}</Loading>;
-  if (query.isError) return <Alert>{query.error.message}</Alert>;
+  if (query.isError) return <Alert>{said(query.error, t.branch.loadFailed)}</Alert>;
   const items = query.data.pages.flatMap((p) => p.items);
   const { timezone: timeZone, currency } = store.data.value;
 
@@ -121,6 +122,7 @@ function ClaimRow({
     onSettled: () => client.invalidateQueries({ queryKey: ['claims', storeId] }),
   });
   const photo = useMutation({
+    meta: { quiet: true },
     mutationFn: () => photoFn({ data: path }),
     onSuccess: (result) => {
       if (result.ok) window.open(result.value.url, '_blank', 'noopener');

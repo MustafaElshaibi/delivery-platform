@@ -9,6 +9,10 @@ describe('dashboard colour', () => {
     expect(ownColours(untouched.toLowerCase())).toBeNull();
   });
 
+  it('is not used either while it is the colour a platform once started with', () => {
+    expect(ownColours('#0F766E')).toBeNull();
+  });
+
   it('keeps a colour that already reads on white', () => {
     expect(ownColours('#1D4ED8')?.light).toBe('#1d4ed8');
   });

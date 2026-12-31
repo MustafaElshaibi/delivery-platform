@@ -48,6 +48,7 @@ function RetentionPage() {
   const runs = useQuery({ queryKey: ['retention', 'runs'], queryFn: () => runsFn() });
   const holds = useQuery({ queryKey: ['retention', 'holds'], queryFn: () => holdsFn() });
   const dryRun = useMutation({
+    meta: { quiet: true },
     mutationFn: () => dryRunFn(),
     onSuccess: () => client.invalidateQueries({ queryKey: ['retention', 'runs'] }),
   });
