@@ -448,6 +448,53 @@ describe('Online payments (real API + PostgreSQL, fake sandbox provider)', () =>
     }
   });
 
+  it('says on a cash quote whether the order could be paid online', async () => {
+    const customer = await w.world.customer();
+    const { addressId } = await w.quoteOnline(customer);
+    const cashQuote = async () =>
+      (
+        await w
+          .http()
+          .post('/api/v1/checkout/quote')
+          .set(customer.auth)
+          .send({ addressId, paymentMethod: 'CASH' })
+          .expect(201)
+      ).body.data as { quoteId: string; paymentMethod: string; onlineAvailable: boolean };
+    const offered = await cashQuote();
+    expect(offered).toMatchObject({ paymentMethod: 'CASH', onlineAvailable: true });
+    const stored = () =>
+      w.http().get(`/api/v1/checkout/quotes/${offered.quoteId}`).set(customer.auth).expect(200);
+    expect((await stored()).body.data.onlineAvailable).toBe(true);
+    await w.prisma.paymentProviderConfig.updateMany({
+      where: { providerKey: 'fake-sandbox' },
+      data: { enabled: false },
+    });
+    try {
+      expect((await cashQuote()).onlineAvailable).toBe(false);
+      expect((await stored()).body.data.onlineAvailable).toBe(false);
+    } finally {
+      await w.enableOnline({ card: false, window: false });
+    }
+  });
+
+  it('sends the customer back to a page that never claims a payment', async () => {
+    const { orderId } = await w.placeOnline();
+    const page = (result: string) =>
+      w
+        .http()
+        .get(`/api/v1/payments/return/orders/${orderId}/payment?result=${result}`)
+        .expect(200)
+        .expect('content-type', /text\/html/);
+    const success = await page('success');
+    expect(success.text).toContain('Go back to the app');
+    expect((await page('cancelled')).text).toBe(success.text);
+    expect(success.text).not.toContain(orderId);
+    expect(success.headers['content-security-policy']).toContain("default-src 'none'");
+    expect((await w.prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe(
+      'AWAITING_PAYMENT',
+    );
+  });
+
   it("hides another customer's order (404) on both routes", async () => {
     const { orderId, customer } = await w.placeOnline();
     const other = await w.world.customer();

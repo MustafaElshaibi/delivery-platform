@@ -142,6 +142,8 @@ export interface QuoteView {
   deliveryProvider: DeliveryProvider;
   currency: string;
   paymentMethod: PaymentMethodValue;
+  /** Whether this order could be paid online, whatever method the quote is for. */
+  onlineAvailable: boolean;
   lines: QuotedLine[];
   itemsSubtotalMinor: string;
   discountMinor: string;
@@ -530,16 +532,23 @@ export class QuoteService {
     }
   }
 
-  /** Whether this order could be paid online instead (market, provider route, delivery mode). */
-  async onlineAvailable(db: TransactionClient, priced: PricedQuote): Promise<boolean> {
-    if (!(await this.onlineAllowedFor(db, priced.marketId, priced.deliveryMode))) return false;
+  /**
+   * Whether this order could be paid online instead (market, provider route, delivery mode). An
+   * order for a later time takes cash only (D-113).
+   */
+  async onlineAvailable(
+    db: TransactionClient,
+    order: { marketId: string; deliveryMode: PricedQuote['deliveryMode']; window: unknown },
+  ): Promise<boolean> {
+    if (order.window) return false;
+    if (!(await this.onlineAllowedFor(db, order.marketId, order.deliveryMode))) return false;
     const methods = await this.policies.require(
       'payment.methods',
-      { marketId: priced.marketId },
+      { marketId: order.marketId },
       db,
     );
     try {
-      await this.assertOnlineAvailable(db, priced.marketId, methods.card === true);
+      await this.assertOnlineAvailable(db, order.marketId, methods.card === true);
       return true;
     } catch (error) {
       if (error instanceof DomainError && error.code === 'PAYMENT_METHOD_UNAVAILABLE') return false;
@@ -559,9 +568,15 @@ export class QuoteService {
       const priced = await this.price(tx, request);
       await refuse?.(tx, priced);
       const row = await this.persist(tx, request, priced);
+      const { deliveryMode: _mode, ...seller } = await this.sellerFacts(
+        priced.storeId,
+        priced.deliveryMode,
+        tx,
+      );
       return {
         ...toView(row.id, row.expiresAt, priced),
-        ...(await this.sellerFacts(priced.storeId, priced.deliveryMode, tx)),
+        ...seller,
+        onlineAvailable: await this.onlineAvailable(tx, priced),
       };
     });
   }
@@ -645,6 +660,7 @@ export class QuoteService {
       storeName: seller.storeName,
       storeNameAr: seller.storeNameAr,
       deliveryProvider: deliveryProviderOf(current),
+      deliveryMode: current,
     };
   }
 
@@ -656,13 +672,19 @@ export class QuoteService {
       ? (await this.promotions.labels(this.prisma, [q.promotionId])).get(q.promotionId)
       : undefined;
     const discountMinor = (q.merchantDiscountMinor + q.platformDiscountMinor).toString();
+    const { deliveryMode, ...seller } = await this.sellerFacts(q.storeId, undefined, this.prisma);
     return {
       quoteId: q.id,
       expiresAt: q.expiresAt,
       storeId: q.storeId,
-      ...(await this.sellerFacts(q.storeId, undefined, this.prisma)),
+      ...seller,
       currency: q.currency,
       paymentMethod: q.paymentMethod,
+      onlineAvailable: await this.onlineAvailable(this.prisma, {
+        marketId: q.marketId,
+        deliveryMode,
+        window: q.windowStart,
+      }),
       lines: q.lines as unknown as QuotedLine[],
       itemsSubtotalMinor: q.itemsSubtotalMinor.toString(),
       discountMinor,
@@ -781,7 +803,7 @@ function toView(
   quoteId: string,
   expiresAt: Date,
   priced: PricedQuote,
-): Omit<QuoteView, 'storeName' | 'storeNameAr' | 'deliveryProvider'> {
+): Omit<QuoteView, 'storeName' | 'storeNameAr' | 'deliveryProvider' | 'onlineAvailable'> {
   const c = priced.components;
   return {
     quoteId,

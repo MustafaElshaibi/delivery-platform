@@ -176,8 +176,8 @@ live('Stripe live test mode', () => {
   });
 
   describe('currencies and amounts', () => {
-    slow('does not call Stripe for a currency outside the verified table (YER)', async () => {
-      const request = mutation({}, { amountMinor: 100_000n, currency: 'YER' });
+    slow('does not call Stripe for a currency outside the verified table (EGP)', async () => {
+      const request = mutation({}, { amountMinor: 100_000n, currency: 'EGP' });
       expect(await adapter.initiate(request)).toEqual({ kind: 'UNSUPPORTED' });
     });
 

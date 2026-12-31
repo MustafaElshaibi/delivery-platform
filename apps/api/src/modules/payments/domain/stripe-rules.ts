@@ -5,8 +5,10 @@
 
 /**
  * Minor-unit exponents we trust for Stripe amounts. Anything absent is UNSUPPORTED (no fallback
- * route). YER is deliberately absent: Stripe's presentment support and exponent for it could not
- * be verified (ADR-0036 §12). Three-decimal currencies need the amount to end in 0 on Stripe.
+ * route). YER: listed as a presentment currency and not among the zero-decimal or special ones
+ * (docs.stripe.com/currencies, read 2026-12-28), so two decimals like ours. Which currencies an
+ * account may charge still depends on its country. Three-decimal currencies need the amount to
+ * end in 0 on Stripe.
  */
 const EXPONENTS: Readonly<Record<string, number>> = {
   USD: 2,
@@ -14,6 +16,7 @@ const EXPONENTS: Readonly<Record<string, number>> = {
   GBP: 2,
   AED: 2,
   SAR: 2,
+  YER: 2,
   JPY: 0,
   KRW: 0,
   BHD: 3,

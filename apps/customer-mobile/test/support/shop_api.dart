@@ -366,6 +366,7 @@ class ShopApi {
     'deliveryProvider': 'WASSEL',
     'currency': 'YER',
     'paymentMethod': 'CASH',
+    'onlineAvailable': false,
     'lines': [
       {
         'productId': productId,

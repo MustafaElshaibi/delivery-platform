@@ -14,7 +14,7 @@
 | Method | MVP | Notes |
 |---|---|---|
 | Cash on delivery | ✅ launch | Who collects depends on the delivery mode (D-014) |
-| Online (card; wallets later) | Built for the test environment only | `PaymentProvider` port with the `fake-sandbox` and Stripe test-mode adapters. A market can switch `card` on only when `NODE_ENV=test` (policy `payment.methods`). Real payments stay disabled until D-018a. No manual wallet transfers or screenshot verification as a production method. |
+| Online (card; wallets later) | Test money only | `PaymentProvider` port with the `fake-sandbox` and Stripe test-mode adapters. A market can switch `card` on only in tests and on staging (policy `payment.methods`, D-174); the customer app then offers it (T-PAYMENT-010). Real payments stay disabled until D-018a. No manual wallet transfers or screenshot verification as a production method. |
 
 Provider rules: verified webhook signatures, de-duplication by provider event id, forward-only state, `UNKNOWN` outcomes reconciled by a job that queries the provider, refunds as separate records (state machines in [`order-lifecycle.md`](order-lifecycle.md#3-payments-owner-payments)).
 
@@ -39,7 +39,7 @@ The online lifecycle is described in [`payment-lifecycle.md`](payment-lifecycle.
 
 Cash behaviour is unchanged by it. The online posting matrix (its §8) is implemented and supersedes the §4.3 sketch below; it is still subject to accounting review.
 
-**Gate.** The `payment.methods` policy refuses `card: true` outside `NODE_ENV=test` ([payment-lifecycle](payment-lifecycle.md) §12a, point 4), so no real or staging market takes card payments. A failed delivery still has no automatic refund of a prepayment.
+**Gate.** The `payment.methods` policy accepts `card: true` only where `NODE_ENV` is `test` or `staging` (D-174): there is no real money there, because the Stripe adapter takes `sk_test_` keys only. Production stays refused ([payment-lifecycle](payment-lifecycle.md) §12a, point 4): a failed delivery still has no automatic refund of a prepayment. On staging, staff propose that refund by hand. Setup: [Stripe in test mode](runbooks/stripe-test-mode.md).
 
 ## 2. Financial sequencing
 

@@ -471,15 +471,17 @@ const deliveryPinRisk = z
   .strict();
 const deliveryPinCash = z.object({ atOrAbove: money }).strict();
 /**
- * `card` absent means off, so every earlier revision still parses. Until online cancellation and
- * refunds are complete (S6, ADR-0036 §12a 4) it can only be switched on in the test environment:
- * no real or staging market may take card payments while closing paths cannot refund.
+ * `card` absent means off, so every earlier revision still parses. It can be switched on where
+ * only test money exists: in tests, and on staging, where the one real adapter takes `sk_test_`
+ * keys only (D-174). Production stays refused until a failed delivery can be refunded
+ * (ADR-0036 §12a 4) and the account and settlement questions are answered (D-018a).
  */
+const CARD_ENVIRONMENTS: readonly (string | undefined)[] = ['test', 'staging'];
 const paymentMethods = z
   .object({ cashOnDelivery: z.boolean(), card: z.boolean().optional() })
   .strict()
-  .refine((v) => v.card !== true || process.env.NODE_ENV === 'test', {
-    message: 'card payments cannot be enabled yet (online refunds are not complete)',
+  .refine((v) => v.card !== true || CARD_ENVIRONMENTS.includes(process.env.NODE_ENV), {
+    message: 'card payments can only be enabled in a test environment',
     path: ['card'],
   });
 /** D-029: no approved payment window, so there is no default and online stays unavailable. */

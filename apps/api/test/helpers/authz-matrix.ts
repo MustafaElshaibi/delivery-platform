@@ -795,6 +795,8 @@ export const PUBLIC_ROUTES: string[] = [
   'POST /merchant-invitations/accept',
   'POST /merchant-invitations/existing-account/accept',
   'POST /merchant-invitations/existing-account/code',
+  // The fixed page a customer sees after the provider's page; it reads nothing (T-PAYMENT-010).
+  'GET /payments/return/orders/:orderId/payment',
   'POST /payments/webhooks/:providerKey/:configId',
   'POST /settlements/payout-webhooks/:providerKey',
 ];

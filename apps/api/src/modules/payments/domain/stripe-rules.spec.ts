@@ -11,12 +11,13 @@ describe('stripe amount conversion', () => {
     expect(toStripeAmount(500n, 'jpy')).toBe(500); // 0 digits
     expect(toStripeAmount(12340n, 'KWD')).toBe(12340); // 3 digits, ends in 0
     expect(fromStripeAmount(1050, 'USD')).toBe(1050n);
+    expect(toStripeAmount(309950n, 'YER')).toBe(309950); // 3,099.50 rials: 2 digits, as ours
+    expect(fromStripeAmount(309950, 'yer')).toBe(309950n);
   });
-  it('refuses a three-decimal amount not ending in 0, and unverified currencies (YER)', () => {
+  it('refuses a three-decimal amount not ending in 0, and unverified currencies', () => {
     expect(toStripeAmount(12345n, 'KWD')).toBeNull();
-    expect(toStripeAmount(1000n, 'YER')).toBeNull();
     expect(toStripeAmount(1000n, 'XXX')).toBeNull();
-    expect(fromStripeAmount(1000, 'YER')).toBeNull();
+    expect(fromStripeAmount(1000, 'XXX')).toBeNull();
   });
   it('refuses non-positive and unsafe amounts', () => {
     expect(toStripeAmount(0n, 'USD')).toBeNull();

@@ -35,7 +35,7 @@ Added: gateway unit tests and `stripe-conflict.int-spec.ts` (create and refund a
 - Card minimum of about 0.50 USD: nothing stops a smaller card order before it is placed.
 - Stripe books fees in the settlement currency. Every card capture in another currency opens `FEE_CURRENCY_MISMATCH` and posts no fee.
 - A refund can fail minutes after succeeding (D-030). Only the webhook tells the platform.
-- YER is offered by the test account; it stays unsupported (FX at settlement, D-004).
+- YER is offered by the test account. It was unsupported during this run; T-PAYMENT-010 added it at the merge (staging only, D-174).
 
 ## Checks
 

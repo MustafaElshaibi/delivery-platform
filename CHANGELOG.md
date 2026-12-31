@@ -55,6 +55,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - If a phone cannot load or draw it, the pictures are shown as before.
 - The apps grow by a map engine of 12 to 16 MB. No API change, no migration.
 
+### Added (2026-12-28): paying by card, in test mode (T-PAYMENT-010, D-174)
+
+- **Customer app:** where the server offers it, checkout asks **Cash on delivery** or **Card**. The order is placed, then Stripe's page opens over the app. An order that waits for its payment shows until when to pay and **Pay now**; the app asks the server after the page closes and never claims a payment itself.
+- **Admin console, Payment providers:** Stripe's secret key and signing secret have their own fields, with the address and events for Stripe's webhook. Before, the page saved one unnamed secret, which Stripe could not use. Live keys are refused before they are sent.
+- Card payment can be switched on for a market on staging, not in production. Stripe accepts Yemeni rials (two decimals).
+- API: quotes add `onlineAvailable`; `GET /payments/return/orders/:orderId/payment` is the fixed page after paying (`PAYMENT_RETURN_BASE_URL`). No migration. Deploy the API and worker before the console and the apps: the new app needs `onlineAvailable`.
+
 ### Added (2026-12-28): the courier's name, a call and messages (T-DELIVERY-015, D-172)
 
 - **Customer app:** while a courier has the order, its page shows their first name and vehicle, with **Call** and **Message**.

@@ -1411,7 +1411,7 @@ const _ar = <_K, String>{
   _K.errStoreBusy: 'المتجر مشغول الآن. حاول بعد قليل.',
   _K.errStoreUnavailable: 'المتجر لا يستقبل الطلبات الآن.',
   _K.errOutsideArea: 'هذا العنوان خارج منطقة توصيل المتجر.',
-  _K.errPaymentUnavailable: 'الدفع نقدًا غير متاح لهذا الطلب الآن.',
+  _K.errPaymentUnavailable: 'طريقة الدفع هذه غير متاحة لهذا الطلب الآن.',
   _K.errMinimumOrder: 'لم يصل طلبك إلى الحد الأدنى للمتجر.',
   _K.errCashLimit: 'لديك طلب نقدي قيد التنفيذ. انتظر حتى يُسلَّم.',
   _K.errCashReview:
@@ -1851,7 +1851,8 @@ const _en = <_K, String>{
   _K.errStoreBusy: 'The store is busy now. Try again shortly.',
   _K.errStoreUnavailable: 'The store is not taking orders now.',
   _K.errOutsideArea: 'This address is outside the store\'s delivery area.',
-  _K.errPaymentUnavailable: 'Cash payment is not available for this order now.',
+  _K.errPaymentUnavailable:
+      'This way of paying is not available for this order now.',
   _K.errMinimumOrder: 'Your order is below the store\'s minimum.',
   _K.errCashLimit:
       'You already have an active cash order. Wait until it is delivered.',

@@ -14,6 +14,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 - **78, checking the reports** (2026-12-30): browser suite, screens and files of T-SETTLEMENT-010 checked, seven defects fixed. No migration. Not yet opened in Microsoft Office. [Note](docs/sessions/2026-12-30-session-78-report-checks.md)
 - **Phase 8 accounting choices** (2026-12-30): the owner approved D-173a to D-173l, D-052, D-055, D-056, D-057 and D-060 as development rules. An accountant must still confirm them. See [`docs/open-decisions.md`](docs/open-decisions.md).
 - **76, the full map in the apps** (2026-12-28): both apps draw the vector map like the consoles, not only the pictures of Aden and Ad Dali (T-MAPS-008). Apps only: no API change, no migration. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-76-full-map-in-apps.md)
+- **75, paying by card in the customer app** (2026-12-28): Stripe in test mode, for staging only (T-PAYMENT-010, D-174). No migration. Deploy the API and worker before the console and the apps. Never run with a real Stripe account, and not seen on a phone. [Note](docs/sessions/2026-12-28-session-75-card-checkout.md)
 - **74, the courier's name, a call and messages** (2026-12-28): the customer sees who brings the order and can call or write; the courier can write back; staff read a conversation for a complaint, audited (T-DELIVERY-015, D-172). One migration. Deploy the API before the console and the apps. Customers see the courier's own number until calls are switched off. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-74-courier-contact.md)
 - **73, livelier customer app** (2026-12-28): motion, own drawings, offers nearby, the order's updates with times, a richer order list (T-DESIGN-007); own details, addresses and reviews (T-MOBILE-014). Two new read routes, no migration. Deploy the API before the apps. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-73-livelier-apps.md)
 - **72, missing admin screens** (2026-12-27): staff set who delivers for a branch and whether its stock is counted, remove a merchant's team member, and see whether file storage works (T-WEB-021). Admin console only. [Note](docs/sessions/2026-12-27-session-72-admin-screens.md)
@@ -53,7 +54,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-198 of 240 tasks are done, 35 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+198 of 241 tasks are done, 36 in progress, 3 to do, 4 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -68,7 +69,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 21/23 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
 | P7 Notifications and maps | 11/14 | Real delivery tests (T-NOTIFY-007); Photon data and route check in Aden (T-MAPS-004); the new app maps on a phone (T-MAPS-006) |
-| P8 Payments and settlements | 14/20 | Accountant approval of the posting rules (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007); open choices on office cash (T-SETTLEMENT-008); a phone test and the goodwill limit for item claims (T-PAYMENT-009); Stripe's hosted page and a real webhook endpoint (T-PAYMENT-007); opening the report files in Microsoft Office (T-SETTLEMENT-010) |
+| P8 Payments and settlements | 14/21 | Accountant approval of the posting rules (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007); open choices on office cash (T-SETTLEMENT-008); a phone test and the goodwill limit for item claims (T-PAYMENT-009); Stripe's hosted page and a real webhook endpoint (T-PAYMENT-007); paying by card in the app on staging and on a phone (T-PAYMENT-010); opening the report files in Microsoft Office (T-SETTLEMENT-010) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
 | P11 Growth | 18/23 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |

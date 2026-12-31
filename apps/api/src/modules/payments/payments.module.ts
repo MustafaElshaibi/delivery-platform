@@ -43,6 +43,7 @@ import { PrismaService } from '../../platform/database/prisma.service.js';
 import { RegistryStripeCredentials } from './infrastructure/stripe/stripe-credentials.db.js';
 import { createStripeGateway } from './infrastructure/stripe/stripe-gateway.js';
 import { StripePaymentAdapter } from './infrastructure/stripe/stripe-payment.adapter.js';
+import { PaymentReturnController } from './presentation/payment-return.controller.js';
 import { PaymentWebhooksController } from './presentation/payment-webhooks.controller.js';
 import { WebhookInboxService } from './application/webhook-inbox.service.js';
 import { WebhookApplyService } from './application/webhook-apply.service.js';
@@ -77,6 +78,7 @@ import { PaymentsStaffWork } from './application/staff-work.js';
     AdminPaymentProvidersController,
     AdminRefundsController,
     CustomerPaymentController,
+    PaymentReturnController,
     PaymentWebhooksController,
   ],
   providers: [
