@@ -76,6 +76,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
+Phase 8 with the card checkout (2026-12-31, `be4746db`, one full run without failures or reruns): lint, format, types, rules, build, schema drift and OpenAPI checks pass. API unit 1,034 passed, 17 skipped; API e2e 18; integration 2,112 passed, 5 skipped; web unit 211 admin and 85 merchant; Playwright 59 admin and 20 merchant; Flutter core 126, customer 486, courier 218. The live Stripe suites (17 and 3 tests) passed on `16fd04dd` and were skipped in this run. Run on Node 22, not 24. Not run: a phone, Microsoft Office.
+
 Session 68 (2026-12-26, T-SETTLEMENT-010 and T-WEB-019, on its branch, with `main` including push merged in): lint, format, types, build, rules and OpenAPI checks pass. API unit 950 passed, 3 skipped; API e2e 18; web unit 190 admin and 82 merchant. Integration before that merge: 1,928 passed, 2 skipped, 1 failed in a new test, fixed; after it only the changed suites, 30 passed. Not run: Playwright, the mobile journeys, the Flutter tests, schema drift.
 
 Session 64 (2026-12-26, T-MAPS-003 to 006, on its branch): lint, format, types, rules, OpenAPI and docs checks pass. API unit 931 passed, 3 skipped; API e2e 18; integration 1,913 passed, 2 skipped, 1 failed under load and passed alone (`transactional-email`, not touched here); web unit 166 admin, 82 merchant, 9 map; Flutter core 103, customer 431, courier 212; Playwright 47 admin (one live-map journey after a fix to the test) and 8 merchant. Both console images build. Not run: schema drift (no schema change), mobile journeys, app builds.
