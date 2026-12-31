@@ -130,6 +130,11 @@ export class QuoteDto {
   deliveryProvider!: string;
   @ApiProperty({ example: 'YER' }) currency!: string;
   @ApiProperty({ enum: ['CASH', 'ONLINE'] }) paymentMethod!: string;
+  @ApiProperty({
+    description:
+      'Whether this order could be paid online, whatever method the quote is for. Ask for a new quote to change the method',
+  })
+  onlineAvailable!: boolean;
   @ApiProperty({ type: [QuoteLineDto] }) lines!: QuoteLineDto[];
   @ApiProperty() itemsSubtotalMinor!: string;
   @ApiProperty() discountMinor!: string;

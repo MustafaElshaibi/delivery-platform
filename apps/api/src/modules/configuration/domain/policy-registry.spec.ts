@@ -80,7 +80,7 @@ describe('policy registry (ADR-0012)', () => {
     }
   });
 
-  it('refuses card payment outside the test environment (no production provider yet)', () => {
+  it('allows card payment in tests and on staging only (test money, D-174)', () => {
     const methods = POLICIES['payment.methods'].schema;
     const previous = process.env.NODE_ENV;
     try {
@@ -88,8 +88,12 @@ describe('policy registry (ADR-0012)', () => {
       expect(methods.safeParse({ cashOnDelivery: true, card: true }).success).toBe(false);
       expect(methods.safeParse({ cashOnDelivery: true, card: false }).success).toBe(true);
       expect(methods.safeParse({ cashOnDelivery: true }).success).toBe(true);
-      process.env.NODE_ENV = 'test';
-      expect(methods.safeParse({ cashOnDelivery: true, card: true }).success).toBe(true);
+      process.env.NODE_ENV = 'development';
+      expect(methods.safeParse({ cashOnDelivery: true, card: true }).success).toBe(false);
+      for (const environment of ['test', 'staging']) {
+        process.env.NODE_ENV = environment;
+        expect(methods.safeParse({ cashOnDelivery: true, card: true }).success).toBe(true);
+      }
     } finally {
       process.env.NODE_ENV = previous;
     }

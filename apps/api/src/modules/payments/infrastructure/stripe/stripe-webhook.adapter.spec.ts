@@ -159,8 +159,8 @@ describe('Stripe event projection and mapping', () => {
   });
 
   it('an unsupported currency is left without an amount, so the inbox opens a case', () => {
-    const mapped = map(event('checkout.session.completed', session({ currency: 'yer' })));
-    expect(mapped).toMatchObject({ observation: { kind: 'CAPTURED', currency: 'YER' } });
+    const mapped = map(event('checkout.session.completed', session({ currency: 'xxx' })));
+    expect(mapped).toMatchObject({ observation: { kind: 'CAPTURED', currency: 'XXX' } });
     expect((mapped as { observation: object }).observation).not.toHaveProperty('amountMinor');
   });
 

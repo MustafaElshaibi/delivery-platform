@@ -677,7 +677,7 @@ Notes:
 
 - `PAYMENTS_PRODUCTION_ENABLED` (default `false`);
 - `PAYMENT_WEBHOOK_MAX_BYTES`;
-- `PAYMENT_RETURN_BASE_URL` (allow-listed return and cancel URLs);
+- `PAYMENT_RETURN_BASE_URL` (allow-listed return and cancel URLs): `<public API address>/api/v1/payments/return`, where the API shows one fixed page that sends the customer back to the app and never says that a payment succeeded;
 - the pinned Stripe API version, a constant in the adapter (ADR-0002 records the SDK pin).
 
 Provider secrets live in the encrypted, write-only config credentials (ADR-0033): `secretKey` (restricted key recommended), `webhookSigningSecret`, optional `expectedAccountRef`. The adapter refuses a key whose prefix does not match the mode (`sk_test_`/`rk_test_` for SANDBOX).
@@ -1013,7 +1013,7 @@ The design is approved for implementation, with these binding additions to S1/S2
 1. **Reusing a `CREATED`/`UNKNOWN` attempt after a failed create (4.1 step 3).** Reuse the same key only inside the provider's verified idempotency-retention window (section 12). Outside it, first search the provider by `metadata.attempt_id`. If a session is found, adopt it (A2), or expire it. Only after the provider confirms there is no open session may the attempt end (A4/A9) and a new attempt start. Never create a second payable session for one attempt.
 2. **A second capture on the same attempt.** Example: two hosted sessions bound to one attempt both paid. The attempt row keeps a single `captured_minor`. S1 must still record the extra provider payment and not drop it: store it as a reconciliation case (`STATE_CONFLICT`) with its provider reference and amount, and have S4 refund it by provider reference. Add an integration test.
 3. **Lock order with the `refunds_counters` trigger.** Services must lock the attempt row (`SELECT … FOR UPDATE`) before inserting or updating a refund. The trigger's attempt update then never takes that lock first, so it cannot deadlock against the documented order.
-4. **Interim gate.** The `card: true` refusal outside `NODE_ENV=test` is a hard requirement until S6 merges. Removing it is part of S6's acceptance. **S6 review:** the gate stays until failed-delivery refunds exist, because a `FULFILLMENT_FAILED` order still has no automatic refund (§4.3), so not every closing path can refund.
+4. **Interim gate.** The `card: true` refusal outside `NODE_ENV=test` is a hard requirement until S6 merges. Removing it is part of S6's acceptance. **S6 review:** the gate stays until failed-delivery refunds exist, because a `FULFILLMENT_FAILED` order still has no automatic refund (§4.3), so not every closing path can refund. **2026-12-28 (D-174):** the gate opens on staging too, where only test money exists (`sk_test_` keys). It stays closed in production for the reason above.
 
 ## 13. Open decisions proposed
 

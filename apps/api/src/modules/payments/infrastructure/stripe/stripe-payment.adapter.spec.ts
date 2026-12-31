@@ -112,7 +112,7 @@ describe('StripePaymentAdapter', () => {
     it('returns UNSUPPORTED for an unverified currency or a bad three-decimal amount', async () => {
       const { adapter, stub } = build();
       expect(
-        await adapter.initiate(request('a', { money: { amountMinor: 100n, currency: 'YER' } })),
+        await adapter.initiate(request('a', { money: { amountMinor: 100n, currency: 'XXX' } })),
       ).toEqual({ kind: 'UNSUPPORTED' });
       expect(
         await adapter.initiate(request('b', { money: { amountMinor: 1235n, currency: 'KWD' } })),
