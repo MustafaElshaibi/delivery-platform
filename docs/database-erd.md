@@ -161,6 +161,7 @@ Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 resu
 | `courier_cash_handovers` | payments | Append-only (trigger + REVOKE). Amount 1–10^15; currency equals the market's (trigger); market FK. Cash in hand = collected − handed in − declared short. `receipt_number` is an identity column (shown `CR-000123`; gaps allowed); `answer_requested` is false only for rows older than T-SETTLEMENT-009; `received_by ≠ courier_id` for new rows (CHECK, NOT VALID). |
 | `courier_cash_coverage` | payments | Which collected payment a hand-in or remittance shortage covers (exactly one source, amount > 0). Trigger: this courier's collected platform cash in the same market and currency, never beyond the collected amount (payment row lock); deferred triggers: each hand-in and shortage is covered exactly. Append-only for every role |
 | `courier_cash_handover_answers` | payments | One per hand-in (primary key): `CONFIRMED`, or `DISPUTED` with a different amount and a note; the courier's own. Append-only |
+| `office_cash_records` | payments | Office and courier cash (T-SETTLEMENT-008; migrations `office_cash_types`, `office_cash_records`). Shape, state and four-eyes CHECKs; one open count per market; guard trigger: PROPOSED → CONFIRMED or REJECTED once, terms immutable, releases and missing-cash payments never above what is held or missing, never deleted or truncated. Ledger owner type `EMPLOYEE` added |
 | `courier_cash_dispute_reviews` | payments | One per disputed hand-in, by someone who neither recorded it nor handed it in. Append-only; moves no money |
 | `cash_block_lifts` | ordering | Append-only for the runtime role (REVOKE). Staff reviews that lifted a customer’s no-show block (D-021, session 38). |
 
@@ -224,13 +225,14 @@ All three are immutable: the runtime role has SELECT and INSERT only, and trigge
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable (only re-encryption under another key, [ADR-0044](adr/0044-encryption-key-rotation.md)); four-eyes CHECK; one verified version per party, market and method |
+| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable (only re-encryption under another key, [ADR-0044](adr/0044-encryption-key-rotation.md)); four-eyes CHECK; one verified version per party, market and method; `REVERIFICATION_REQUIRED` only after a returned payout of the party |
 | `settlement_payouts` | settlement | Born PREPARED to a verified destination; forward-only transition trigger; four-eyes, state and evidence CHECKs; one retry per payout; deferred sum equals allocations |
 | `settlement_payout_allocations` | settlement | PRIMARY KEY `(payout_id, statement_id)`; written only with their payout; same party, stream, market and currency; reserve and release counters by trigger |
 | `settlement_collections` | settlement | Never above the outstanding receivable; four-eyes CHECK; confirmed amounts counted by trigger |
 | `settlement_payout_cases` | settlement | Open provider cases for payouts (R7): value and proposal CHECKs, guard trigger |
 | `settlement_payout_case_checks` | settlement | (R7) Append-only record of each provider check of a case (triggers; no UPDATE or DELETE) |
 | `payout_webhook_events` | settlement | (R7) Verified payout webhook inbox: UNIQUE (provider, event id); evidence columns fixed by trigger; no delete |
+| `payout_provider_accounts` | settlement | (T-SETTLEMENT-007) One per provider key; webhook secrets encrypted (`v2` sealed, CHECK); previous secret expires at most 7 days after rotation (CHECK); no delete for the application role |
 
 No row of these tables is deleted. The migration also adds the `PAYOUT_PROCESSING → APPROVED` statement edge and lets claims cover `payout.settled` and `settlement.collection_received` lines.
 
@@ -274,6 +276,19 @@ The same migration adds `audit_logs (request_id)` (partial, where not null).
 | `reviews` | reviews | One per order (`order_id` unique). FKs (RESTRICT) to `orders`, `users` (customer, hider), `stores`, `markets`, `courier_profiles`. CHECKs: ratings 1–5, courier rating needs a courier, comment 1–1000 without control characters but the line feed, hidden fields together. A trigger forbids DELETE and TRUNCATE, changes to the order, customer, branch, market, courier, `editable_until` and `created_at`, and an edit that is late, of a hidden review or without the previous version in the history |
 | `review_revisions` | reviews | Earlier versions; unique `(review_id, revision)`; append-only (triggers, REVOKE) |
 | `store_rating_aggregates` | reviews | `rating_sum` BIGINT and `rating_count` per branch, visible reviews only; CHECK sum between count and 5 × count; derived, rebuilt by `reviews:rebuild-aggregates` |
+
+## Implemented: item claims (T-PAYMENT-009; migration `item_claims`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `item_claims` | claims | One photo and at most one refund each; guard trigger: forward-only status, identity and money columns immutable |
+| `item_claim_lines` | claims | Per order line; a trigger keeps the claimed units within the units received |
+| `item_claim_answers` | claims | One per claim and party; append-only |
+| `item_claim_replacements` | claims | One per claim; the customer's answer and the outcome are set once |
+| `item_claim_proposals` | claims | One open per claim; decider ≠ proposer (CHECK); amounts immutable and balanced |
+| `item_claim_courier_reviews` | claims | Decider ≠ proposer (CHECK) |
+
+`refund_requests.item_claim_id` links the request to its claim; the cash refund triggers cap claim refunds at what the customer paid. `store_types.sells_food` picks the claim window.
 
 ## ERD (core MVP flow)
 

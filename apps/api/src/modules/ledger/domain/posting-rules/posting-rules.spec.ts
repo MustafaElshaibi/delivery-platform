@@ -17,7 +17,9 @@ import {
   COMPENSATION_ACCRUED_MERCHANT,
   COURIER_ADDITION_ACCRUED_COMPENSATION,
   COURIER_ADDITION_ACCRUED_COST,
+  COURIER_ADDITION_ACCRUED_MANUAL,
 } from './accrual-rules.js';
+import { OFFICE_CASH_RULES } from './office-cash-rules.js';
 import { currentVersion, POSTING_RULES, ruleFor, validatePostingRegistry } from './registry.js';
 import { SETTLEMENT_NORMALISED_MERCHANT } from './settlement-rules.js';
 import { defineRule, type AnyPostingRule, type RuleLine } from './rule.js';
@@ -225,7 +227,52 @@ const merchantCourierInput = fc
 const accrualInput = (owner: string) =>
   fc.record({ [owner]: fc.constant('x'), amountMinor: amount });
 
+/** Each office cash rule (T-SETTLEMENT-008) with inputs of its own shape. */
+const officeAmount = fc.bigInt({ min: 1n, max: 10n ** 12n });
+const officeCases = OFFICE_CASH_RULES.map((rule): [AnyPostingRule, fc.Arbitrary<unknown>] => {
+  const courier = { courierId: fc.constant('c'), amountMinor: officeAmount };
+  const place = { place: fc.constantFrom('OFFICE', 'BANK'), amountMinor: officeAmount };
+  const shapes: Record<string, fc.Arbitrary<unknown>> = {
+    'office.deposit_confirmed': fc
+      .record({ bankReceivedMinor: amount, returnedMinor: amount, shortMinor: officeAmount })
+      .map((r) => r),
+    'office.shortage_employee_debt': fc.record({
+      employeeId: fc.constant('e'),
+      amountMinor: officeAmount,
+    }),
+    'office.debt_repaid': fc.record(courier),
+    'office.extra_cash_received': fc.record(courier),
+    'office.extra_cash_released': fc.record(courier),
+    'office.shortage_brought': fc.record({
+      source: fc.constantFrom('REMITTANCE', 'COLLECTION'),
+      amountMinor: officeAmount,
+    }),
+    'office.company_transfer_out': fc.record(place),
+    'office.company_transfer_in': fc.record(place),
+  };
+  return [rule, shapes[rule.key] ?? fc.record({ amountMinor: officeAmount })];
+});
+
 const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
+  [
+    ruleFor('refund.liability.item_claim_store', 1)!,
+    fc
+      .record({
+        customerId: fc.constant('c'),
+        merchantId: fc.constant('m'),
+        merchantDebitMinor: amount,
+        commissionMinor: amount,
+      })
+      .filter((i) => i.merchantDebitMinor + i.commissionMinor > 0n),
+  ],
+  [
+    ruleFor('refund.liability.item_claim_platform', 1)!,
+    fc.record({
+      customerId: fc.constant('c'),
+      amountMinor: fc.bigInt({ min: 1n, max: 10n ** 12n }),
+    }),
+  ],
+  ...officeCases,
   ...(['payout.settled.bank', 'payout.settled.provider', 'payout.settled.cash'] as const).map(
     (key): [AnyPostingRule, fc.Arbitrary<unknown>] => [
       ruleFor(key, 1)!,
@@ -258,6 +305,7 @@ const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
   [CASH_DELIVERED_MERCHANT_COURIER as AnyPostingRule, merchantCourierInput],
   [COURIER_ADDITION_ACCRUED_COST as AnyPostingRule, accrualInput('courierId')],
   [COURIER_ADDITION_ACCRUED_COMPENSATION as AnyPostingRule, accrualInput('courierId')],
+  [COURIER_ADDITION_ACCRUED_MANUAL as AnyPostingRule, accrualInput('courierId')],
   [COMPENSATION_ACCRUED_MERCHANT as AnyPostingRule, accrualInput('beneficiaryId')],
   [COMPENSATION_ACCRUED_COURIER as AnyPostingRule, accrualInput('beneficiaryId')],
   [CASH_DELIVERED_PLATFORM_COURIER as AnyPostingRule, deliveredInput],
@@ -362,8 +410,11 @@ describe('merchant courier cash rule (N6, N6′)', () => {
 describe('accrual rules (N7, N8; D-040)', () => {
   it('classifies failed-delivery pay as compensation and every other addition as cost', () => {
     expect(additionRuleKey('FAILED_DELIVERY')).toBe('courier.addition_accrued.compensation');
-    for (const kind of ['WAITING_TIME', 'RETURN_TRIP', 'BONUS', 'ADJUSTMENT']) {
+    for (const kind of ['WAITING_TIME', 'RETURN_TRIP']) {
       expect(additionRuleKey(kind)).toBe('courier.addition_accrued.cost');
+    }
+    for (const kind of ['BONUS', 'ADJUSTMENT']) {
+      expect(additionRuleKey(kind)).toBe('courier.addition_accrued.manual');
     }
     expect(compensationRuleKey('MERCHANT')).toBe('compensation.accrued.merchant');
     expect(compensationRuleKey('COURIER')).toBe('compensation.accrued.courier');

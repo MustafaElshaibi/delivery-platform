@@ -330,6 +330,8 @@ export interface OrderingBranch {
   cityId: string;
   storeName: string;
   ownerEmail: string;
+  /** The owner's API session, already past the second factor. */
+  ownerToken: string;
   productId: string;
   productName: string;
 }
@@ -496,6 +498,7 @@ export async function seedOrderingBranch(
     cityId: city.id,
     storeName,
     ownerEmail,
+    ownerToken: ot,
     marketId: market.id,
     productId: product.id,
     productName,
@@ -504,6 +507,13 @@ export async function seedOrderingBranch(
 
 /** The session of each seeded order's customer (to act as them later in a journey). */
 const customerTokens = new Map<string, string>();
+
+/** The session of an order seeded by `placeOrder`, to act as its customer. */
+export function customerOf(orderId: string): string {
+  const token = customerTokens.get(orderId);
+  if (!token) throw new Error(`No customer session for order ${orderId}`);
+  return token;
+}
 
 /** The order's customer reviews it, as the customer app does (T-REVIEW-001). */
 export async function reviewOrder(

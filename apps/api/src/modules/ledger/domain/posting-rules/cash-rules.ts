@@ -131,6 +131,7 @@ export const CASH_DELIVERED_PLATFORM_COURIER = defineRule({
     'cash_overpayment_suspense',
   ],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: cashDeliveredSchema,
   build: cashDeliveredLines,
   examples: [
@@ -307,6 +308,7 @@ export const CASH_DELIVERED_MERCHANT_COURIER = defineRule({
     'merchant_payable',
   ],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: merchantCourierDeliveredSchema,
   build: merchantCourierDeliveredLines,
   examples: [
@@ -367,6 +369,7 @@ export const COURIER_PAYOUT_ACCRUED = defineRule({
   sourceType: 'delivery_assignment',
   accounts: ['expense_courier_cost', 'courier_payable'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ courierId: id, payoutMinor: minor }),
   build: ({ courierId, payoutMinor }) => {
     if (payoutMinor < 0n) throw postingRefused('negative courier pay');
@@ -396,6 +399,7 @@ export const CASH_HANDOVER_RECEIVED = defineRule({
   sourceType: 'courier_cash_handover',
   accounts: ['platform_cash', 'courier_cash_in_hand'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ courierId: id, amountMinor: minor }),
   build: ({ courierId, amountMinor }) => [
     ...line('platform_cash', null, 'DEBIT', amountMinor),
@@ -425,6 +429,7 @@ export const CASH_REMITTANCE_SHORTAGE = defineRule({
   sourceType: 'cash_discrepancy',
   accounts: ['cash_remittance_suspense', 'courier_cash_in_hand'],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'ALWAYS_POSTS',
   input: z.strictObject({ courierId: id, shortageMinor: minor }),
   build: ({ courierId, shortageMinor }) => [
     ...line('cash_remittance_suspense', null, 'DEBIT', shortageMinor),
@@ -459,6 +464,7 @@ export const CASH_DISCREPANCY_RESOLVED = defineRule({
     'cash_remittance_suspense',
   ],
   review: { status: 'DEVELOPMENT' },
+  productionGate: 'NEEDS_APPROVAL',
   input: z.strictObject({
     source: z.enum(['COLLECTION', 'REMITTANCE']),
     resolution: z.enum(['COURIER_RESPONSIBLE', 'WRITE_OFF']),

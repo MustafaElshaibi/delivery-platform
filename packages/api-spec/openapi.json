@@ -6478,7 +6478,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -6656,7 +6657,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -8407,7 +8409,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -8644,7 +8647,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -8786,7 +8790,7 @@
     },
     "/api/v1/files/uploads": {
       "post": {
-        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with store.settings. HOME_BANNER (public, PNG/JPEG/WebP, 2 MiB, 4096 px a side) needs banners.manage. MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
+        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with store.settings. HOME_BANNER (public, PNG/JPEG/WebP, 2 MiB, 4096 px a side) needs banners.manage. MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. OFFICE_CASH_EVIDENCE (private, same types) needs office_cash.record or office_cash.approve and is read only through the office cash routes. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
         "operationId": "Files_start",
         "parameters": [],
         "requestBody": {
@@ -20062,6 +20066,891 @@
         ]
       }
     },
+    "/api/v1/admin/office-cash/overview": {
+      "get": {
+        "operationId": "AdminOfficeCash_overview",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashOverviewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Balances, the company transfer limit and what waits, for one market",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records": {
+      "get": {
+        "operationId": "AdminOfficeCash_list",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BANK_DEPOSIT",
+                "OFFICE_COUNT",
+                "SHORTAGE_RESOLUTION",
+                "OVERAGE_RETURN",
+                "DEBT_REPAYMENT",
+                "SHORTAGE_PAYMENT",
+                "EXTRA_CASH",
+                "EXTRA_CASH_RETURN",
+                "COMPANY_TRANSFER",
+                "BANK_CHARGE",
+                "REVERSAL"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PROPOSED",
+                "CONFIRMED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The nextCursor of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordPageDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Office cash records, newest first",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminOfficeCash_propose",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeOfficeCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record office cash; a second person decides it. Only a bank deposit posts here",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records/{recordId}": {
+      "get": {
+        "operationId": "AdminOfficeCash_get",
+        "parameters": [
+          {
+            "name": "recordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One office cash record",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records/{recordId}/evidence": {
+      "get": {
+        "operationId": "AdminOfficeCash_evidence",
+        "parameters": [
+          {
+            "name": "recordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "which",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PROPOSAL",
+                "DECISION"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashEvidenceLinkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A short-lived link to a record’s evidence file (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records/{recordId}/confirm": {
+      "post": {
+        "operationId": "AdminOfficeCash_confirm",
+        "parameters": [
+          {
+            "name": "recordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmOfficeCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm a record (not its maker); the posting is made once",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/office-cash/records/{recordId}/reject": {
+      "post": {
+        "operationId": "AdminOfficeCash_reject",
+        "parameters": [
+          {
+            "name": "recordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectOfficeCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OfficeCashRecordDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a record (not its maker); a bank deposit cannot be rejected",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/payment-cases": {
       "get": {
         "operationId": "AdminPaymentCases_list",
@@ -22034,7 +22923,7 @@
             }
           }
         },
-        "summary": "Propose a cash refund of the overpayment a courier kept (decided by a different person on the refund-requests routes; 409 CASH_REFUND_NOT_ALLOWED, CASH_OVERPAYMENT_NOT_IN_BOOKS, CASH_OVERPAYMENT_NOT_HANDED_IN, REFUND_LIMIT_EXCEEDED, CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED)",
+        "summary": "Propose a cash refund of the overpayment a courier kept, or retry the failed payment of a claim refund (decided by a different person on the refund-requests routes; 409 CASH_REFUND_NOT_ALLOWED, CASH_OVERPAYMENT_NOT_IN_BOOKS, CASH_OVERPAYMENT_NOT_HANDED_IN, REFUND_LIMIT_EXCEEDED, CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED)",
         "tags": [
           "admin"
         ]
@@ -31228,6 +32117,317 @@
           }
         },
         "summary": "Reject a recorded receipt",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settlements/payout-providers": {
+      "get": {
+        "operationId": "AdminPayoutProviders_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PayoutProviderAccountsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Payout providers and the state of their webhook secret",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settlements/payout-providers/{providerKey}/webhook-secret": {
+      "put": {
+        "operationId": "AdminPayoutProviders_rotate",
+        "parameters": [
+          {
+            "name": "providerKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotatePayoutSecretDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PayoutProviderAccountsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace the webhook secret, keeping the old one for a while",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settlements/payout-providers/{providerKey}/previous-webhook-secret": {
+      "delete": {
+        "operationId": "AdminPayoutProviders_retirePrevious",
+        "parameters": [
+          {
+            "name": "providerKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PayoutProviderAccountsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stop accepting the replaced webhook secret now",
         "tags": [
           "admin"
         ]
@@ -56031,6 +57231,2736 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/claims": {
+      "get": {
+        "operationId": "CustomerClaims_list",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderClaimsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether a wrong or missing item can be reported, what and until when, and my claims",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "operationId": "CustomerClaims_open",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CustomerClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Report wrong or missing items of a delivered cash order, with a photo (409 CLAIM_NOT_OFFERED, CLAIM_NOT_DELIVERED, CLAIM_NOT_CASH, CLAIM_CASH_NOT_RECORDED, CLAIM_TOO_LATE, CLAIM_NOTHING_LEFT, ITEM_ALREADY_CLAIMED; 422 EVIDENCE_NOT_ATTACHABLE)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{orderId}/claims/{claimId}/replacement-response": {
+      "post": {
+        "operationId": "CustomerClaims_respond",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplacementResponseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CustomerClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept or decline getting the item instead of money",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{orderId}/claims/{claimId}/replacement-received": {
+      "post": {
+        "operationId": "CustomerClaims_received",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplacementReceivedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CustomerClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Say whether the replacement arrived",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/merchant/stores/{storeId}/claims": {
+      "get": {
+        "operationId": "MerchantClaims_list",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StoreClaimDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The branch's claims, newest first, paged (`meta.nextCursor`)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/stores/{storeId}/claims/{claimId}/photo": {
+      "get": {
+        "operationId": "MerchantClaims_photo",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/EvidenceLinkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A short-lived link to the customer's photo",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/stores/{storeId}/claims/{claimId}/answer": {
+      "post": {
+        "operationId": "MerchantClaims_answer",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimAnswerInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The store's answer, once (409 CLAIM_ALREADY_ANSWERED)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/stores/{storeId}/claims/{claimId}/replacement": {
+      "post": {
+        "operationId": "MerchantClaims_offer",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferReplacementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Offer to send the item instead of a refund, once. Recorded only: no courier pay and no entry (409 REPLACEMENT_ALREADY_OFFERED)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/stores/{storeId}/claims/{claimId}/replacement/withdraw": {
+      "post": {
+        "operationId": "MerchantClaims_withdraw",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Withdraw the offer: the claim goes on to a decision",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/courier/claims": {
+      "get": {
+        "operationId": "CourierClaims_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CourierClaimDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Claims about my deliveries, newest first, paged (`meta.nextCursor`)",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
+    "/api/v1/courier/claims/{claimId}/answer": {
+      "post": {
+        "operationId": "CourierClaims_answer",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimAnswerInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My answer, once. Nothing is ever charged to me automatically",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
+    "/api/v1/admin/claims": {
+      "get": {
+        "operationId": "AdminClaims_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "OPEN",
+                "REPLACEMENT_OFFERED",
+                "REPLACEMENT_ACCEPTED",
+                "PROPOSED",
+                "DECIDED",
+                "REPLACED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StaffClaimDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Item claims, newest first, paged (`meta.nextCursor`)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claims/{claimId}": {
+      "get": {
+        "operationId": "AdminClaims_get",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One claim with its answers, proposals and courier review",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claims/{claimId}/photo": {
+      "get": {
+        "operationId": "AdminClaims_photo",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/EvidenceLinkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A short-lived link to the customer's photo (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claims/{claimId}/proposals": {
+      "post": {
+        "operationId": "AdminClaims_propose",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeClaimDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Propose a decision; the server computes the amounts (409 CLAIM_AWAITING_ANSWERS, REPLACEMENT_PENDING, NOTHING_TO_REFUND, GOODWILL_NOT_SET, GOODWILL_NOT_ALLOWED)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claim-proposals/{proposalId}/approve": {
+      "post": {
+        "operationId": "AdminClaims_approve",
+        "parameters": [
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveClaimDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve a proposal of someone else: creates the cash refund and its entry (403 FOUR_EYES_REQUIRED; 409 CLAIM_AMOUNT_CHANGED, CASH_DELIVERY_NOT_IN_BOOKS; 422 CLAIM_REFUNDS_DISABLED)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claim-proposals/{proposalId}/reject": {
+      "post": {
+        "operationId": "AdminClaims_reject",
+        "parameters": [
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectClaimDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a proposal of someone else: the claim is open again",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claim-proposals/{proposalId}/withdraw": {
+      "post": {
+        "operationId": "AdminClaims_withdraw",
+        "parameters": [
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Withdraw my own proposal",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claims/{claimId}/replacement-outcome": {
+      "post": {
+        "operationId": "AdminClaims_replacementOutcome",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplacementOutcomeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record whether an accepted replacement arrived",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claims/{claimId}/courier-reviews": {
+      "post": {
+        "operationId": "AdminClaims_proposeReview",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierReviewInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Propose a finding about the courier; charges nothing (409 COURIER_REVIEW_NOT_APPLICABLE)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claim-courier-reviews/{reviewId}/confirm": {
+      "post": {
+        "operationId": "AdminClaims_confirmReview",
+        "parameters": [
+          {
+            "name": "reviewId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierReviewDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm someone else's finding (403 FOUR_EYES_REQUIRED)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/claim-courier-reviews/{reviewId}/reject": {
+      "post": {
+        "operationId": "AdminClaims_rejectReview",
+        "parameters": [
+          {
+            "name": "reviewId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierReviewDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffClaimDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject someone else's finding",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/orders/{orderId}/review": {
       "get": {
         "operationId": "Reviews_get",
@@ -58462,7 +62392,8 @@
               "enum": [
                 "MERCHANT",
                 "COURIER",
-                "CUSTOMER"
+                "CUSTOMER",
+                "EMPLOYEE"
               ]
             }
           },
@@ -62891,11 +66822,13 @@
               "STORE_LOGO",
               "STORE_COVER",
               "HOME_BANNER",
+              "ITEM_CLAIM_PHOTO",
               "COURIER_DOCUMENT",
               "MERCHANT_DOCUMENT",
               "REFUND_EVIDENCE",
               "PAYOUT_EVIDENCE",
               "LEDGER_ADJUSTMENT_EVIDENCE",
+              "OFFICE_CASH_EVIDENCE",
               "INCIDENT_EVIDENCE"
             ]
           },
@@ -62934,11 +66867,13 @@
               "STORE_LOGO",
               "STORE_COVER",
               "HOME_BANNER",
+              "ITEM_CLAIM_PHOTO",
               "COURIER_DOCUMENT",
               "MERCHANT_DOCUMENT",
               "REFUND_EVIDENCE",
               "PAYOUT_EVIDENCE",
               "LEDGER_ADJUSTMENT_EVIDENCE",
+              "OFFICE_CASH_EVIDENCE",
               "INCIDENT_EVIDENCE"
             ]
           },
@@ -65308,6 +69243,9 @@
           "asksMissingItems": {
             "type": "boolean"
           },
+          "sellsFood": {
+            "type": "boolean"
+          },
           "hidesAddress": {
             "type": "boolean"
           },
@@ -65361,6 +69299,7 @@
           "status",
           "defaultInventoryMode",
           "asksMissingItems",
+          "sellsFood",
           "hidesAddress",
           "regulated",
           "requiredDocuments",
@@ -65420,6 +69359,10 @@
           },
           "asksMissingItems": {
             "type": "boolean"
+          },
+          "sellsFood": {
+            "type": "boolean",
+            "description": "The shorter time limit for item claims (D-074i)"
           },
           "hidesAddress": {
             "type": "boolean"
@@ -65495,6 +69438,9 @@
             ]
           },
           "asksMissingItems": {
+            "type": "boolean"
+          },
+          "sellsFood": {
             "type": "boolean"
           },
           "hidesAddress": {
@@ -67899,6 +71845,674 @@
           "expiresAt"
         ]
       },
+      "OfficeCashFlowsDto": {
+        "type": "object",
+        "properties": {
+          "bankDeposits": {
+            "type": "boolean"
+          },
+          "officeCounts": {
+            "type": "boolean"
+          },
+          "debtRepayments": {
+            "type": "boolean"
+          },
+          "shortagePayments": {
+            "type": "boolean"
+          },
+          "extraCash": {
+            "type": "boolean"
+          },
+          "companyTransfers": {
+            "type": "boolean"
+          },
+          "bankCharges": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bankDeposits",
+          "officeCounts",
+          "debtRepayments",
+          "shortagePayments",
+          "extraCash",
+          "companyTransfers",
+          "bankCharges"
+        ]
+      },
+      "OfficeCashBalancesDto": {
+        "type": "object",
+        "properties": {
+          "platformCash": {
+            "type": "string"
+          },
+          "cashInTransit": {
+            "type": "string"
+          },
+          "bankClearing": {
+            "type": "string"
+          },
+          "officeCashSuspense": {
+            "type": "string"
+          },
+          "overageHeld": {
+            "type": "string"
+          },
+          "extraCashHeld": {
+            "type": "string"
+          },
+          "employeeReceivable": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "platformCash",
+          "cashInTransit",
+          "bankClearing",
+          "officeCashSuspense",
+          "overageHeld",
+          "extraCashHeld",
+          "employeeReceivable"
+        ]
+      },
+      "CompanyTransferLimitDto": {
+        "type": "object",
+        "properties": {
+          "limitMinor": {
+            "type": "string",
+            "description": "The most that may move to the company books now"
+          },
+          "moneyMinor": {
+            "type": "string",
+            "description": "Office cash plus the bank"
+          },
+          "owedMinor": {
+            "type": "string",
+            "description": "Every liability, party by party"
+          },
+          "resultMinor": {
+            "type": "string",
+            "description": "Revenue minus expense"
+          },
+          "transferredOutMinor": {
+            "type": "string"
+          },
+          "notThereMinor": {
+            "type": "string",
+            "description": "Receivables and suspense: not there"
+          }
+        },
+        "required": [
+          "limitMinor",
+          "moneyMinor",
+          "owedMinor",
+          "resultMinor",
+          "transferredOutMinor",
+          "notThereMinor"
+        ]
+      },
+      "OfficeShortageDto": {
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL"
+            ]
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "recordId",
+          "type",
+          "amountMinor",
+          "createdAt"
+        ]
+      },
+      "OfficeHeldMoneyDto": {
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL"
+            ]
+          },
+          "courierId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "remainingMinor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "recordId",
+          "type",
+          "courierId",
+          "courierName",
+          "remainingMinor",
+          "createdAt"
+        ]
+      },
+      "OfficeCourierShortageDto": {
+        "type": "object",
+        "properties": {
+          "discrepancyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "remainingMinor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "discrepancyId",
+          "courierId",
+          "courierName",
+          "remainingMinor",
+          "createdAt"
+        ]
+      },
+      "OfficeCashOverviewDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "enabled": {
+            "$ref": "#/components/schemas/OfficeCashFlowsDto"
+          },
+          "bankName": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedForThisEnvironment": {
+            "type": "boolean",
+            "description": "False in production until an accountant confirms the rules"
+          },
+          "balances": {
+            "$ref": "#/components/schemas/OfficeCashBalancesDto"
+          },
+          "transferLimit": {
+            "$ref": "#/components/schemas/CompanyTransferLimitDto"
+          },
+          "shortages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeShortageDto"
+            }
+          },
+          "held": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeHeldMoneyDto"
+            }
+          },
+          "courierShortages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeCourierShortageDto"
+            }
+          }
+        },
+        "required": [
+          "marketId",
+          "currency",
+          "enabled",
+          "bankName",
+          "approvedForThisEnvironment",
+          "balances",
+          "transferLimit",
+          "shortages",
+          "held",
+          "courierShortages"
+        ]
+      },
+      "OfficeCashRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROPOSED",
+              "CONFIRMED",
+              "REJECTED"
+            ]
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "parentType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL",
+              null
+            ]
+          },
+          "discrepancyId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "courierId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "courierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "employeeId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "countedMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "resolution": {
+            "type": "string",
+            "nullable": true
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true
+          },
+          "moneyPlace": {
+            "type": "string",
+            "nullable": true
+          },
+          "bankName": {
+            "type": "string",
+            "nullable": true
+          },
+          "bankReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "bankReceivedMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "returnedMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "beneficiary": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "hasEvidence": {
+            "type": "boolean"
+          },
+          "hasDecisionEvidence": {
+            "type": "boolean"
+          },
+          "reversed": {
+            "type": "boolean"
+          },
+          "proposedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decidedBy": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "rejectReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "marketId",
+          "currency",
+          "type",
+          "status",
+          "amountMinor",
+          "parentId",
+          "parentType",
+          "discrepancyId",
+          "courierId",
+          "courierName",
+          "employeeId",
+          "employeeName",
+          "countedMinor",
+          "bookMinor",
+          "resolution",
+          "direction",
+          "moneyPlace",
+          "bankName",
+          "bankReference",
+          "bankReceivedMinor",
+          "returnedMinor",
+          "beneficiary",
+          "reason",
+          "hasEvidence",
+          "hasDecisionEvidence",
+          "reversed",
+          "proposedBy",
+          "decidedBy",
+          "decidedAt",
+          "rejectReason",
+          "version",
+          "createdAt"
+        ]
+      },
+      "OfficeCashRecordPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeCashRecordDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "OfficeCashEvidenceLinkDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
+        ]
+      },
+      "ProposeOfficeCashDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "BANK_DEPOSIT",
+              "OFFICE_COUNT",
+              "SHORTAGE_RESOLUTION",
+              "OVERAGE_RETURN",
+              "DEBT_REPAYMENT",
+              "SHORTAGE_PAYMENT",
+              "EXTRA_CASH",
+              "EXTRA_CASH_RETURN",
+              "COMPANY_TRANSFER",
+              "BANK_CHARGE",
+              "REVERSAL"
+            ]
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          },
+          "amountMinor": {
+            "type": "string",
+            "description": "Whole minor units, at most 15 digits"
+          },
+          "countedMinor": {
+            "type": "string",
+            "description": "OFFICE_COUNT: the cash counted, zero allowed"
+          },
+          "parentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The record a review or release completes"
+          },
+          "discrepancyId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "SHORTAGE_PAYMENT: the cash difference"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "DEBT_REPAYMENT and EXTRA_CASH"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "EMPLOYEE_DEBT: the staff account"
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "LOSS",
+              "EMPLOYEE_DEBT"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUT",
+              "IN"
+            ],
+            "description": "COMPANY_TRANSFER: to or from the books"
+          },
+          "moneyPlace": {
+            "type": "string",
+            "enum": [
+              "OFFICE",
+              "BANK"
+            ]
+          },
+          "bankReference": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100
+          },
+          "beneficiary": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200,
+            "description": "Who the money is paid to"
+          },
+          "evidenceFileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A finished private evidence upload by the same account"
+          }
+        },
+        "required": [
+          "type",
+          "marketId",
+          "reason"
+        ]
+      },
+      "ConfirmOfficeCashDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "bankReceivedMinor": {
+            "type": "string",
+            "description": "BANK_DEPOSIT: what the bank counted"
+          },
+          "returnedMinor": {
+            "type": "string",
+            "description": "BANK_DEPOSIT: what came back to the office"
+          },
+          "bankReference": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100
+          },
+          "evidenceFileId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "RejectOfficeCashDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
+        ]
+      },
       "PaymentCaseDto": {
         "type": "object",
         "properties": {
@@ -68615,7 +73229,8 @@
               "DUPLICATE_CHARGE_REVIEW",
               "GOODWILL",
               "OTHER",
-              "CASH_OVERPAYMENT_KEPT"
+              "CASH_OVERPAYMENT_KEPT",
+              "ITEM_CLAIM"
             ]
           },
           "note": {
@@ -71430,9 +76045,11 @@
             "enum": [
               "PENDING_VERIFICATION",
               "VERIFIED",
+              "REVERIFICATION_REQUIRED",
               "REJECTED",
               "RETIRED"
-            ]
+            ],
+            "description": "REVERIFICATION_REQUIRED: a payout to this account was returned by the bank; no payout is prepared, approved or sent to it until it is verified again (only with the policy settlement.destination_after_return)."
           },
           "maskedDetails": {
             "type": "string",
@@ -71449,6 +76066,16 @@
           },
           "closeReason": {
             "type": "string",
+            "nullable": true
+          },
+          "reverificationRequiredAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "reverificationPayoutId": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "createdAt": {
@@ -71470,6 +76097,8 @@
           "proposedBy",
           "verifiedBy",
           "closeReason",
+          "reverificationRequiredAt",
+          "reverificationPayoutId",
           "createdAt"
         ]
       },
@@ -71686,6 +76315,102 @@
           "amountMinor",
           "channel",
           "externalReference"
+        ]
+      },
+      "PayoutProviderAccountDto": {
+        "type": "object",
+        "properties": {
+          "providerKey": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "This server runs the provider's adapter"
+          },
+          "secretSource": {
+            "type": "string",
+            "enum": [
+              "ACCOUNT",
+              "ENVIRONMENT"
+            ]
+          },
+          "version": {
+            "type": "number",
+            "description": "Send back as expectedVersion; 0 while nothing is stored"
+          },
+          "rotatedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "previousSecretValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "providerKey",
+          "configured",
+          "secretSource",
+          "version",
+          "rotatedAt",
+          "previousSecretValidUntil"
+        ]
+      },
+      "PayoutProviderAccountsDto": {
+        "type": "object",
+        "properties": {
+          "canStoreCredentials": {
+            "type": "boolean"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayoutProviderAccountDto"
+            }
+          }
+        },
+        "required": [
+          "canStoreCredentials",
+          "providers"
+        ]
+      },
+      "RotatePayoutSecretDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 0
+          },
+          "webhookSigningSecret": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Write only; never returned."
+          },
+          "overlapHours": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 168,
+            "description": "How long the replaced secret is still accepted; 0 stops it at once"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "webhookSigningSecret",
+          "overlapHours"
+        ]
+      },
+      "ExpectedVersionDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "expectedVersion"
         ]
       },
       "SettledGroupDto": {
@@ -80597,6 +85322,10 @@
             "type": "string",
             "description": "collected − expected (negative = short)"
           },
+          "broughtMinor": {
+            "type": "string",
+            "description": "Missing cash the courier brought before the review; the review covers the rest"
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -80675,6 +85404,7 @@
           "expectedMinor",
           "collectedMinor",
           "differenceMinor",
+          "broughtMinor",
           "note",
           "recordedBy",
           "createdAt",
@@ -83169,7 +87899,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_SCHEDULED_ACCEPTED, ORDER_MAY_BE_LATE, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, DELIVERY_COURIER_MESSAGE, DELIVERY_CUSTOMER_MESSAGE, CASH_HAND_IN_TO_CONFIRM, ORDER_AWAITING_ANSWER, ORDER_CANCELLED_BY_CUSTOMER, ORDER_CANCELLED_BY_SUPPORT, DELIVERY_CANCELLED, SUPPORT_TICKET_REPLIED, SUPPORT_TICKET_RESOLVED, COURIER_APPLICATION_APPROVED, COURIER_APPLICATION_REJECTED, COURIER_SUSPENDED, COURIER_REINSTATED, MERCHANT_APPLICATION_APPROVED, MERCHANT_APPLICATION_REJECTED, ACCOUNT_CONTACT_CHANGED, ACCOUNT_MFA_RESET, ACCOUNT_MFA_ENABLED, ACCOUNT_MFA_DISABLED, ACCOUNT_RECOVERY_CODES_REPLACED",
+            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_SCHEDULED_ACCEPTED, ORDER_MAY_BE_LATE, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, DELIVERY_COURIER_MESSAGE, DELIVERY_CUSTOMER_MESSAGE, CASH_HAND_IN_TO_CONFIRM, ORDER_AWAITING_ANSWER, ORDER_CANCELLED_BY_CUSTOMER, ORDER_CANCELLED_BY_SUPPORT, DELIVERY_CANCELLED, ITEM_CLAIM_TO_ANSWER, ITEM_CLAIM_REPLACEMENT_OFFERED, ITEM_CLAIM_REPLACEMENT_ACCEPTED, ITEM_CLAIM_DECIDED, SUPPORT_TICKET_REPLIED, SUPPORT_TICKET_RESOLVED, COURIER_APPLICATION_APPROVED, COURIER_APPLICATION_REJECTED, COURIER_SUSPENDED, COURIER_REINSTATED, MERCHANT_APPLICATION_APPROVED, MERCHANT_APPLICATION_REJECTED, ACCOUNT_CONTACT_CHANGED, ACCOUNT_MFA_RESET, ACCOUNT_MFA_ENABLED, ACCOUNT_MFA_DISABLED, ACCOUNT_RECOVERY_CODES_REPLACED",
             "example": "ORDER_ACCEPTED"
           },
           "data": {
@@ -85609,6 +90339,1036 @@
           "status"
         ]
       },
+      "ClaimableItemDto": {
+        "type": "object",
+        "properties": {
+          "orderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "claimableQuantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "orderItemId",
+          "name",
+          "nameAr",
+          "variantName",
+          "quantity",
+          "claimableQuantity"
+        ]
+      },
+      "PricedClaimItemDto": {
+        "type": "object",
+        "properties": {
+          "orderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "amountMinor": {
+            "type": "string",
+            "description": "What the customer paid for these units, after discounts"
+          }
+        },
+        "required": [
+          "orderItemId",
+          "name",
+          "nameAr",
+          "variantName",
+          "quantity",
+          "amountMinor"
+        ]
+      },
+      "ClaimReplacementDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "offeredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "DELIVERED",
+              "NOT_DELIVERED",
+              "WITHDRAWN",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "note",
+          "offeredAt",
+          "accepted",
+          "outcome"
+        ]
+      },
+      "CustomerClaimDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WRONG",
+              "MISSING"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REPLACEMENT_OFFERED",
+              "REPLACEMENT_ACCEPTED",
+              "PROPOSED",
+              "DECIDED",
+              "REPLACED"
+            ]
+          },
+          "wholeOrder": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "answersDueAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricedClaimItemDto"
+            }
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "STORE_AT_FAULT",
+              "PLATFORM_AT_FAULT",
+              "NOT_PROVED",
+              "CAUSE_UNKNOWN",
+              null
+            ],
+            "nullable": true
+          },
+          "refundAmountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundState": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "PAID",
+              "FAILED",
+              null
+            ],
+            "nullable": true
+          },
+          "replacement": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimReplacementDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderNumber",
+          "kind",
+          "status",
+          "wholeOrder",
+          "createdAt",
+          "answersDueAt",
+          "currency",
+          "note",
+          "items",
+          "result",
+          "refundAmountMinor",
+          "refundState",
+          "replacement"
+        ]
+      },
+      "OrderClaimsDto": {
+        "type": "object",
+        "properties": {
+          "canClaim": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NOT_OFFERED",
+              "NOT_DELIVERED",
+              "NOT_CASH",
+              "CASH_NOT_RECORDED",
+              "TOO_LATE",
+              "NOTHING_LEFT",
+              null
+            ],
+            "nullable": true
+          },
+          "deadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClaimableItemDto"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerClaimDto"
+            }
+          }
+        },
+        "required": [
+          "canClaim",
+          "reason",
+          "deadline",
+          "currency",
+          "items",
+          "claims"
+        ]
+      },
+      "ClaimItemInputDto": {
+        "type": "object",
+        "properties": {
+          "orderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "orderItemId",
+          "quantity"
+        ]
+      },
+      "OpenClaimDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WRONG",
+              "MISSING"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "At most 500 characters"
+          },
+          "photoFileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A finished ITEM_CLAIM_PHOTO upload by the same account"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClaimItemInputDto"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "photoFileId",
+          "items"
+        ]
+      },
+      "ReplacementResponseDto": {
+        "type": "object",
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ]
+      },
+      "ReplacementReceivedDto": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "received"
+        ]
+      },
+      "ClaimAnswerDto": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "string",
+            "enum": [
+              "AGREE",
+              "DISAGREE",
+              "UNSURE"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "response",
+          "note",
+          "createdAt"
+        ]
+      },
+      "StoreClaimDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WRONG",
+              "MISSING"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REPLACEMENT_OFFERED",
+              "REPLACEMENT_ACCEPTED",
+              "PROPOSED",
+              "DECIDED",
+              "REPLACED"
+            ]
+          },
+          "wholeOrder": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "answersDueAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricedClaimItemDto"
+            }
+          },
+          "deliveryFeeMinor": {
+            "type": "string"
+          },
+          "answer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimAnswerDto"
+              }
+            ]
+          },
+          "replacement": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimReplacementDto"
+              }
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "STORE_AT_FAULT",
+              "PLATFORM_AT_FAULT",
+              "NOT_PROVED",
+              "CAUSE_UNKNOWN",
+              null
+            ],
+            "nullable": true
+          },
+          "storeDebitMinor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderNumber",
+          "kind",
+          "status",
+          "wholeOrder",
+          "createdAt",
+          "answersDueAt",
+          "storeId",
+          "currency",
+          "note",
+          "items",
+          "deliveryFeeMinor",
+          "answer",
+          "replacement",
+          "result",
+          "storeDebitMinor"
+        ]
+      },
+      "ClaimAnswerInputDto": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "string",
+            "enum": [
+              "AGREE",
+              "DISAGREE",
+              "UNSURE"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "At most 500 characters"
+          }
+        },
+        "required": [
+          "response"
+        ]
+      },
+      "OfferReplacementDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "At most 500 characters"
+          }
+        }
+      },
+      "ClaimItemDto": {
+        "type": "object",
+        "properties": {
+          "orderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "orderItemId",
+          "name",
+          "nameAr",
+          "variantName",
+          "quantity"
+        ]
+      },
+      "CourierClaimDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WRONG",
+              "MISSING"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REPLACEMENT_OFFERED",
+              "REPLACEMENT_ACCEPTED",
+              "PROPOSED",
+              "DECIDED",
+              "REPLACED"
+            ]
+          },
+          "wholeOrder": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "answersDueAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "storeNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClaimItemDto"
+            }
+          },
+          "answer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimAnswerDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderNumber",
+          "kind",
+          "status",
+          "wholeOrder",
+          "createdAt",
+          "answersDueAt",
+          "storeName",
+          "storeNameAr",
+          "items",
+          "answer"
+        ]
+      },
+      "ClaimProposalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "STORE_AT_FAULT",
+              "PLATFORM_AT_FAULT",
+              "NOT_PROVED",
+              "CAUSE_UNKNOWN"
+            ]
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "merchantDebitMinor": {
+            "type": "string"
+          },
+          "commissionMinor": {
+            "type": "string"
+          },
+          "expenseMinor": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROPOSED",
+              "APPROVED",
+              "REJECTED",
+              "WITHDRAWN"
+            ]
+          },
+          "proposedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "result",
+          "amountMinor",
+          "merchantDebitMinor",
+          "commissionMinor",
+          "expenseMinor",
+          "note",
+          "status",
+          "proposedBy",
+          "proposedAt",
+          "decidedBy",
+          "decidedAt",
+          "decisionNote"
+        ]
+      },
+      "CourierReviewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "finding": {
+            "type": "string",
+            "enum": [
+              "AT_FAULT",
+              "NOT_AT_FAULT"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROPOSED",
+              "CONFIRMED",
+              "REJECTED"
+            ]
+          },
+          "proposedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "finding",
+          "note",
+          "status",
+          "proposedBy",
+          "proposedAt",
+          "decidedBy",
+          "decidedAt",
+          "decisionNote"
+        ]
+      },
+      "StaffClaimDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WRONG",
+              "MISSING"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REPLACEMENT_OFFERED",
+              "REPLACEMENT_ACCEPTED",
+              "PROPOSED",
+              "DECIDED",
+              "REPLACED"
+            ]
+          },
+          "wholeOrder": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "answersDueAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ownCourier": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricedClaimItemDto"
+            }
+          },
+          "itemsMinor": {
+            "type": "string"
+          },
+          "deliveryFeeMinor": {
+            "type": "string"
+          },
+          "claimDeadline": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "storeAnswer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimAnswerDto"
+              }
+            ]
+          },
+          "courierAnswer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimAnswerDto"
+              }
+            ]
+          },
+          "readyToPropose": {
+            "type": "boolean"
+          },
+          "replacement": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimReplacementDto"
+              }
+            ]
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClaimProposalDto"
+            }
+          },
+          "courierReviews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourierReviewDto"
+            }
+          },
+          "refundId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "refundState": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "PAID",
+              "FAILED",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderNumber",
+          "kind",
+          "status",
+          "wholeOrder",
+          "createdAt",
+          "answersDueAt",
+          "storeId",
+          "storeName",
+          "marketId",
+          "currency",
+          "customerId",
+          "courierId",
+          "ownCourier",
+          "note",
+          "items",
+          "itemsMinor",
+          "deliveryFeeMinor",
+          "claimDeadline",
+          "storeAnswer",
+          "courierAnswer",
+          "readyToPropose",
+          "replacement",
+          "proposals",
+          "courierReviews",
+          "refundId",
+          "refundState"
+        ]
+      },
+      "ProposeClaimDecisionDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "STORE_AT_FAULT",
+              "PLATFORM_AT_FAULT",
+              "NOT_PROVED",
+              "CAUSE_UNKNOWN"
+            ]
+          },
+          "goodwill": {
+            "type": "boolean",
+            "description": "CAUSE_UNKNOWN only: give goodwill up to the market limit (refused when not set)"
+          },
+          "note": {
+            "type": "string",
+            "description": "3–1000 characters"
+          }
+        },
+        "required": [
+          "result",
+          "note"
+        ]
+      },
+      "ApproveClaimDecisionDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RejectClaimDecisionDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "3–500 characters"
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "ReplacementOutcomeDto": {
+        "type": "object",
+        "properties": {
+          "delivered": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "description": "How this is known (3–500 characters)"
+          }
+        },
+        "required": [
+          "delivered",
+          "note"
+        ]
+      },
+      "CourierReviewInputDto": {
+        "type": "object",
+        "properties": {
+          "finding": {
+            "type": "string",
+            "enum": [
+              "AT_FAULT",
+              "NOT_AT_FAULT"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "3–1000 characters"
+          }
+        },
+        "required": [
+          "finding",
+          "note"
+        ]
+      },
+      "CourierReviewDecisionDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "OwnReviewDto": {
         "type": "object",
         "properties": {
@@ -86651,7 +92411,8 @@
               "PLATFORM",
               "MERCHANT",
               "COURIER",
-              "CUSTOMER"
+              "CUSTOMER",
+              "EMPLOYEE"
             ]
           },
           "accounts": {

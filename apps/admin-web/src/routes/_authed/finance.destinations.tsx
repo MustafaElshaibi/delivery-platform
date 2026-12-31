@@ -1,5 +1,5 @@
 import { Notice } from '../../components/ui';
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from '../../lib/zod';
@@ -18,6 +18,7 @@ import {
   useFinList,
 } from '../../components/finance';
 import { CourierField, MerchantField, PartyField } from '../../components/choices';
+import { useFormatTime } from '../../components/support';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { finDestinations } from '../../server/finance.functions';
@@ -32,6 +33,7 @@ export const Route = createFileRoute('/_authed/finance/destinations')({
 
 function DestinationsPage() {
   const t = useT();
+  const formatTime = useFormatTime();
   const search = Route.useSearch();
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -89,6 +91,23 @@ function DestinationsPage() {
                       status={d.status}
                       label={t.finance.destinationStatus[d.status] ?? d.status}
                     />
+                    {d.status === 'REVERIFICATION_REQUIRED' && (
+                      <p className="mt-1 ws-caption text-warning" data-testid="reverification">
+                        {t.finance.destinations.returnedReason}{' '}
+                        {d.reverificationRequiredAt && (
+                          <bdi>{formatTime(d.reverificationRequiredAt)}</bdi>
+                        )}{' '}
+                        {d.reverificationPayoutId && (
+                          <Link
+                            to="/finance/payouts/$payoutId"
+                            params={{ payoutId: d.reverificationPayoutId }}
+                            className="link"
+                          >
+                            {t.finance.destinations.returnedPayout}
+                          </Link>
+                        )}
+                      </p>
+                    )}
                   </td>
                   <td>
                     <Actor id={d.proposedBy} viewerId={profile.id} />
@@ -96,6 +115,18 @@ function DestinationsPage() {
                   <td>
                     {canManage && (
                       <div className="flex flex-wrap gap-2">
+                        {d.status === 'REVERIFICATION_REQUIRED' && (
+                          <ActionButton
+                            spec={{
+                              action: 'destination.verify',
+                              permission: 'payout_destinations.manage',
+                              kind: 'plain',
+                              firstActor: 'proposedBy',
+                            }}
+                            target={{ id: d.id, firstActorId: d.proposedBy }}
+                            viewerId={profile.id}
+                          />
+                        )}
                         {d.status === 'PENDING_VERIFICATION' && (
                           <>
                             <ActionButton
@@ -120,7 +151,7 @@ function DestinationsPage() {
                             />
                           </>
                         )}
-                        {d.status === 'VERIFIED' && (
+                        {(d.status === 'VERIFIED' || d.status === 'REVERIFICATION_REQUIRED') && (
                           <ActionButton
                             spec={{
                               action: 'destination.retire',

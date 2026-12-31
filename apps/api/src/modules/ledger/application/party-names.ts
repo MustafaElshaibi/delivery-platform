@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AccountDirectory } from '../../identity/identity.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 
-export type NamedPartyType = 'MERCHANT' | 'COURIER';
+export type NamedPartyType = 'MERCHANT' | 'COURIER' | 'EMPLOYEE';
 
 /**
  * Display names of settlement parties for the staff finance screens. Names come from the owning
@@ -34,15 +34,24 @@ export class PartyNames {
     ];
     const merchantIds = ids('MERCHANT');
     const courierIds = ids('COURIER');
-    const [merchants, couriers] = await Promise.all([
+    const employeeIds = ids('EMPLOYEE');
+    const accountIds = [...courierIds, ...employeeIds];
+    const [merchants, accounts] = await Promise.all([
       merchantIds.length > 0
         ? this.merchantNames(merchantIds, language)
         : new Map<string, string>(),
-      courierIds.length > 0 ? this.accounts.displayNames(courierIds) : new Map<string, string>(),
+      accountIds.length > 0 ? this.accounts.displayNames(accountIds) : new Map<string, string>(),
     ]);
     const names = new Map<string, string>();
     for (const [id, name] of merchants) names.set(`MERCHANT:${id}`, name);
-    for (const [id, name] of couriers) names.set(`COURIER:${id}`, name);
+    for (const id of courierIds) {
+      const name = accounts.get(id);
+      if (name) names.set(`COURIER:${id}`, name);
+    }
+    for (const id of employeeIds) {
+      const name = accounts.get(id);
+      if (name) names.set(`EMPLOYEE:${id}`, name);
+    }
     return names;
   }
 

@@ -41,6 +41,7 @@ Permission names below are held by the staff roles listed in `HOLDERS` of the [a
 | `OrderAddressDto` | `contactName`, `contactPhone`, `courierNotes`, `location` | The customer of the order; `orders.read`, audited | Nobody: a copy taken when the order is placed |
 | `OrderLocationDto` | `lat` (and `lng`) | As `OrderAddressDto` | Nobody |
 | `StaffOrderDto` | `customerId` | `orders.read`, audited | Nobody |
+| `StaffClaimDto` | `customerId` | `payments.read` | Nobody |
 | `CustomerDirectoryRowDto` | `phoneMasked`, `emailMasked` | `users.read`, last digits only | Nobody |
 | `DeliveryPinDto` | `pin` | The customer of the order, only in the answer that issued it | The server |
 | `ReceiptSupportDto` | `phone`, `email` | The platform's support contact, on receipts | Branding settings |

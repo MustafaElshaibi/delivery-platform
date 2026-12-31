@@ -25,9 +25,17 @@ import {
  */
 
 export const BALANCE_REPORTS = {
-  custody: { codes: ['courier_cash_in_hand'] },
-  receivables: { codes: ['merchant_receivable', 'courier_receivable'] },
-  payables: { codes: ['merchant_payable', 'courier_payable', 'refunds_payable'] },
+  custody: { codes: ['courier_cash_in_hand', 'cash_in_transit'] },
+  receivables: { codes: ['merchant_receivable', 'courier_receivable', 'employee_receivable'] },
+  payables: {
+    codes: [
+      'merchant_payable',
+      'courier_payable',
+      'refunds_payable',
+      'courier_extra_cash_held',
+      'office_overage_held',
+    ],
+  },
 } as const;
 export type BalanceReportKind = keyof typeof BALANCE_REPORTS;
 
@@ -36,6 +44,9 @@ export const SUSPENSE_CODES = [
   'cash_collection_suspense',
   'cash_remittance_suspense',
   'cash_overpayment_suspense',
+  'office_cash_suspense',
+  'office_overage_held',
+  'courier_extra_cash_held',
   'expense_cash_loss',
 ] as const;
 

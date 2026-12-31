@@ -201,10 +201,13 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       else await this.onlinePostings.postCompleted(tx, platform);
       return;
     }
-    // Online payment on a merchant-courier branch is not wired (D-056 is open; checkout refuses
-    // it), so a store-leg order is always a cash order.
-    if (o.paymentMethod !== 'CASH' || o.deliveryMode === 'PLATFORM_ONLY') {
+    if (o.deliveryMode === 'PLATFORM_ONLY') {
       throw new Error(`order ${orderId} cannot be completed on the store leg`);
+    }
+    // D-056: a store courier delivered an order paid online, so only the commission is ours.
+    if (o.paymentMethod === 'ONLINE') {
+      await this.onlinePostings.postCompleted(tx, { ...snapshot, deliveryMode: o.deliveryMode });
+      return;
     }
     await this.postings.postCashDeliveredByMerchant(tx, {
       ...snapshot,

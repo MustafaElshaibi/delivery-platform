@@ -356,6 +356,7 @@ const ledgerAdjustments = z
   .strict();
 /** D-038 (approved): courier debt is never deducted automatically; this only allows a per-case adjustment. */
 const settlementCourierReceivableOffset = z.object({ enabled: z.boolean() }).strict();
+const onlineStoreCourier = z.object({ enabled: z.boolean() }).strict();
 // R7 added the cadence and the not-found rules; every new field has a default so a revision saved
 // with only notFoundMinAgeSeconds (R6) still reads. The values are the payment ones proposed in
 // D-033 (development values, nothing here approves a business rule).
@@ -371,6 +372,24 @@ const settlementReconciliation = z
     notFoundConfirmations: int(2, 10).default(3),
     sweepSeconds: int(10, 600).default(30),
     providerTimeoutSeconds: int(1, 120).default(15),
+  })
+  .strict();
+
+/**
+ * Office and courier cash postings (T-SETTLEMENT-008, D-173a to D-173h). Every flow is off until
+ * Finance switches it on for a market; in production they also need the deployment gate.
+ */
+const officeCash = z
+  .object({
+    bankDeposits: z.boolean(),
+    officeCounts: z.boolean(),
+    debtRepayments: z.boolean(),
+    shortagePayments: z.boolean(),
+    extraCash: z.boolean(),
+    companyTransfers: z.boolean(),
+    bankCharges: z.boolean(),
+    // The bank is not chosen (D-074e): a setting, never a name in the code.
+    bankName: z.string().trim().min(2).max(100).optional(),
   })
   .strict();
 
@@ -507,6 +526,15 @@ const merchantDebtLimit = z
   .strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 const customerCashAnswer = z.object({ hours: int(1, 720) }).strict();
+const itemClaims = z
+  .object({
+    enabled: z.boolean(),
+    foodWindowHours: int(1, 720),
+    otherWindowHours: int(1, 720),
+    answerWindowHours: int(1, 168),
+    goodwillLimit: positiveMoney.optional(),
+  })
+  .strict();
 const courierOwnChange = z.object({ maximum: positiveMoney }).strict();
 
 // ── Platform identity: Wassel branding (session 28, T-BRAND-001) ─────────────
@@ -895,6 +923,20 @@ export const POLICIES = {
     defaultValue: { cashOnDelivery: true },
     appliesTo:
       'Quotes and orders made after the change, including confirming an earlier quote. Placed orders keep their method.',
+  }),
+  'payments.online_store_courier': define({
+    key: 'payments.online_store_courier',
+    family: 'orders',
+    title: 'Online payment with store couriers',
+    description:
+      "Whether customers may pay online at branches that deliver with their own couriers (D-056). The platform's income is then the commission only; the delivery fee belongs to the store. A development posting rule that no accountant has reviewed. Off by default.",
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: onlineStoreCourier,
+    fields: [{ name: 'enabled', label: 'Allow online payment', unit: 'flag', kind: 'bool' }],
+    defaultValue: { enabled: false },
+    appliesTo:
+      'Quotes and orders made after the change. Online orders already placed are still delivered and recorded.',
   }),
   'payments.online_collection': define({
     key: 'payments.online_collection',
@@ -1460,6 +1502,26 @@ export const POLICIES = {
     defaultValue: { methods: [], proposalExpiryHours: 72, feeBearer: 'PLATFORM' },
     appliesTo: 'Payouts prepared after the change.',
   }),
+  'settlement.destination_after_return': define({
+    key: 'settlement.destination_after_return',
+    family: 'merchants',
+    title: 'Payout account after a bank return',
+    description:
+      'Whether a returned payout makes its bank account need verification again before the next payout. On by default (D-052, approved as a development choice); a market can turn it off.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schema: z.object({ requireReverification: z.boolean() }).strict(),
+    fields: [
+      {
+        name: 'requireReverification',
+        label: 'Verify the account again after a bank return',
+        unit: 'flag',
+        kind: 'bool',
+      },
+    ],
+    defaultValue: { requireReverification: true },
+    appliesTo: 'Returns approved after the change.',
+  }),
   'settlement.reconciliation': define({
     key: 'settlement.reconciliation',
     family: 'platform',
@@ -1619,6 +1681,51 @@ export const POLICIES = {
     defaultValue: { enabled: false },
     appliesTo: 'Recovery adjustments proposed or approved after the change.',
   }),
+  'accounting.office_cash': define({
+    key: 'accounting.office_cash',
+    family: 'platform',
+    title: 'Office and courier cash',
+    description:
+      'Which office and courier cash records Finance may make (D-173). Each needs two people. Development posting rules that no accountant has reviewed: in production they stay refused until the deployment allows them. All off by default.',
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: officeCash,
+    fields: [
+      { name: 'bankDeposits', label: 'Bank deposits', unit: 'flag', kind: 'bool' },
+      { name: 'officeCounts', label: 'Office cash counts', unit: 'flag', kind: 'bool' },
+      {
+        name: 'debtRepayments',
+        label: 'Courier repays a debt in cash',
+        unit: 'flag',
+        kind: 'bool',
+      },
+      {
+        name: 'shortagePayments',
+        label: 'Courier brings missing cash',
+        unit: 'flag',
+        kind: 'bool',
+      },
+      { name: 'extraCash', label: 'Extra cash from a courier', unit: 'flag', kind: 'bool' },
+      {
+        name: 'companyTransfers',
+        label: 'Transfers with the company books',
+        unit: 'flag',
+        kind: 'bool',
+      },
+      { name: 'bankCharges', label: 'Bank charges', unit: 'flag', kind: 'bool' },
+      { name: 'bankName', label: 'Bank for deposits', unit: 'none', kind: 'text', optional: true },
+    ],
+    defaultValue: {
+      bankDeposits: false,
+      officeCounts: false,
+      debtRepayments: false,
+      shortagePayments: false,
+      extraCash: false,
+      companyTransfers: false,
+      bankCharges: false,
+    },
+    appliesTo: 'Records made, and confirmations given, after the change.',
+  }),
   'promotions.limits': define({
     key: 'promotions.limits',
     family: 'merchants',
@@ -1749,6 +1856,53 @@ export const POLICIES = {
     ],
     defaultValue: { hours: 72 },
     appliesTo: 'Every unanswered cash delivery, including ones already delivered.',
+  }),
+  'orders.item_claims': define({
+    key: 'orders.item_claims',
+    family: 'customers',
+    title: 'Wrong or missing item claims',
+    description:
+      'Lets a customer of a delivered cash order claim a wrong or missing item with a photo, within the time limit (D-074i: 24 hours for food, 3 days for other goods). The store and the courier can answer; two staff decide (D-173). The goodwill limit is the most that may be given when the cause is unknown: not set means none is given. Development rules; not confirmed by an accountant.',
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: itemClaims,
+    fields: [
+      { name: 'enabled', label: 'Accept claims', unit: 'flag', kind: 'bool' },
+      {
+        name: 'foodWindowHours',
+        label: 'Time limit for food',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+      },
+      {
+        name: 'otherWindowHours',
+        label: 'Time limit for other goods',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+      },
+      {
+        name: 'answerWindowHours',
+        label: 'Store and courier answer within',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 168,
+      },
+      {
+        name: 'goodwillLimit',
+        label: 'Goodwill limit (unknown cause)',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo:
+      'Claims made from now on. A claim already made keeps its deadlines and is still decided.',
   }),
   'courier.own_change': define({
     key: 'courier.own_change',

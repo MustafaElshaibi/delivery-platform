@@ -119,7 +119,8 @@ export class CashHandInsService {
       })),
       openShortages: shortages.map((s) => ({
         id: s.id,
-        amountMinor: (-BigInt(s.differenceMinor)).toString(),
+        // Still missing: what the courier already brought is off (D-173e).
+        amountMinor: (-BigInt(s.differenceMinor) - BigInt(s.broughtMinor)).toString(),
         createdAt: s.createdAt,
         orders: (covered.get(s.id) ?? []).map((o) => coveredView(o, numbers)),
       })),

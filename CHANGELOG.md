@@ -4,6 +4,51 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-30): production gate for posting rules (T-SETTLEMENT-002, D-055 to D-057, D-060)
+
+- **Changed behaviour with `NODE_ENV=production`, in every market** (not with `NODE_ENV=staging`)**:** postings that can wait are refused with 422 `POSTING_RULE_NOT_APPROVED` until an accountant approves their rule, online payment is not offered while its completion rule is unapproved, and a new market cannot be activated. Cash deliveries, pickups, captures, refunds paid out and payouts still post.
+- Market readiness shows which posting rules and online payment rules are missing approval.
+- Online payment at branches with their own couriers, off by default per market (`payments.online_store_courier`).
+- The provider's fee on a capture that does not match its order is recorded once, as a processing expense.
+- No rule is approved yet: all of them stay development rules.
+
+### Fixed (2026-12-30): card payments in Stripe test mode (T-PAYMENT-007)
+
+- Retrying the start of a payment no longer fails when the payment window is short.
+- The customer is charged in the order's currency: Stripe's currency conversion is off.
+- A payment page Stripe refuses to create is reported as refused at once. A conflict or lock timeout still counts as unknown, because the page may exist.
+- Found by running the adapter, refunds and webhooks against a real Stripe test account. Production card payments stay disabled. No migration.
+
+### Added (2026-12-30): wrong or missing items (T-PAYMENT-009, D-173)
+
+- **Customers** can report a wrong or missing item on a delivered cash order, with a photo and inside the time limit. The store and the courier answer. One person proposes the result and another approves it.
+- **Money back:** the server computes the amount, never more than was paid for the item, and it is paid through the usual two-person cash or bank refund. The store may offer to send the item instead. When the store is at fault it bears the amount, less the commission it gets back; a store already paid has it deducted from its next statement.
+- Screens: Finance, Item claims (admin), Item claims (merchant), the order page (customer app) and Item reports (courier app).
+- Off by default per market (`orders.item_claims`), and refunds are refused in production until `ITEM_CLAIM_REFUNDS_PRODUCTION_ENABLED=true`: no accountant has confirmed the posting rules. Goodwill stays off until the owner sets an amount.
+- **Fixed:** on a phone, the merchant console keeps the open tab in view.
+- API: account `expense_customer_refunds`, field `sellsFood` on store types, migration `20270224100000_item_claims`. Deploy the migration and the API before the consoles and the apps.
+
+### Added (2026-12-30): office and courier cash (T-SETTLEMENT-008, D-173)
+
+- **Finance, Office cash** (Arabic and English): bank deposits in transit, office counts, a courier repaying a debt or bringing missing cash, extra cash, transfers with the company books, and bank charges. One person records and another decides. Off by default per market (`accounting.office_cash`) and refused in production until `OFFICE_CASH_PRODUCTION_ENABLED=true`: no accountant has confirmed the posting rules.
+- **Company transfers** out are limited to money the platform earned and does not owe to anyone.
+- **Changed:** in a market that uses any of these records, no payout or refund can take more cash from the office than the books hold. The review of a cash shortage covers only what the courier has not brought yet, and waits while brought cash is unconfirmed.
+- API: `/api/v1/admin/office-cash`, permissions `office_cash.record` and `office_cash.approve`, field `broughtMinor` on cash differences. Migrations `20270225100000_office_cash_types` and `20270225110000_office_cash_records`. Deploy the migrations and the API before the console.
+
+### Added (2026-12-30): payout follow-ups (T-SETTLEMENT-007, D-052)
+
+- **After a bank return** the account must be verified again before the next payout is prepared, approved or sent. The admin console shows why and links the returned payout. Policy `settlement.destination_after_return` is on by default; a market can turn it off.
+- **Payout provider accounts:** the webhook secret is stored encrypted and can be replaced while the old one still works for up to 7 days (`/admin/settlements/payout-providers`, no screen yet). `PAYOUT_WEBHOOK_SECRET` still works until a secret is stored.
+- **Fixed:** a proposed bank return can now be approved from the admin console.
+- API: destination status `REVERIFICATION_REQUIRED`, fields `reverificationRequiredAt` and `reverificationPayoutId`, error `PAYOUT_DESTINATION_REVERIFICATION_REQUIRED`. Migration `20270223100000_payout_followups`. Deploy the migration and the API before the console.
+
+### Fixed (2026-12-30): report files and preview (T-SETTLEMENT-010)
+
+- **Preview:** a long or wide report no longer widens the page, and a small logo shows as it does in the files.
+- **PDF and Word:** a figure or a column title is no longer cut over two lines; very crowded tables use smaller text instead.
+- **Excel:** any report title works as a sheet name, texts such as `_x0041_` show as typed, and column widths fit every row.
+- Reversals and manual adjustments are named in Arabic and English instead of shown as codes. No figure changed, no migration.
+
 ### Changed (2026-12-28): the full map in the phone apps (T-MAPS-008, ADR-0053)
 
 - **Customer and courier apps:** the map shows every place the platform's vector map holds, with streets and names, instead of only the area drawn as pictures. A delivery address can be chosen anywhere; whether we deliver there is still the server's answer.

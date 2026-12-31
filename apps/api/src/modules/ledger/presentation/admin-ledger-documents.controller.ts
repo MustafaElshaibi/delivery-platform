@@ -59,9 +59,9 @@ class LedgerQuestion extends ScopeQuery {
   @Matches(/^[a-z_]{1,64}$/)
   code?: string;
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() ownerId?: string;
-  @ApiPropertyOptional({ enum: ['MERCHANT', 'COURIER', 'CUSTOMER'] })
+  @ApiPropertyOptional({ enum: ['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE'] })
   @IsOptional()
-  @IsIn(['MERCHANT', 'COURIER', 'CUSTOMER'])
+  @IsIn(['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE'])
   ownerType?: string;
   @ApiPropertyOptional({ format: 'uuid', description: 'Merchant and courier statements' })
   @IsOptional()

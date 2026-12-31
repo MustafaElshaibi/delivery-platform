@@ -21,7 +21,10 @@ const LINE: Colour = [214, 208, 202];
 const TOTAL: Colour = [243, 240, 237];
 const WARNING: Colour = [255, 244, 224];
 const TEXT_SIZE = { SMALL: 7.5, NORMAL: 8.5, LARGE: 10 } as const;
-const SMALLEST = 5.5;
+/** A wide table gets smaller text before any of its figures is cut in two. */
+const SMALLEST = 3;
+/** A column is exactly as wide as its longest text, give or take the last bit of a sum. */
+const ROUNDING = 0.01;
 const MARGIN = 36;
 const FOOTER = 34;
 const LEADING = 1.45;
@@ -111,6 +114,7 @@ class Writer {
   /** The lines a text takes in a width; a word longer than the line is cut where it must be. */
   private wrap(text: string, width: number, style: Omit<TextStyle, 'colour'>): string[] {
     const lines: string[] = [];
+    width += ROUNDING;
     for (const paragraph of text.split(/\r?\n/)) {
       if (this.pdf.measure(paragraph, style) <= width) {
         lines.push(paragraph);
@@ -273,17 +277,22 @@ class Writer {
             .split(' ')
             .map((w) => this.pdf.measure(w, { size, bold: true, direction })),
         );
-        // The longest texts decide; measuring every line of a long report adds nothing.
-        const cells = table.rows
-          .map((r) => ({
-            text: displayValue(r.cells[i] ?? null, column.kind),
-            bold: r.role === 'total',
-          }))
-          .sort((a, b) => b.text.length - a.text.length)
-          .slice(0, 12)
-          .map((c) => this.pdf.measure(c.text, { size, bold: c.bold, direction: 'ltr' }));
+        const texts = table.rows.map((r) => ({
+          text: displayValue(r.cells[i] ?? null, column.kind),
+          bold: r.role === 'total',
+        }));
+        // Digits differ in width, so every figure is measured. Of the words, which may wrap, the
+        // longest few decide.
+        const measured = numeric
+          ? texts
+          : texts.sort((a, b) => b.text.length - a.text.length).slice(0, 12);
+        const widest = measured.reduce(
+          (most, c) =>
+            Math.max(most, this.pdf.measure(c.text, { size, bold: c.bold, direction: 'ltr' })),
+          0,
+        );
         const indent = i === 0 && table.rows.some((r) => r.role === 'detail') ? INDENT : 0;
-        const full = Math.max(label, ...cells) + pad + indent;
+        const full = Math.max(label, widest) + pad + indent;
         return { full, least: numeric ? full : Math.min(full, Math.max(label + pad, 54)) };
       });
       const least = wanted.reduce((sum, w) => sum + w.least, 0);

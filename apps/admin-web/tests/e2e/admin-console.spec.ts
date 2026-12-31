@@ -2279,6 +2279,14 @@ test('a super admin designs the reports and sees them before saving', async ({ p
   await expect(paper).toBeVisible();
   await page.getByTestId('design-companyNameEn').fill(company);
   await expect(paper).toContainText(company);
+  // On a phone a wide table scrolls inside the paper: neither the paper nor the page gets wider.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const box of [paper, page.locator('html')])
+    await expect
+      .poll(() => box.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+  await page.setViewportSize(desktop);
   // Nothing is saved without a reason.
   await expect(page.getByTestId('design-save')).toBeDisabled();
   await page.getByTestId('design-reason').fill('E2E design');
@@ -2631,6 +2639,87 @@ test('Finance: an UNKNOWN payout blocks a second payment until the outcome is co
     );
     await expect(page.getByTestId('statement-paid')).toContainText('700.00 YER');
     await expect(page.getByTestId('statement-outstanding')).toContainText('300.00 YER');
+  });
+  await pageB.context().close();
+});
+
+test('Finance: after a bank return the account is verified again before the next payout', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  expect(finA && finB && finWorld && finStatementId, 'runs after the payout journeys').toBeTruthy();
+  const a = finA!;
+  const b = finB!;
+  const world = finWorld!;
+  const paidId = await withDb(async (db) => {
+    const r = await db.query<{ id: string }>(
+      `SELECT id FROM settlement_payouts WHERE party_id = $1 AND status = 'SUCCEEDED'
+       ORDER BY created_at LIMIT 1`,
+      [world.merchantId],
+    );
+    return r.rows[0]!.id;
+  });
+  const pageB = await (await browser.newContext()).newPage();
+  await pageB
+    .context()
+    .addCookies([{ name: 'dp_lang', value: 'en', domain: 'localhost', path: '/' }]);
+  await financeSignIn(page, a);
+  await financeSignIn(pageB, b);
+
+  await test.step('A proposes the bank return with evidence, B approves it', async () => {
+    await page.goto(`/finance/payouts/${paidId}`);
+    await openForm(page, 'act-payout.returnPropose', 'form-payout.returnPropose');
+    await page.getByTestId('form-payout.returnPropose').getByRole('textbox').fill('RETURN-1');
+    await page
+      .getByTestId('evidence-upload')
+      .locator('input[type=file]')
+      .setInputFiles({
+        name: 'return.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+      });
+    await expect(page.getByTestId('evidence-attached')).toBeVisible();
+    await page.getByTestId('submit-payout.returnPropose').click();
+    await expect(page.getByTestId('form-payout.returnPropose')).toHaveCount(0);
+    await pageB.goto(`/finance/payouts/${paidId}`);
+    await pageB.getByTestId('act-payout.returnApprove').click();
+    await pageB.getByTestId('submit-payout.returnApprove').click();
+    await expect(pageB.getByTestId('status').first()).toHaveAttribute('data-status', 'RETURNED');
+  });
+
+  await test.step('the destination shows why, and no payout is prepared to it', async () => {
+    await openStatement(page, finStatementId!);
+    await page.getByTestId('act-payout.prepare').click();
+    await expect(page.getByText('Verify it again on the Destinations page')).toBeVisible();
+    await page.goto(`/finance/destinations?marketId=${world.marketId}`);
+    const row = page.getByTestId('destinations-table').getByRole('row').nth(1);
+    await expect(row).toContainText('Verify again');
+    await expect(row.getByTestId('reverification')).toContainText(
+      'The bank returned a payout to this account',
+    );
+    await expect(row.getByRole('link', { name: 'See the returned payout' })).toBeVisible();
+    // A proposed the destination, so A may not verify it, as the first time.
+    await expect(row.getByTestId('four-eyes-destination.verify')).toBeVisible();
+    await page
+      .context()
+      .addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(row).toContainText('يلزم التحقق من جديد');
+    await expect(row.getByTestId('reverification')).toContainText('أرجع البنك دفعة');
+    await page
+      .context()
+      .addCookies([{ name: 'dp_lang', value: 'en', domain: 'localhost', path: '/' }]);
+  });
+
+  await test.step('B verifies it again', async () => {
+    await pageB.goto(`/finance/destinations?marketId=${world.marketId}`);
+    const rowB = pageB.getByTestId('destinations-table').getByRole('row').nth(1);
+    await rowB.getByTestId('act-destination.verify').click();
+    await rowB.getByTestId('submit-destination.verify').click();
+    await expect(rowB.getByTestId('status')).toHaveAttribute('data-status', 'VERIFIED');
+    await expect(rowB.getByTestId('reverification')).toHaveCount(0);
   });
   await pageB.context().close();
 });

@@ -24,6 +24,24 @@
 | Maps | Our own tiles, OSRM (routes, travel time), Photon (search, reverse lookup), test adapter | Off by default. OSRM tried with a real container; Photon only against a stand-in ([ADR-0053](adr/0053-own-vector-map-routing-and-live-map.md)) |
 | Object storage | S3 protocol; SeaweedFS in development and the VPS files ([ADR-0022](adr/0022-object-storage.md)) | Built |
 
+## Stripe test mode: repeating the live run
+
+The live suites use a real Stripe **test** account. They are skipped without `STRIPE_TEST_SECRET_KEY`, CI never sets it, and a skipped run must be reported as skipped. No real money moves; they leave small test sessions, payments and refunds with random ids on the account. Nothing creates a webhook endpoint or changes an account setting.
+
+```sh
+# The key of a test account (sk_test_…), set for this command only. Never write it to a file.
+STRIPE_TEST_SECRET_KEY=sk_test_... pnpm --filter @dp/api test:unit stripe-live
+# Real Stripe events through our webhook route; needs pnpm infra:up and pnpm db:migrate:test.
+STRIPE_TEST_SECRET_KEY=sk_test_... pnpm --filter @dp/api test:integration stripe-live-webhooks
+```
+
+- **Behind a proxy:** the suites follow `HTTPS_PROXY` (trust its CA with `NODE_EXTRA_CA_CERTS`). Only the test client does; the application's SDK client is unchanged.
+- **A proxy that adds the key itself** (a cloud machine whose secrets are injected per host) takes a placeholder such as `sk_test_placeholder_not_a_key`.
+- **Only `api.stripe.com` is needed.** The hosted page is not exercised: that needs a browser with access to `checkout.stripe.com` and Stripe's script hosts.
+- **Webhooks:** the events are read from the events API and signed locally with a made-up `whsec_` secret. When a real endpoint is added for an environment, choose the API version of the pinned SDK (`2026-11-18.endive` for `stripe@23.2.0`), and subscribe to `checkout.session.completed`, `checkout.session.expired`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `refund.created`, `refund.updated`, `refund.failed` and `charge.refund.updated`.
+
+Results of the first run are in [ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md), "Addendum: first live test-mode run".
+
 ## Provider research status (Yemen)
 
 Nothing below is verified for production. Research tasks are T-INT-001 to T-INT-003.

@@ -6,10 +6,12 @@ import { overviewAr } from './overview.ar';
 import { laterAr } from './later.ar';
 import { liveMapAr } from './live-map.ar';
 import { cashHandInErrorsAr, cashHandInsAr } from './cash-hand-ins.ar';
+import { officeCashAr, officeCashErrorsAr } from './office-cash.ar';
 import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
 import { cashAnswerErrorsAr, cashAnswersAr } from './cash-answers.ar';
+import { claimErrorsAr, claimsAr } from './claims.ar';
 import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
 import { bannerErrorsAr, bannersAr } from './banners.ar';
 import { promotionErrorsAr, promotionsAr } from './promotions.ar';
@@ -29,10 +31,12 @@ export const ar: Messages = {
   banners: bannersAr,
   finance: financeAr,
   handIns: cashHandInsAr,
+  officeCash: officeCashAr,
   outgoing: outgoingAr,
   refunds: refundsAr,
   merchantCouriers: merchantCouriersAr,
   cashAnswers: cashAnswersAr,
+  claims: claimsAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -157,6 +161,7 @@ export const ar: Messages = {
 
   errors: {
     ...cashHandInErrorsAr,
+    ...officeCashErrorsAr,
     ...promotionErrorsAr,
     ...bannerErrorsAr,
     STORE_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
@@ -183,6 +188,7 @@ export const ar: Messages = {
     REVIEW_NOT_HIDDEN: 'هذا التقييم غير مخفي.',
     ...merchantCourierErrorsAr,
     ...cashAnswerErrorsAr,
+    ...claimErrorsAr,
     SUPPORT_TICKET_NOT_FOUND: 'هذه التذكرة غير موجودة.',
     SUPPORT_TICKET_CHANGED: 'غيّر شخص آخر هذه التذكرة. أُعيد تحميلها: راجعها وحاول مجددًا.',
     SUPPORT_TICKET_CLOSED: 'هذه التذكرة مغلقة.',
@@ -316,6 +322,8 @@ export const ar: Messages = {
     POLICY_NOT_FOUND: 'لا توجد سياسة كهذه.',
     NO_CASH_HELD: 'لا يحمل هذا المندوب نقدًا في هذا السوق.',
     CASH_CHANGED: 'تغيّر نقد المندوب منذ أن اطّلعت عليه. أُعيد تحميله: عُدّ مرة أخرى.',
+    POSTING_RULE_NOT_APPROVED:
+      'لم يعتمد محاسب قاعدة القيد الخاصة بهذه الخطوة، فلم يتغير شيء. يمكن إعادتها بعد الاعتماد.',
     FOUR_EYES_REQUIRED: 'يجب أن يوافق أو يرفض شخص غير الذي اقترح.',
     DISCREPANCY_STATE_CONFLICT: 'تغيّر هذا الفرق في الأثناء. أُعيد تحميله.',
     DISCREPANCY_NOT_RESOLVABLE: 'تُسوّى هنا حالات العجز فقط. الزيادات تنتظر مسار الاسترداد.',
@@ -563,6 +571,7 @@ export const ar: Messages = {
     availabilityOnly: 'التوفر فقط',
     tracked: 'تتبع الكميات',
     asksMissingItems: 'اسأل عما يُفعل عند نقص صنف',
+    sellsFood: 'يبيع الطعام (مهلة أقصر للبلاغ عن صنف)',
     hidesAddress: 'إخفاء العنوان الدقيق عن العملاء',
     regulated: 'خاضع للتنظيم: تُفحص المستندات عند كل طلب',
     requiredDocuments: 'المستندات المطلوبة قبل فتح الفرع',
@@ -1897,6 +1906,16 @@ export const ar: Messages = {
         verificationProvider: {
           ok: 'يمكن إرسال رموز الدخول إلى هذه الدولة',
           missing: 'لا يصل أي مزوّد رسائل إلى هذه الدولة، فلا يستطيع أحد التسجيل (المراسلة)',
+        },
+        onlinePaymentRules: {
+          ok: 'يمكن عرض الدفع الإلكتروني: قواعد قيد إتمامه معتمدة',
+          missing:
+            'لا يُعرض الدفع الإلكتروني عند الطلب: لم يعتمد محاسب قاعدة قيد تسليم الطلب المدفوع إلكترونيًا',
+        },
+        postingRules: {
+          ok: 'كل قواعد القيد المستخدمة معتمدة محاسبيًا',
+          missing:
+            'لم يعتمد محاسب كل قواعد القيد التي سيستخدمها هذا السوق، فلا يمكن فتحه في بيئة الإنتاج',
         },
       },
     },

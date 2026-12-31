@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>تُستخدم الكاميرا لتصوير صنف خاطئ أو ناقص في طلبك. The camera is used to photograph a wrong or missing item in your order.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>تُستخدم صورك لإرفاق صورة تختارها ببلاغ عن طلبك. Your photos are used to attach the one you choose to a report about your order.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location sets the delivery address so the courier can find you.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

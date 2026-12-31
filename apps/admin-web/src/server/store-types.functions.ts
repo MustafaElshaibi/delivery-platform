@@ -56,6 +56,7 @@ const fields = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE']),
   defaultInventoryMode: z.enum(['AVAILABILITY_ONLY', 'TRACKED']),
   asksMissingItems: z.boolean(),
+  sellsFood: z.boolean(),
   hidesAddress: z.boolean(),
   regulated: z.boolean(),
   requiredDocuments: z.array(z.enum(REQUIRABLE_DOCUMENTS)),

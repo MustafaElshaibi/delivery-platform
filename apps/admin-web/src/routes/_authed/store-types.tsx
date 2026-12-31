@@ -134,6 +134,7 @@ function TypeCard({
   });
   const flags = [
     type.asksMissingItems && t.storeTypes.asksMissingItems,
+    type.sellsFood && t.storeTypes.sellsFood,
     type.hidesAddress && t.storeTypes.hidesAddress,
     type.regulated && t.storeTypes.regulated,
   ].filter(Boolean);
@@ -265,6 +266,7 @@ function TypeForm({ type }: { type?: StoreType }) {
     defaultInventoryMode: (type?.defaultInventoryMode ?? 'AVAILABILITY_ONLY') as
       'AVAILABILITY_ONLY' | 'TRACKED',
     asksMissingItems: type?.asksMissingItems ?? false,
+    sellsFood: type?.sellsFood ?? true,
     hidesAddress: type?.hidesAddress ?? false,
     regulated: type?.regulated ?? false,
     requiredDocuments: (type?.requiredDocuments ?? []) as (typeof REQUIRABLE_DOCUMENTS)[number][],
@@ -294,7 +296,10 @@ function TypeForm({ type }: { type?: StoreType }) {
       await refresh();
     },
   });
-  const check = (key: 'asksMissingItems' | 'hidesAddress' | 'regulated', text: string) => (
+  const check = (
+    key: 'asksMissingItems' | 'sellsFood' | 'hidesAddress' | 'regulated',
+    text: string,
+  ) => (
     <CheckField
       label={text}
       checked={form[key]}
@@ -379,6 +384,7 @@ function TypeForm({ type }: { type?: StoreType }) {
       </SelectField>
       <div className="space-y-1">
         {check('asksMissingItems', t.storeTypes.asksMissingItems)}
+        {check('sellsFood', t.storeTypes.sellsFood)}
         {check('hidesAddress', t.storeTypes.hidesAddress)}
         {check('regulated', t.storeTypes.regulated)}
       </div>

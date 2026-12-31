@@ -21,6 +21,8 @@ import '../support/support_pages.dart';
 import 'amendment_card.dart';
 import 'cancel_order.dart';
 import 'cash_answer_card.dart';
+import 'claim_repository.dart';
+import 'claim_section.dart';
 import 'delivery_pin.dart';
 import 'order_courier.dart';
 import 'order_list.dart';
@@ -107,6 +109,7 @@ class OrderScreen extends ConsumerWidget {
           return RefreshIndicator(
             onRefresh: () {
               ref.invalidate(orderCourierProvider(orderId));
+              ref.invalidate(orderClaimsProvider(orderId));
               return ref.refresh(orderProvider(orderId).future);
             },
             child: SingleChildScrollView(
@@ -146,6 +149,8 @@ class OrderScreen extends ConsumerWidget {
                       child: Text(ended, key: const Key('order-closed-reason')),
                     ),
                   OrderCashSection(order: order),
+                  if (order.status == OrderDtoStatus.completed)
+                    OrderClaimsSection(order: order),
                   if (deliveryInProgress(order.deliveryStatus)) ...[
                     OrderCourierCard(orderId: orderId),
                     DeliveryPinCard(orderId: orderId),

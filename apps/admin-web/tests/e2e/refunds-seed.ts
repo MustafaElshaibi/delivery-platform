@@ -69,7 +69,7 @@ export async function seedDelivering(admin: string) {
   return { branch, courierId: applicant.userId, courierToken };
 }
 
-async function payableOf(orderId: string): Promise<bigint> {
+export async function payableOf(orderId: string): Promise<bigint> {
   return withDb(async (db) => {
     const r = await db.query<{ payable: string }>(
       'SELECT payable_minor::text AS payable FROM orders WHERE id = $1',
@@ -83,7 +83,7 @@ async function payableOf(orderId: string): Promise<bigint> {
  * The branch accepts and the courier delivers; `collected` is the cash the courier keeps. A card
  * order is handed over with the customer's delivery code, so their session is passed for it.
  */
-async function deliver(
+export async function deliver(
   admin: string,
   world: Awaited<ReturnType<typeof seedDelivering>>,
   orderId: string,

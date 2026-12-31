@@ -42,7 +42,7 @@ import {
   RequirePermissions,
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
-import { CASH_OVERPAYMENT_REASON } from '../domain/cash-refunds.js';
+import { CASH_OVERPAYMENT_REASON, ITEM_CLAIM_REASON } from '../domain/cash-refunds.js';
 import { MANUAL_REASONS } from '../domain/refunds.js';
 import { RefundRequestsService } from '../application/refund-requests.service.js';
 import { OrderParties } from '../../ordering/ordering.public.js';
@@ -161,7 +161,8 @@ export class RefundRequestDto {
   attemptId!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty() amountMinor!: string;
-  @ApiProperty({ enum: [...MANUAL_REASONS, CASH_OVERPAYMENT_REASON] }) reasonCode!: string;
+  @ApiProperty({ enum: [...MANUAL_REASONS, CASH_OVERPAYMENT_REASON, ITEM_CLAIM_REASON] })
+  reasonCode!: string;
   @ApiProperty() note!: string;
   @ApiProperty({ enum: STATUSES }) status!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) supersedesRefundId!: string | null;
@@ -282,7 +283,7 @@ export class AdminRefundsController {
   @ApiHeader(IDEMPOTENCY)
   @ApiOperation({
     summary:
-      'Propose a cash refund of the overpayment a courier kept (decided by a different person on the refund-requests routes; 409 CASH_REFUND_NOT_ALLOWED, CASH_OVERPAYMENT_NOT_IN_BOOKS, CASH_OVERPAYMENT_NOT_HANDED_IN, REFUND_LIMIT_EXCEEDED, CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED)',
+      'Propose a cash refund of the overpayment a courier kept, or retry the failed payment of a claim refund (decided by a different person on the refund-requests routes; 409 CASH_REFUND_NOT_ALLOWED, CASH_OVERPAYMENT_NOT_IN_BOOKS, CASH_OVERPAYMENT_NOT_HANDED_IN, REFUND_LIMIT_EXCEEDED, CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED)',
   })
   @ApiEnvelopedResponse(RefundRequestDto, { status: 201 })
   async proposeCash(

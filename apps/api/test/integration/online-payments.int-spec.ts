@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { onlineWorld, type OnlineWorld } from '../helpers/online-payments.js';
@@ -474,6 +475,81 @@ describe('Online payments (real API + PostgreSQL, fake sandbox provider)', () =>
       expect((await stored()).body.data.onlineAvailable).toBe(false);
     } finally {
       await w.enableOnline({ card: false, window: false });
+    }
+  });
+
+  it('never offers online for an order for a later time, on creating, reading or placing', async () => {
+    const market = w.geo.marketId;
+    await w.order.setPolicy(w.ops, 'order.scheduled', 'MARKET', market, {
+      enabled: true,
+      daysAhead: 3,
+      windowMinutes: 60,
+      minNoticeMinutes: 120,
+      answerMinutes: 30,
+      minAnswerMinutes: 10,
+      travelAllowanceMinutes: 30,
+      cancelDeadlineMinutes: 120,
+      completedOrdersForCash: 1,
+      newOpenOrders: 1,
+      establishedOpenOrders: 2,
+      defaultOrdersPerWindow: 5,
+    });
+    const types = await w.http().get('/api/v1/admin/store-types').set(w.ops).expect(200);
+    const type = (types.body.data as { id: string; code: string }[]).find(
+      (t) => t.code === 'RESTAURANT',
+    )!;
+    await w
+      .http()
+      .put(`/api/v1/admin/store-types/${type.id}/markets/${market}/later-orders`)
+      .set(w.ops)
+      .send({ allowed: true })
+      .expect(200);
+    await w
+      .http()
+      .put(`/api/v1/merchant/stores/${w.shop.storeId}/later-orders`)
+      .set(w.shop.owner)
+      .send({ enabled: true })
+      .expect(200);
+    // Cash for later needs a completed order (D-111).
+    const customer = await w.world.customer();
+    const { orderId } = await w.order.placeOrder(w.shop, w.productId, { customer });
+    await w.withOwner(async (db) => {
+      await db.query('BEGIN');
+      await db.query("SET LOCAL session_replication_role = 'replica'");
+      await db.query(`UPDATE orders SET status = 'COMPLETED', closed_at = now() WHERE id = $1`, [
+        orderId,
+      ]);
+      await db.query('COMMIT');
+    });
+    const { addressId } = await w.quoteOnline(customer);
+    const windows = await w
+      .http()
+      .get(`/api/v1/checkout/windows?storeId=${w.shop.storeId}`)
+      .set(customer.auth)
+      .expect(200);
+    const windowStartsAt = (windows.body.data.windows as { startsAt: string }[])[2]!.startsAt;
+    const quoted = (body: object) =>
+      w.http().post('/api/v1/checkout/quote').set(customer.auth).send(body);
+
+    const now = await quoted({ addressId, paymentMethod: 'CASH' }).expect(201);
+    expect(now.body.data.onlineAvailable).toBe(true);
+    const later = await quoted({ addressId, paymentMethod: 'CASH', windowStartsAt }).expect(201);
+    expect(later.body.data.onlineAvailable).toBe(false);
+    const read = await w
+      .http()
+      .get(`/api/v1/checkout/quotes/${later.body.data.quoteId}`)
+      .set(customer.auth)
+      .expect(200);
+    expect(read.body.data.onlineAvailable).toBe(false);
+    const online = await quoted({ addressId, paymentMethod: 'ONLINE', windowStartsAt });
+    const placed = await w
+      .http()
+      .post('/api/v1/orders')
+      .set(customer.auth)
+      .set('Idempotency-Key', `k-${randomUUID()}`)
+      .send({ quoteId: later.body.data.quoteId, addressId, paymentMethod: 'ONLINE' });
+    for (const res of [online, placed]) {
+      expect([res.status, res.body.error?.code]).toEqual([422, 'PAYMENT_METHOD_UNAVAILABLE']);
     }
   });
 

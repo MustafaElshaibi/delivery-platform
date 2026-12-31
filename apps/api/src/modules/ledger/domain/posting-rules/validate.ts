@@ -1,6 +1,6 @@
 import { ACCOUNT_CATALOGUE } from '../account-catalogue.js';
 import { MAX_AMOUNT_MINOR } from '../posting-rules.js';
-import type { AnyPostingRule, RuleLine } from './rule.js';
+import { type AnyPostingRule, PRODUCTION_GATES, type RuleLine } from './rule.js';
 
 const IDENTIFIER = /^[a-z][a-z0-9_.]{1,99}$/;
 
@@ -37,6 +37,9 @@ export function registryProblems(rules: readonly AnyPostingRule[]): string[] {
     }
     kindSource.set(rule.kind, rule.sourceType);
 
+    if (!PRODUCTION_GATES.includes(rule.productionGate)) {
+      problems.push(`${id}: the production gate side is not declared (D-055)`);
+    }
     if (rule.review.status === 'ACCOUNTING_APPROVED' && !rule.review.ref.trim()) {
       problems.push(`${id}: an approved rule must cite its approval reference`);
     }

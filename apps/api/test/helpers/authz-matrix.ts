@@ -43,6 +43,8 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payout_destinations.manage': ['FINANCE', 'SUPER_ADMIN'],
   'ledger.adjustments.propose': ['FINANCE', 'SUPER_ADMIN'],
   'ledger.adjustments.approve': ['FINANCE', 'SUPER_ADMIN'],
+  'office_cash.record': ['FINANCE', 'SUPER_ADMIN'],
+  'office_cash.approve': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'payments.outgoing.hold': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -210,6 +212,10 @@ export const ROUTES: Record<string, string[]> = {
     GET /orders/:orderId/delivery-pin
     POST /orders/:orderId/delivery-pin
     POST /orders/:orderId/cash-answer
+    GET /orders/:orderId/claims
+    POST /orders/:orderId/claims
+    POST /orders/:orderId/claims/:claimId/replacement-response
+    POST /orders/:orderId/claims/:claimId/replacement-received
   `),
   'merchant.portal': lines(`
     GET /merchant/applications
@@ -275,6 +281,11 @@ export const ROUTES: Record<string, string[]> = {
     POST /merchant/orders/:orderId/start-preparing
     POST /merchant/orders/:orderId/ready
     POST /merchant/orders/:orderId/confirm-return
+    GET /merchant/stores/:storeId/claims
+    GET /merchant/stores/:storeId/claims/:claimId/photo
+    POST /merchant/stores/:storeId/claims/:claimId/answer
+    POST /merchant/stores/:storeId/claims/:claimId/replacement
+    POST /merchant/stores/:storeId/claims/:claimId/replacement/withdraw
   `),
   'courier.work': lines(`
     GET /courier/me
@@ -305,6 +316,8 @@ export const ROUTES: Record<string, string[]> = {
     GET /courier/deliveries/:deliveryId/incident-evidence
     POST /courier/deliveries/:deliveryId/incident-evidence
     POST /courier/deliveries/:deliveryId/incident-evidence/:evidenceId/supersede
+    GET /courier/claims
+    POST /courier/claims/:claimId/answer
   `),
   'audit.read': [
     'GET /admin/system/storage',
@@ -345,6 +358,7 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'payments.providers.read': lines(`
     GET /admin/payment-providers
+    GET /admin/settlements/payout-providers
   `),
   'settlements.read': lines(`
     GET /admin/settlements/statements/:statementId/document
@@ -417,7 +431,18 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/ledger/adjustments/:adjustmentId/approve
     POST /admin/ledger/adjustments/:adjustmentId/reject
   `),
+  'office_cash.record': lines(`
+    POST /admin/office-cash/records
+  `),
+  'office_cash.approve': lines(`
+    POST /admin/office-cash/records/:recordId/confirm
+    POST /admin/office-cash/records/:recordId/reject
+  `),
   'accounting.read': lines(`
+    GET /admin/office-cash/overview
+    GET /admin/office-cash/records
+    GET /admin/office-cash/records/:recordId
+    GET /admin/office-cash/records/:recordId/evidence
     GET /admin/accounting/report-documents/:report
     GET /admin/accounting/report-documents/:report/file
     GET /admin/choices/ledger-accounts
@@ -448,6 +473,8 @@ export const ROUTES: Record<string, string[]> = {
     PATCH /admin/payment-providers/:id
     PUT /admin/payment-providers/routes
     POST /admin/payment-providers/:id/test-connection
+    PUT /admin/settlements/payout-providers/:providerKey/webhook-secret
+    DELETE /admin/settlements/payout-providers/:providerKey/previous-webhook-secret
   `),
   'payments.read': lines(`
     GET /admin/cash-refunds
@@ -455,6 +482,9 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/orders/:orderId/refunds
     GET /admin/payment-cases
     GET /admin/payment-cases/:id
+    GET /admin/claims
+    GET /admin/claims/:claimId
+    GET /admin/claims/:claimId/photo
   `),
   'payments.reconcile': lines(`
     POST /admin/payment-cases/:id/recheck
@@ -475,10 +505,15 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/orders/:orderId/cash-refund-requests
     POST /admin/orders/:orderId/refund-requests
     POST /admin/refund-requests/:id/cancel
+    POST /admin/claims/:claimId/proposals
+    POST /admin/claim-proposals/:proposalId/withdraw
+    POST /admin/claims/:claimId/replacement-outcome
   `),
   'refunds.approve': lines(`
     POST /admin/refund-requests/:id/approve
     POST /admin/refund-requests/:id/reject
+    POST /admin/claim-proposals/:proposalId/approve
+    POST /admin/claim-proposals/:proposalId/reject
   `),
   'refunds.disburse': lines(`
     GET /admin/refund-disbursements/:id/evidence
@@ -561,6 +596,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/delivery-incidents/:incidentId/resolve
     POST /admin/delivery-incidents/:incidentId/evidence
     POST /admin/delivery-incidents/:incidentId/evidence/:evidenceId/supersede
+    POST /admin/claims/:claimId/courier-reviews
+    POST /admin/claim-courier-reviews/:reviewId/confirm
+    POST /admin/claim-courier-reviews/:reviewId/reject
   `),
   'geo.manage': lines(`
     GET /admin/geo/countries
@@ -1038,8 +1076,33 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/cash-discrepancies/:id/approve': yes,
   'POST /admin/cash-discrepancies/:id/reject': yes,
   'POST /admin/cash-answers/:id/review': yes,
+  'POST /orders/:orderId/claims': no(OWN_ORDER),
+  'POST /orders/:orderId/claims/:claimId/replacement-response': no(OWN_ORDER),
+  'POST /orders/:orderId/claims/:claimId/replacement-received': no(OWN_ORDER),
+  'POST /merchant/stores/:storeId/claims/:claimId/answer': no(
+    'the store says what happened; moves no money',
+  ),
+  'POST /merchant/stores/:storeId/claims/:claimId/replacement': no(
+    'offers to send an item; moves no money',
+  ),
+  'POST /merchant/stores/:storeId/claims/:claimId/replacement/withdraw': no(
+    'takes back an offer; moves no money',
+  ),
+  'POST /courier/claims/:claimId/answer': no(COURIER),
+  'POST /admin/claims/:claimId/proposals': yes,
+  'POST /admin/claim-proposals/:proposalId/withdraw': yes,
+  'POST /admin/claim-proposals/:proposalId/approve': yes,
+  'POST /admin/claim-proposals/:proposalId/reject': yes,
+  'POST /admin/claims/:claimId/replacement-outcome': no(
+    'records what happened; a decision still needs two people',
+  ),
+  'POST /admin/claims/:claimId/courier-reviews': no('a finding only; nothing is charged'),
+  'POST /admin/claim-courier-reviews/:reviewId/confirm': no('a finding only; nothing is charged'),
+  'POST /admin/claim-courier-reviews/:reviewId/reject': no('a finding only; nothing is charged'),
 
   // Settlement, payouts, destinations, collections, ledger corrections.
+  'PUT /admin/settlements/payout-providers/:providerKey/webhook-secret': yes,
+  'DELETE /admin/settlements/payout-providers/:providerKey/previous-webhook-secret': yes,
   'POST /admin/settlements/runs': yes,
   'POST /admin/settlements/statements/:statementId/submit': yes,
   'POST /admin/settlements/statements/:statementId/void': yes,
@@ -1072,6 +1135,9 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/ledger/adjustments': yes,
   'POST /admin/ledger/adjustments/:adjustmentId/approve': yes,
   'POST /admin/ledger/adjustments/:adjustmentId/reject': yes,
+  'POST /admin/office-cash/records': yes,
+  'POST /admin/office-cash/records/:recordId/confirm': yes,
+  'POST /admin/office-cash/records/:recordId/reject': yes,
 
   // Configuration: policies, pricing, providers.
   'PUT /admin/policies/:key/scopes/:scope': byPolicy,
@@ -1150,6 +1216,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'order.acceptance': false,
   'order.scheduled': false,
   'payment.methods': true,
+  'payments.online_store_courier': true,
   'payments.online_collection': true,
   'order.minimum': true,
   'ordering.amendments': false,
@@ -1168,7 +1235,9 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'settlement.courier_schedule': true,
   'settlement.payouts': true,
   'settlement.reconciliation': true,
+  'settlement.destination_after_return': true,
   'ledger.adjustments': true,
+  'accounting.office_cash': true,
   'settlement.courier_receivable_offset': true,
   'courier.cash_limit': true,
   'merchant.debt_limit': true,
@@ -1176,6 +1245,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'courier.cash_remittance': true,
   'courier.own_change': true,
   'payments.cash_answer': true,
+  'orders.item_claims': true,
   'payments.reconciliation': true,
   'payments.webhooks': true,
   'retention.payment_webhook_payloads': true,

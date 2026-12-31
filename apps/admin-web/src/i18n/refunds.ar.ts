@@ -18,6 +18,8 @@ export const refundErrorsAr: Record<keyof typeof refundErrorsEn, string> = {
   VERSION_CONFLICT: 'غيّر شخص ما هذا السجل في الأثناء. أُعيد تحميله: راجعه ثم حاول مجددًا.',
   ALLOCATION_REQUIRED: 'هذا الطلب مكتمل: حدّد من يتحمّل الردّ.',
   ALLOCATION_UNBALANCED: 'مجموع الأجزاء لا يساوي مبلغ الردّ مع عكس خصم المنصة.',
+  ALLOCATION_DELIVERY_FEE_NOT_PLATFORM:
+    'وصّل المتجر هذا الطلب وأخذ رسم التوصيل. ضع هذا المبلغ في حصة التاجر.',
   ALLOCATION_NOT_APPLICABLE: 'ردّ الزيادة لا توزيع له: إنه مال العميل.',
   NOTE_REQUIRED: 'اكتب ملاحظة (3 أحرف على الأقل).',
   CASH_REFUND_NOT_ALLOWED: 'لا شيء يُردّ نقدًا: لا يُعاد إلا المبلغ الزائد الذي احتفظ به المندوب.',
@@ -82,6 +84,7 @@ export const refundsAr: typeof refundsEn = {
     GOODWILL: 'ترضية',
     OTHER: 'سبب آخر',
     CASH_OVERPAYMENT_KEPT: 'دفع العميل أكثر واحتفظ المندوب بالزيادة',
+    ITEM_CLAIM: 'بلاغ عن صنف خاطئ أو ناقص',
   },
   origin: { AUTOMATIC: 'تلقائي', MANUAL: 'اقترحه موظف' } as Record<string, string>,
   channel: {

@@ -1,3 +1,4 @@
+import { OFFICE_CASH_ACCOUNTS } from './office-cash-accounts.js';
 import type { LedgerOwnerType, LedgerSide } from './posting-rules.js';
 
 export type AccountType = 'ASSET' | 'LIABILITY' | 'REVENUE' | 'EXPENSE' | 'EQUITY';
@@ -168,6 +169,15 @@ export const ACCOUNT_CATALOGUE = {
     nameEn: 'Cash loss',
     nameAr: 'خسارة النقد',
   },
+  // D-173j: refunds the platform bears are an expense, not a discount.
+  expense_customer_refunds: {
+    owner: 'PLATFORM',
+    type: 'EXPENSE',
+    normalSide: 'DEBIT',
+    nameEn: 'Customer refunds',
+    nameAr: 'مبالغ مردودة للعملاء',
+    proposed: true,
+  },
   expense_processing_fees: {
     owner: 'PLATFORM',
     type: 'EXPENSE',
@@ -175,6 +185,7 @@ export const ACCOUNT_CATALOGUE = {
     nameEn: 'Processing fees',
     nameAr: 'رسوم المعالجة',
   },
+  ...OFFICE_CASH_ACCOUNTS,
 } as const satisfies Record<string, CatalogueAccount>;
 
 export type AccountCode = keyof typeof ACCOUNT_CATALOGUE;

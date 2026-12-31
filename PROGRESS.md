@@ -1,11 +1,18 @@
 # Progress
 
-_Last updated: 2026-12-28, session 76 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2026-12-30, session 78 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **81, production gate for posting rules** (2026-12-30): a production server refuses postings that can wait, and does not offer online payment, until an accountant approves the rules; online orders at store-courier branches post correctly, off by default (T-SETTLEMENT-002). All rules are still development rules. [Note](docs/sessions/2026-12-30-session-81-posting-rules.md)
+- **82, Stripe against a real test account** (2026-12-30): the adapter, refunds and webhooks ran against Stripe test mode, and three defects were fixed (T-PAYMENT-007). No migration. Stripe's hosted page and delivery to a real webhook endpoint are not tried yet; production card payments stay disabled. [Note](docs/sessions/2026-12-30-session-82-stripe-test-run.md)
+- **79, wrong or missing items** (2026-12-30): customers report an item with a photo, the store and courier answer, and two people decide (T-PAYMENT-009). Development posting rules, off by default and refused in production until an accountant confirms them. One migration. Not yet tried on a real phone. [Note](docs/sessions/2026-12-30-session-79-item-claims.md)
+- **80, office and courier cash** (2026-12-30): bank deposits, office counts, courier repayments, extra cash, company transfers and bank charges, each decided by a second person (T-SETTLEMENT-008). Development posting rules, off by default and refused in production until an accountant confirms them. Two migrations. Deploy the API before the console. [Note](docs/sessions/2026-12-30-session-80-office-cash.md)
+- **77, payout follow-ups** (2026-12-30): a bank account is verified again after a returned payout (D-052, on by default), the payout provider's webhook secret can be replaced safely, and a bank return can be approved from the console again (T-SETTLEMENT-007). One migration. Deploy the API before the console. Only D-050 is still open. [Note](docs/sessions/2026-12-30-session-77-payout-followups.md)
+- **78, checking the reports** (2026-12-30): browser suite, screens and files of T-SETTLEMENT-010 checked, seven defects fixed. No migration. Not yet opened in Microsoft Office. [Note](docs/sessions/2026-12-30-session-78-report-checks.md)
+- **Phase 8 accounting choices** (2026-12-30): the owner approved D-173a to D-173l, D-052, D-055, D-056, D-057 and D-060 as development rules. An accountant must still confirm them. See [`docs/open-decisions.md`](docs/open-decisions.md).
 - **76, the full map in the apps** (2026-12-28): both apps draw the vector map like the consoles, not only the pictures of Aden and Ad Dali (T-MAPS-008). Apps only: no API change, no migration. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-76-full-map-in-apps.md)
 - **75, paying by card in the customer app** (2026-12-28): Stripe in test mode, for staging only (T-PAYMENT-010, D-174). No migration. Deploy the API and worker before the console and the apps. Never run with a real Stripe account, and not seen on a phone. [Note](docs/sessions/2026-12-28-session-75-card-checkout.md)
 - **74, the courier's name, a call and messages** (2026-12-28): the customer sees who brings the order and can call or write; the courier can write back; staff read a conversation for a complaint, audited (T-DELIVERY-015, D-172). One migration. Deploy the API before the console and the apps. Customers see the courier's own number until calls are switched off. Not yet seen on a phone. [Note](docs/sessions/2026-12-28-session-74-courier-contact.md)
@@ -62,12 +69,14 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 21/23 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
 | P7 Notifications and maps | 11/14 | Real delivery tests (T-NOTIFY-007); Photon data and route check in Aden (T-MAPS-004); the new app maps on a phone (T-MAPS-006) |
-| P8 Payments and settlements | 14/21 | Missing cash postings and refunds on cash orders, waiting for the accountant (T-SETTLEMENT-008, T-PAYMENT-009); a run with a Stripe test account (T-PAYMENT-007, 010); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
+| P8 Payments and settlements | 14/21 | Accountant approval of the posting rules (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007); open choices on office cash (T-SETTLEMENT-008); a phone test and the goodwill limit for item claims (T-PAYMENT-009); Stripe's hosted page and a real webhook endpoint (T-PAYMENT-007); paying by card in the app on staging and on a phone (T-PAYMENT-010); opening the report files in Microsoft Office (T-SETTLEMENT-010) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
 | P11 Growth | 18/23 | Delivery instructions, map improvements, store reminder, home banners, favourites and order again, catalogue import, store types, customer home by category, prescription products, search, store pictures, store applications, offers, answering a changed order and picture removal by Operations done; code split waits for the accountant (T-PROMO-002), customer terms for a lawyer (T-ORDER-014); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
+
+Phase 8 with the card checkout (2026-12-31, `be4746db`, one full run without failures or reruns): lint, format, types, rules, build, schema drift and OpenAPI checks pass. API unit 1,034 passed, 17 skipped; API e2e 18; integration 2,112 passed, 5 skipped; web unit 211 admin and 85 merchant; Playwright 59 admin and 20 merchant; Flutter core 126, customer 486, courier 218. The live Stripe suites (17 and 3 tests) passed on `16fd04dd` and were skipped in this run. Run on Node 22, not 24. Not run: a phone, Microsoft Office.
 
 Session 68 (2026-12-26, T-SETTLEMENT-010 and T-WEB-019, on its branch, with `main` including push merged in): lint, format, types, build, rules and OpenAPI checks pass. API unit 950 passed, 3 skipped; API e2e 18; web unit 190 admin and 82 merchant. Integration before that merge: 1,928 passed, 2 skipped, 1 failed in a new test, fixed; after it only the changed suites, 30 passed. Not run: Playwright, the mobile journeys, the Flutter tests, schema drift.
 
@@ -104,7 +113,7 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 ## Open issues
 
 - **CI runs in two places since 2026-12-27.** GitHub Actions is on again (the repository is public, so its runners are free) and the owner's Woodpecker server still runs the same checks ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)). A branch made before 2026-12-23 must merge `main` first.
-- **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
+- **No posting rule is approved.** Every rule is DEVELOPMENT until an accountant reviews it. A production server refuses the postings that can wait and does not offer online payment, but cash deliveries still post (D-055). Payouts are refused in production unless enabled by a setting.
 - **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 7 medium and 10 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
 - **Web sessions:** token-refresh de-duplication is per process, so several instances need sticky sessions or a shared store. The merchant web server code is a copy of the admin one, so security fixes go into both.
@@ -113,11 +122,11 @@ Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint
 
 ## Not done or not verified
 
-- No server exists yet. Deployment, HTTPS with a local certificate, backups and restore were tried locally only; Let's Encrypt and the firewall rules were not tried (T-OPS-005), and no recovery time is claimed.
+- No production server exists yet; a staging server is mentioned in sessions 63 and 76. Deployment, HTTPS with a local certificate, backups and restore were tried locally only; Let's Encrypt and the firewall rules were not tried (T-OPS-005), and no recovery time is claimed.
 - Early versions of both apps ran on one Android phone (last in session 29). Screens built since were not seen on a device, iOS was never tried, and push with the app closed needs a Firebase project.
 - The map was built and served on a development machine only; it needs the first server, and its licence points need confirming ([`docs/maps.md`](docs/maps.md)).
 - No real SMS, WhatsApp or email message was sent, so production sign-in codes and invitation emails do not work yet (D-019).
-- Stripe was tested with a fake provider and stubs, never with a live test account.
+- Stripe was tried with a real test account through its API (T-PAYMENT-007). Its hosted payment page and delivery to a real webhook endpoint were not.
 - Alerts have rules and tests but no metrics service or alert channel. Load scripts have no measured run on a server.
 - The image publishing workflow has never run, and no production key rotation was done.
 - Production retention purges stay off until the legal review (D-023).

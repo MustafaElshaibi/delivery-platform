@@ -4,6 +4,11 @@ import { PostingService } from '../../ledger/ledger.public.js';
 import type { DisbursementChannel } from '../domain/cash-refunds.js';
 import type { RefundAllocation, RefundLiability } from '../domain/refunds.js';
 
+/** Who bears a claim's refund: the store (and the commission given back), or the platform. */
+export type ClaimSplit =
+  | { bearer: 'STORE'; merchantDebitMinor: bigint; commissionMinor: bigint }
+  | { bearer: 'PLATFORM'; expenseMinor: bigint };
+
 interface Where {
   marketId: string;
   currency: string;
@@ -94,6 +99,37 @@ export class RefundPostingsService {
       input: { customerId: p.customerId, amountMinor: p.amountMinor },
       description: 'Cash overpayment refund liability',
       metadata: { orderId: p.orderId, paymentId: p.paymentId },
+    });
+  }
+
+  /** A decided claim for a wrong or missing item (T-PAYMENT-009, D-173i, D-173j). */
+  async claimLiability(
+    tx: TransactionClient,
+    p: Where & {
+      rootRefundId: string;
+      customerId: string;
+      merchantId: string;
+      claimId: string;
+      split: ClaimSplit;
+    },
+  ): Promise<void> {
+    const store = p.split.bearer === 'STORE';
+    await this.posting.record(tx, {
+      rule: store ? 'refund.liability.item_claim_store' : 'refund.liability.item_claim_platform',
+      sourceId: p.rootRefundId,
+      marketId: p.marketId,
+      currency: p.currency,
+      input:
+        p.split.bearer === 'STORE'
+          ? {
+              customerId: p.customerId,
+              merchantId: p.merchantId,
+              merchantDebitMinor: p.split.merchantDebitMinor,
+              commissionMinor: p.split.commissionMinor,
+            }
+          : { customerId: p.customerId, amountMinor: p.split.expenseMinor },
+      description: 'Wrong or missing item refund liability',
+      metadata: { orderId: p.orderId, paymentId: p.paymentId, claimId: p.claimId },
     });
   }
 

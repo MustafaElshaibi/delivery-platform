@@ -11,12 +11,14 @@ import { overviewEn } from './overview.en';
 import { laterEn } from './later.en';
 import { liveMapEn } from './live-map.en';
 import { cashHandInErrorsEn, cashHandInsEn } from './cash-hand-ins.en';
+import { officeCashEn, officeCashErrorsEn } from './office-cash.en';
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
 import { refundErrorsEn, refundsEn } from './refunds.en';
 import { bannerErrorsEn, bannersEn } from './banners.en';
 import { promotionErrorsEn, promotionsEn } from './promotions.en';
 import { cashAnswerErrorsEn, cashAnswersEn } from './cash-answers.en';
+import { claimErrorsEn, claimsEn } from './claims.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
@@ -24,10 +26,12 @@ export const en = {
   banners: bannersEn,
   finance: financeEn,
   handIns: cashHandInsEn,
+  officeCash: officeCashEn,
   outgoing: outgoingEn,
   refunds: refundsEn,
   merchantCouriers: merchantCouriersEn,
   cashAnswers: cashAnswersEn,
+  claims: claimsEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -153,6 +157,7 @@ export const en = {
 
   errors: {
     ...cashHandInErrorsEn,
+    ...officeCashErrorsEn,
     ...promotionErrorsEn,
     ...bannerErrorsEn,
     STORE_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
@@ -180,6 +185,7 @@ export const en = {
     REVIEW_NOT_HIDDEN: 'This review is not hidden.',
     ...merchantCourierErrorsEn,
     ...cashAnswerErrorsEn,
+    ...claimErrorsEn,
     SUPPORT_TICKET_NOT_FOUND: 'This ticket does not exist.',
     SUPPORT_TICKET_CHANGED:
       'Someone else changed this ticket. It was reloaded: check it and try again.',
@@ -330,6 +336,8 @@ export const en = {
     PIN_NOT_AVAILABLE: 'This delivery has no code to confirm any more. It was reloaded.',
     NO_CASH_HELD: 'This courier holds no cash in this market.',
     CASH_CHANGED: "The courier's cash changed since you looked. It was reloaded: count again.",
+    POSTING_RULE_NOT_APPROVED:
+      'An accountant has not approved the posting rule for this step, so nothing was changed. It can be repeated after approval.',
     FOUR_EYES_REQUIRED: 'Someone other than the person who proposed it must approve or reject it.',
     DISCREPANCY_STATE_CONFLICT: 'This difference changed meanwhile. It was reloaded.',
     DISCREPANCY_NOT_RESOLVABLE:
@@ -579,6 +587,7 @@ export const en = {
     availabilityOnly: 'Availability only',
     tracked: 'Tracked quantities',
     asksMissingItems: 'Ask what to do if an item is missing',
+    sellsFood: 'Sells food (shorter time to report an item)',
     hidesAddress: 'Hide the exact address from customers',
     regulated: 'Regulated: documents are checked on every order',
     requiredDocuments: 'Documents needed before a branch opens',
@@ -1914,6 +1923,16 @@ export const en = {
         verificationProvider: {
           ok: 'Sign-in codes can be sent to this country',
           missing: 'No SMS provider reaches this country, so nobody can sign up (Messaging)',
+        },
+        onlinePaymentRules: {
+          ok: 'Online payment can be offered: its completion rules are approved',
+          missing:
+            'Online payment is not offered at checkout: an accountant has not approved the rule that records a delivered online order',
+        },
+        postingRules: {
+          ok: 'Every posting rule in use has accounting approval',
+          missing:
+            'An accountant has not approved all the posting rules this market would use, so it cannot open in production',
         },
       },
     },

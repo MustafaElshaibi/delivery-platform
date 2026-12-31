@@ -331,7 +331,7 @@ It runs in the same statement as the refund change, so the invariant holds **wit
      3. If it is `CREATED` or `UNKNOWN` from a failed create, reuse it (same key).
      4. If it is `PENDING`, return `409 PAYMENT_IN_PROGRESS`.
      5. Otherwise, if under `max_attempts` and no PRIMARY exists, resolve the route **for a new attempt only** and insert attempt n+1 `CREATED` (A1).
-   - **Outside a tx:** `provider.initiate({attemptId, idempotencyKey, paymentId, marketId, money, returnUrls, expiresAt: payment_deadline})`.
+   - **Outside a tx:** `provider.initiate({attemptId, idempotencyKey, paymentId, marketId, money, returnUrls, expiresAt: payment_deadline, attemptCreatedAt})`. Everything sent must be the same on a replay; a time the adapter derives (Stripe's `expires_at`) counts from `attemptCreatedAt`, never from the clock. A definitive 4xx refusal is `DECLINED` (A4).
    - **Tx B:** lock again, then apply A2, A3 or A4, and record a transition.
    - **Response:** `{ redirectUrl, expiresAt, attemptId }`. The URL is the only sensitive datum, it is returned only to the order's customer, and it is not logged.
 4. **Return page.** `GET /orders/:id/payment` returns the obligation and attempt status. It **never** accepts a success claim. If the attempt is non-terminal, it may append a rate-limited `payment.sync_requested` outbox event: a provider *read*, applied through the same function.
@@ -540,6 +540,7 @@ Cash refunds cover an overpayment kept by the courier, or a failed provider refu
 - **States:** recording a disbursement moves the refund `REQUESTED → PROCESSING`; confirming it, `SUCCEEDED`; rejecting it, `FAILED` (R4: reserve released, liability kept in `refunds_payable`). A new cash proposal with `supersedesRefundId` retries a failed cash refund, posting no second liability. No reconciliation case is opened: the queue is for provider evidence, and failed cash refunds are listed by `GET /admin/cash-refunds?status=FAILED`.
 - **Four eyes:** the confirmer or rejecter is never the recorder; the approver is never the proposer. Approver and recorder may be the same person.
 - **Amounts (D-043):** `amount_minor` equals the refund; `paid_minor = amount_minor + rounding_minor`. A handover is rounded up to `markets.cash_rounding_minor` (snapshotted); the difference is debited to `cash_rounding_result`. A bank transfer is exact. Counters move by the refund amount.
+- **Item claims (T-PAYMENT-009):** an approved claim is the second source of cash refunds (reason `ITEM_CLAIM`, `refund_requests.item_claim_id`), created already approved by the claim's second person, and paid through the same disbursement. Never more than the customer paid for the items after discounts (plus the delivery fee when the whole order is claimed) minus what claims already give back. Where the market uses the office cash records (settlement-lifecycle §13), a cash handover is confirmed only if the office holds that much (`OFFICE_CASH_INSUFFICIENT`; the refund stays waiting); an approved, unpaid claim counts as money owed in the company transfer limit.
 - **Database barriers:** the triggers require the matching disbursement state for every cash refund transition, the overpayment limit under a lock on the payment row, the recorder's own finished private evidence, and a superseding cash refund only of a failed **cash** refund.
 - **D-031 (open):** repaying a failed provider refund in cash is refused with `409 CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED` and by the trigger. **D-032 (open):** no refund of goods on a completed cash order.
 - **Not built:** the `cash_discrepancies` `OVERPAYMENT_KEPT` row stays `OPEN` (its resolutions cover shortages only); no customer-supplied bank details (the evidence file carries the proof).
@@ -635,6 +636,7 @@ Notes:
 
 - The P8b revised totals are illustrative line-allocation arithmetic. The real revision recomputes through `computeQuote` (ADR-0035), and the posting uses the revision's stored totals.
 - P12 needs provider payout and balance data (a T-SETTLEMENT task, `settlementInfo` capability). It is listed so the clearing account has a defined exit. P12 depends on the D-018a settlement model: with Stripe Connect, flows to merchants differ.
+- The fee of a capture booked to `unapplied_provider_receipts` (P11a) is posted as P2 too, at the capture or when the provider reports it later, once (D-060). A capture that is not identified as ours records no fee.
 - A fee in a currency other than the attempt's is **not posted**. It opens `FEE_CURRENCY_MISMATCH`.
 
 **Accounting-review questions (not decisions):**

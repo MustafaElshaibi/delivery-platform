@@ -45,6 +45,8 @@ Common module codes (each section below lists more):
 
 Step-up (ADR-0027): `POST /auth/step-up` `{code|recoveryCode}` (accounts with MFA) or `{password}`; 422 `STEP_UP_FAILED`. Sensitive actions answer 403 `RECENT_AUTH_REQUIRED`, `details[{field:"method", issue:"totp"|"password"}]`.
 
+**Production posting gate (D-055).** With `NODE_ENV=production`, a request whose posting needs accounting approval (order completion of an online order, statement approval, adjustments, manual courier additions, compensation, a refund after completion, discrepancy resolution, office loss or employee debt) answers `422 POSTING_RULE_NOT_APPROVED` with `details: [{ field: "postingRule", issue: "<rule key>" }]`, and changes nothing. It can be retried once the rule is approved. Online payment is not offered or accepted (`422 PAYMENT_METHOD_UNAVAILABLE`) while the completion rule it would need is unapproved. Market activation reports the `postingRules` and `onlinePaymentRules` readiness items. See settlement-lifecycle §8.3.
+
 ## Endpoint index
 
 Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant member with a permission), `K` (courier), `A` (platform admin role), `S` (support), and `sig` (provider signature).
@@ -253,7 +255,7 @@ Scopes: `STORE > MERCHANT > ZONE_PAIR (delivery fee only) > SERVICE_AREA > CITY 
 
 ### Cart, checkout and orders (customer) — cart and quote **[Implemented]** (T-CART-001, T-PRICING-002)
 
-Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (also ONLINE for a `STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM` branch, D-056), `DELIVERY_UNAVAILABLE` (a `STORE_ONLY` branch with no approved courier covering it; re-checked when the order is created), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ADDRESS_MARKET_MISMATCH` (the branch is in another market than the address), `ADDRESS_MARKET_UNAVAILABLE` (the bound market no longer serves the pin), `MARKET_AMBIGUOUS` (409, unbound address where markets overlap), `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`, `PRESCRIPTION_REQUIRED`; 404 `ADDRESS_NOT_FOUND`. T-CATALOG-005 (D-069): a product that needs a prescription is refused with 422 `PRESCRIPTION_REQUIRED` (`details: [{field: <productId>, issue: <product name>}]`) when it is added to a cart, when its cart quantity is changed, when quoted and when ordered; `GET /cart` shows the line with `available: false`, `unavailableReason: "PRESCRIPTION_REQUIRED"` and its `productName`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
+Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (also ONLINE for a `STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM` branch unless the market policy `payments.online_store_courier` is on, D-056), `DELIVERY_UNAVAILABLE` (a `STORE_ONLY` branch with no approved courier covering it; re-checked when the order is created), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ADDRESS_MARKET_MISMATCH` (the branch is in another market than the address), `ADDRESS_MARKET_UNAVAILABLE` (the bound market no longer serves the pin), `MARKET_AMBIGUOUS` (409, unbound address where markets overlap), `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`, `PRESCRIPTION_REQUIRED`; 404 `ADDRESS_NOT_FOUND`. T-CATALOG-005 (D-069): a product that needs a prescription is refused with 422 `PRESCRIPTION_REQUIRED` (`details: [{field: <productId>, issue: <product name>}]`) when it is added to a cart, when its cart quantity is changed, when quoted and when ordered; `GET /cart` shows the line with `available: false`, `unavailableReason: "PRESCRIPTION_REQUIRED"` and its `productName`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
 
 
 | Method | Path | Auth | Notes |
@@ -544,7 +546,7 @@ The design of every report is the policy `platform.report_design` (PLATFORM scop
 | GET | `/admin/refund-requests` **[Implemented, T-PAYMENT-004 S4]** | A (`payments.read`) | Lists manual refund proposals (`?status=`, `?orderId=`), newest first, [paged](#capped-finance-lists) |
 | GET | `/admin/orders/:orderId/refunds` **[Implemented, T-WEB-016]** | A (`payments.read`) | Read only. `{ orderId, currency, refundableMinor, refundableMethod, refunds[] }`; each refund: `id, method (PROVIDER/CASH), status, amountMinor, currency, origin (AUTOMATIC/MANUAL), reasonCode, createdAt, settledAt, supersedesRefundId` (no provider references or payloads). `refundableMinor` is the largest amount a new proposal would accept now, by the proposal's own checks, and `refundableMethod` says which proposal route; both null when nothing can be proposed. Waiting proposals do not lower it. Information only: the proposal checks again under its locks, and a retry of a failed refund is not included. `404 ORDER_NOT_FOUND` |
 | POST | `/admin/orders/:orderId/refund-requests` **[Implemented, T-PAYMENT-004 S4]** | A (`refunds.propose`, recent sign-in) | Proposes a manual refund `{ amountMinor (minor units, string), reasonCode, note, attemptId?, supersedesRefundId? }`. Requires `Idempotency-Key`. Only for a COMPLETED or closed order whose own captured payment can still cover the amount; `409 USE_CANCELLATION` while the order is open, `409 REFUND_LIMIT_EXCEEDED` over the refundable amount. A retry of a FAILED refund repeats its amount and books no second liability |
-| POST | `/admin/refund-requests/:id/approve` **[Implemented, T-PAYMENT-004 S4]** | A (`refunds.approve`, recent sign-in) | `{ expectedVersion, note?, allocation? }`. A DIFFERENT user from the proposer (by user id, even a super admin: `403 FOUR_EYES_REQUIRED`, also a database CHECK). After completion the approver must state who bears the refund (`allocation`, D-032; `422 ALLOCATION_REQUIRED` / `ALLOCATION_UNBALANCED`). Creates the refund in the same transaction; the provider is called afterwards by the worker. Requires `Idempotency-Key` |
+| POST | `/admin/refund-requests/:id/approve` **[Implemented, T-PAYMENT-004 S4]** | A (`refunds.approve`, recent sign-in) | `{ expectedVersion, note?, allocation? }`. A DIFFERENT user from the proposer (by user id, even a super admin: `403 FOUR_EYES_REQUIRED`, also a database CHECK). After completion the approver must state who bears the refund (`allocation`, D-032; `422 ALLOCATION_REQUIRED` / `ALLOCATION_UNBALANCED`; `400 ALLOCATION_DELIVERY_FEE_NOT_PLATFORM` when a store courier delivered an online order and the delivery fee is put in the platform column). Creates the refund in the same transaction; the provider is called afterwards by the worker. Requires `Idempotency-Key` |
 | POST | `/admin/refund-requests/:id/reject` **[Implemented, T-PAYMENT-004 S4]** | A (`refunds.approve`, recent sign-in) | `{ expectedVersion, note }`. Requires `Idempotency-Key` |
 | POST | `/admin/refund-requests/:id/cancel` **[Implemented, T-PAYMENT-004 S4]** | A (`refunds.propose`; the proposer or a holder of `refunds.approve`, recent sign-in) | `{ expectedVersion }`. Requires `Idempotency-Key` |
 | POST | `/admin/orders/:orderId/cash-refund-requests` **[Implemented, T-PAYMENT-004 S7]** | A (`refunds.propose`, recent sign-in) | `{ amountMinor, note, supersedesRefundId? }`, `Idempotency-Key`. Proposes repaying the overpayment a courier kept; decided on the `refund-requests` routes above (no `allocation`; `422 ALLOCATION_NOT_APPLICABLE`). `409` `CASH_REFUND_NOT_ALLOWED`, `CASH_OVERPAYMENT_NOT_IN_BOOKS`, `CASH_OVERPAYMENT_NOT_HANDED_IN`, `REFUND_LIMIT_EXCEEDED`, `REFUND_NOT_SUPERSEDABLE`, `CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED` (D-031). Proposal views now carry `method` (`PROVIDER`/`CASH`) and `attemptId` is null for cash |
@@ -980,10 +982,15 @@ The action routes answer with the updated statement. A stale `expectedVersion` i
 **R7:** `POST /api/v1/settlements/payout-webhooks/:providerKey` is public and signature-verified (not in OpenAPI); de-duplicated per provider event. Manual outcome routes (`mark-sent`, `confirm`, `report-failed`, `report-unknown`) refuse a `PROVIDER` payout (`PAYOUT_USE_EXECUTE`, `PAYOUT_PROVIDER_OUTCOME`). `PROVIDER` is accepted in `settlement.payouts.methods` but a payout is only prepared with `PAYOUT_PROVIDER=fake-sandbox` and never in production (422 `PAYOUT_PROVIDER_NOT_AVAILABLE`). `settlement.reconciliation` gained `firstDelaySeconds`, `multiplierBps`, `maxDelaySeconds`, `escalateAfterChecks`, `escalateAfterSeconds`, `processingStaleSeconds`, `notFoundConfirmations`, `sweepSeconds`, `providerTimeoutSeconds` (a provider call or read that has not answered by then counts as unknown). The payout view gains `providerKey`, `providerRef`, `feeMinor`/`feeReference`, return fields and `cases`.
 | GET | `/admin/settlements/destinations?marketId&partyId` | `settlements.read` | Masked only |
 | POST | `/admin/settlements/destinations` | `payout_destinations.manage` | `{partyType, partyId, marketId, method, details:{name, bankName?, accountNumber?, iban?, phone?}}`; 201. Details are never returned |
-| POST | `/admin/settlements/destinations/:id/verify\|reject\|retire` | `payout_destinations.manage` | `verify`: not the proposer. `reject`, `retire`: `{reason}` |
+| POST | `/admin/settlements/destinations/:id/verify\|reject\|retire` | `payout_destinations.manage` | `verify`: not the proposer; also from `REVERIFICATION_REQUIRED`. `reject`, `retire`: `{reason}` |
+| GET | `/admin/settlements/payout-providers` | `payments.providers.read` | Per provider: whether a webhook secret is stored or comes from the environment, `version`, rotation time, previous-secret expiry. Never a secret |
+| PUT | `/admin/settlements/payout-providers/:providerKey/webhook-secret` | `payments.providers.manage` | Recent sign-in. `{webhookSigningSecret, overlapHours: 0–168, expectedVersion}`; write-only. 409 `PAYOUT_PROVIDER_ACCOUNT_CHANGED`; 422 `PAYOUT_SECRET_UNCHANGED`, `PAYOUT_SECRET_OVERLAP_INVALID`, `INVALID_CREDENTIALS`, `CREDENTIALS_KEY_MISSING`, `PAYOUT_PROVIDER_NOT_AVAILABLE` |
+| DELETE | `/admin/settlements/payout-providers/:providerKey/previous-webhook-secret` | `payments.providers.manage` | Recent sign-in. 409 `PAYOUT_SECRET_NO_PREVIOUS` |
 | GET | `/admin/settlements/collections?statementId&status` | `settlements.read` | Recorded receipts |
 | POST | `/admin/settlements/collections` | `payouts.execute` | `{statementId, amountMinor, channel, externalReference}`; 201 |
 | POST | `/admin/settlements/collections/:id/confirm\|reject` | `payouts.execute` | `confirm`: not the recorder; posts N15. `reject`: `{reason}` |
+
+Destinations carry `status` (now also `REVERIFICATION_REQUIRED`), `reverificationRequiredAt` and `reverificationPayoutId`. With the policy `settlement.destination_after_return` on, its default ([D-052](settlement-lifecycle.md#after-a-bank-return-t-settlement-007-d-052)), preparing, approving, executing and `mark-sent` of a payout to such a destination answer 422 `PAYOUT_DESTINATION_REVERIFICATION_REQUIRED`.
 
 Errors (stable codes): `PAYOUT_METHOD_NOT_ENABLED`, `PAYOUT_DESTINATION_NOT_VERIFIED`, `PAYOUT_DESTINATION_INVALID`, `PAYOUT_DETAILS_KEY_MISSING` (503), `PAYOUT_CASH_INCREMENT`, `PAYOUT_BELOW_MINIMUM`, `PAYOUT_ABOVE_MAXIMUM`, `PAYOUT_OVER_ALLOCATED`, `PAYOUT_ALLOCATION_INVALID`, `PAYOUT_ALLOCATION_MISMATCH`, `PAYOUT_STATEMENT_NOT_PAYABLE`, `PAYOUT_OUTCOME_UNKNOWN`, `PAYOUT_RETRY_NOT_ALLOWED`, `PAYOUT_STATE`, `PAYOUT_VERSION_CONFLICT`, `PAYOUT_HASH_MISMATCH`, `PAYOUT_EXPIRED`, `PAYOUT_MATERIAL_CHANGE` (409: the payout was cancelled and released), `PAYOUTS_DISABLED`, `COLLECTION_NOT_ALLOWED`, `COLLECTION_EXCEEDS_RECEIVABLE`, `COLLECTION_STATE`.
 
@@ -1009,6 +1016,27 @@ Statuses: `PROPOSED` → `APPROVED` | `REJECTED` | `EXPIRED` (forward only; an e
 
 Errors (stable codes): `ADJUSTMENT_NOT_FOUND`, `ADJUSTMENT_STATE` (already decided), `ADJUSTMENT_VERSION_CONFLICT`, `ADJUSTMENT_HASH_MISMATCH`, `ADJUSTMENT_EXPIRED`, `ADJUSTMENT_RULE_CHANGED`, `FOUR_EYES_REQUIRED`, `ADJUSTMENT_TEMPLATE_DISABLED`, `ADJUSTMENT_TEMPLATE_GATED`, `ADJUSTMENT_TERMS_REQUIRED`, `ADJUSTMENT_AMOUNT_INVALID`, `ADJUSTMENT_REASON_REQUIRED`, `ADJUSTMENT_PARTY_NOT_FOUND`, `EVIDENCE_NOT_ATTACHABLE`, `ADJUSTMENT_COURIER_OFFSET_DISABLED`, `ADJUSTMENT_ABOVE_RECEIVABLE`, `ADJUSTMENT_REVERSAL_OF_REVERSAL`, `ADJUSTMENT_ALREADY_REVERSED`, `ADJUSTMENT_REVERSAL_PENDING`, `ADJUSTMENT_SETTLEMENT_OWNED`, `ADJUSTMENT_NOT_REVERSIBLE` (only adjustment postings can be reversed), `ADJUSTMENT_REVERSAL_NEGATIVE_RECEIVABLE`, `ADJUSTMENT_ABOVE_EARNINGS`, `ADJUSTMENT_TERMS_MISMATCH`, `ADJUSTMENT_ALREADY_POSTED`, `LEDGER_TRANSACTION_NOT_FOUND`.
 
+## Office and courier cash (T-SETTLEMENT-008)
+
+Under `/api/v1/admin/office-cash`; reads need `accounting.read`, writes a recent sign-in and an
+`Idempotency-Key`. Rules: [settlement-lifecycle §13](settlement-lifecycle.md#13-office-and-courier-cash-t-settlement-008).
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /admin/office-cash/overview?marketId` | `accounting.read` | Balances, enabled flows, bank name, transfer limit with its parts, open shortages, held money, courier shortages |
+| `GET /admin/office-cash/records` | `accounting.read` | `marketId`, `type`, `status`, `cursor`, `limit` (≤100) |
+| `GET /admin/office-cash/records/:recordId` | `accounting.read` | One record |
+| `GET /admin/office-cash/records/:recordId/evidence?which=PROPOSAL\|DECISION` | `accounting.read` | Short-lived link, audited |
+| `POST /admin/office-cash/records` | `office_cash.record` | `type`, `marketId`, `reason` and the fields of the type |
+| `POST /admin/office-cash/records/:recordId/confirm` | `office_cash.approve` | `expectedVersion`; a deposit also `bankReceivedMinor`, `returnedMinor`, `bankReference`, `evidenceFileId` |
+| `POST /admin/office-cash/records/:recordId/reject` | `office_cash.approve` | `expectedVersion`, `reason`; never a deposit |
+
+Evidence is a private upload with purpose `OFFICE_CASH_EVIDENCE`. Cash discrepancies now carry
+`broughtMinor`; reviewing one with missing cash waiting for confirmation is `409 CASH_PAYMENT_PENDING`.
+Main error codes: `OFFICE_CASH_DISABLED`, `OFFICE_CASH_NOT_APPROVED`, `OFFICE_CASH_INSUFFICIENT`,
+`OFFICE_CASH_BALANCE_TOO_LOW`, `FOUR_EYES_REQUIRED`, `OFFICE_CASH_OWN_RECORD`,
+`COMPANY_TRANSFER_ABOVE_LIMIT`, `OFFICE_COUNT_STALE`.
+
 ## T-ORDER-010 cash order limits
 
 Two optional policies (D-021), **off until set**; no amount is approved or seeded.
@@ -1023,3 +1051,28 @@ Two optional policies (D-021), **off until set**; no amount is approved or seede
 Counted in the window (by `placedAt`): cash orders in `PLACED`, `ACCEPTED`, `PREPARING`, `READY`, `COMPLETED`; `CANCELLED` with `CUSTOMER_REQUEST` (not when the store had reported a missing item on it) or `CUSTOMER_ASKED_SUPPORT` (not when support recorded another party as responsible); `FULFILLMENT_FAILED` only once the incident is resolved as customer-caused. An order whose delivery failed and awaits resolution is not counted either. Not counted: `REJECTED`, `EXPIRED`, and every other cancellation or failure.
 
 Not built, because the owner has not defined them: restriction for suspected fraud and for an unresolved financial obligation.
+
+## Wrong or missing items (T-PAYMENT-009)
+
+Claims about an item of a **delivered cash order**. Development rules (D-173i to D-173l): no accountant has approved them. The server computes every amount. Off unless the market's policy `orders.item_claims` is on. Lists are [paged](#capped-finance-lists); amounts are strings of minor units. `openapi.json` is authoritative for bodies.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/orders/:orderId/claims` | C (own) | `{canClaim, reason, deadline, currency, items[] (claimableQuantity), claims[]}`; `reason` is `NOT_OFFERED`, `NOT_DELIVERED`, `NOT_CASH`, `CASH_NOT_RECORDED`, `TOO_LATE` or `NOTHING_LEFT` |
+| POST | `/orders/:orderId/claims` **(I)** | C (own) | `{kind: WRONG\|MISSING, items: [{orderItemId, quantity}], photoFileId, note?}`; 409 `CLAIM_<reason>`, `ITEM_ALREADY_CLAIMED`; 422 `CLAIM_ITEMS_INVALID`, `EVIDENCE_NOT_ATTACHABLE` |
+| POST | `/orders/:orderId/claims/:claimId/replacement-response` | C (own) | `{accept}` |
+| POST | `/orders/:orderId/claims/:claimId/replacement-received` | C (own) | `{received}` |
+| GET | `/merchant/stores/:storeId/claims` | member with `orders.handle` | The branch's claims: items and amounts, no customer identity |
+| GET | `/merchant/stores/:storeId/claims/:claimId/photo` | same | A 5-minute link |
+| POST | `/merchant/stores/:storeId/claims/:claimId/answer` | same | `{response: AGREE\|DISAGREE\|UNSURE, note?}`, once (409 `CLAIM_ALREADY_ANSWERED`) |
+| POST | `/merchant/stores/:storeId/claims/:claimId/replacement`, `/merchant/stores/:storeId/claims/:claimId/replacement/withdraw` | same | Offer to send the item, once (409 `REPLACEMENT_ALREADY_OFFERED`), or take the offer back |
+| GET | `/courier/claims` | courier who collected the cash | Items only: no amounts, photo or customer |
+| POST | `/courier/claims/:claimId/answer` | same | As the store's answer |
+| GET | `/admin/claims?marketId&status&orderId`, `/admin/claims/:claimId`, `/admin/claims/:claimId/photo` | `payments.read` | The photo link is audited |
+| POST | `/admin/claims/:claimId/proposals` **(I)** | `refunds.propose`, recent sign-in | `{result: STORE_AT_FAULT\|PLATFORM_AT_FAULT\|NOT_PROVED\|CAUSE_UNKNOWN, goodwill?, note}`; 409 `CLAIM_AWAITING_ANSWERS`, `REPLACEMENT_PENDING`, `NOTHING_TO_REFUND`, `GOODWILL_NOT_SET`, `GOODWILL_NOT_ALLOWED` |
+| POST | `/admin/claim-proposals/:id/approve`, `/admin/claim-proposals/:id/reject` **(I)** | `refunds.approve`, recent sign-in, not the proposer | Approval creates the cash refund and its entry; 409 `CLAIM_AMOUNT_CHANGED`; 422 `CLAIM_REFUNDS_DISABLED` |
+| POST | `/admin/claim-proposals/:id/withdraw` **(I)** | the proposer, `refunds.propose`, recent sign-in | |
+| POST | `/admin/claims/:claimId/replacement-outcome` | `refunds.propose` | `{delivered, note}` for an accepted replacement |
+| POST | `/admin/claims/:claimId/courier-reviews`, `/admin/claim-courier-reviews/:id/confirm\|reject` | `deliveries.manage`, two people | Records a finding; charges nothing |
+
+Paying back uses the existing cash refund routes (`/admin/cash-refunds/…`), reason `ITEM_CLAIM`. `ITEM_CLAIM_PHOTO` is a private upload purpose (PNG or JPEG, 10 MiB). Store types carry `sellsFood` (default true), which picks the claim window. Notification types: `ITEM_CLAIM_TO_ANSWER`, `ITEM_CLAIM_REPLACEMENT_OFFERED`, `ITEM_CLAIM_REPLACEMENT_ACCEPTED`, `ITEM_CLAIM_DECIDED`.

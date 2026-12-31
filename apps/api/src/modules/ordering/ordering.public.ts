@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MarketSales } from './application/market-sales.js';
+import { OrderClaimFacts } from './application/order-claim-facts.js';
 import { OrderFigures } from './application/order-figures.js';
 import { OrderParties } from './application/order-parties.js';
 import { SalesQueries } from './application/sales-queries.js';
@@ -9,8 +10,8 @@ import { SalesQueries } from './application/sales-queries.js';
  * Importing this module never pulls in the ordering use cases.
  */
 @Module({
-  providers: [OrderParties, OrderFigures, SalesQueries, MarketSales],
-  exports: [OrderParties, OrderFigures, MarketSales],
+  providers: [OrderParties, OrderFigures, SalesQueries, MarketSales, OrderClaimFacts],
+  exports: [OrderParties, OrderFigures, MarketSales, OrderClaimFacts],
 })
 export class OrderingQueriesModule {}
 
@@ -41,3 +42,8 @@ export {
   SalesProductDto,
   SalesTotalsDto,
 } from './presentation/sales.dto.js';
+export {
+  type ClaimableOrderLine,
+  type ClaimOrderFacts,
+  OrderClaimFacts,
+} from './application/order-claim-facts.js';

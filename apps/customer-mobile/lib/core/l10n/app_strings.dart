@@ -3,6 +3,7 @@ import 'dart:math' show max;
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/later/later_strings.dart';
+import '../../features/orders/claim_strings.dart';
 import '../location/location_source.dart';
 
 /// User-facing text of the customer app. Arabic is the default language (NFR-13); English is
@@ -154,6 +155,10 @@ class AppStrings {
   /// The text of a notification type (ADR-0015); null for a type this version does not know,
   /// which the list then skips.
   String? notificationText(String type) => switch (type) {
+    'ITEM_CLAIM_REPLACEMENT_OFFERED' => ClaimStrings.of(
+      locale.languageCode,
+    ).notifyOffered,
+    'ITEM_CLAIM_DECIDED' => ClaimStrings.of(locale.languageCode).notifyDecided,
     'ORDER_ACCEPTED' => _t(_K.ntOrderAccepted),
     'ORDER_SCHEDULED_ACCEPTED' => _later.scheduledAccepted,
     'ORDER_MAY_BE_LATE' => _later.mayBeLate,

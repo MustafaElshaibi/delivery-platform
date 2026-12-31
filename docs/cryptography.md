@@ -22,10 +22,10 @@ The lifecycle follows NIST SP 800-57 Part 1.
 | `OTP_HMAC_SECRET` | HMAC-SHA256 | Verification codes, delivery PINs, the keyed step of recovery codes; derives the outbox seal key | Passwords | Ends open codes and recovery codes (runbook) |
 | Outbox seal (derived) | AES-256-GCM | One-time links and codes inside pending outbox events and jobs | Anything stored for good | With `OTP_HMAC_SECRET`; `OUTBOX_SEAL_PREVIOUS_SECRETS` opens old ones |
 | `MFA_ENCRYPTION_KEY` | AES-256-GCM | TOTP secrets | Other data | Runbook; previous keys read only |
-| `COMMUNICATION_CREDENTIALS_KEY` | AES-256-GCM | Provider credentials (messaging, Stripe) | Other data | Runbook |
+| `COMMUNICATION_CREDENTIALS_KEY` | AES-256-GCM | Provider credentials (messaging, Stripe), stored payout webhook secrets | Other data | Runbook |
 | `PAYOUT_DETAILS_KEY` | AES-256-GCM | Payout bank details | Other data | Runbook |
 | `SESSION_SECRET` (each console) | AES-256-GCM | The session cookie of that console (tokens inside) | The other console or the API | Changing it signs that console's users out |
-| `PAYOUT_WEBHOOK_SECRET` | HMAC-SHA256 | Origin of payout provider webhooks (the fake sandbox only today) | — | With the provider |
+| `PAYOUT_WEBHOOK_SECRET` | HMAC-SHA256 | Origin of payout provider webhooks (the fake sandbox only today) | — | With the provider; stored secrets rotate with a bounded overlap ([settlement](settlement-lifecycle.md#provider-accounts-t-settlement-007)) |
 | Stripe secret key and webhook signing secret | Provider's API key; HMAC-SHA256 | Calls to Stripe; origin of its webhooks | — | At Stripe |
 | Messaging provider credentials | HMAC-SHA1/256 (Twilio, per its setting), HMAC or MD5 hash as the account is set (Vonage), HMAC-SHA256 (WhatsApp, httpSMS) | Calls to the provider; origin of delivery receipts | — | At the provider |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | RSA key in Google's service account | Push messages | — | At Firebase |

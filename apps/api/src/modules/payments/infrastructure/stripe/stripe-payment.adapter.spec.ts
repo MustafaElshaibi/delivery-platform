@@ -7,7 +7,12 @@ const KEY = 'sk_test_unit_secret_key_value';
 
 function build(
   stub = new StripeGatewayStub(),
-  options: { key?: string | null; nodeEnv?: string; productionEnabled?: boolean } = {},
+  options: {
+    key?: string | null;
+    nodeEnv?: string;
+    productionEnabled?: boolean;
+    now?: () => Date;
+  } = {},
 ) {
   const keys: string[] = [];
   const adapter = new StripePaymentAdapter(
@@ -22,7 +27,7 @@ function build(
     {
       nodeEnv: options.nodeEnv ?? 'test',
       productionEnabled: options.productionEnabled ?? false,
-      now: () => NOW,
+      now: options.now ?? (() => NOW),
     },
   );
   return { adapter, stub, keys };
@@ -100,6 +105,40 @@ describe('StripePaymentAdapter', () => {
       expect(out.providerSessionRef).toBe('cs_test_1');
       expect(stub.sessionCount()).toBe(1);
     });
+
+    // Stripe refuses a reused key whose parameters differ, and the expiry is time-based.
+    it('a later replay sends the same expiry when the payment window is at the minimum', async () => {
+      let now = NOW;
+      const { adapter, stub } = build(new StripeGatewayStub(), { now: () => now });
+      const create = request('att-1', {
+        attemptCreatedAt: NOW,
+        expiresAt: new Date(NOW.getTime() + 30 * 60_000),
+      });
+      const first = await adapter.initiate(create);
+      now = new Date(NOW.getTime() + 90_000);
+      expect(await adapter.initiate(create)).toEqual(first);
+      expect(stub.sessionCount()).toBe(1);
+      expect(first).toMatchObject({ actionExpiresAt: new Date(NOW.getTime() + 35 * 60_000) });
+    });
+
+    it('a definitive 4xx refusal is DECLINED, not an unknown outcome (A4)', async () => {
+      const { adapter, stub } = build();
+      stub.failNext('create', 'invalid_request');
+      expect(await adapter.initiate(request())).toEqual({
+        kind: 'DECLINED',
+        code: 'STRIPE_REFUSED',
+      });
+      expect(stub.sessionCount()).toBe(0);
+    });
+
+    it.each(['server', 'rate_limit', 'authentication', 'idempotency', 'unknown'] as const)(
+      'a %s error stays an error: the outcome of the create is not known',
+      async (kind) => {
+        const { adapter, stub } = build();
+        stub.failNext('create', kind);
+        await expect(adapter.initiate(request())).rejects.toMatchObject({ kind });
+      },
+    );
 
     it('a changed request under the same key is an idempotency error', async () => {
       const { adapter } = build();

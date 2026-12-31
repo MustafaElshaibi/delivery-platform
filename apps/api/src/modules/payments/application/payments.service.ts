@@ -251,6 +251,18 @@ export class PaymentsService {
       shortageMinor += amount;
       if (s.status !== 'RESOLVED') openShortageMinor += amount;
     }
+    // D-173e: missing cash brought before the review is no longer the courier's custody.
+    const brought = await db.officeCashRecord.aggregate({
+      where: {
+        courierId,
+        marketId,
+        status: 'CONFIRMED',
+        children: { none: { type: 'REVERSAL', status: 'CONFIRMED' } },
+        discrepancy: { kind: 'COURIER_REMITTANCE_SHORTAGE', status: { not: 'RESOLVED' } },
+      },
+      _sum: { amountMinor: true },
+    });
+    openShortageMinor -= brought._sum.amountMinor ?? 0n;
     return {
       collectedMinor,
       handedInMinor,

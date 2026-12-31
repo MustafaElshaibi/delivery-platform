@@ -31,7 +31,12 @@ export const reportsEn = {
     utc: 'Days are UTC days.',
     ownerType: 'Whose accounts',
     everyone: 'Everyone',
-    owners: { MERCHANT: 'Merchants', COURIER: 'Couriers', CUSTOMER: 'Customers' },
+    owners: {
+      MERCHANT: 'Merchants',
+      COURIER: 'Couriers',
+      CUSTOMER: 'Customers',
+      EMPLOYEE: 'Employees',
+    },
     zero: 'Include zero balances',
     names: {
       account: 'Account statement',

@@ -1,6 +1,8 @@
 import { ADJUSTMENT_RULES } from './adjustment-rules.js';
 import { ACCRUAL_RULES } from './accrual-rules.js';
 import { CASH_RULES } from './cash-rules.js';
+import { CLAIM_RULES } from './claim-rules.js';
+import { OFFICE_CASH_RULES } from './office-cash-rules.js';
 import { ONLINE_REFUND_RULES } from './online-refund-rules.js';
 import { ONLINE_RULES } from './online-rules.js';
 import type { AnyPostingRule } from './rule.js';
@@ -19,6 +21,8 @@ export const POSTING_RULES: readonly AnyPostingRule[] = Object.freeze([
   ...ONLINE_REFUND_RULES,
   ...SETTLEMENT_RULES,
   ...ADJUSTMENT_RULES,
+  ...CLAIM_RULES,
+  ...OFFICE_CASH_RULES,
 ]);
 
 export function ruleFor(

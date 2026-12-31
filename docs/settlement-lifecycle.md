@@ -159,6 +159,8 @@ The [accounting review package](accounting-review-package.md) links to it, so th
 | Online completion, merchant courier             | `online.order_completed.merchant_courier` (P3m, section 3.3)                                                   | `online.order_completed` / `payment`                       | rule registered in R9, not wired (as N6)                     | T-PAYMENT, T-DELIVERY-011 |
 | Cash refund after completion                    | `refund.liability.post_completion` (= P9 lines)                                                                | `refund.liability` / `refund`                              | payment S4/S7 (D-032)                                        | T-PAYMENT-004             |
 | Cash refund disbursed                           | `refund.disbursed.cash`                                                                                        | `refund.disbursed` / `refund`                              | payment S7                                                   | T-PAYMENT-004             |
+| Item claim, store at fault                      | `refund.liability.item_claim_store`                                                                            | `refund.liability` / `refund`                              | registered (DEVELOPMENT, D-173i)                             | T-PAYMENT-009             |
+| Item claim, platform at fault or goodwill       | `refund.liability.item_claim_platform`                                                                         | `refund.liability` / `refund`                              | registered (DEVELOPMENT, D-173j)                             | T-PAYMENT-009             |
 | Overpayment refund                              | `refund.liability.overpayment`                                                                                 | `refund.liability` / `refund`                              | payment S7                                                   | T-PAYMENT-004             |
 | Statement normalisation (offset)                | `settlement.normalised.merchant`                                                                               | `settlement.normalised` / `settlement_statement`           | ✅ (R5)                                                      | T-SETTLEMENT-004          |
 | Payout confirmed                                | `payout.settled.{bank,cash,provider}`                                                                          | `payout.settled` / `settlement_payout`                     | R6                                                           | T-SETTLEMENT-004          |
@@ -231,13 +233,15 @@ Every row below was checked by a script: Σ debit = Σ credit. Zero lines are om
 | `MERCHANT_RECEIVABLE_WRITE_OFF`                      | (account to be decided)                   | `merchant_receivable`                     | Disabled: no approved expense account (section 12, question 7)                                                                                                                                                                                                                                                                |
 | `REVERSAL`                                           | `LedgerService.reverse(transactionId)`    |                                           | Only a posting made by an adjustment (`sourceType` `ledger_adjustment`), never a reversal. Every other posting, settlement-owned ones included, is refused (allow-list); business postings reverse only through their own workflows. Takes the party locks of the original; refused if it would drive a receivable below zero |
 
+Item claims (T-PAYMENT-009, development rules, no accountant review): store at fault, item 10000 with 15% commission: Dr `merchant_payable` 8500, Dr `revenue_commission` 1500 / Cr `refunds_payable` 10000. Platform at fault or goodwill: Dr `expense_customer_refunds` / Cr `refunds_payable`. Not proved: no entry. A store already paid is debited the same way; its next statement carries the debt (N9d pays the customer). No cash is asked of the store automatically.
+
 ### 3.2 Merchant-courier cash (N6): coordination with T-DELIVERY-011
 
-- R2 added the rule and tests. **Wired by T-DELIVERY-011** (ADR-0041): the delivered transaction (also "delivered later by support") uses N6 when the store leg delivered and N1 when the platform leg did. Online orders of those branches stay refused (D-056), so P3m is still not wired.
+- R2 added the rule and tests. **Wired by T-DELIVERY-011** (ADR-0041): the delivered transaction (also "delivered later by support") uses N6 when the store leg delivered and N1 when the platform leg did. Online orders of those branches are refused unless the market allows them (D-056, section 3.3).
 - When C + ρ < 0 (zero commission and a rounding loss), the rule posts Cr `merchant_payable` |C + ρ| instead of a negative receivable.
 - The platform never records the merchant courier's cash custody (D-012). The ledger reports already note that the chart has no merchant custody account.
 
-### 3.3 Online completion with a merchant courier (P3m): proposed extension of P3
+### 3.3 Online completion with a merchant courier (P3m)
 
 P3 assumes a platform courier. With a merchant courier, the platform still holds the online money, but F belongs to the merchant.
 
@@ -245,7 +249,15 @@ P3 assumes a platform courier. With a merchant courier, the platform still holds
 | --- | ---------------------------------------- | ------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------- | --------------- |
 | P3m | Online order completed, merchant courier | `online.order_completed` / `payment` | `customer_prepayments` 309950; `expense_platform_discount` 15000 | `merchant_payable` 288207 (B − C + F); `revenue_commission` 36743 | 324950 = 324950 |
 
-It shares P3's kind, so one completion posting per payment. It belongs to payment slice S6 or T-DELIVERY-011, whichever lands second. It is listed for accounting review.
+It shares P3's kind, so one completion posting per payment.
+
+**As built (D-056, development rule; no accountant has approved it).**
+
+- Online payment at a `STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM` branch needs the market policy `payments.online_store_courier` (off by default). Turning it off stops new quotes and orders; placed orders are still delivered and recorded.
+- Completion posts P3m when the store's courier delivered and P3 when the platform's did, whatever the order's delivery mode. The store's statement shows B − C + F as payable to it.
+- A cancellation or a pre-completion amendment refunds from `customer_prepayments` as for any online order.
+- After completion, a refund of the delivery fee on such an order must be in the merchant column. In the platform column it is refused with `ALLOCATION_DELIVERY_FEE_NOT_PLATFORM`, because the platform never had that revenue.
+- The store debt limit (D-074) applies to the branch as before.
 
 ### 3.4 Timing and atomicity
 
@@ -471,7 +483,7 @@ stateDiagram-v2
 
 ### 5.5 Payout destinations
 
-- **Table.** `payout_destinations`: party, market, currency, method, version, status (`PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `RETIRED`).
+- **Table.** `payout_destinations`: party, market, currency, method, version, status (`PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `RETIRED`, and `REVERIFICATION_REQUIRED` after [a bank return](#after-a-bank-return-t-settlement-007-d-052)).
 - **Details.** Encrypted details (AES-GCM with `PAYOUT_DETAILS_KEY`, write-only like ADR-0033 credentials) and a masked display (last 4).
 - **Four eyes.** Proposed by Finance (or a merchant OWNER through the portal, later) and verified by a different person (`verified_by ≠ proposed_by`).
 - **One active per method.** At most one `VERIFIED` destination per (party, market, method): partial unique index.
@@ -680,6 +692,7 @@ All events carry minimal payloads (ids only); notifications and realtime follow 
 | `settlement.payouts`                                          | PLATFORM, MARKET | `policies.finance.manage` | `methods` ⊆ {`BANK_TRANSFER`, `CASH`, `PROVIDER`}; `proposalExpiryHours` (1–720); `feeBearer` (only `PLATFORM` accepted until D-041); `maxSinglePayoutMinor` (optional)                                                                                                      | methods: none (no payouts until set); 72 h                                                  |
 | `settlement.reconciliation`                                   | PLATFORM, MARKET | `policies.finance.manage` | As `payments.reconciliation` (D-033 shape), plus `processingStaleSeconds`                                                                                                                                                                                                    | Same proposals as D-033                                                                     |
 | `settlement.courier_receivable_offset`                        | MARKET           | `policies.finance.manage` | `enabled` (D-038 approved: `true` allowed; it only permits a per-case, four-eyes `COURIER_RECEIVABLE_RECOVERY` adjustment, never an automatic deduction)                                                                                                                     | `false`                                                                                     |
+| `accounting.office_cash`                                      | MARKET           | `policies.finance.manage` | One flag per flow of section 13; `bankName` (2–100)                                                                                                                                                                                                                          | all `false`                                                                                 |
 | `merchant.debt_limit` (D-074)                                 | MARKET, MERCHANT | `policies.finance.manage` | `limit` (money), `warnAtPercent` (1–100, default 80). At or above it, orders the store's own couriers would collect stop ([contract](api-contracts.md#store-debt-limit-d-074))                                                                                              | **None.** Without a limit nothing is refused                                                |
 | `ledger.adjustments`                                          | PLATFORM         | `policies.finance.manage` | `proposalExpiryHours`; `enabledTemplates` (refuses templates gated by an open decision: `COURIER_PAY_REDUCTION`, `MERCHANT_RECEIVABLE_WRITE_OFF`; `REVERSAL` is listed here too)                                                                                             | 72 h; the commission and goodwill templates and `REVERSAL`                                  |
 
@@ -728,9 +741,18 @@ Every route gets authorization-matrix entries (`docs/authorization.md`). Four ey
 | `PAYOUT_PROVIDER=fake-sandbox`                                        | Refused at startup in production                                                                                                                                                                                                          |
 | `PAYOUT_DETAILS_KEY`                                                  | Required when any payout method other than `CASH` is enabled                                                                                                                                                                              |
 
-**As built.** The environment flag, the refusal of the fake adapter and the `PAYOUT_DETAILS_KEY` requirement exist (proposing any destination needs the key, `CASH` included). The posting gate is an unbound seam and market readiness has no rule-review check, so the second row is design only. Fixture rules do not count as market defaults in production.
+**As built.** The environment flag, the refusal of the fake adapter, the `PAYOUT_DETAILS_KEY` requirement (proposing any destination needs the key, `CASH` included) and the posting gate with its readiness check exist. Fixture rules do not count as market defaults in production.
 
-**Open owner question (R9).** Since R9, P1, P2 and P3 post through `PostingService.record`, so they get the market-currency check and, once a production posting gate is bound, the rule-review refusal. A market without approved online rules would then roll back the transaction of a provider-webhook capture of money that is already captured (the provider has the money; the platform books would not). Decide before binding the gate: for example, exempt capture and fee postings (P1, P2, P5), or hold the market's online methods off until its rules are approved. The gate stays a seam that allows everything until then.
+**The posting gate (D-055).** Every rule declares `productionGate`; a rule without it fails startup, and a unit test pins the side of each rule. With `NODE_ENV=production`:
+
+- `NEEDS_APPROVAL`: a new posting of an unapproved rule fails with `422 POSTING_RULE_NOT_APPROVED` (the rule key in `details`), and its whole business change rolls back, so it can be retried after approval. Replays of rows already written are not refused.
+- `ALWAYS_POSTS`: money that has already moved, or the entry that must accompany it: captures, provider fees, refund and payout disbursements, cash in and out, and the refund liabilities that release captured money.
+- The gate applies to **every market** in production, not only markets activated after it shipped, which is stricter than the table above.
+- Online payment is not offered at checkout, nor accepted when the order is placed, while a completion rule it would need is unapproved (P3, P3m, or both at a store-first branch). Orders already placed are not affected. The readiness item `onlinePaymentRules` says so.
+- An entry written in the same transaction as something that has physically happened always posts: cash completion, courier pay, calculated waiting and incident pay. Online completion is the one exception (D-055 names completion).
+- The readiness item `postingRules` fails while a rule the market's enabled features would use is unapproved.
+
+Outside production neither check does anything. All rules are `DEVELOPMENT` today, so in production every `NEEDS_APPROVAL` posting is refused.
 
 No code, document or UI claims accounting approval. `ACCOUNTING_APPROVED` is set only by a reviewed commit that cites the approval reference.
 
@@ -944,7 +966,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 
 **R7 built** (migration `20270106100000_settlement_payout_provider`; evidence `settlement-payout-provider.int-spec.ts`, 17 tests). Deviations from the design above, each deliberate:
 
-- **Provider identity** is `provider_key` (`fake-sandbox`), not a provider-config table; the webhook inbox is unique on (`provider_key`, `provider_event_id`); the secret is env `PAYOUT_WEBHOOK_SECRET`, the timestamp tolerance is `payments.webhooks`.
+- **Provider identity** is `provider_key` (`fake-sandbox`), not a provider-config table; the webhook inbox is unique on (`provider_key`, `provider_event_id`); the secret is env `PAYOUT_WEBHOOK_SECRET` until one is stored in [the provider account](#provider-accounts-t-settlement-007), the timestamp tolerance is `payments.webhooks`.
 - **Call mark:** `provider_call_at` is committed before `initiate`. Before it, a changed destination or terms cancels the payout at execution (`PROCESSING→CANCELLED`, DB-guarded); after it a payout is never cancelled, only reconciled.
 - **RETURNED changes no counter** (design §6.5, X10). The reversal entry stays unclaimed and the next statement takes it as a period line, so the amount is due again. `reverse(payout.settled)` is allowed; R8 must not forbid it in the database.
 - **Cases:** escalation is the column `escalated_at`, not a status. `AMOUNT_MISMATCH` and `CONTRADICTORY_EVIDENCE` cases post nothing and have no resolution route yet (open). `recheck` only makes the case due; the job reads the provider.
@@ -952,6 +974,33 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Fee (N14):** one fee per payout, at most the payout amount, never for cash, recorded by a person other than the sender (service and CHECK) or taken from the provider's confirmed report (an unusable provider fee is left out and opens a case); no claim. A cash payout is never returned (service and DB guard). `payout.settled.provider` credits `bank_clearing` (accounting question: a separate provider clearing account?).
 - **Evidence read:** `GET /payouts/:id/return-evidence` returns an audited 5-minute link to the private `PAYOUT_EVIDENCE` file (`payouts.reconcile`; no behavioural test yet, it needs SeaweedFS).
 - **Not built:** the T-GEO-011 rule-status readiness check; a webhook sweeper (the outbox gives durability). `PROVIDER` is allowed in the policy but `prepare` refuses it in production and without `PAYOUT_PROVIDER=fake-sandbox`; startup refuses the fake in production.
+
+### After a bank return (T-SETTLEMENT-007, D-052)
+
+D-052 is approved as a development rule (owner, 2026-12-30, D-173): a returned account is verified again before the next payout. The policy `settlement.destination_after_return` (`requireReverification`, platform or market) keeps the choice; its default is `true`, and `false` leaves the account verified. Migration `20270223100000_payout_followups`; evidence `settlement-payout-followups.int-spec.ts`.
+
+Unless it is `false` for the payout's market, approving a return also does this, in the same transaction:
+
+- The payout's destination moves `VERIFIED → REVERIFICATION_REQUIRED` and records the returned payout. So does any other verified destination of the same party and market that names the same account (IBAN or account number); one whose details cannot be read is marked too.
+- Preparing, approving, executing and `mark-sent` are refused with `PAYOUT_DESTINATION_REVERIFICATION_REQUIRED`. The payout stays as it is, so it can continue after the account is verified again.
+- Finance verifies it again with `POST /destinations/:id/verify`: the same permission, recent sign-in, and not the person who proposed it. Or retires it and records a new version.
+- The return takes the destination slot locks before the payout lock, in the order prepare and verify use, so it cannot interleave with them.
+
+Limits:
+
+- A transfer already sent, or a provider call already made, cannot be stopped. A provider payout that was queued but not yet called is cancelled by the existing changed-destination rule; one already called becomes `UNKNOWN` and is not sent again.
+- A replayed return changes nothing. Turning the policy off later does not clear a mark already made.
+- The database allows `REVERIFICATION_REQUIRED` only for a party with a returned payout, and back to `VERIFIED` only with a new verification time.
+
+### Provider accounts (T-SETTLEMENT-007)
+
+`payout_provider_accounts` holds one row per provider key, following the payment registry ([ADR-0033](adr/0033-stripe-test-mode-and-provider-registry.md)): the webhook signing secret is encrypted under `COMMUNICATION_CREDENTIALS_KEY`, written but never returned, logged or audited.
+
+- **Without a row**, `PAYOUT_WEBHOOK_SECRET` is used, so existing environments keep working. Once a secret is stored, the variable is no longer read for that provider, even if the stored value cannot be decrypted.
+- **Rotation:** `PUT /admin/settlements/payout-providers/:providerKey/webhook-secret` with `overlapHours` (0 to 168) and `expectedVersion`. During the overlap, webhooks signed with the previous secret are accepted. On the first rotation the previous secret is the environment one. A second rotation during an overlap drops the oldest secret.
+- **Ending the overlap early:** `DELETE …/previous-webhook-secret`.
+- Changes need `payments.providers.manage` and a recent sign-in, and are audited without the secret. There is no console screen.
+- Only the fake sandbox exists. This adds no real provider and no production payouts. Provider accounting (D-050) is unchanged.
 
 ### R8: Adjustments (built, session 51)
 
@@ -1045,3 +1094,67 @@ These are questions for the qualified accountant and the owner. They extend the 
 10. **Cash refund and cash payout rounding (D-043).** Is the platform's rounding loss on cash disbursements booked to `cash_rounding_result`?
 11. **Back-posted accruals (D-040).** Are approvals from earlier periods posted with today's date and a reference to the original approval time (proposed), or is a prior-period adjustment needed?
 12. **Statement cut-off.** A late-committed entry is reported in the next statement. Is that acceptable for merchant agreements, or must each statement show it as a prior-period line (as proposed)?
+
+## 13. Office and courier cash (T-SETTLEMENT-008)
+
+Built to D-173 (development rules the owner approved on 2026-12-30). **No accountant has reviewed or
+approved them.** Every record is one row of `office_cash_records`, made by one person and decided by
+another; a reversal is a new record that posts reversing entries. Each flow is off by default per
+market (`accounting.office_cash`, scope MARKET, `policies.finance.manage`; `bankName` is the
+market's bank, none is hard-coded) and, in production, refused unless
+`OFFICE_CASH_PRODUCTION_ENABLED=true` (`OFFICE_CASH_NOT_APPROVED`).
+
+### 13.1 Records and posting rules (all `office.*`, version 1, source `office_cash_record`)
+
+| Record | Posted when | Debit | Credit |
+|---|---|---|---|
+| `BANK_DEPOSIT` (D-173a) | recorded | `cash_in_transit` | `platform_cash` |
+| …its confirmation, with bank evidence | confirmed | `bank_clearing` (counted), `platform_cash` (handed back), `office_cash_suspense` (the rest) | `cash_in_transit` |
+| `OFFICE_COUNT` short (D-173b) | confirmed | `office_cash_suspense` | `platform_cash` |
+| `OFFICE_COUNT` over (D-173c) | confirmed | `platform_cash` | `office_overage_held` |
+| `SHORTAGE_RESOLUTION` loss | confirmed | `expense_cash_loss` | `office_cash_suspense` |
+| `SHORTAGE_RESOLUTION` employee debt | confirmed | `employee_receivable` (the person) | `office_cash_suspense` |
+| `OVERAGE_RETURN` | confirmed | `office_overage_held` | `platform_cash` |
+| `DEBT_REPAYMENT` (D-173d) | confirmed | `platform_cash` | `courier_receivable` |
+| `SHORTAGE_PAYMENT` (D-173e) | confirmed | `platform_cash` | `cash_remittance_suspense` or `cash_collection_suspense` |
+| `EXTRA_CASH` (D-173f) | confirmed | `platform_cash` | `courier_extra_cash_held` |
+| `EXTRA_CASH_RETURN` | confirmed | `courier_extra_cash_held` | `platform_cash` |
+| `COMPANY_TRANSFER` out (D-173g) | confirmed | `company_books_account` | `platform_cash` or `bank_clearing` |
+| `COMPANY_TRANSFER` in | confirmed | `platform_cash` or `bank_clearing` | `company_books_account` |
+| `BANK_CHARGE` (D-173h) | confirmed | `expense_bank_charges` | `bank_clearing` |
+
+`company_books_account` is equity; an employee debt is recorded and **not collected** (how is not
+decided). A confirmed tip is not posted (D-074g). Unclaimed money stays held (legal advice pending).
+
+### 13.2 Rules that hold for every record
+
+- Two different people, never the courier or employee the record is about (service and CHECK).
+- A record is `PROPOSED` then `CONFIRMED` or `REJECTED`, once; never deleted (trigger). A bank
+  deposit cannot be rejected: the money already left. A count is confirmed only while the books are
+  as they were when it was made (`OFFICE_COUNT_STALE`).
+- No posting takes an asset or held-money account below zero; checked in the same transaction under
+  the market's office cash lock. In a market with any flow on, **every** posting that credits
+  `platform_cash` (cash payouts and cash refunds too) needs that much cash in the books.
+- Lock order: courier cash, that courier's books, the market's office cash, the record row.
+- While missing cash is waiting for confirmation, the discrepancy review waits
+  (`CASH_PAYMENT_PENDING`); the review then covers only the rest.
+- A record with something built on it cannot be reversed until that is undone.
+
+### 13.3 What may move to the company books (D-173g)
+
+```
+limit = max(0, min(money − owed, result − transferredOut − notThere))
+money          = platform_cash + bank_clearing
+owed           = every LIABILITY account balance that is owed, added up account by account (no netting)
+result         = all revenue − all expense, to date
+transferredOut = confirmed, not reversed, transfers out
+notThere       = merchant_receivable + courier_receivable + employee_receivable
+                 + cash_collection_suspense + cash_remittance_suspense + office_cash_suspense
+```
+
+The cautious side everywhere: cash in transit, cash couriers still hold and money at a payment
+provider do not count as money; a transfer in never raises the earnings; receivables and suspense
+are taken off the earnings. The limit is checked when a transfer out is recorded and again when it
+is confirmed. **Not in the formula:** obligations the books do not hold yet (pay or refunds not
+accrued, taxes, outside bills).
+

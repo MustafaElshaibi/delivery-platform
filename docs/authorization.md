@@ -49,6 +49,8 @@ D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in 
 - notification template drafts and WhatsApp approval records (publishing is gated);
 - failed-job retry and placing a retention hold (releasing one is gated).
 
+Item claim permissions (T-PAYMENT-009): the customer acts on their own order only (another's is 404); a store member needs `orders.handle` on that branch and sees no customer identity; a courier sees only claims about cash they collected, items only. Staff read with `payments.read`, propose with `refunds.propose` and decide with `refunds.approve` (recent sign-in, `Idempotency-Key`, never one's own proposal: service check plus CHECK); the courier review needs `deliveries.manage` and two people. All routes are in `authz-matrix.ts`; ownership cases are in `test/integration/item-claims.int-spec.ts`.
+
 ## Ownership coverage by module
 
 | Resource | Routes proven against another tenant | Not proven |
@@ -125,6 +127,11 @@ Also outside these suites: other public routes, renewing a stale sign-in (`step-
 | `POST /admin/settlements/payouts/:payoutId/approve`, `/reject` | `PAYOUTS_APPROVE` (`payouts.approve`), recent sign-in | Finance and SUPER_ADMIN; never the preparer |
 | `POST /admin/settlements/payouts/:payoutId/mark-sent`, `/confirm`, `/report-failed`, `/report-unknown`; `POST /admin/settlements/collections*` | `PAYOUTS_EXECUTE` (`payouts.execute`), recent sign-in | Finance and SUPER_ADMIN; outcome never by the sender, collection never confirmed by its recorder |
 | `POST /admin/settlements/destinations*` | `PAYOUT_DESTINATIONS_MANAGE` (`payout_destinations.manage`), recent sign-in | Finance and SUPER_ADMIN; never verified by the proposer |
+| `GET /admin/settlements/payout-providers` | `PAYMENTS_PROVIDERS_READ` (`payments.providers.read`) | Never returns a secret |
+| `PUT`, `DELETE /admin/settlements/payout-providers/:providerKey/*` | `PAYMENTS_PROVIDERS_MANAGE` (`payments.providers.manage`), recent sign-in | Payout webhook secrets; audited without the secret |
 | `GET /admin/ledger/adjustments`, `/:adjustmentId` | `ACCOUNTING_READ` (`accounting.read`) | Finance and SUPER_ADMIN |
 | `POST /admin/ledger/adjustments` | `LEDGER_ADJUSTMENTS_PROPOSE` (`ledger.adjustments.propose`), recent sign-in | Finance and SUPER_ADMIN; only templates enabled by the `ledger.adjustments` policy; a reversal never of a settlement or payout posting |
 | `POST /admin/ledger/adjustments/:adjustmentId/approve`, `/reject` | `LEDGER_ADJUSTMENTS_APPROVE` (`ledger.adjustments.approve`), recent sign-in | Finance and SUPER_ADMIN; never the proposer (user id in the service and a CHECK) |
+| `GET /admin/office-cash/overview`, `/records`, `/:recordId`, `/:recordId/evidence` | `ACCOUNTING_READ` (`accounting.read`) | Finance and SUPER_ADMIN; evidence reads are audited |
+| `POST /admin/office-cash/records` | `OFFICE_CASH_RECORD` (`office_cash.record`), recent sign-in | Finance and SUPER_ADMIN; only flows the market enabled; never about oneself |
+| `POST /admin/office-cash/records/:recordId/confirm`, `/reject` | `OFFICE_CASH_APPROVE` (`office_cash.approve`), recent sign-in | Finance and SUPER_ADMIN; never the recorder, the courier or the employee (service and CHECK) |

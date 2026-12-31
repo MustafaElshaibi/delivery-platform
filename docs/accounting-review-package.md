@@ -60,14 +60,14 @@ The online postings of [payment-lifecycle.md §8](payment-lifecycle.md) are regi
 | P1              | `online.captured`                                                                            | `payment_provider_clearing`                              | `customer_prepayments`                                                   | Posted                                                  |
 | P2              | `online.provider_fee`                                                                        | `expense_processing_fees`                                | `payment_provider_clearing`                                              | Posted when the fee is known                            |
 | P3, P8b         | `online.order_completed.platform_courier`                                                    | `customer_prepayments`, `expense_platform_discount`      | `merchant_payable` (B − C), `revenue_commission`, `revenue_delivery_fee` | Posted at delivery                                      |
-| P3m             | `online.order_completed.merchant_courier`                                                    | `customer_prepayments`, `expense_platform_discount`      | `merchant_payable` (B − C + F), `revenue_commission`                     | Registered, not posted: merchant couriers are not built |
+| P3m             | `online.order_completed.merchant_courier`                                                    | `customer_prepayments`, `expense_platform_discount`      | `merchant_payable` (B − C + F), `revenue_commission`                     | Posted when the store's courier delivers, only where the market allows it (D-056) |
 | P4, P8a         | `refund.liability.prepayment`                                                                | `customer_prepayments`                                   | `refunds_payable`                                                        | Posted                                                  |
 | P5              | `refund.disbursed`                                                                           | `refunds_payable`                                        | `payment_provider_clearing`                                              | Posted                                                  |
 | P9              | `refund.liability.completed`                                                                 | merchant payable, commission, delivery fee, compensation | `expense_platform_discount`, `refunds_payable`                           | Posted; allocation per D-032                            |
 | P10, P11a, P11b | `online.unapplied_capture`, `online.unapplied_receipt`, `refund.liability.unapplied_receipt` | see rule listing                                         | see rule listing                                                         | Posted                                                  |
-| P12             | `provider.payout_settled`                                                                    | `bank_clearing`                                          | `payment_provider_clearing`                                              | Registered, not posted: no provider payout feed yet     |
+| P12             | `provider.payout_settled`                                                                    | `bank_clearing`                                          | `payment_provider_clearing`                                              | Registered, not posted: no provider payout feed yet; net amount (D-057) |
 
-P6 posts nothing and P7 reverses P5. Whoever wires P3m must route on who actually delivered, not on the order's configured delivery mode. Questions for the accountant are in payment-lifecycle §8 (recognition timing, fees, the `unapplied_provider_receipts` account, post-completion refund allocation) and settlement-lifecycle §12 question 1 (principal or agent, which decides P3m).
+P6 posts nothing and P7 reverses P5. P3m is chosen by who actually delivered, not by the order's configured delivery mode. A provider fee on a mismatched capture (P11a) is posted as P2 (D-060). Production refuses the rules that need approval (settlement-lifecycle §8.3). Questions for the accountant are in payment-lifecycle §8 (recognition timing, fees, the `unapplied_provider_receipts` account, post-completion refund allocation) and settlement-lifecycle §12 question 1 (principal or agent, which decides P3m).
 
 ## Authorised adjustment templates (T-SETTLEMENT-002 R8; DEVELOPMENT rules, not accountant-approved)
 
@@ -85,6 +85,17 @@ Each template is a registry rule (`adjustment.<template>`, kind the same, source
 | `REVERSAL`                      | mirror of the original          | mirror of the original | Only postings made by an adjustment (`sourceType` `ledger_adjustment`); every other posting is refused; a reversal is never reversed; refused if it would drive a receivable below zero |
 
 Questions for the accountant: the classification of goodwill as compensation expense (merchant and courier), whether commission corrections belong in `revenue_commission` in the current period, and the write-off account.
+
+## Office and courier cash (T-SETTLEMENT-008; DEVELOPMENT rules, not accountant-approved)
+
+The rules `office.*` and their accounts are in [settlement-lifecycle §13](settlement-lifecycle.md#13-office-and-courier-cash-t-settlement-008).
+They stay refused in production until confirmed. Please confirm:
+
+1. The accounts: cash in transit, office cash suspense, employee receivable, held surplus, held extra
+   courier cash, the company books account as equity, and bank charges as their own expense.
+2. A short bank count treated like an office shortage (suspense, then loss or employee debt).
+3. The limit on transfers to the company books (§13.3): is anything missing from what must stay?
+4. How long unclaimed money stays held, and how an employee debt is collected.
 
 ## Worked scenarios (minor units, illustrative only)
 

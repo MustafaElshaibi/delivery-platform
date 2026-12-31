@@ -25,6 +25,7 @@ describe('accounting catalogue and report arithmetic', () => {
         'expense_merchant_compensation',
         'cash_rounding_result',
         'expense_processing_fees',
+        'expense_customer_refunds',
       ]),
     );
     for (const account of Object.values(ACCOUNT_CATALOGUE)) {

@@ -11,14 +11,16 @@ import {
   validatePostingRegistry,
 } from '../domain/posting-rules/registry.js';
 import type { AnyPostingRule } from '../domain/posting-rules/rule.js';
+import { CashDrawer } from './cash-drawer.js';
 import { LedgerService, type LedgerMetadata, type PostingResult } from './ledger.service.js';
 
 /** The rule registry, injectable so a test can deploy a later version or a broken rule. */
 export const POSTING_RULE_REGISTRY = Symbol('POSTING_RULE_REGISTRY');
 
 /**
- * Production gate seam (settlement-lifecycle §8.3). It refuses a rule for a market; the default
- * allows everything because "markets activated after the gate ships" does not exist yet.
+ * Production gate (settlement-lifecycle §8.3, D-055). It refuses a first posting of a rule for a
+ * market; `LedgerModule` binds `productionPostingGate`. A replay of an existing posting is never
+ * refused. Without a binding (a test that builds this service alone) everything is allowed.
  */
 export const POSTING_RULE_GATE = Symbol('POSTING_RULE_GATE');
 export interface PostingRuleGate {
@@ -49,6 +51,7 @@ export class PostingService implements OnModuleInit {
     private readonly ledger: LedgerService,
     @Optional() @Inject(POSTING_RULE_REGISTRY) rules?: readonly AnyPostingRule[],
     @Optional() @Inject(POSTING_RULE_GATE) private readonly gate?: PostingRuleGate,
+    @Optional() @Inject(CashDrawer) private readonly drawer?: CashDrawer,
   ) {
     this.rules = rules ?? POSTING_RULES;
   }
@@ -70,6 +73,27 @@ export class PostingService implements OnModuleInit {
       select: { sourceId: true },
     });
     return new Set(rows.map((r) => r.sourceId));
+  }
+
+  /** Whether the gate would let a new posting of this rule through (D-055). */
+  allows(ruleKey: string, marketId: string): boolean {
+    const rule = currentVersion(ruleKey, this.rules);
+    if (!rule) return false;
+    return !this.gate || this.gate.allows(rule, marketId);
+  }
+
+  /** The key of the rule that posted this source and kind; null when nothing was posted. */
+  async postedRule(
+    tx: TransactionClient,
+    sourceType: string,
+    kind: string,
+    sourceId: string,
+  ): Promise<string | null> {
+    const row = await tx.ledgerTransaction.findUnique({
+      where: { sourceType_sourceId_kind: { sourceType, sourceId, kind } },
+      select: { ruleKey: true },
+    });
+    return row?.ruleKey ?? null;
   }
 
   /** Returns null when the rule produced no lines (nothing to post). */
@@ -94,14 +118,6 @@ export class PostingService implements OnModuleInit {
     }
 
     const rule = await this.resolve(tx, latest, p.sourceId);
-    if (this.gate && !this.gate.allows(rule, p.marketId)) {
-      throw new DomainError(
-        'RULE_VIOLATION',
-        'POSTING_RULE_NOT_APPROVED',
-        'This posting rule has not been approved for this market.',
-      );
-    }
-
     let built;
     try {
       built = rule.build(p.input);
@@ -117,6 +133,29 @@ export class PostingService implements OnModuleInit {
       throw error;
     }
     if (built.length === 0) return null;
+    // Thrown inside the caller's transaction, so its business change rolls back with it.
+    if (
+      this.gate &&
+      !this.gate.allows(rule, p.marketId) &&
+      !(await this.isPosted(tx, rule, p.sourceId))
+    ) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'POSTING_RULE_NOT_APPROVED',
+        'This posting rule has not been approved for this market.',
+        [{ field: 'postingRule', issue: rule.key }],
+      );
+    }
+    const out = built
+      .filter((l) => l.code === 'platform_cash' && l.side === 'CREDIT')
+      .reduce((sum, l) => sum + l.amountMinor, 0n);
+    if (out > 0n && this.drawer && !(await this.isPosted(tx, rule, p.sourceId))) {
+      await this.drawer.assertCovers(tx, {
+        marketId: p.marketId,
+        currency: p.currency,
+        amountMinor: out,
+      });
+    }
 
     const lines: PostingLine[] = [];
     for (const l of built) {
@@ -149,6 +188,11 @@ export class PostingService implements OnModuleInit {
       metadata: p.metadata,
       rule: { key: rule.key, version: rule.version },
     });
+  }
+
+  /** A replay moves nothing, so it needs no cover. */
+  private async isPosted(tx: TransactionClient, rule: AnyPostingRule, sourceId: string) {
+    return this.ledger.hasPosting(rule.kind, rule.sourceType, sourceId, tx);
   }
 
   /**

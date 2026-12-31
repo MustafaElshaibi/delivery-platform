@@ -1,3 +1,5 @@
+import '../../features/claims/claim_strings.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'cash_strings.dart';
@@ -84,6 +86,9 @@ class AppStrings {
     'DELIVERY_CANCELLED' => _t(_K.ntDeliveryCancelled),
     'CASH_HAND_IN_TO_CONFIRM' => cash.waitingTitle,
     'DELIVERY_CUSTOMER_MESSAGE' => _t(_K.ntCustomerMessage),
+    'ITEM_CLAIM_TO_ANSWER' => ClaimStrings.of(
+      locale.languageCode,
+    ).notifyToAnswer,
     'SUPPORT_TICKET_REPLIED' => _t(_K.ntSupportReplied),
     'SUPPORT_TICKET_RESOLVED' => _t(_K.ntSupportResolved),
     'ACCOUNT_CONTACT_CHANGED' => _t(_K.ntContactChanged),

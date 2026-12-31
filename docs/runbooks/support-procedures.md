@@ -97,7 +97,7 @@ The courier reports the failure in the courier app. The courier keeps the delive
 
 **Who:** Support or Finance propose (`refunds.propose`); Finance approves (`refunds.approve`) and pays out (`refunds.disburse`).
 
-Today the only cash refund is **an overpayment the courier kept** (the customer paid more and got no change), after the courier has handed that cash in. A cash refund of goods on a completed order (D-032) and repaying a failed online refund in cash (D-031) are refused.
+Cash refunds are **an overpayment the courier kept** (below) or an approved item claim (section 5a). The first is money the customer paid beyond the total and got no change for, after the courier has handed that cash in. A cash refund of goods on a completed order (D-032) and repaying a failed online refund in cash (D-031) are refused.
 
 1. Open the order. Under **Refunds**, **Can still be refunded** shows the kept overpayment that has no refund yet. Choose **Propose a cash refund**, enter the amount and a note, and **Send for approval**. No button means nothing can be proposed. A proposal waiting for approval does not lower the figure: check the list of proposals first.
 2. A different person opens **Finance**, **Refunds** (or **Open in Refunds** on the order) and presses **Approve** or **Reject**. The proposer may **Cancel proposal** while it is undecided.
@@ -112,6 +112,24 @@ A rejected payment leaves the refund failed and still owed: **Propose again** on
 **Never:** hand over money before the approval; pay twice (step 3); confirm what you recorded.
 
 **Escalate:** the amount is disputed, or money was handed over and then rejected.
+
+## 5a. Wrong or missing item (T-PAYMENT-009)
+
+**Who:** Support or Finance propose (`refunds.propose`); a different Finance person approves (`refunds.approve`); Operations review a courier (`deliveries.manage`).
+
+The customer reports it in the app on the delivered cash order, with a photo (24 hours for food, 3 days otherwise, unless the market changed it). Offered only where the policy **Claims for wrong or missing items** is switched on. These are development rules; **refunds from claims are refused in production** until an accountant confirms them.
+
+1. Open **Finance**, **Item claims**. Open the photo and read both answers. Until both answered or their time ended, no result can be proposed.
+2. The store may offer to send the item. If the customer accepts, record **what happened** once it arrives or fails; a delivered replacement ends the claim with no refund. The platform records no courier pay or entry for the second trip: tell Finance.
+3. Choose **Propose a result**: store at fault, platform or its courier at fault, not proved, or cause unknown. Goodwill (cause unknown) needs a limit set for the market and is never given where the store's own courier delivered. The system computes the amounts.
+4. A different person **Approves** or **Rejects**. Approval books the refund; pay it under **Refunds** as in section 5.
+5. Where the platform or its courier was at fault, a courier review may be proposed and confirmed by two people. It records a finding only; nothing is charged to the courier.
+
+**Customer sees:** the claim's status and the amount in the app, and a notification.
+
+**Never:** promise an amount before the approval; charge a courier or ask a store for cash.
+
+**Escalate:** the customer disputes a "not proved" result, or the same customer reports often.
 
 ## 6. Online refund
 
@@ -164,6 +182,13 @@ For a courier or a merchant, after a **resolved** failed delivery with a determi
 **Never:** enter an amount you did not count; write off your own courier or cash; deduct from a courier's pay outside the approved adjustment (D-038). "Customer paid more" is settled by a cash refund (procedure 5).
 
 **Escalate:** repeated shortages, suspected theft, or a disputed collection. An open shortage still counts towards the courier's cash limit.
+
+**Office cash** (**Finance**, **Office cash**; two people for every record, and only the flows the market
+enabled). A deposit is recorded when the cash leaves and confirmed by another person with the bank's
+slip; if the bank counts short, confirm what it counted and review the shortage. Count the office
+cash with **New record**, **Office count**. A courier who brings missing cash before the review:
+**Record cash brought**. One who repays a reviewed debt: **Courier debt repaid in cash**. Never
+keep a surplus as income, never record a confirmed tip, and never delete a mistake: **Reverse** it.
 
 ## 9. Support tickets
 
@@ -230,7 +255,7 @@ For a **cash** dispute (the customer says they paid, the courier recorded less o
 1. Open **Finance**, **Payouts**, and the payout. **Cases** lists what waits for a person.
 2. **Manual payout** (bank or cash) with no clear result: **Report outcome unknown**. Then a person **other than the sender** uses **Confirm it arrived** with the bank statement line or receipt, or **Report failed** with the bank's rejection. A failure from "unknown" is only accepted after a waiting period (48 hours by default).
 3. **Provider payout** (test provider only today): **Check again now**; if the provider has nothing, **Propose "not found"**, and a different person approves it.
-4. **Bank returned the money:** **Propose bank return** with evidence; a different person approves. The amount is due again in the next statement. The system keeps the destination verified (D-052 is open), so check it with the payee before paying it again.
+4. **Bank returned the money:** **Propose bank return** with evidence; a different person approves. The amount is due again in the next statement. The account must be verified again before the next payout (D-052): on **Destinations**, check it with the party, then **Verify** it again (not the person who proposed it), or retire it and record the new one. A market that turned `settlement.destination_after_return` off keeps the account verified; check it before the next payout.
 
 **Payee sees:** the statement as "Payout outcome unknown", then paid or failed.
 

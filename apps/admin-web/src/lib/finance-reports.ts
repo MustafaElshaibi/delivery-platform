@@ -70,7 +70,7 @@ export const ledgerReportSearch = z.object({
     .regex(/^[a-z_]{1,64}$/)
     .optional()
     .catch(undefined),
-  ownerType: z.enum(['MERCHANT', 'COURIER', 'CUSTOMER']).optional().catch(undefined),
+  ownerType: z.enum(['MERCHANT', 'COURIER', 'CUSTOMER', 'EMPLOYEE']).optional().catch(undefined),
   ownerId: id,
   partyId: id,
   zero: z.boolean().optional().catch(undefined),
@@ -96,7 +96,7 @@ export const atMoment = (report: LedgerReport): report is keyof typeof MOMENT =>
 /** What the page has chosen, as a question to ask; null while something is still to choose. */
 export function ledgerQuestion(
   chosen: LedgerReportSearch & { report: LedgerReport; from: string; to: string },
-  accountOwner: 'PLATFORM' | 'MERCHANT' | 'COURIER' | 'CUSTOMER' | undefined,
+  accountOwner: 'PLATFORM' | 'MERCHANT' | 'COURIER' | 'CUSTOMER' | 'EMPLOYEE' | undefined,
 ): ReportQuestion | null {
   const { report, marketId, code, ownerType, ownerId, partyId } = chosen;
   if (!marketId) return null;
@@ -151,6 +151,8 @@ const BALANCE_REPORT: Record<string, 'custody' | 'receivables' | 'payables'> = {
   merchant_payable: 'payables',
   courier_payable: 'payables',
   refunds_payable: 'payables',
+  courier_extra_cash_held: 'payables',
+  employee_receivable: 'receivables',
 };
 
 /**
@@ -166,7 +168,7 @@ export function drillDown(
     return { report: 'account', marketId, from, to, code: account.code };
   }
   const report = BALANCE_REPORT[account.code];
-  const ownerType = account.ownerType as 'MERCHANT' | 'COURIER' | 'CUSTOMER';
+  const ownerType = account.ownerType as 'MERCHANT' | 'COURIER' | 'CUSTOMER' | 'EMPLOYEE';
   return report ? { report, marketId, to, ownerType } : null;
 }
 

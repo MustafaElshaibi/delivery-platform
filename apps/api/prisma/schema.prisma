@@ -362,6 +362,8 @@ enum LedgerOwnerType {
   MERCHANT
   COURIER
   CUSTOMER
+  /// A platform staff member who owes money after a proven fault (T-SETTLEMENT-008).
+  EMPLOYEE
 }
 
 enum LedgerSide {
@@ -419,6 +421,8 @@ model LedgerTransaction {
   /// The adjustment that produced this transaction, and any proposals to reverse it (R8).
   adjustment           LedgerAdjustment?  @relation("AdjustmentPosting")
   adjustmentsReversing LedgerAdjustment[] @relation("AdjustmentReverses")
+  officeCashDeparture  OfficeCashRecord?  @relation("OfficeCashDeparture")
+  officeCashPosting    OfficeCashRecord?  @relation("OfficeCashPosting")
 
   @@unique([sourceType, sourceId, kind])
   @@map("ledger_transactions")
@@ -580,10 +584,11 @@ model Market {
   ledgerAdjustments     LedgerAdjustment[]
   supportTickets        SupportTicket[]
 
-  reviews    Review[]
-  storeTypes StoreTypeMarket[]
-  promotions Promotion[]
-  banners    Banner[]
+  reviews           Review[]
+  storeTypes        StoreTypeMarket[]
+  promotions        Promotion[]
+  banners           Banner[]
+  officeCashRecords OfficeCashRecord[]
 
   @@map("markets")
 }
@@ -648,6 +653,8 @@ model StoreType {
   defaultInventoryMode InventoryMode          @map("default_inventory_mode")
   /// Checkout must carry the missing-items choice (D-015).
   asksMissingItems     Boolean                @default(false) @map("asks_missing_items")
+  /// D-074i: food has the shorter time to claim a wrong or missing item.
+  sellsFood            Boolean                @default(true) @map("sells_food")
   /// Customers never get the exact address or point (home kitchens).
   hidesAddress         Boolean                @default(false) @map("hides_address")
   /// Quotes and orders also need the required documents; enabling needs the strong permission.
@@ -1477,6 +1484,8 @@ model Order {
 
   reminder OrderReminder?
 
+  itemClaims ItemClaim[]
+
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
   @@index([storeId, status])
@@ -1587,6 +1596,7 @@ model OrderItem {
   options            OrderItemOption[]
   /// This line's part of the order discount (ADR-0048).
   discountShareMinor BigInt            @default(0) @map("discount_share_minor")
+  claimLines         ItemClaimLine[]
 
   @@unique([orderId, position])
   @@map("order_items")
@@ -2650,6 +2660,7 @@ model CashDiscrepancy {
   /// Copied from the payment; MERCHANT differences only take NO_LEDGER_EFFECT.
   custody            CashCustody            @default(PLATFORM)
   coverage           CourierCashCoverage[]
+  officeCashRecords  OfficeCashRecord[]
 
   @@index([status, createdAt])
   @@index([marketId, status])
@@ -3038,6 +3049,8 @@ enum FilePurpose {
   STORE_LOGO
   STORE_COVER
   HOME_BANNER
+  ITEM_CLAIM_PHOTO
+  OFFICE_CASH_EVIDENCE
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
@@ -3079,6 +3092,8 @@ model StoredFile {
 
   /// Cash refund disbursements this file is the evidence of (owner: payments).
   refundDisbursement RefundDisbursement?
+  /// The claim this photo belongs to (owner: claims).
+  itemClaim          ItemClaim?
 
   @@index([ownerId, purpose])
   @@index([status, uploadExpiresAt])
@@ -3386,6 +3401,7 @@ model Refund {
   createdFor          RefundRequest?         @relation("RequestCreatedRefund")
   webhookEvents       PaymentWebhookEvent[]
   disbursement        RefundDisbursement?
+  itemClaim           ItemClaim?
   /// Which liability posting the chain's root made (P4/P8a, P9, P10, P11b).
   liability           String
   failureCode         String?                @map("failure_code")
@@ -3419,6 +3435,9 @@ model RefundRequest {
   note               String
   /// A retry after a confirmed FAILED refund: posts no second liability.
   supersedesRefundId String?         @map("supersedes_refund_id") @db.Uuid
+  /// Set when an approved item claim created this proposal (T-PAYMENT-009).
+  itemClaimId        String?         @map("item_claim_id") @db.Uuid
+  itemClaim          ItemClaim?      @relation("ClaimRefundRequests", fields: [itemClaimId], references: [id], onDelete: Restrict)
   status             String          @default("PROPOSED")
   proposedBy         String          @map("proposed_by") @db.Uuid
   proposedAt         DateTime        @default(now()) @map("proposed_at") @db.Timestamptz(3)
@@ -3588,28 +3607,32 @@ model SettlementCarry {
 /// Owner: settlement. Where a party is paid. Details are encrypted (PAYOUT_DETAILS_KEY) and
 /// write-only; a change is a new version verified by a second person.
 model PayoutDestination {
-  id               String             @id @default(uuid(7)) @db.Uuid
+  id                       String             @id @default(uuid(7)) @db.Uuid
   /// MERCHANT | COURIER
-  partyType        String             @map("party_type")
-  partyId          String             @map("party_id") @db.Uuid
-  marketId         String             @map("market_id") @db.Uuid
-  market           Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  currency         String             @db.Char(3)
+  partyType                String             @map("party_type")
+  partyId                  String             @map("party_id") @db.Uuid
+  marketId                 String             @map("market_id") @db.Uuid
+  market                   Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency                 String             @db.Char(3)
   /// BANK_TRANSFER | CASH | PROVIDER
-  method           String
-  version          Int
-  /// PENDING_VERIFICATION | VERIFIED | REJECTED | RETIRED
-  status           String             @default("PENDING_VERIFICATION")
-  encryptedDetails String             @map("encrypted_details")
-  maskedDetails    String             @map("masked_details")
-  proposedBy       String             @map("proposed_by") @db.Uuid
-  verifiedBy       String?            @map("verified_by") @db.Uuid
-  verifiedAt       DateTime?          @map("verified_at") @db.Timestamptz(3)
-  closedBy         String?            @map("closed_by") @db.Uuid
-  closedAt         DateTime?          @map("closed_at") @db.Timestamptz(3)
-  closeReason      String?            @map("close_reason")
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  payouts          SettlementPayout[]
+  method                   String
+  version                  Int
+  /// PENDING_VERIFICATION | VERIFIED | REVERIFICATION_REQUIRED | REJECTED | RETIRED
+  status                   String             @default("PENDING_VERIFICATION")
+  encryptedDetails         String             @map("encrypted_details")
+  maskedDetails            String             @map("masked_details")
+  proposedBy               String             @map("proposed_by") @db.Uuid
+  verifiedBy               String?            @map("verified_by") @db.Uuid
+  verifiedAt               DateTime?          @map("verified_at") @db.Timestamptz(3)
+  closedBy                 String?            @map("closed_by") @db.Uuid
+  closedAt                 DateTime?          @map("closed_at") @db.Timestamptz(3)
+  closeReason              String?            @map("close_reason")
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  payouts                  SettlementPayout[]
+  /// Why and since when this destination needs a new verification (a returned payout).
+  reverificationRequiredAt DateTime?          @map("reverification_required_at") @db.Timestamptz(3)
+  reverificationPayoutId   String?            @map("reverification_payout_id") @db.Uuid
+  reverificationPayout     SettlementPayout?  @relation("DestinationReverification", fields: [reverificationPayoutId], references: [id], onDelete: Restrict)
 
   @@unique([partyType, partyId, marketId, method, version], map: "payout_destinations_party_method_version_key")
   @@map("payout_destinations")
@@ -3669,6 +3692,7 @@ model SettlementPayout {
   retryOfPayoutId           String?                      @unique @map("retry_of_payout_id") @db.Uuid
   retryOf                   SettlementPayout?            @relation("PayoutRetry", fields: [retryOfPayoutId], references: [id], onDelete: Restrict)
   retriedBy                 SettlementPayout?            @relation("PayoutRetry")
+  reverificationsCaused     PayoutDestination[]          @relation("DestinationReverification")
   version                   Int                          @default(1)
   createdTxid               BigInt                       @default(dbgenerated("txid_current()")) @map("created_txid")
   createdAt                 DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -3785,6 +3809,22 @@ model PayoutWebhookEvent {
   @@map("payout_webhook_events")
 }
 
+/// Owner: settlement. A payout provider's webhook secret, encrypted and write-only (ADR-0033
+/// pattern). The previous secret is accepted until it expires, at most 7 days after rotation.
+model PayoutProviderAccount {
+  id                             String    @id @default(uuid(7)) @db.Uuid
+  providerKey                    String    @unique @map("provider_key")
+  encryptedWebhookSecret         String    @map("encrypted_webhook_secret")
+  encryptedPreviousWebhookSecret String?   @map("encrypted_previous_webhook_secret")
+  previousSecretExpiresAt        DateTime? @map("previous_secret_expires_at") @db.Timestamptz(3)
+  version                        Int       @default(1)
+  rotatedAt                      DateTime  @map("rotated_at") @db.Timestamptz(3)
+  updatedBy                      String    @map("updated_by") @db.Uuid
+  createdAt                      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("payout_provider_accounts")
+}
+
 /// Owner: payments (ADR-0036 §6.4, S7). How one CASH refund (the liability) was actually paid back:
 /// recorded by one person, confirmed or rejected by another. Forward-only, never deleted.
 model RefundDisbursement {
@@ -3859,6 +3899,58 @@ model LedgerAdjustment {
   @@index([status, expiresAt])
   @@index([partyId, partyType])
   @@map("ledger_adjustments")
+}
+
+/// Owner: payments (T-SETTLEMENT-008; D-173). One office or courier cash record, made by one person
+/// and decided by another. CHECKs, partial indexes and the guard triggers are hand-written.
+model OfficeCashRecord {
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  marketId               String             @map("market_id") @db.Uuid
+  market                 Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency               String             @db.Char(3)
+  type                   String
+  /// PROPOSED | CONFIRMED | REJECTED
+  status                 String             @default("PROPOSED")
+  amountMinor            BigInt             @map("amount_minor")
+  parentId               String?            @map("parent_id") @db.Uuid
+  parent                 OfficeCashRecord?  @relation("OfficeCashChildren", fields: [parentId], references: [id], onDelete: Restrict)
+  children               OfficeCashRecord[] @relation("OfficeCashChildren")
+  discrepancyId          String?            @map("discrepancy_id") @db.Uuid
+  discrepancy            CashDiscrepancy?   @relation(fields: [discrepancyId], references: [id], onDelete: Restrict)
+  courierId              String?            @map("courier_id") @db.Uuid
+  employeeId             String?            @map("employee_id") @db.Uuid
+  countedMinor           BigInt?            @map("counted_minor")
+  bookMinor              BigInt?            @map("book_minor")
+  /// LOSS | EMPLOYEE_DEBT
+  resolution             String?
+  /// OUT | IN (company books)
+  direction              String?
+  /// OFFICE | BANK
+  moneyPlace             String?            @map("money_place")
+  bankName               String?            @map("bank_name")
+  bankReference          String?            @map("bank_reference")
+  bankReceivedMinor      BigInt?            @map("bank_received_minor")
+  returnedMinor          BigInt?            @map("returned_minor")
+  beneficiary            String?
+  reason                 String
+  evidenceFileId         String?            @map("evidence_file_id") @db.Uuid
+  decisionEvidenceFileId String?            @map("decision_evidence_file_id") @db.Uuid
+  proposedBy             String             @map("proposed_by") @db.Uuid
+  decidedBy              String?            @map("decided_by") @db.Uuid
+  decidedAt              DateTime?          @map("decided_at") @db.Timestamptz(3)
+  rejectReason           String?            @map("reject_reason")
+  departureTransactionId String?            @unique @map("departure_transaction_id") @db.Uuid
+  departureTransaction   LedgerTransaction? @relation("OfficeCashDeparture", fields: [departureTransactionId], references: [id], onDelete: Restrict)
+  postingTransactionId   String?            @unique @map("posting_transaction_id") @db.Uuid
+  postingTransaction     LedgerTransaction? @relation("OfficeCashPosting", fields: [postingTransactionId], references: [id], onDelete: Restrict)
+  version                Int                @default(1)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([marketId, type, status])
+  @@index([parentId])
+  @@index([discrepancyId])
+  @@index([courierId, marketId])
+  @@map("office_cash_records")
 }
 
 // ─── Support (module: support; T-SUPPORT-001, ADR-0040) ─────────────────────
@@ -4310,4 +4402,130 @@ model Banner {
 
   @@index([marketId, position])
   @@map("banners")
+}
+
+// ─── Wrong or missing item claims (T-PAYMENT-009, D-074, D-173) ─────────────
+// Owner: claims. Constraints, guards and triggers are in the migration.
+
+model ItemClaim {
+  id               String                   @id @default(uuid(7)) @db.Uuid
+  orderId          String                   @map("order_id") @db.Uuid
+  order            Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customerId       String                   @map("customer_id") @db.Uuid
+  merchantId       String                   @map("merchant_id") @db.Uuid
+  storeId          String                   @map("store_id") @db.Uuid
+  marketId         String                   @map("market_id") @db.Uuid
+  currency         String                   @db.Char(3)
+  /// The courier who delivered; ownCourier: it was the store's own, and the store kept the cash.
+  courierId        String?                  @map("courier_id") @db.Uuid
+  ownCourier       Boolean                  @map("own_courier")
+  kind             String
+  note             String?
+  photoFileId      String                   @unique @map("photo_file_id") @db.Uuid
+  photoFile        StoredFile               @relation(fields: [photoFileId], references: [id], onDelete: Restrict)
+  status           String                   @default("OPEN")
+  wholeOrder       Boolean                  @map("whole_order")
+  deliveryFeeMinor BigInt                   @map("delivery_fee_minor")
+  /// After this a missing answer no longer holds back the decision.
+  answersDueAt     DateTime                 @map("answers_due_at") @db.Timestamptz(3)
+  claimDeadline    DateTime                 @map("claim_deadline") @db.Timestamptz(3)
+  refundId         String?                  @unique @map("refund_id") @db.Uuid
+  refund           Refund?                  @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  version          Int                      @default(0)
+  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lines            ItemClaimLine[]
+  answers          ItemClaimAnswer[]
+  replacement      ItemClaimReplacement?
+  proposals        ItemClaimProposal[]
+  courierReviews   ItemClaimCourierReview[]
+  refundRequests   RefundRequest[]          @relation("ClaimRefundRequests")
+
+  @@index([orderId])
+  @@index([storeId, createdAt])
+  @@index([courierId, createdAt])
+  @@index([status, createdAt])
+  @@map("item_claims")
+}
+
+model ItemClaimLine {
+  claimId         String    @map("claim_id") @db.Uuid
+  claim           ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  orderItemId     String    @map("order_item_id") @db.Uuid
+  orderItem       OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  quantity        Int
+  /// What the customer paid for these units, after discounts.
+  amountMinor     BigInt    @map("amount_minor")
+  commissionMinor BigInt    @map("commission_minor")
+
+  @@id([claimId, orderItemId])
+  @@index([orderItemId])
+  @@map("item_claim_lines")
+}
+
+model ItemClaimAnswer {
+  claimId    String    @map("claim_id") @db.Uuid
+  claim      ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  party      String
+  response   String
+  note       String?
+  answeredBy String    @map("answered_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([claimId, party])
+  @@map("item_claim_answers")
+}
+
+model ItemClaimReplacement {
+  claimId       String    @id @map("claim_id") @db.Uuid
+  claim         ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  note          String?
+  offeredBy     String    @map("offered_by") @db.Uuid
+  offeredAt     DateTime  @default(now()) @map("offered_at") @db.Timestamptz(3)
+  accepted      Boolean?
+  respondedAt   DateTime? @map("responded_at") @db.Timestamptz(3)
+  outcome       String?
+  outcomeSource String?   @map("outcome_source")
+  outcomeBy     String?   @map("outcome_by") @db.Uuid
+  outcomeNote   String?   @map("outcome_note")
+  outcomeAt     DateTime? @map("outcome_at") @db.Timestamptz(3)
+
+  @@map("item_claim_replacements")
+}
+
+model ItemClaimProposal {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  claimId            String    @map("claim_id") @db.Uuid
+  claim              ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  result             String
+  amountMinor        BigInt    @map("amount_minor")
+  merchantDebitMinor BigInt    @map("merchant_debit_minor")
+  commissionMinor    BigInt    @map("commission_minor")
+  expenseMinor       BigInt    @map("expense_minor")
+  note               String
+  status             String    @default("PROPOSED")
+  proposedBy         String    @map("proposed_by") @db.Uuid
+  proposedAt         DateTime  @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decidedBy          String?   @map("decided_by") @db.Uuid
+  decidedAt          DateTime? @map("decided_at") @db.Timestamptz(3)
+  decisionNote       String?   @map("decision_note")
+
+  @@index([claimId])
+  @@map("item_claim_proposals")
+}
+
+model ItemClaimCourierReview {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  claimId      String    @map("claim_id") @db.Uuid
+  claim        ItemClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  finding      String
+  note         String
+  status       String    @default("PROPOSED")
+  proposedBy   String    @map("proposed_by") @db.Uuid
+  proposedAt   DateTime  @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decidedBy    String?   @map("decided_by") @db.Uuid
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(3)
+  decisionNote String?   @map("decision_note")
+
+  @@map("item_claim_courier_reviews")
 }

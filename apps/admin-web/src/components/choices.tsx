@@ -256,7 +256,7 @@ export function OrderField(props: FieldProps) {
   return <ChoiceField label={t.choices.order} {...props} source={source} />;
 }
 
-export type PartyType = 'MERCHANT' | 'COURIER' | 'CUSTOMER';
+export type PartyType = 'MERCHANT' | 'COURIER' | 'CUSTOMER' | 'EMPLOYEE';
 
 /** The accounts a market's ledger has. */
 export function useLedgerAccounts(marketId: string | undefined) {
@@ -311,7 +311,12 @@ export function LedgerPartyField({
       ),
     ...(marketId ? {} : { waiting: t.marketFirst }),
   };
-  const labels = { MERCHANT: t.merchant, COURIER: t.courier, CUSTOMER: t.customer };
+  const labels = {
+    MERCHANT: t.merchant,
+    COURIER: t.courier,
+    CUSTOMER: t.customer,
+    EMPLOYEE: t.staff,
+  };
   return <ChoiceField label={labels[ownerType]} {...props} source={source} />;
 }
 

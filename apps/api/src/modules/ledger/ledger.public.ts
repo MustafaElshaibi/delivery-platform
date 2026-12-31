@@ -36,6 +36,7 @@ export {
   type OnlineCompletedRuleInput,
 } from './domain/posting-rules/online-rules.js';
 export { currentVersion, POSTING_RULES, ruleFor } from './domain/posting-rules/registry.js';
+export { onlineCompletionRules } from './domain/posting-rules/readiness.js';
 export { additionRuleKey, compensationRuleKey } from './domain/posting-rules/accrual-rules.js';
 export {
   LedgerSettlementReader,
@@ -56,3 +57,5 @@ export { AdjustmentService } from './application/adjustment.service.js';
 export { CourierDirectory, type CourierDirectoryPort } from './application/party-directory.js';
 export { LedgerParties, type MarketAccount } from './application/ledger-parties.js';
 export { PartyNames, type NamedPartyType } from './application/party-names.js';
+export { lockOfficeCash, lockPartyBooks } from './application/cash-drawer.js';
+export { DebtRepayments, type DebtRepaymentsPort } from './application/debt-repayments.js';

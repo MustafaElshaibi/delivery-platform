@@ -27,6 +27,8 @@ import {
 import { MAX_AMOUNT_MINOR } from '../domain/posting-rules.js';
 import { currentVersion } from '../domain/posting-rules/registry.js';
 import { LedgerSettlementReader } from './ledger-settlement-reader.js';
+import { lockPartyBooks } from './cash-drawer.js';
+import { DebtRepayments } from './debt-repayments.js';
 import { LedgerService } from './ledger.service.js';
 import { CourierDirectory } from './party-directory.js';
 import { PostingService } from './posting.service.js';
@@ -132,6 +134,7 @@ export class AdjustmentService {
     private readonly settlementReader: LedgerSettlementReader,
     private readonly outbox: OutboxWriter,
     private readonly audit: AuditLogService,
+    private readonly repayments: DebtRepayments,
   ) {}
 
   /** A proposal. Nothing is posted until a different person approves it. */
@@ -645,7 +648,9 @@ export class AdjustmentService {
       });
       open = sum._sum.amountMinor ?? 0n;
     }
-    if (t.amountMinor > receivable - open) {
+    // Cash the courier is handing over for the same debt is not deducted from earnings too.
+    const paying = await this.repayments.get().pending(t.partyId, t.marketId, tx);
+    if (t.amountMinor > receivable - open - paying) {
       throw rule(
         'ADJUSTMENT_ABOVE_RECEIVABLE',
         'The amount is above what this courier owes after review.',
@@ -744,8 +749,7 @@ export class AdjustmentService {
     partyId: string,
     marketId: string,
   ): Promise<void> {
-    const key = `ledger.adjustment:${partyType}:${partyId}:${marketId}`;
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+    await lockPartyBooks(tx, partyType, partyId, marketId);
   }
 
   /**

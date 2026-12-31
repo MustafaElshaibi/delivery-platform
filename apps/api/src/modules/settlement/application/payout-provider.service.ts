@@ -88,6 +88,7 @@ export class PayoutProviderService {
       );
     }
     this.payouts.assertVersion(payout, input);
+    await this.payouts.assertDestinationNotReturned(tx, payout);
     await this.payouts.assertWaited(tx, payout);
     if (await this.payouts.cancelIfChanged(tx, payout, actor)) return { materialChange: true };
     await this.payouts.move(tx, payout.id, {
