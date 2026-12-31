@@ -57,7 +57,31 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - `Appear` (enters once), `PopOn` (a value changed), `Skeleton` and `ListSkeleton` (loading), `Rotating` (hints in turn, one text for a screen reader), `RoadRide` (the scooter on the header), `JourneyTrack` (the stops of an order), `Celebration` (an order was sent or arrived while looking on), `Ripples` (looking for offers; rests after a few rounds, because a courier's phone stays open for hours).
 - `KindArt` (customer app) draws each kind of store in code. A kind it does not know gets a shop front.
 
+### Depth and touch (T-DESIGN-008)
+
+`src/design/wassel_depth.dart` in mobile-core, under the same `motionAllowed` rule. Painted in code: no 3D file, no graphics package.
+
+- `Bag3D`: the bag of the logo as a solid that turns by hand and comes back. Empty cart, no favourites, and an order just sent or delivered. It stands still at rest.
+- `KeyTile`: a tile with an edge that goes down under the finger (kinds of store). `KindArt` has a side in shade.
+- `Tilt`: a card leans towards the finger (offers). `CoverTurn`: a banner turns as it passes.
+- `RollingText`: digits roll to a new amount or count. A screen reader gets the whole text. Text with Arabic letters changes at once, because letters rolled one by one would lose their joined shapes.
+- `MorphButton`: the button becomes a spinner, then a tick (add to cart). The tick is shown only after the server took the item.
+- `SlidingNavBar`: the bottom bar of both apps, with one marker that slides. `Burst`: sparks when a store is marked as favourite.
+
+Add depth where something is pressed or finished, not to text, lists or forms.
+
+## In both consoles (T-WEB-023, T-MERCHANT-012)
+
+These files are copies in both consoles; change both.
+
+- **Answers (`lib/outcome.ts`, `components/toaster.tsx`):** every action that changes something ends in a note at the edge of the page, good or bad, unless the page already shows its own message. `meta: { quiet: true }` keeps a request silent. Text of a refused form never shows raw server JSON (`said`).
+- **Loading:** `<Loading shape="table|cards|figures" />` draws the shape of what comes. A line at the top runs while a page is being opened.
+- **Wide tables on a phone (`lib/table-cards.ts`):** under 768 px a table that does not fit becomes a card per row, with the column's name beside each value. Nothing to do on a page.
+- **Figures:** `rolling.tsx` rolls digits; `.ws-ring` is a share of a whole; `column-chart.tsx` can stack the parts of each column.
+
 ## In the merchant portal
+
+- **Menu (T-MERCHANT-012):** `lib/branch-sections.ts` holds every page of a branch and of the merchant, with the capability that shows it. The sidebar, the narrow rail on a tablet, the bottom bar on a phone and the tabs all read it.
 
 - `src/styles.css` imports the tokens, the Tailwind theme and the component classes; `<body class="ws">` switches them on. Shared parts are in `src/components`: `ui.tsx`, `icon.tsx` (the sprite, as a separate file), `dialog.tsx` (native `<dialog>`: a drawer or a box) and `auth-page.tsx`.
 - **Theme:** `<html data-theme>` is the dashboard's default theme. `system` follows the device.
@@ -79,6 +103,8 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - **Status colours:** `src/lib/status-tone.ts` decides the colour of a status code: green is settled, yellow waits for a person, red failed, blue is under way, and anything else stays plain. Use `StatusTag` instead of choosing a colour on a page.
 - **Red buttons** only on the step that does it, in the form that asks for the reason. In lists the same action is an outlined button.
 
+- **Overview (T-WEB-023):** what waits for a person first, then the week of the busiest market the person may see. Every figure links to the page where something can be done.
+
 ## Charts
 
 - `column-chart.tsx` (merchant portal) draws one series as columns in the primary colour, in the reading direction. No chart package. Two series of different size are two charts, never two scales.
@@ -90,6 +116,25 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - **Figma file** "Talabat Mobile UI Design System, Starter Kit (ICA Lab 03, GIU)": the three wireframes (home, food delivery, store page) set the screen structure. Its pictures and brand logos are not used: they have no known owner or licence.
 - **talabat's sites** (UAE home, corporate, UAE partner page), read on 2026-12-22 and 23: colours `#FF5A00`, `#D13B00`, `#411517`, `#F4EDE3`, taken from their page source; and the store card (wide photo, time and delivery fee on it, logo tile over the corner), from the app picture on their home page.
 - Press reports for the subscription and advertising figures, through search summaries.
+
+- **A post about animation libraries** (@maxinspo on X, 29 December 2026), sent by the owner; the next section says what was taken.
+
+## Animation libraries looked at (T-DESIGN-008)
+
+The post names nine free libraries; only the first part of its text could be read, the others come from its video and from articles, so the list may be incomplete. Licences are as articles and package pages state them. Check them again before taking any code.
+
+| Library | Licence | What Wassel does |
+| --- | --- | --- |
+| affectUI | MIT, with a paid part | Ideas only: tilting cards, button that becomes a tick |
+| React Bits | MIT + Commons Clause | Ideas only: card and cover movement |
+| Magic UI | Free part and a paid part | Ideas only: sparks, ring |
+| NumberFlow | MIT | Own `rolling.tsx` and `RollingText`; right-to-left is a known limit of the library |
+| Sonner (not in the post) | MIT | Own toaster, which also hears failed requests by itself |
+| Liquid Glass React | MIT | Not used: text on glass is harder to read, and blur is slow on cheap phones |
+| Motion, Animate UI, dnd kit | Open source | Not used: CSS is enough, and nothing here is dragged |
+
+- **All are for React.** They cannot run in the Flutter apps, so everything there had to be written in Dart.
+- **No package was added** to the consoles either: the strict security policy (no inline scripts), Arabic and the size of the pages were easier to keep with a few small files of our own. No code was copied.
 
 ## talabat compared with Wassel
 

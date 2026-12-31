@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-31): livelier apps and better consoles (T-DESIGN-008, T-WEB-023, T-MERCHANT-012)
+
+- **Customer app:** a bag in 3D that turns by hand (empty cart, no favourites, order sent or delivered), kind tiles that press down, offers that lean and banners that turn, amounts that roll, and an add button that ends in a tick. The bottom bar of the customer and courier apps has a sliding marker. Nothing moves where the phone asks for less motion.
+- **Admin console:** a new Overview with waiting work and the week of the busiest market. On a phone the menu, search, language and sign-out fit, and wide tables become cards.
+- **Merchant portal:** a sidebar instead of tabs (bottom bar on a phone), a branch switcher, a count of waiting orders, and today's and the week's figures on the home page for those who may see sales.
+- **Both consoles:** a note after every action, good or bad; loading in the shape of the page.
+- **Fixed:** some forms showed the server's raw validation answer; an address with an unknown id did the same.
+- No API change, no migration, no new package.
+
 ### Added (2026-12-30): production gate for posting rules (T-SETTLEMENT-002, D-055 to D-057, D-060)
 
 - **Changed behaviour with `NODE_ENV=production`, in every market** (not with `NODE_ENV=staging`)**:** postings that can wait are refused with 422 `POSTING_RULE_NOT_APPROVED` until an accountant approves their rule, online payment is not offered while its completion rule is unapproved, and a new market cannot be activated. Cash deliveries, pickups, captures, refunds paid out and payouts still post.
