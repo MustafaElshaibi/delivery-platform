@@ -303,6 +303,34 @@ describe('Production posting gate (real API + PostgreSQL, fake sandbox provider)
     expect([order.status, order.body.error.code]).toEqual([422, 'PAYMENT_METHOD_UNAVAILABLE']);
   });
 
+  it('says online is available on a cash quote only while the completion rule is approved', async () => {
+    const customer = await w.world.customer();
+    approved = true;
+    const { addressId } = await w.quoteOnline(customer);
+    approved = false;
+    const cashQuote = async () =>
+      (
+        await w
+          .http()
+          .post('/api/v1/checkout/quote')
+          .set(customer.auth)
+          .send({ addressId, paymentMethod: 'CASH' })
+          .expect(201)
+      ).body.data as { quoteId: string; onlineAvailable: boolean };
+    const stored = async (quoteId: string) =>
+      (await w.http().get(`/api/v1/checkout/quotes/${quoteId}`).set(customer.auth).expect(200)).body
+        .data.onlineAvailable as boolean;
+
+    const withheld = await cashQuote();
+    expect([withheld.onlineAvailable, await stored(withheld.quoteId)]).toEqual([false, false]);
+    approved = true;
+    const offered = await cashQuote();
+    expect([offered.onlineAvailable, await stored(offered.quoteId)]).toEqual([true, true]);
+    // Read again after the approval is gone: what is shown is what would be accepted now.
+    approved = false;
+    expect(await stored(offered.quoteId)).toBe(false);
+  });
+
   it('records a pickup with waiting pay: an accounting review never blocks it', async () => {
     await w
       .http()

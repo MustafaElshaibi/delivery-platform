@@ -228,6 +228,33 @@ describe('Online orders delivered by the store courier (real API + PostgreSQL)',
     }
   });
 
+  it('a cash quote offers online at a store courier branch only with the policy on', async () => {
+    const shops = [await storeShop('STORE_ONLY'), await storeShop('STORE_FIRST_THEN_PLATFORM')];
+    for (const enabled of [false, true]) {
+      await allow(enabled);
+      for (const s of shops) {
+        const store = { storeId: s.shop.storeId, productId: s.productId };
+        const { c, addressId, quote } = await w.quoteOnline(undefined, { store });
+        expect(quote.status).toBe(enabled ? 201 : 422);
+        const cash = await w
+          .http()
+          .post('/api/v1/checkout/quote')
+          .set(c.auth)
+          .send({ addressId, paymentMethod: 'CASH' })
+          .expect(201);
+        const read = await w
+          .http()
+          .get(`/api/v1/checkout/quotes/${cash.body.data.quoteId}`)
+          .set(c.auth)
+          .expect(200);
+        expect([cash.body.data.onlineAvailable, read.body.data.onlineAvailable]).toEqual([
+          enabled,
+          enabled,
+        ]);
+      }
+    }
+  });
+
   it('in production offers online payment only where each possible completion rule is approved', async () => {
     await allow(true);
     const platform = 'online.order_completed.platform_courier';
