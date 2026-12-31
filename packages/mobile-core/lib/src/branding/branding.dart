@@ -57,7 +57,8 @@ class Branding {
 
   /// Whether nobody chose the primary colour: it is Wassel's, or the one a platform started with
   /// before the design system.
-  bool get primaryIsWassel => primary == wassel.primary || primary == 0xFF0F766E;
+  bool get primaryIsWassel =>
+      primary == wassel.primary || primary == 0xFF0F766E;
   bool get accentIsWassel => accent == wassel.accent || accent == 0xFFF59E0B;
 
   final String version;
