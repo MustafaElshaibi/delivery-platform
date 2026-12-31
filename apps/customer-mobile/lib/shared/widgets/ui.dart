@@ -52,12 +52,12 @@ class QuantityStepper extends StatelessWidget {
           ),
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 24),
-            child: PopOn(
-              value: quantity,
-              child: Text(
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: RollingText(
                 '$quantity',
                 key: numberKey,
-                textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
               ),
             ),

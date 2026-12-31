@@ -853,7 +853,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ],
             _Spread(
               start: Text(s.total, style: theme.textTheme.titleMedium),
-              end: Text(
+              end: RollingText(
                 money(q.payableMinor),
                 style: theme.textTheme.titleLarge,
               ),

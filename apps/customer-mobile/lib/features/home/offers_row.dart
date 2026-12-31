@@ -59,7 +59,7 @@ class OffersRow extends ConsumerWidget {
                     from: const Offset(24, 0),
                     child: SizedBox(
                       width: _width,
-                      child: _OfferCard(item: o),
+                      child: Tilt(child: _OfferCard(item: o)),
                     ),
                   ),
                 ],

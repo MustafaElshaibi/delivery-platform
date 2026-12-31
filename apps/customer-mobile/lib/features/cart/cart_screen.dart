@@ -61,6 +61,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         data: (cart) {
           if (cart.items.isEmpty) {
             return EmptyPanel(
+              picture: const Bag3D(),
               message: s.cartEmpty,
               action: FilledButton(
                 onPressed: () => context.go(Routes.home),

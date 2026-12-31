@@ -57,10 +57,13 @@ class _FavouriteButtonState extends ConsumerState<FavouriteButton> {
       tooltip: marked ? f.remove : f.add,
       isSelected: marked,
       onPressed: _busy ? null : () => _set(!marked),
-      icon: PopOn(
-        value: marked,
-        child: Icon(
-          marked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      icon: Burst(
+        on: marked,
+        child: PopOn(
+          value: marked,
+          child: Icon(
+            marked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          ),
         ),
       ),
     );

@@ -55,7 +55,7 @@ class OrderProgress extends StatelessWidget {
   /// A line under the status, such as when the store will have it ready.
   final String? note;
 
-  /// Paper falls over it once: the order was just sent, or just arrived.
+  /// The bag turns and paper falls over it once: the order was just sent, or just arrived.
   final bool celebrate;
 
   /// Opens the list of updates with their times.
@@ -97,6 +97,7 @@ class OrderProgress extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (celebrate) const Center(child: Bag3D(size: 132)),
             Text(
               label ?? s.orderStatus(customerStatus),
               style: theme.textTheme.titleLarge,
