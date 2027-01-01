@@ -55,6 +55,12 @@ function wasselLogo(language: DocumentLanguage): DocumentImage | null {
   return size && { bytes, ...size };
 }
 
+const sentFile = (bytes: Buffer, type: string, name: string, inline: boolean) =>
+  new StreamableFile(bytes, {
+    type,
+    disposition: `${inline ? 'inline' : 'attachment'}; filename="${name}"`,
+  });
+
 /** Logos are never changed in place (a new upload is a new file), so a few are kept in memory. */
 const KEPT_LOGOS = 4;
 
@@ -113,16 +119,41 @@ export class ReportDocuments {
       });
     }
     const name = `wassel-${report}-${printedAt.toISOString().slice(0, 10)}.${format}`;
-    return new StreamableFile(bytes, {
-      type: FORMAT_TYPES[format],
-      disposition: `${request.inline ? 'inline' : 'attachment'}; filename="${name}"`,
-    });
+    return sentFile(bytes, FORMAT_TYPES[format], name, request.inline);
   }
 
-  private async design({ report, language, principal, draft }: ReportRequest) {
+  /**
+   * A receipt as a PDF in the platform's design (T-ORDER-014). The caller has checked whose it is.
+   * It is the reader's own record, so nobody is named as having printed it.
+   */
+  async receipt(request: {
+    language: DocumentLanguage;
+    content: DocumentContent;
+    /** The order number, as digits. */
+    number: string;
+    inline: boolean;
+  }): Promise<StreamableFile> {
+    const { language, content } = request;
+    const { design, printedAt } = await this.design({ report: null, language, principal: null });
+    const bytes = await renderDocument('pdf', content, design, printedAt);
+    const name = `wassel-receipt-${request.number}.pdf`;
+    return sentFile(bytes, FORMAT_TYPES.pdf, name, request.inline);
+  }
+
+  private async design({
+    report,
+    language,
+    principal,
+    draft,
+  }: {
+    report: ReportName | null;
+    language: DocumentLanguage;
+    principal: Principal | null;
+    draft?: DesignSettings;
+  }) {
     const settings = draft ?? (await this.policies.require('platform.report_design', {}));
     const brand = await this.policies.require('platform.branding', {});
-    const names = await this.accounts.displayNames([principal.userId]);
+    const names = principal ? await this.accounts.displayNames([principal.userId]) : null;
     const logoFileId = {
       BRAND: brand.logoLightFileId,
       OWN: settings.logoFileId,
@@ -138,7 +169,7 @@ export class ReportDocuments {
       report,
       language,
       logo: logoFileId ? await this.logo(logoFileId) : ownLogo ? wasselLogo(language) : null,
-      printed: { at: printedAt, by: names.get(principal.userId) ?? null },
+      printed: { at: printedAt, by: (principal && names?.get(principal.userId)) ?? null },
     });
     return { settings, design, logoFileId, printedAt };
   }

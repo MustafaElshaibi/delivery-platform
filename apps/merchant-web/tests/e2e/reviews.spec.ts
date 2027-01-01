@@ -56,9 +56,22 @@ test('the owner reads a delivered order’s review on the branch page', async ({
     const receipt = page.getByTestId('receipt');
     await expect(receipt).toContainText(await orderRefOf(orderId));
     await expect(receipt).toContainText('This is a receipt, not a tax invoice.');
+    // As a PDF: shown in a tab to print, or saved; in the language the receipt is read in.
+    const shown = (await page.getByTestId('receipt-print').getAttribute('href'))!;
+    expect(shown).toContain('language=en');
+    const pdf = await page.request.get(shown);
+    expect(pdf.headers()['content-type']).toBe('application/pdf');
+    expect(pdf.headers()['content-disposition']).toMatch(/^inline; /);
+    expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
     await page.getByTestId('receipt-language').click();
     await expect(receipt).toHaveAttribute('dir', 'rtl');
     await expect(receipt).toContainText('هذا إيصال وليس فاتورة ضريبية.');
+    const download = page.waitForEvent('download');
+    await page.getByTestId('receipt-download').click();
+    const number = (await orderRefOf(orderId)).replace(/\D/g, '');
+    expect((await download).suggestedFilename()).toBe(`wassel-receipt-${number}.pdf`);
+    const unknown = await page.request.get(shown.replace(orderId, crypto.randomUUID()));
+    expect(unknown.status()).toBe(404);
     await page.goBack();
   });
 

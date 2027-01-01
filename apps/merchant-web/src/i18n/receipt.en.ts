@@ -2,7 +2,8 @@
 export const receiptEn = {
   link: 'Receipt',
   back: 'Back to the board',
-  print: 'Print or save as PDF',
+  print: 'Print',
+  download: 'Download PDF',
   title: 'Receipt',
   number: 'Receipt number',
   ordered: 'Ordered',

@@ -11,7 +11,9 @@ import {
 } from '@nestjs/common';
 import {
   ApiHeader,
+  ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiProperty,
   ApiPropertyOptional,
   ApiQuery,
@@ -43,6 +45,8 @@ import {
   type RequestContext,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { RawResponse } from '../../../platform/http/envelope.js';
+import { ReceiptFileQuery } from '../../reporting/reporting.public.js';
 import { OrderReceiptService } from '../application/order-receipt.service.js';
 import { OrderActions, REJECT_REASONS } from '../application/order-actions.js';
 import { ORDER_STATUSES, type OrderStatus } from '../domain/order-state.js';
@@ -370,6 +374,22 @@ export class MerchantOrdersController {
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
   ) {
     return this.receipts.forMerchant(p, orderId);
+  }
+
+  @Get(':orderId/receipt/file')
+  @RawResponse()
+  @ApiOperation({ summary: "The customer's receipt of a delivered order of my branch, as a PDF" })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ description: 'PDF', schema: { type: 'string', format: 'binary' } })
+  async receiptFile(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Query() q: ReceiptFileQuery,
+  ) {
+    return this.receipts.file(await this.receipts.forMerchant(p, orderId), {
+      language: q.language,
+      inline: q.inline ?? false,
+    });
   }
 
   @Post(':orderId/unavailable-items')

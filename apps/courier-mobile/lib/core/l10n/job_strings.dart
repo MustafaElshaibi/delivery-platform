@@ -55,6 +55,10 @@ class JobStrings {
   String get scheduledHint => _t(_J.scheduledHint);
 
   String get cashTitle => _t(_J.cashTitle);
+
+  /// An order the customer paid by card (T-PAYMENT-010).
+  String get paidOnline => _t(_J.paidOnline);
+  String get nothingToCollect => _t(_J.nothingToCollect);
   String get amountDue => _t(_J.amountDue);
   String get cashKept => _t(_J.cashKept);
   String get cashKeptHelp => _t(_J.cashKeptHelp);
@@ -162,6 +166,8 @@ class JobStrings {
 
   /// The alert of an offer known only from its push: nothing about the order.
   String get offerPushBody => _t(_J.offerPushBody);
+  String offerAlertPaid(String store) =>
+      _t(_J.offerAlertPaidTpl).replaceAll('{store}', store);
   String offerAlertBody(String store, String cash) =>
       _t(_J.offerAlertBodyTpl)
           .replaceAll('{store}', store)
@@ -289,6 +295,8 @@ enum _J {
   scheduledFor,
   scheduledHint,
   cashTitle,
+  paidOnline,
+  nothingToCollect,
   amountDue,
   cashKept,
   cashKeptHelp,
@@ -344,6 +352,7 @@ enum _J {
   customerSeesPosition,
   notificationsOff,
   offerAlertBodyTpl,
+  offerAlertPaidTpl,
   offerPushBody,
   devLocationOn,
   causeUnreachable,
@@ -445,6 +454,8 @@ const _ar = <_J, String>{
   _J.scheduledFor: 'طلب مجدول، وقت التوصيل:',
   _J.scheduledHint: 'لا داعي للوصول قبل الموعد بساعات. بتوقيت مدينة المتجر.',
   _J.cashTitle: 'تحصيل النقد',
+  _J.paidOnline: 'مدفوع إلكترونيًا',
+  _J.nothingToCollect: 'لا تأخذ نقدًا من العميل',
   _J.amountDue: 'المبلغ المستحق',
   _J.cashKept: 'المبلغ المحصّل',
   _J.cashKeptHelp: 'ما احتفظت به بعد إعادة الباقي للعميل',
@@ -500,6 +511,7 @@ const _ar = <_J, String>{
   _J.customerSeesPosition: 'يرى العميل موقعك أثناء توصيل الطلب إليه. وقد يرى اسمك الأول ورقمك إلى أن ينتهي الطلب.',
   _J.notificationsOff: 'الإشعارات متوقفة: لن تسمع الطلبات الجديدة والتطبيق في الخلفية. فعّلها من إعدادات الجهاز.',
   _J.offerAlertBodyTpl: '{store} · تحصيل {cash}. افتح التطبيق للقبول.',
+  _J.offerAlertPaidTpl: '{store} · مدفوع إلكترونيًا. افتح التطبيق للقبول.',
   _J.offerPushBody: 'افتح التطبيق للرد على العرض.',
   _J.devLocationOn: 'يُستخدم موقع تطويري ثابت (نسخة التطوير فقط)',
   _J.causeUnreachable: 'تعذّر الوصول إلى العميل',
@@ -590,6 +602,8 @@ const _en = <_J, String>{
   _J.scheduledFor: 'Scheduled order. Deliver:',
   _J.scheduledHint: "Do not arrive hours early. Store city's time.",
   _J.cashTitle: 'Cash collection',
+  _J.paidOnline: 'Paid online',
+  _J.nothingToCollect: 'Take no cash from the customer',
   _J.amountDue: 'Amount due',
   _J.cashKept: 'Cash collected',
   _J.cashKeptHelp: 'What you kept after giving the customer change',
@@ -647,6 +661,7 @@ const _en = <_J, String>{
   _J.customerSeesPosition: 'The customer sees your position while the order is on the way to them. They may see your first name and number until the order ends.',
   _J.notificationsOff: 'Notifications are off: you will not hear new offers while the app is in the background. Turn them on in the device settings.',
   _J.offerAlertBodyTpl: '{store} · collect {cash}. Open the app to accept.',
+  _J.offerAlertPaidTpl: '{store} · paid online. Open the app to accept.',
   _J.offerPushBody: 'Open the app to answer the offer.',
   _J.devLocationOn: 'Using a fixed development location (debug builds only)',
   _J.causeUnreachable: 'Customer unreachable',

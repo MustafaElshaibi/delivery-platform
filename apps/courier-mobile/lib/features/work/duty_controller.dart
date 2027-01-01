@@ -134,6 +134,10 @@ class DutyController extends AsyncNotifier<DutyState> {
   /// What the courier must still be told by the build that replaced the one that asked.
   ({String courierId, Object? problem, bool notificationsAllowed})? _carried;
 
+  /// The last position the server accepted, and from whom. A refresh builds the state again, and
+  /// must not say that nothing was sent.
+  ({String courierId, DateTime at})? _lastSent;
+
   CourierRepository get _repo => ref.read(courierRepositoryProvider);
   DutyKeepAlive get _keepAlive => ref.read(dutyKeepAliveProvider);
 
@@ -157,16 +161,26 @@ class DutyController extends AsyncNotifier<DutyState> {
     final generation = _generation;
     final courier = await _repo.me();
     final carried = _carried;
+    final sent = _lastSent;
+    final lastSentAt = sent?.courierId == courier.userId ? sent?.at : null;
     final next = carried == null || carried.courierId != courier.userId
-        ? DutyState(courier: courier)
+        ? DutyState(courier: courier, lastSentAt: lastSentAt)
         : DutyState(
             courier: courier,
+            lastSentAt: lastSentAt,
             problem: carried.problem,
             notificationsAllowed: carried.notificationsAllowed,
           );
     if (generation != _generation) return next;
     _carried = null;
     _sync(next);
+    // On duty when the app opens or refreshes: send now, not at the first tick. It waits for
+    // this build to end, as a report reads the state.
+    if (next.online) {
+      Timer.run(() {
+        if (generation == _generation && _timer != null) unawaited(_tick());
+      });
+    }
     return next;
   }
 
@@ -375,14 +389,28 @@ class DutyController extends AsyncNotifier<DutyState> {
     _sending = true;
     final generation = _generation;
     final revision = _revision;
+    var superseded = false;
     try {
       final fix = await ref.read(locationSourceProvider).current();
       // Stopped while locating.
-      if (generation != _generation || _timer == null) return;
+      if (generation != _generation || _timer == null) {
+        superseded = generation != _generation;
+        return;
+      }
       final sent = await _send(state.value ?? current, fix);
       if (generation != _generation) {
         // Only the server taking the courier off duty must reach the newer build.
-        if (!sent.online) _reread(sent.courier.userId);
+        if (!sent.online) return _reread(sent.courier.userId);
+        // A refresh while the position was on its way: it did arrive, so the new state says so.
+        // A build still under way reads [_lastSent] itself when it ends.
+        final now = ref.mounted && !state.isLoading ? state.value : null;
+        if (now != null &&
+            !sent.reportFailing &&
+            now.courier.userId == sent.courier.userId) {
+          state = AsyncData(
+            now.copyWith(lastSentAt: sent.lastSentAt, reportFailing: false),
+          );
+        }
         return;
       }
       if (revision != _revision) return;
@@ -395,6 +423,8 @@ class DutyController extends AsyncNotifier<DutyState> {
       // Nobody listens to the report timer; the session change sends the app to sign-in.
     } finally {
       _sending = false;
+      // A newer build asked to send while this one was still locating.
+      if (superseded && ref.mounted && _timer != null) unawaited(_tick());
     }
   }
 
@@ -404,9 +434,10 @@ class DutyController extends AsyncNotifier<DutyState> {
     final repo = _repo;
     try {
       final flag = await repo.report(fix);
-      return flag == null
-          ? s.copyWith(lastSentAt: DateTime.now(), reportFailing: false)
-          : s.copyWith(reportFailing: true);
+      if (flag != null) return s.copyWith(reportFailing: true);
+      final now = DateTime.now();
+      _lastSent = (courierId: s.courier.userId, at: now);
+      return s.copyWith(lastSentAt: now, reportFailing: false);
     } on ServerRejection catch (e) {
       if (e.code == 'COURIER_NOT_ON_DUTY') {
         // The timer and service of a newer build are its own business.

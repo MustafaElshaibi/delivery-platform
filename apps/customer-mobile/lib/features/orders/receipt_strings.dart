@@ -36,6 +36,9 @@ class ReceiptStrings {
     required this.notTaxInvoice,
     required this.copy,
     required this.copied,
+    required this.printPdf,
+    required this.sharePdf,
+    required this.pdfFailed,
   });
 
   final String languageCode;
@@ -74,6 +77,9 @@ class ReceiptStrings {
   final String notTaxInvoice;
   final String copy;
   final String copied;
+  final String printPdf;
+  final String sharePdf;
+  final String pdfFailed;
 
   String soldByNamed(String store) => '$soldBy: $store';
 
@@ -115,6 +121,9 @@ class ReceiptStrings {
     notTaxInvoice: 'هذا إيصال وليس فاتورة ضريبية.',
     copy: 'نسخ كنص',
     copied: 'تم نسخ الإيصال',
+    printPdf: 'طباعة أو حفظ كملف PDF',
+    sharePdf: 'مشاركة ملف PDF',
+    pdfFailed: 'تعذّر فتح ملف PDF. حاول مرة أخرى.',
   );
 
   static const en = ReceiptStrings._(
@@ -152,5 +161,8 @@ class ReceiptStrings {
     notTaxInvoice: 'This is a receipt, not a tax invoice.',
     copy: 'Copy as text',
     copied: 'Receipt copied',
+    printPdf: 'Print or save as PDF',
+    sharePdf: 'Share the PDF',
+    pdfFailed: 'The PDF could not be opened. Try again.',
   );
 }

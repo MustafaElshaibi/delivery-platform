@@ -7,10 +7,12 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { RawResponse } from '../../../platform/http/envelope.js';
 import { OkDto } from '../../../platform/http/ok.dto.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
@@ -31,6 +33,7 @@ import {
   TrackingService,
 } from '../../delivery/delivery.public.js';
 import { QuoteService } from '../../pricing/pricing.public.js';
+import { ReceiptFileQuery } from '../../reporting/reporting.public.js';
 import { OrderReviewRegistry } from '../application/order-review-port.js';
 import { OrderReceiptService } from '../application/order-receipt.service.js';
 import { OrderService } from '../application/order.service.js';
@@ -92,6 +95,24 @@ export class OrdersController {
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
   ) {
     return this.receipts.forCustomer(orderId, p.userId);
+  }
+
+  @Get('orders/:orderId/receipt/file')
+  @RawResponse()
+  @ApiOperation({
+    summary: "The receipt of one of my delivered orders as a PDF in the platform's design",
+  })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ description: 'PDF', schema: { type: 'string', format: 'binary' } })
+  async receiptFile(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Query() q: ReceiptFileQuery,
+  ) {
+    return this.receipts.file(await this.receipts.forCustomer(orderId, p.userId), {
+      language: q.language,
+      inline: q.inline ?? false,
+    });
   }
 
   @Get('orders/:orderId/tracking')

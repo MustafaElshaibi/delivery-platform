@@ -11,6 +11,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/ui.dart';
 import '../evidence/evidence_controller.dart';
 import '../evidence/evidence_widgets.dart';
+import 'cash_block.dart';
 import 'job_controller.dart';
 import 'job_repository.dart';
 
@@ -143,23 +144,29 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
     final s = AppStrings.of(context).job;
     final d = widget.delivery;
     final job = ref.watch(jobProvider).value;
-    final minor = parseMoneyInput(_amount.text, exponent: d.currencyExponent);
+    // Paid by card: there is no cash to count, so none to record or to dispute.
+    final paid = isPaidOnline(d.paymentMethod?.toJson(), d.cashToCollectMinor);
+    final minor = paid
+        ? '0'
+        : parseMoneyInput(_amount.text, exponent: d.currencyExponent);
     final differs = minor != null && minor != d.cashToCollectMinor;
     final pinMissing = _needsPin && (_locked || _pinValue == null);
     return _sheet(context, [
       if (d.pinRequired) ..._pinSection(context, s),
-      Text(s.cashTitle, style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 12),
-      MoneyBlock(
+      if (!paid) ...[
+        Text(s.cashTitle, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+      ],
+      CashBlock(
+        paidOnline: paid,
+        cashToCollectMinor: d.cashToCollectMinor,
         label: s.amountDue,
         amount: formatMoney(
           d.cashToCollectMinor,
           exponent: d.currencyExponent,
           currency: d.currency,
         ),
-        icon: Icons.payments_outlined,
-        tone: cashTone(d.cashToCollectMinor),
-        notes: [
+        cashNotes: [
           if (d.leg == CurrentDeliveryDtoLeg.store)
             Text(
               AppStrings.of(context).nominations.handCashTo(
@@ -169,32 +176,34 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
             ),
         ],
       ),
-      const SizedBox(height: 16),
-      TextField(
-        key: const Key('cash-kept'),
-        controller: _amount,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textDirection: TextDirection.ltr,
-        style: Theme.of(context).textTheme.titleLarge,
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          labelText: s.cashKept,
-          helperText: s.cashKeptHelp,
-          suffix: Padding(
-            padding: const EdgeInsetsDirectional.only(start: WasselSpace.s2),
-            child: Text(d.currency),
+      if (!paid) ...[
+        const SizedBox(height: 16),
+        TextField(
+          key: const Key('cash-kept'),
+          controller: _amount,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textDirection: TextDirection.ltr,
+          style: Theme.of(context).textTheme.titleLarge,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: s.cashKept,
+            helperText: s.cashKeptHelp,
+            suffix: Padding(
+              padding: const EdgeInsetsDirectional.only(start: WasselSpace.s2),
+              child: Text(d.currency),
+            ),
+            errorText: minor == null ? s.amountInvalid : null,
           ),
-          errorText: minor == null ? s.amountInvalid : null,
         ),
-      ),
-      if (differs) ...[
-        const SizedBox(height: 8),
-        Notice(
-          key: const Key('cash-differs'),
-          message: BigInt.parse(minor) > BigInt.parse(d.cashToCollectMinor)
-              ? AppStrings.of(context).change.overpayment
-              : s.amountDiffers,
-        ),
+        if (differs) ...[
+          const SizedBox(height: 8),
+          Notice(
+            key: const Key('cash-differs'),
+            message: BigInt.parse(minor) > BigInt.parse(d.cashToCollectMinor)
+                ? AppStrings.of(context).change.overpayment
+                : s.amountDiffers,
+          ),
+        ],
       ],
       const SizedBox(height: 16),
       _error(context, job?.problem),
@@ -207,16 +216,18 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
             : () => _deliver(minor, disputed: false),
         child: ButtonLabel(s.confirmDelivered, busy: job?.busy ?? false),
       ),
-      const SizedBox(height: 24),
-      // A dispute opens a case for support, so it is apart from the main action and confirmed
-      // first (an accidental tap on the device recorded one).
-      TextButton(
-        key: const Key('report-dispute'),
-        onPressed: minor == null || pinMissing || (job?.busy ?? false)
-            ? null
-            : () => _confirmDispute(minor),
-        child: Text(s.customerDisputes),
-      ),
+      if (!paid) ...[
+        const SizedBox(height: 24),
+        // A dispute opens a case for support, so it is apart from the main action and confirmed
+        // first (an accidental tap on the device recorded one).
+        TextButton(
+          key: const Key('report-dispute'),
+          onPressed: minor == null || pinMissing || (job?.busy ?? false)
+              ? null
+              : () => _confirmDispute(minor),
+          child: Text(s.customerDisputes),
+        ),
+      ],
     ]);
   }
 

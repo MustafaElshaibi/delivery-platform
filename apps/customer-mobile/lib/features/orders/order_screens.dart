@@ -30,6 +30,7 @@ import 'arrival_time.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
 import 'order_updates.dart';
+import 'receipt_strings.dart';
 import 'reorder_button.dart';
 import 'seller_line.dart';
 
@@ -244,22 +245,15 @@ class OrderScreen extends ConsumerWidget {
                             _AmountRow(label, money(minor)),
                         const SizedBox(height: WasselSpace.s1),
                         _AmountRow(
-                          s.total,
+                          // "To pay" only while it is.
+                          _settled(order)
+                              ? ReceiptStrings.of(s.locale.languageCode).total
+                              : s.total,
                           money(order.totals.payableMinor),
                           style: theme.textTheme.titleMedium,
                         ),
                         const SizedBox(height: WasselSpace.s1),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            order.paymentMethod == OrderDtoPaymentMethod.online
-                                ? PaymentStrings.of(context).paidOnline
-                                : s.payCash,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
+                        _PaymentLine(order: order),
                       ],
                     ),
                   ),
@@ -280,6 +274,50 @@ class OrderScreen extends ConsumerWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// The money was taken: by card before the store got the order, or in cash at the door.
+bool _settled(OrderDto order) =>
+    const {'CAPTURED', 'COLLECTED'}.contains(order.payment?.status);
+
+/// How the order is paid; a card payment the provider has confirmed says so.
+class _PaymentLine extends StatelessWidget {
+  const _PaymentLine({required this.order});
+
+  final OrderDto order;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pay = PaymentStrings.of(context);
+    final online = order.paymentMethod == OrderDtoPaymentMethod.online;
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    if (online && _settled(order)) {
+      final color = toneColors(context, Tone.good).foreground;
+      return Row(
+        key: const Key('order-paid'),
+        children: [
+          Icon(Icons.check_circle_rounded, size: 18, color: color),
+          const SizedBox(width: WasselSpace.s1),
+          Expanded(
+            child: Text(
+              pay.paidByCard,
+              style: style?.copyWith(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      );
+    }
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        online ? pay.paidOnline : AppStrings.of(context).payCash,
+        style: style,
       ),
     );
   }

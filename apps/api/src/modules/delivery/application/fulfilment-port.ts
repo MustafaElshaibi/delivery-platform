@@ -14,6 +14,8 @@ export interface HandoverDetails {
   /** Instruction codes of the order (T-ORDER-017). */
   deliveryInstructions: string[];
   items: { name: string; quantity: number }[];
+  /** ONLINE: paid before the store got the order; the courier collects nothing. */
+  paymentMethod: 'CASH' | 'ONLINE';
   /** Which note the customer said they will pay with; null: not said. */
   customerPaysWithMinor: bigint | null;
   /** The total the customer confirmed at placement (an amendment may have lowered it since). */
@@ -33,11 +35,12 @@ export interface OrderFulfilmentPort {
   /** Locks the order row (`FOR UPDATE`) and returns its status. */
   lockOrder(tx: TransactionClient, orderId: string): Promise<string>;
   handover(db: TransactionClient, orderId: string): Promise<HandoverDetails>;
-  /** For the offer: what the customer said they will pay with, and the original total. */
+  /** For the offer: how the order is paid, what the customer said they will pay with, and the original total. */
   paysWith(
     db: TransactionClient,
     orderId: string,
   ): Promise<{
+    paymentMethod: 'CASH' | 'ONLINE';
     customerPaysWithMinor: bigint | null;
     originalPayableMinor: bigint;
     deliveryWindow: WindowView | null;
