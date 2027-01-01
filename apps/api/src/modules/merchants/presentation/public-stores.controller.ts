@@ -11,11 +11,13 @@ import {
   Length,
   Max,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import { Public } from '../../../platform/http/public.decorator.js';
 import { PublicStores, STORE_PAGE_MAX } from '../application/public-stores.js';
 import {
+  ArrivalRangeDto,
   OpenNowDto,
   StoreCurrencyDto,
   StoreHoursDto,
@@ -90,6 +92,23 @@ export class StoresNearQueryDto extends StorePointQueryDto {
   cursor?: string;
 }
 
+export class StorePageQueryDto {
+  @ApiPropertyOptional({ example: 12.7797, description: 'With lng: adds `arrival` for this point' })
+  @ValidateIf((q: StorePageQueryDto) => q.lat !== undefined || q.lng !== undefined)
+  @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  lat?: number;
+  @ApiPropertyOptional({ example: 45.0367 })
+  @ValidateIf((q: StorePageQueryDto) => q.lat !== undefined || q.lng !== undefined)
+  @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  lng?: number;
+}
+
 export class PublicStoreBranchTypeDto extends StoreTypeSummaryDto {
   @ApiProperty({ description: 'Checkout must send missingItemsPolicy (D-015)' })
   asksMissingItems!: boolean;
@@ -147,6 +166,13 @@ export class PublicStoreDto {
   })
   deliveryFeeMinor?: string | null;
   @ApiPropertyOptional({
+    type: ArrivalRangeDto,
+    nullable: true,
+    description:
+      "About when an order arrives at the asked point (D-175), from the branch's preparation time and a straight line; null where staff switched it off. Absent without a point. The order keeps the range of its quote",
+  })
+  arrival?: ArrivalRangeDto | null;
+  @ApiPropertyOptional({
     type: NextOpeningDto,
     nullable: true,
     description:
@@ -181,8 +207,12 @@ export class PublicStoresController {
   @Get(':storeId')
   @ApiOperation({ summary: 'A visible branch (404 when paused, closed, suspended or unknown)' })
   @ApiEnvelopedResponse(PublicStoreDto)
-  get(@Param('storeId', new ParseUUIDPipe()) storeId: string) {
-    return this.stores.detail(storeId);
+  get(
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Query() { lat, lng }: StorePageQueryDto,
+  ) {
+    const point = lat === undefined || lng === undefined ? undefined : { lat, lng };
+    return this.stores.detail(storeId, point);
   }
 }
 

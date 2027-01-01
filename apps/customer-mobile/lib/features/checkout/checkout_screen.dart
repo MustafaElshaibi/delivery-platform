@@ -18,6 +18,7 @@ import '../../shared/widgets/form_parts.dart';
 import '../../shared/widgets/ui.dart';
 import '../later/later_strings.dart';
 import '../later/window_picker.dart';
+import '../orders/arrival_time.dart';
 import '../orders/order_tracking.dart';
 import '../orders/seller_line.dart';
 import '../payment/order_payment_card.dart';
@@ -697,6 +698,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ],
               if ((_offer?.offered ?? false) || _windowStart != null) ...[
                 _whenPanel(t, store, windowText),
+                gap,
+              ],
+              if (q.arrival case final arrival?) ...[
+                ArrivalPanel(
+                  fromMinutes: arrival.fromMinutes,
+                  toMinutes: arrival.toMinutes,
+                ),
                 gap,
               ],
               if (address != null) ...[

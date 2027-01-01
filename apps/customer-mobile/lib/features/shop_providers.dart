@@ -230,10 +230,26 @@ final activeOrderProvider = FutureProvider.autoDispose<OrderSummaryDto?>((
       onTheWay.firstOrNull;
 }, retry: noRetry);
 
-final storeProvider = FutureProvider.family<PublicStoreDto, String>(
-  (ref, storeId) => ref.watch(storeRepositoryProvider).store(storeId),
-  retry: noRetry,
-);
+/// A store, with its arrival time where the delivery address is known.
+final storeProvider = FutureProvider.family<PublicStoreDto, String>((
+  ref,
+  storeId,
+) async {
+  final stores = ref.watch(storeRepositoryProvider);
+  GeoPoint? point;
+  try {
+    final address = await ref.watch(deliveryAddressProvider.future);
+    if (address != null) {
+      point = GeoPoint(
+        address.location.lat.toDouble(),
+        address.location.lng.toDouble(),
+      );
+    }
+  } on Object {
+    // The store page does not depend on the addresses.
+  }
+  return stores.store(storeId, point: point);
+}, retry: noRetry);
 
 final storeOffersProvider =
     FutureProvider.family<List<PublicStoreOfferDto>, String>(

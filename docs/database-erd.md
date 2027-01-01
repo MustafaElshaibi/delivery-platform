@@ -101,6 +101,7 @@ Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 resu
 | `store_type_markets` | `later_orders_allowed` (false) | – |
 | `stores` | `later_orders_enabled` (false), `later_orders_min_notice_minutes`, `later_orders_per_window` | CHECK notice 1–1440, per window 1–500 |
 | `price_quotes` | `window_start`, `window_end`, `window_time_zone`, `window_cancellation_deadline` | all set or none; start < end |
+| `price_quotes`, `orders` | `arrival_from_minutes`, `arrival_to_minutes` (D-175) | both set or none; from ≥ 0 and < to; none with a window; immutable with their row |
 | `orders` | `window_start`, `window_end`, `window_time_zone`, `travel_allowance_minutes`, `cancellation_deadline` | all set or none; start < end; immutable and no `PREPARING` before the deadline (`orders_guard`); partial indexes `orders_store_window_idx`, `orders_status_window_idx` |
 
 `DeliveryActorType` gains `CUSTOMER`.

@@ -37,7 +37,7 @@ import {
 } from '../application/staff-orders.js';
 import { ORDER_STATUSES, type OrderStatus } from '../domain/order-state.js';
 import { TransitionResultDto } from './order-actions.controller.js';
-import { OrderDto } from './order.dto.js';
+import { OrderArrivalDto, OrderDto } from './order.dto.js';
 
 const IDEMPOTENCY = {
   name: 'Idempotency-Key',
@@ -108,6 +108,12 @@ export class StaffOrderRowDto {
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: DeliveryWindowDto, nullable: true })
   deliveryWindow!: DeliveryWindowDto | null;
+  @ApiPropertyOptional({
+    type: OrderArrivalDto,
+    nullable: true,
+    description: 'The arrival time the customer was shown (D-175)',
+  })
+  arrival?: OrderArrivalDto | null;
 }
 
 export class StaffOrderPageDto {

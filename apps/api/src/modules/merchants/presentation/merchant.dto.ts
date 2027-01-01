@@ -477,6 +477,13 @@ export class InvitationCodeSentDto {
   challengeId!: string;
 }
 
+/** About when an order arrives (D-175). */
+export class ArrivalRangeDto {
+  @ApiProperty({ example: 35, description: "Minutes, counted from the store's acceptance" })
+  fromMinutes!: number;
+  @ApiProperty({ example: 45 }) toMinutes!: number;
+}
+
 export class StoreRatingDto {
   @ApiProperty({ description: 'One decimal, rounded half up', example: '4.3' }) average!: string;
   @ApiProperty() count!: number;

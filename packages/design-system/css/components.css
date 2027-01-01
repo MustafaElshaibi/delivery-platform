@@ -892,6 +892,10 @@ select.ws-input {
   border-radius: var(--ws-radius-card);
   background: var(--ws-surface);
 }
+/* A long label wraps inside a narrow board column. */
+.ws-ticket .ws-badge {
+  white-space: normal;
+}
 .ws-ticket[data-new] {
   border: 2px solid var(--ws-primary);
 }

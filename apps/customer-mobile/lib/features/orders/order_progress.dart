@@ -42,6 +42,8 @@ class OrderProgress extends StatelessWidget {
     super.key,
     required this.customerStatus,
     this.label,
+    this.arrival,
+    this.late = false,
     this.note,
     this.celebrate = false,
     this.onUpdates,
@@ -51,6 +53,10 @@ class OrderProgress extends StatelessWidget {
 
   /// The status in other words than the usual ones, as for a scheduled order with its time.
   final String? label;
+
+  /// When it arrives, as promised when ordering; [late] once that time has passed.
+  final String? arrival;
+  final bool late;
 
   /// A line under the status, such as when the store will have it ready.
   final String? note;
@@ -102,6 +108,18 @@ class OrderProgress extends StatelessWidget {
               label ?? s.orderStatus(customerStatus),
               style: theme.textTheme.titleLarge,
             ),
+            if (arrival != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                arrival!,
+                key: const Key('order-arrival'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: late
+                      ? toneColors(context, Tone.waiting).foreground
+                      : null,
+                ),
+              ),
+            ],
             if (note != null) ...[
               const SizedBox(height: 2),
               Text(

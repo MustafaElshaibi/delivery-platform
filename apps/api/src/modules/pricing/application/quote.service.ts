@@ -15,14 +15,20 @@ import {
 import { MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import {
+  type ArrivalRange,
+  arrivalRange,
+  coarsePoint,
   type DeliveryProvider,
   deliveryProviderOf,
+  distanceMeters,
   effectiveMinimumOrder,
   LaterOrders,
   MerchantQueries,
+  type StoreContext,
   StoreCourierRegistry,
   StoreCoverageService,
   StoreService,
+  type StoreTypeFacts,
   StoreTypeQueries,
   type WindowView,
   windowView,
@@ -124,6 +130,8 @@ export interface PricedQuote {
   deliveryMode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
   /** Null: an order for now. */
   window: PricedWindow | null;
+  /** What the customer is told (D-175); null for a later time or where it is switched off. */
+  arrival: ArrivalRange | null;
 }
 
 export interface QuoteDiscountView {
@@ -159,6 +167,8 @@ export interface QuoteView {
   payableMinor: string;
   /** The chosen delivery window of an order for a later time; null for an order for now. */
   deliveryWindow: WindowView | null;
+  /** About when it arrives, counted from the store's acceptance (D-175). */
+  arrival: ArrivalRange | null;
   /** Until when cancelling stays free once the store accepted (D-109); null for now. */
   cancellationDeadline: Date | null;
 }
@@ -408,7 +418,24 @@ export class QuoteService {
       asksMissingItems: storeType.asksMissingItems,
       deliveryMode: store.deliveryMode,
       window,
+      arrival: window ? null : await this.arrival(db, store, storeType, request.address.location),
     };
+  }
+
+  /** As the store lists compute it: to the point the customer may know. */
+  private async arrival(
+    db: TransactionClient,
+    store: StoreContext,
+    type: StoreTypeFacts,
+    to: { lat: number; lng: number },
+  ): Promise<ArrivalRange | null> {
+    const policy = await this.policies.require(
+      'order.arrival',
+      { marketId: store.marketId, cityId: store.cityId },
+      db,
+    );
+    const from = type.hidesAddress ? coarsePoint(store.location) : store.location;
+    return arrivalRange(policy, store.prepTimeMinutes, distanceMeters(from, to).meters);
   }
 
   /** The window starting then, as offered at this moment of the database clock. */
@@ -629,6 +656,8 @@ export class QuoteService {
         windowEnd: priced.window?.endsAt ?? null,
         windowTimeZone: priced.window?.timeZone ?? null,
         windowCancellationDeadline: priced.window?.cancellationDeadline ?? null,
+        arrivalFromMinutes: priced.arrival?.fromMinutes ?? null,
+        arrivalToMinutes: priced.arrival?.toMinutes ?? null,
       },
     });
   }
@@ -703,6 +732,7 @@ export class QuoteService {
           ? windowView({ startsAt: q.windowStart, endsAt: q.windowEnd }, q.windowTimeZone)
           : null,
       cancellationDeadline: q.windowCancellationDeadline,
+      arrival: storedArrival(q),
     };
   }
 
@@ -762,9 +792,18 @@ export class QuoteService {
         priced.window?.cancellationDeadline.getTime() &&
       canonicalJson(stored.lines) === canonicalJson(priced.lines);
     if (!same) throw quoteChanged(rows[0].expired);
-    return { quoteId, priced };
+    // The customer keeps the arrival time they were shown, even if it would be another one now.
+    return { quoteId, priced: { ...priced, arrival: storedArrival(stored) } };
   }
 }
+
+const storedArrival = (q: {
+  arrivalFromMinutes: number | null;
+  arrivalToMinutes: number | null;
+}): ArrivalRange | null =>
+  q.arrivalFromMinutes === null || q.arrivalToMinutes === null
+    ? null
+    : { fromMinutes: q.arrivalFromMinutes, toMinutes: q.arrivalToMinutes };
 
 const quoteChanged = (expired: boolean) =>
   new DomainError(
@@ -830,5 +869,6 @@ function toView(
     payableMinor: c.payable.minor.toString(),
     deliveryWindow: priced.window ? windowView(priced.window, priced.window.timeZone) : null,
     cancellationDeadline: priced.window?.cancellationDeadline ?? null,
+    arrival: priced.arrival,
   };
 }

@@ -9,6 +9,7 @@ import '../../core/l10n/localized.dart';
 import '../later/order_window_card.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
+import '../orders/arrival_time.dart';
 import '../orders/order_progress.dart';
 import '../shop_providers.dart';
 import '../stores/store_pictures.dart';
@@ -40,7 +41,17 @@ class ActiveOrderCard extends ConsumerWidget {
     final waits = order.customerStatus == actionRequired;
     final window = order.deliveryWindow;
     final step = orderStep(order.customerStatus);
-    final ready = readyAroundText(context, order.readyAround);
+    final arrival = step == null
+        ? null
+        : arrivalText(
+                context,
+                fromMinutes: order.arrival?.fromMinutes,
+                toMinutes: order.arrival?.toMinutes,
+                earliest: order.arrival?.earliest,
+                latest: order.arrival?.latest,
+                late: order.arrival?.isLate,
+              ) ??
+              readyAroundText(context, order.readyAround);
     return Appear(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -93,8 +104,8 @@ class ActiveOrderCard extends ConsumerWidget {
                               ),
                               style: theme.textTheme.titleMedium,
                             ),
-                            if (ready != null)
-                              Text(ready, style: theme.textTheme.bodySmall),
+                            if (arrival != null)
+                              Text(arrival, style: theme.textTheme.bodySmall),
                           ],
                         ),
                       ),

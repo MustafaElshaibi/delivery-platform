@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2027-01-01): arrival time as a range (T-ORDER-018, D-175)
+
+- **Customer app:** store cards and the store page say about when an order arrives ("35–45 min") instead of the preparation time alone; checkout says it before ordering; the order, the home card and the order list show two times once the store accepts, and say when it is late.
+- The range is the branch's preparation time, the way by straight line and the handover. It is counted from the store's acceptance. The order keeps the range its customer was shown, whatever changes later. A late order brings no compensation. Orders for a later time keep their window.
+- **Merchant portal and admin console:** the same time on the order, in red when it is late; late orders stand out in the admin list. Long labels on the store's order board stay inside their column.
+- **Staff setting** `order.arrival` (platform to city): on or off, minutes a km, handover, width. On by default.
+- **API:** optional `arrival` on stores, quotes and orders; `GET /stores/:storeId` takes `lat` and `lng`.
+- Migration `20270226100000_arrival_range` (new empty columns). The apps work with an older API, so they can be released in any order.
+
 ### Fixed (2026-12-31): the Branding page shows the platform's own identity (T-BRAND-004)
 
 - The built-in colours were an old teal palette, which no app used. They are now Wassel's: `#D13B00`, `#411517`, `#FFC629`. A server where the teal palette was saved is read the same way.

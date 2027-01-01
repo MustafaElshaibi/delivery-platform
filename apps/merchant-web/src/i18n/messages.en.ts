@@ -540,6 +540,11 @@ export const en = {
   },
 
   orders: {
+    arrival: {
+      waiting: (range: string) => `Due ${range} min after you accept`,
+      between: (range: string) => `Due ${range}`,
+      late: (time: string) => `Late: was due ${time}`,
+    },
     columns: {
       PLACED: 'New',
       ACCEPTED: 'Accepted',

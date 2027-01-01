@@ -26,6 +26,7 @@ import 'claim_section.dart';
 import 'delivery_pin.dart';
 import 'order_courier.dart';
 import 'order_list.dart';
+import 'arrival_time.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
 import 'order_updates.dart';
@@ -329,6 +330,15 @@ class _JourneyState extends State<_Journey> {
         localStart: order.deliveryWindow?.localStart,
         localEnd: order.deliveryWindow?.localEnd,
       ),
+      arrival: arrivalText(
+        context,
+        fromMinutes: order.arrival?.fromMinutes,
+        toMinutes: order.arrival?.toMinutes,
+        earliest: order.arrival?.earliest,
+        latest: order.arrival?.latest,
+        late: order.arrival?.isLate,
+      ),
+      late: order.arrival?.isLate ?? false,
       note: readyAroundText(context, order.readyAround),
       celebrate: _arrived || _sent,
       onUpdates: () => showOrderUpdates(context, order.id),

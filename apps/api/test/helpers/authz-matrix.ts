@@ -1214,6 +1214,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'dispatch.escalation': false,
   'dispatch.store_leg': false,
   'order.acceptance': false,
+  'order.arrival': false,
   'order.scheduled': false,
   'payment.methods': true,
   'payments.online_store_courier': true,

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
+import '../orders/arrival_time.dart';
 import '../../core/routing/gate.dart';
 import '../reviews/rating_label.dart';
 import '../shop_providers.dart';
@@ -183,7 +184,7 @@ class OfferTag extends StatelessWidget {
   }
 }
 
-/// Rating, kind, preparation time, delivery fee (in a list for an address) and minimum order, on as many lines as they need.
+/// Rating, kind, arrival time (preparation time where there is none), delivery fee (in a list for an address) and minimum order, on as many lines as they need.
 class StoreFacts extends StatelessWidget {
   const StoreFacts({super.key, required this.store, this.showKind = true});
 
@@ -222,7 +223,17 @@ class StoreFacts extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 4),
-              Flexible(child: Text(s.prepTime(store.prepTimeMinutes.toInt()))),
+              Flexible(
+                child: Text(
+                  store.arrival == null
+                      ? s.prepTime(store.prepTimeMinutes.toInt())
+                      : ArrivalStrings.of(context).minutes(
+                          store.arrival!.fromMinutes,
+                          store.arrival!.toMinutes,
+                        ),
+                  key: const Key('store-time'),
+                ),
+              ),
             ],
           ),
           if (fee != null)

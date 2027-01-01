@@ -16,6 +16,7 @@ import {
 import { WaitingOrders } from '../../components/waiting-orders';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
+import { arrivalText } from '../../lib/arrival';
 import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
 import { windowText } from '../../lib/later';
@@ -176,6 +177,11 @@ function OrdersPage() {
                       <StatusTag status={o.status}>
                         {t.orders.status[o.status] ?? o.status}
                       </StatusTag>
+                      {o.arrival?.isLate && (
+                        <p className="ws-body-sm font-semibold text-danger" data-testid="late">
+                          {arrivalText(t.orders.arrival, o.arrival, undefined, intlLocale(locale))}
+                        </p>
+                      )}
                       {o.deliveryWindow && (
                         <p className="ws-body-sm whitespace-nowrap" data-testid="delivery-window">
                           <span className="font-semibold">{t.later.badge}</span>

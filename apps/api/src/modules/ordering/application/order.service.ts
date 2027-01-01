@@ -49,6 +49,7 @@ import { orderNumberText } from '../domain/order-number.js';
 import type { DeliveryInstruction } from '../domain/delivery-instructions.js';
 import { checkPaysWith } from '../domain/pays-with.js';
 import { revisionLines } from '../domain/order-revision.js';
+import { type OrderArrival, orderArrival } from '../domain/order-arrival.js';
 import { orderTimeline, readyAround } from '../domain/order-timeline.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
 import { deliveryWindowOf } from './delivery-window.js';
@@ -151,6 +152,8 @@ export interface OrderView {
   customerCanCancel: boolean;
   /** About when the store will have it ready ({@link readyAround}). */
   readyAround: Date | null;
+  /** The arrival time shown when ordering ({@link orderArrival}). */
+  arrival: OrderArrival | null;
 }
 
 export interface OrderSummary {
@@ -166,6 +169,8 @@ export interface OrderSummary {
   items: { name: string; nameAr: string | null; quantity: number }[];
   /** About when the store will have it ready ({@link readyAround}). */
   readyAround: Date | null;
+  /** The arrival time shown when ordering ({@link orderArrival}). */
+  arrival: OrderArrival | null;
   status: OrderStatus;
   customerStatus: string;
   currency: string;
@@ -179,13 +184,14 @@ export interface OrderSummary {
 const ACTIVE_CASH_STATUSES: OrderStatus[] = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY'];
 
 /** When the store accepted: {@link acceptedAtOf} reads it. */
-const acceptedAtQuery = {
+export const acceptedAtQuery = {
   where: { toStatus: 'ACCEPTED' as const },
   orderBy: { createdAt: 'desc' as const },
   take: 1,
   select: { createdAt: true },
 };
-const acceptedAtOf = (o: { history: { createdAt: Date }[] }) => o.history[0]?.createdAt ?? null;
+export const acceptedAtOf = (o: { history: { createdAt: Date }[] }) =>
+  o.history[0]?.createdAt ?? null;
 
 const orderInclude = {
   items: { orderBy: { position: 'asc' as const }, include: { options: true } },
@@ -470,6 +476,8 @@ export class OrderService {
         commissionStrategy: priced.commissionRule.strategy,
         commissionRateBps: priced.commissionRule.rateBps,
         commissionFixedMinor: priced.commissionRule.fixedMinor,
+        arrivalFromMinutes: priced.arrival?.fromMinutes ?? null,
+        arrivalToMinutes: priced.arrival?.toMinutes ?? null,
         ...(later
           ? {
               windowStart: later.startsAt,
@@ -636,6 +644,8 @@ export class OrderService {
         windowStart: true,
         windowEnd: true,
         windowTimeZone: true,
+        arrivalFromMinutes: true,
+        arrivalToMinutes: true,
         amendments: { where: { status: 'PENDING' }, take: 1, select: { id: true } },
       },
     });
@@ -659,6 +669,7 @@ export class OrderService {
         stores.get(r.storeId)?.prepTimeMinutes,
         now,
       ),
+      arrival: orderArrival({ ...r, acceptedAt: acceptedAtOf(r) }, now),
       status: r.status,
       customerStatus: customerStatusOf({
         order: r.status,
@@ -839,6 +850,7 @@ export class OrderService {
         await this.merchants.prepTimeMinutes(o.storeId, db),
         new Date(),
       ),
+      arrival: orderArrival({ ...o, acceptedAt: acceptedAtOf(o) }, new Date()),
       customerCanCancel:
         o.status === 'AWAITING_PAYMENT' ||
         o.status === 'PLACED' ||

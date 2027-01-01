@@ -1290,6 +1290,11 @@ export const en = {
   },
 
   orders: {
+    arrival: {
+      waiting: (range: string) => `The customer was told ${range} min after the store accepts`,
+      between: (range: string) => `Expected by the customer ${range}`,
+      late: (time: string) => `Late: the customer expected it by ${time}`,
+    },
     waiting: {
       title: 'Waiting for the store',
       intro:
