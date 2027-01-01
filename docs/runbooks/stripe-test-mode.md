@@ -23,8 +23,8 @@ PAYMENT_RETURN_BASE_URL=https://<public API address>/api/v1/payments/return
 1. Add the adapter `stripe` in mode `SANDBOX`.
 2. The page shows the path for Stripe's events. In Stripe (test mode) add a webhook endpoint with the public API address in front of it, and choose the events listed on the page.
 3. Enter the secret key (`sk_test_…`) and the signing secret of that endpoint (`whsec_…`), and save. They are always saved together.
-4. Enable the provider, then **Test connection**.
-5. Save a route: method Card, the market to try, and `stripe` as its provider.
+4. Enable the provider, then **Test connection**: it asks Stripe whether it accepts the secret key. A refused key has to be copied and saved again, with the signing secret. The signing secret itself is proven only by the first event Stripe sends. Five tests an hour are allowed.
+5. Save a route: method Card, the market to try, and `stripe` selected under **Ordered providers**. The route must appear in the list: saving with nothing selected removes it.
 
 ## 3. The market (admin console, Policies)
 

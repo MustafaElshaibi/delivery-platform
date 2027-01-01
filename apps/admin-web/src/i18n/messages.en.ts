@@ -234,6 +234,7 @@ export const en = {
     SMTP_HOST_NOT_ALLOWED:
       'This mail server is not in the allowed list of this installation. Ask the operator to add it.',
     SMTP_PORT_NOT_ALLOWED: 'This mail server port is not allowed by this installation.',
+    PAYMENT_TEST_LIMIT: 'Too many connection tests. You can run 5 an hour.',
     TEST_SEND_LIMIT: 'Too many test messages in the last hour.',
     INVALID_PHONE: 'Enter the number in international form, starting with +.',
     PREFIX_TAKEN: 'Another operator already has this prefix.',

@@ -1,11 +1,12 @@
 # Progress
 
-_Last updated: 2027-01-01, session 84 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2027-01-02, session 85 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **85, Test connection asks Stripe** (2027-01-02): the button on the Payment providers page really checks the saved key and says what is wrong (T-PAYMENT-010). No migration. Deploy the API before the console. [Note](docs/sessions/2027-01-02-session-85-stripe-test-connection.md)
 - **84, arrival time as a range** (2027-01-01): customers see about when an order arrives, before and after ordering; the order keeps what was shown; late orders are marked, without compensation (T-ORDER-018, D-175). One migration. Any release order. Not yet seen on a phone. [Note](docs/sessions/2027-01-01-session-84-arrival-time.md)
 - **83, livelier apps and better consoles** (2026-12-31): depth and touch in the customer app, a new admin Overview, a sidebar in the merchant portal, notes after every action, tables as cards on a phone (T-DESIGN-008, T-WEB-023, T-MERCHANT-012); the Branding page shows Wassel's real colours, logos and icons (T-BRAND-004). No migration, no new package. Release the consoles and apps before the API. Not yet seen on a phone. [Note](docs/sessions/2026-12-31-session-83-depth-and-consoles.md)
 - **81, production gate for posting rules** (2026-12-30): a production server refuses postings that can wait, and does not offer online payment, until an accountant approves the rules; online orders at store-courier branches post correctly, off by default (T-SETTLEMENT-002). All rules are still development rules. [Note](docs/sessions/2026-12-30-session-81-posting-rules.md)
