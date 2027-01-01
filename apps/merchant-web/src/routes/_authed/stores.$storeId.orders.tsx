@@ -40,6 +40,7 @@ import { formatMoney } from '../../lib/money';
 import { playChime, setSoundEnabled, soundEnabled, useSoundEnabled } from '../../lib/chime';
 import { type LiveStatus, useLive } from '../../lib/live';
 import { useHydrated } from '../../lib/use-hydrated';
+import { arrivalText } from '../../lib/arrival';
 import { formatInZone } from '../../lib/zoned-time';
 import { orderRef } from '../../lib/order-ref';
 import {
@@ -271,6 +272,7 @@ function OrdersPage() {
                     storeId={storeId}
                     order={o}
                     currency={s.currency}
+                    timezone={s.timezone}
                     now={now}
                     fetchedAt={fetchedAt}
                     serverNow={serverNow}
@@ -331,6 +333,24 @@ function WindowLine({ window }: { window: DeliveryWindow }) {
         {windowText(t.later, window, locale)}
       </span>
     </span>
+  );
+}
+
+/** What the customer was told about the arrival (D-175), on the branch's clock. */
+function ArrivalLine({ order, timezone }: { order: Pick<Order, 'arrival'>; timezone: string }) {
+  const t = useT();
+  const locale = intlLocale(useLocale());
+  const { arrival } = order;
+  if (!arrival) return null;
+  return (
+    <p
+      className={`ws-body-sm flex items-start gap-1 ${arrival.isLate ? 'font-semibold text-danger' : ''}`}
+      data-testid="arrival"
+      data-late={arrival.isLate || undefined}
+    >
+      <Icon name="clock" small className="mt-0.5 flex-none" />
+      <span>{arrivalText(t.orders.arrival, arrival, timezone, locale)}</span>
+    </p>
   );
 }
 
@@ -465,6 +485,7 @@ function OrderCard({
   storeId,
   order,
   currency,
+  timezone,
   now,
   fetchedAt,
   serverNow,
@@ -473,6 +494,7 @@ function OrderCard({
   storeId: string;
   order: Order;
   currency: Currency;
+  timezone: string;
   now: number;
   fetchedAt: number;
   serverNow: number;
@@ -503,6 +525,7 @@ function OrderCard({
       </div>
       {order.deliveryWindow && <WindowLine window={order.deliveryWindow} />}
       <StartLine order={order} serverNow={serverNow} />
+      <ArrivalLine order={order} timezone={timezone} />
       {(left !== null || order.deliveryStatus) && (
         <div className="flex flex-wrap gap-2">
           {left !== null && <Countdown seconds={left} />}
@@ -641,6 +664,7 @@ function OrderPanel({
             <StartLine order={o} serverNow={serverNow} />
           </div>
         )}
+        <ArrivalLine order={o} timezone={timezone} />
         {o.deliveryIncident && <ReturnBox storeId={storeId} order={o} />}
         <div>
           <ul className="divide-y divide-border" data-testid="panel-items">

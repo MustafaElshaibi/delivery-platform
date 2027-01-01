@@ -396,6 +396,7 @@ test('the branch works customer orders on the board: accept, prepare, ready, rej
     await expect(fresh).toContainText('2 items');
     await expect(fresh).toContainText('3,500.00 YER'); // 2 × 1,500 + 500 delivery
     await expect(fresh).toContainText('No pickles please');
+    await expect(fresh.getByTestId('arrival')).toContainText('min after you accept');
     await expect(fresh.getByTestId('countdown')).toHaveText(/^[78]:\d\d left to accept$/);
     await expect(page).toHaveTitle(/^\(1\) New orders/);
     // Live updates (T-RT-001): the browser connected with a one-time ticket from the BFF.
@@ -417,6 +418,7 @@ test('the branch works customer orders on the board: accept, prepare, ready, rej
     await card.getByRole('button', { name: 'Accept' }).click();
     await expect(page.getByTestId('column-ACCEPTED').getByTestId(`order-${first}`)).toBeVisible();
     await expect(card.getByTestId('countdown')).toHaveCount(0);
+    await expect(card.getByTestId('arrival')).toHaveText(/^Due .*\d\d:\d\d–\d\d:\d\d/);
     await card.getByRole('button', { name: 'Start preparing' }).click();
     await expect(page.getByTestId('column-PREPARING').getByTestId(`order-${first}`)).toBeVisible();
     await card.getByRole('button', { name: 'Mark ready' }).click();

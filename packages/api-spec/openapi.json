@@ -15001,6 +15001,25 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "lat",
+            "required": false,
+            "in": "query",
+            "description": "With lng: adds `arrival` for this point",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -68965,6 +68984,24 @@
           "count"
         ]
       },
+      "ArrivalRangeDto": {
+        "type": "object",
+        "properties": {
+          "fromMinutes": {
+            "type": "number",
+            "example": 35,
+            "description": "Minutes, counted from the store's acceptance"
+          },
+          "toMinutes": {
+            "type": "number",
+            "example": 45
+          }
+        },
+        "required": [
+          "fromMinutes",
+          "toMinutes"
+        ]
+      },
       "NextOpeningDto": {
         "type": "object",
         "properties": {
@@ -69068,6 +69105,16 @@
             "type": "string",
             "nullable": true,
             "description": "Minor units, by the rules a quote for the same point applies now; null = no rule. Only on lists for a delivery point. The quote decides"
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "About when an order arrives at the asked point (D-175), from the branch's preparation time and a straight line; null where staff switched it off. Absent without a point. The order keeps the range of its quote",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ArrivalRangeDto"
+              }
+            ]
           },
           "opensNext": {
             "nullable": true,
@@ -78021,6 +78068,16 @@
               }
             ]
           },
+          "arrival": {
+            "nullable": true,
+            "description": "About when it arrives (D-175). The order keeps it. Null for a later time or where staff switched it off",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ArrivalRangeDto"
+              }
+            ]
+          },
           "cancellationDeadline": {
             "format": "date-time",
             "type": "string",
@@ -79213,6 +79270,43 @@
           "reviewed"
         ]
       },
+      "OrderArrivalDto": {
+        "type": "object",
+        "properties": {
+          "fromMinutes": {
+            "type": "number",
+            "example": 35,
+            "description": "Minutes, counted from the store's acceptance"
+          },
+          "toMinutes": {
+            "type": "number",
+            "example": 45
+          },
+          "earliest": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Null until the store accepts"
+          },
+          "latest": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Null until the store accepts"
+          },
+          "isLate": {
+            "type": "boolean",
+            "description": "The latest time has passed and it is still under way"
+          }
+        },
+        "required": [
+          "fromMinutes",
+          "toMinutes",
+          "earliest",
+          "latest",
+          "isLate"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -79413,6 +79507,16 @@
             "type": "string",
             "nullable": true,
             "description": "About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time"
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "The arrival time the customer was shown (D-175). Null for a later time, once it ended, or without one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderArrivalDto"
+              }
+            ]
           }
         },
         "required": [
@@ -79572,6 +79676,16 @@
             "type": "string",
             "nullable": true,
             "description": "About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time"
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "The arrival time the customer was shown (D-175). Null for a later time, once it ended, or without one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderArrivalDto"
+              }
+            ]
           },
           "status": {
             "type": "string",
@@ -80184,6 +80298,16 @@
             "type": "string",
             "nullable": true,
             "description": "Latest start that keeps the window"
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "The arrival time the customer was shown (D-175)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderArrivalDto"
+              }
+            ]
           }
         },
         "required": [
@@ -80489,6 +80613,16 @@
             "type": "string",
             "nullable": true,
             "description": "Latest start that keeps the window"
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "The arrival time the customer was shown (D-175)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderArrivalDto"
+              }
+            ]
           },
           "storeId": {
             "type": "string",
@@ -80942,6 +81076,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/DeliveryWindowDto"
+              }
+            ]
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "The arrival time the customer was shown (D-175)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderArrivalDto"
               }
             ]
           }
@@ -81626,6 +81770,16 @@
             "type": "string",
             "nullable": true,
             "description": "About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time"
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "The arrival time the customer was shown (D-175). Null for a later time, once it ended, or without one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderArrivalDto"
+              }
+            ]
           },
           "customerId": {
             "type": "string",

@@ -1,5 +1,5 @@
 import { RouteLineDto } from '../../delivery/delivery.public.js';
-import { DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
+import { ArrivalRangeDto, DELIVERY_PROVIDERS } from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
 import {
@@ -185,6 +185,16 @@ export class OrderReviewSummaryDto {
   reviewed!: boolean;
 }
 
+/** D-175: kept from the quote, so it never moves after the order. */
+export class OrderArrivalDto extends ArrivalRangeDto {
+  @ApiProperty({ type: Date, nullable: true, description: 'Null until the store accepts' })
+  earliest!: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'Null until the store accepts' })
+  latest!: Date | null;
+  @ApiProperty({ description: 'The latest time has passed and it is still under way' })
+  isLate!: boolean;
+}
+
 export class SellerDto {
   @ApiProperty() storeName!: string;
   @ApiProperty({ type: String, nullable: true }) storeNameAr!: string | null;
@@ -267,6 +277,13 @@ export class OrderDto {
       'About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time',
   })
   readyAround!: Date | null;
+  @ApiPropertyOptional({
+    type: OrderArrivalDto,
+    nullable: true,
+    description:
+      'The arrival time the customer was shown (D-175). Null for a later time, once it ended, or without one',
+  })
+  arrival?: OrderArrivalDto | null;
 }
 
 export class OrderSummaryItemDto {
@@ -298,6 +315,13 @@ export class OrderSummaryDto {
       'About when the store will have it ready, from its own usual preparation time. Null unless it is being prepared, and once that time has passed. Not an arrival time',
   })
   readyAround!: Date | null;
+  @ApiPropertyOptional({
+    type: OrderArrivalDto,
+    nullable: true,
+    description:
+      'The arrival time the customer was shown (D-175). Null for a later time, once it ended, or without one',
+  })
+  arrival?: OrderArrivalDto | null;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty() customerStatus!: string;
   @ApiProperty() currency!: string;

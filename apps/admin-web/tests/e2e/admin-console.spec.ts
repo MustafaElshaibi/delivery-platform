@@ -1826,6 +1826,7 @@ test('an administrator finds an order by its reference and cancels it while it i
     await expect(page.getByTestId('order-status')).toHaveAttribute('data-status', 'PREPARING');
     await expect(page.getByTestId('contact-phone')).toContainText('+967');
     await expect(page.getByTestId('delivery-instructions')).toContainText("Don't ring the bell");
+    await expect(page.getByTestId('arrival')).toHaveText(/customer .*\d\d:\d\d–\d\d:\d\d/);
   });
 
   await test.step('cancelling needs a reason, a note and a choice for the prepared goods', async () => {

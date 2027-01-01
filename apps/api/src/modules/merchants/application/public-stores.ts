@@ -10,6 +10,7 @@ import { escapeLike, type SearchTerms } from '../../../common/search/search-term
 import { Prisma } from '../../../generated/prisma/client.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { type MarketAtPoint, ServiceAreaQueries } from '../../geo/geo.public.js';
+import { type ArrivalRange, arrivalRange } from '../domain/arrival-range.js';
 import { effectiveMinimumOrder, type NextOpening } from '../domain/merchant-rules.js';
 import { distanceMeters } from '../domain/store-coverage.js';
 import {
@@ -60,6 +61,8 @@ export interface ListedStoreView extends PublicStoreView {
   rating: StoreRatingView | null;
   /** To the asked point, by the rules of a quote; null where none is set. Absent without one. */
   deliveryFeeMinor?: string | null;
+  /** About when an order from there arrives at the asked point (D-175). Absent without one. */
+  arrival?: ArrivalRange | null;
 }
 
 /** A card of the filtered, paged list (T-MOBILE-010). */
@@ -133,7 +136,7 @@ export class PublicStores {
     const market = await this.marketAt(point, filter.marketId);
     if (!market) return [];
     const serving = await this.serving(market, point, filter, 100);
-    return this.cards(market.marketId, serving, [...serving.keys()]);
+    return this.cards(market.marketId, serving, [...serving.keys()], point);
   }
 
   /**
@@ -171,7 +174,7 @@ export class PublicStores {
     const limit = filter.limit ?? STORE_PAGE_MAX;
     const chosen = rest.slice(0, limit);
     return new Paged(
-      await this.feedCards(market.marketId, serving, chosen),
+      await this.feedCards(market.marketId, serving, chosen, point),
       rest.length > limit ? encodeFeedCursor({ ...chosen.at(-1)!.key, at }) : null,
     );
   }
@@ -194,7 +197,7 @@ export class PublicStores {
         opensNext: f.opensNext,
       }))
       .sort((a, b) => compareFeedKeys(a.key, b.key));
-    return this.feedCards(market.marketId, serving, chosen);
+    return this.feedCards(market.marketId, serving, chosen, point);
   }
 
   /**
@@ -237,7 +240,7 @@ export class PublicStores {
     const limit = filter.limit ?? SEARCH_PAGE_MAX;
     const chosen = rest.slice(0, limit);
     return new Paged(
-      await this.feedCards(market.marketId, serving, chosen),
+      await this.feedCards(market.marketId, serving, chosen, point),
       rest.length > limit ? encodeSearchCursor({ ...chosen.at(-1)!.key, at }) : null,
     );
   }
@@ -262,11 +265,13 @@ export class PublicStores {
     marketId: string,
     serving: Map<string, string>,
     chosen: { key: FeedKey; opensNext: () => NextOpening | null }[],
+    point: { lat: number; lng: number },
   ): Promise<FeedStoreView[]> {
     const cards = await this.cards(
       marketId,
       serving,
       chosen.map((c) => c.key.id),
+      point,
     );
     const next = new Map(chosen.map((c) => [c.key.id, c.opensNext]));
     return cards.map((card) => ({
@@ -280,6 +285,7 @@ export class PublicStores {
     marketId: string,
     serving: Map<string, string>,
     ids: string[],
+    point: { lat: number; lng: number },
   ): Promise<ListedStoreView[]> {
     const views = await this.stores.views(ids);
     const listed = await this.withMinimum(
@@ -297,10 +303,35 @@ export class PublicStores {
         serviceAreaId: serving.get(v.id)!,
       })),
     );
-    return (await this.rated(marketId, listed)).map((card) => ({
+    const arrivals = await this.arrivals(
+      marketId,
+      views.map((v, i) => ({ view: listed[i]!, cityId: v.cityId })),
+      point,
+    );
+    return (await this.rated(marketId, listed)).map((card, i) => ({
       ...card,
       deliveryFeeMinor: fees.get(card.id)?.toString() ?? null,
+      arrival: arrivals[i]!,
     }));
+  }
+
+  /** The arrival range of each branch at the point, in one policy lookup. */
+  private async arrivals(
+    marketId: string,
+    branches: { view: PublicStoreView; cityId: string }[],
+    point: { lat: number; lng: number },
+  ): Promise<(ArrivalRange | null)[]> {
+    const policies = await this.policies.resolveMany(
+      'order.arrival',
+      branches.map((b) => ({ marketId, cityId: b.cityId })),
+    );
+    return branches.map(({ view }, i) =>
+      arrivalRange(
+        policies[i]!.value!,
+        view.prepTimeMinutes,
+        distanceMeters(view.location, point).meters,
+      ),
+    );
   }
 
   /**
@@ -435,9 +466,10 @@ export class PublicStores {
 
   /**
    * The public store page: the branch with its rating. It has no delivery point, so its minimum
-   * carries the platform's city or market floor, not a delivery zone's.
+   * carries the platform's city or market floor, not a delivery zone's. With a `point` it also
+   * says about when an order arrives there; whether the branch delivers there is the quote's word.
    */
-  async detail(storeId: string): Promise<ListedStoreView> {
+  async detail(storeId: string, point?: { lat: number; lng: number }): Promise<ListedStoreView> {
     const view = await this.get(storeId);
     const { merchant, cityId } = await this.prisma.store.findUniqueOrThrow({
       where: { id: storeId },
@@ -445,7 +477,9 @@ export class PublicStores {
     });
     const [listed] = await this.withMinimum(merchant.marketId, [{ view, cityId }]);
     const [rated] = await this.rated(merchant.marketId, [listed!]);
-    return rated!;
+    if (!point) return rated!;
+    const [arrival] = await this.arrivals(merchant.marketId, [{ view, cityId }], point);
+    return { ...rated!, arrival: arrival! };
   }
 
   /** Replaces each branch's own minimum with the effective one, in one policy lookup. */

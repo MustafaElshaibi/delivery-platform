@@ -56,13 +56,20 @@ export {
   StoreDeliveryFeeRegistry,
 } from './application/store-delivery-fee-port.js';
 export { StoreTypeQueries, type StoreTypeFacts } from './application/store-types.queries.js';
+export { distanceMeters } from './domain/store-coverage.js';
+export { type ArrivalRange, arrivalRange } from './domain/arrival-range.js';
 export { coarsePoint, HIDDEN_PICKUP_RADIUS_METERS } from './domain/store-types.js';
 export {
   effectiveMinimumOrder,
   hasCapability,
   type MerchantCapability,
 } from './domain/merchant-rules.js';
-export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';
+export {
+  ArrivalRangeDto,
+  InventoryModeDto,
+  StoreDto,
+  StoreRatingDto,
+} from './presentation/merchant.dto.js';
 export { PublicStoreDto, StorePointQueryDto } from './presentation/public-stores.controller.js';
 export {
   type LaterFacts,

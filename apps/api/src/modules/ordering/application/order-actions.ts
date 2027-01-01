@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { type OrderArrival, orderArrival } from '../domain/order-arrival.js';
 import {
   PrismaService,
   type TransactionClient,
@@ -23,7 +24,7 @@ import {
 import { orderNumberText } from '../domain/order-number.js';
 import { deliveryWindowOf, startByOf } from './delivery-window.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
-import { orderNotFound } from './order.service.js';
+import { acceptedAtOf, acceptedAtQuery, orderNotFound } from './order.service.js';
 import { OrderRevisions } from './order-revisions.js';
 import { ordersToStart, waitingOrders } from './waiting-orders.js';
 import { revisionLines } from '../domain/order-revision.js';
@@ -109,6 +110,8 @@ export interface MerchantOrderSummary {
   cancellationDeadline: Date | null;
   /** The latest start that keeps the window (preparation and travel before it). */
   startBy: Date | null;
+  /** The arrival time the customer was shown (D-175). */
+  arrival: OrderArrival | null;
 }
 
 /**
@@ -151,6 +154,7 @@ const OPEN_LATER_BOARD: OrderStatus[] = ['ACCEPTED', 'PREPARING', 'READY'];
 type SummaryRow = Parameters<typeof summary>[0] & {
   items: { quantity: number }[];
   revisions: { lines: unknown; payableMinor: bigint }[];
+  history: { createdAt: Date }[];
 };
 
 /**
@@ -407,6 +411,7 @@ export class OrderActions {
       items: { select: { quantity: true } },
       revisions: { orderBy: { revisionNumber: 'desc' as const }, take: 1 },
       amendments: { where: { status: 'PENDING' as const }, take: 1 },
+      history: acceptedAtQuery,
     };
     const waiting =
       !status || status === 'PLACED'
@@ -463,6 +468,7 @@ export class OrderActions {
         include: {
           items: { select: { quantity: true } },
           revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 },
+          history: acceptedAtQuery,
         },
       }),
     );
@@ -501,6 +507,7 @@ export class OrderActions {
         o.revisions[0]
           ? revisionLines(o.revisions[0].lines).reduce((n, l) => n + l.quantity, 0)
           : units(o.items),
+        acceptedAtOf(o),
         now,
         delivery.get(o.id),
         incidents.get(o.id),
@@ -538,6 +545,7 @@ export class OrderActions {
         revision
           ? revisionLines(revision.lines).reduce((n, l) => n + l.quantity, 0)
           : units(o.items),
+        o.history.findLast((h) => h.toStatus === 'ACCEPTED')?.createdAt ?? null,
         await this.dbNow(),
         (await this.deliveries.statusByOrder([o.id])).get(o.id),
         (await this.deliveries.incidentsByOrder([o.id])).get(o.id),
@@ -634,8 +642,11 @@ function summary(
     travelAllowanceMinutes: number | null;
     prepTimeMinutes: number;
     cancellationDeadline: Date | null;
+    arrivalFromMinutes: number | null;
+    arrivalToMinutes: number | null;
   },
   itemCount: number,
+  acceptedAt: Date | null,
   now: Date,
   delivery: DeliveryStatus | undefined,
   incident?: DeliveryIncidentSummary,
@@ -672,6 +683,7 @@ function summary(
     deliveryWindow: deliveryWindowOf(o),
     cancellationDeadline: o.cancellationDeadline,
     startBy: startByOf(o),
+    arrival: orderArrival({ ...o, acceptedAt }, now),
   };
 }
 

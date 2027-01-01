@@ -537,6 +537,11 @@ export const ar: Messages = {
   },
 
   orders: {
+    arrival: {
+      waiting: (range) => `يصل خلال ${range} دقيقة من قبولك`,
+      between: (range) => `يصل للعميل ${range}`,
+      late: (time) => `متأخر: كان موعده ${time}`,
+    },
     columns: {
       PLACED: 'جديد',
       ACCEPTED: 'مقبول',

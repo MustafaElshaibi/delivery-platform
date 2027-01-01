@@ -15,6 +15,7 @@ import {
 } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
+import { arrivalText } from '../../lib/arrival';
 import { onStoreClock, windowText } from '../../lib/later';
 import { orderRef } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
@@ -169,6 +170,14 @@ function OrderDetail({ order }: { order: Order }) {
             </div>
           )}
         </dl>
+      )}
+      {order.arrival && (
+        <p
+          className={`rounded-card bg-surface-sunken px-4 py-3 ws-body-sm ${order.arrival.isLate ? 'font-semibold text-danger' : ''}`}
+          data-testid="arrival"
+        >
+          {arrivalText(t.orders.arrival, order.arrival, undefined, intlLocale(locale))}
+        </p>
       )}
       <div className="grid gap-6 md:grid-cols-2">
         <Card title={t.orders.customer}>

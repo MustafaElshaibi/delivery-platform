@@ -178,9 +178,15 @@ class StoreRepository {
     return SearchPage(response.data, response.meta.nextCursor);
   }
 
-  Future<PublicStoreDto> store(String storeId) async => (await callApi(
-    () => _mobile.api.stores.publicStoresGet(storeId: storeId),
-  )).data;
+  /// With a [point] it also says about when an order arrives there.
+  Future<PublicStoreDto> store(String storeId, {GeoPoint? point}) async =>
+      (await callApi(
+        () => _mobile.api.stores.publicStoresGet(
+          storeId: storeId,
+          lat: point?.lat,
+          lng: point?.lng,
+        ),
+      )).data;
 
   /// The names of the branch's running offers; a quote says what one is worth.
   Future<List<PublicStoreOfferDto>> offers(String storeId) async =>

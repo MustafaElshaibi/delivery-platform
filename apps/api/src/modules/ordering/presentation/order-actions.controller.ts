@@ -46,7 +46,7 @@ import {
 import { OrderReceiptService } from '../application/order-receipt.service.js';
 import { OrderActions, REJECT_REASONS } from '../application/order-actions.js';
 import { ORDER_STATUSES, type OrderStatus } from '../domain/order-state.js';
-import { ReceiptDto } from './order.dto.js';
+import { OrderArrivalDto, ReceiptDto } from './order.dto.js';
 
 const IDEMPOTENCY = {
   name: 'Idempotency-Key',
@@ -226,6 +226,12 @@ export class MerchantOrderDto {
   cancellationDeadline!: Date | null;
   @ApiProperty({ type: Date, nullable: true, description: 'Latest start that keeps the window' })
   startBy!: Date | null;
+  @ApiPropertyOptional({
+    type: OrderArrivalDto,
+    nullable: true,
+    description: 'The arrival time the customer was shown (D-175)',
+  })
+  arrival?: OrderArrivalDto | null;
 }
 
 class MerchantOrderOptionDto {

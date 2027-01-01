@@ -1,4 +1,8 @@
-import { DELIVERY_PROVIDERS, DeliveryWindowDto } from '../../merchants/merchants.public.js';
+import {
+  ArrivalRangeDto,
+  DELIVERY_PROVIDERS,
+  DeliveryWindowDto,
+} from '../../merchants/merchants.public.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -159,6 +163,13 @@ export class QuoteDto {
     description: 'The chosen window of an order for a later time; null for now',
   })
   deliveryWindow!: DeliveryWindowDto | null;
+  @ApiPropertyOptional({
+    type: ArrivalRangeDto,
+    nullable: true,
+    description:
+      'About when it arrives (D-175). The order keeps it. Null for a later time or where staff switched it off',
+  })
+  arrival?: ArrivalRangeDto | null;
   @ApiProperty({
     type: Date,
     nullable: true,

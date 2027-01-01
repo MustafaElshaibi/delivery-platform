@@ -12,6 +12,7 @@ import '../later/later_strings.dart';
 import '../later/order_window_card.dart';
 import '../shop_providers.dart';
 import '../stores/store_pictures.dart';
+import 'arrival_time.dart';
 import 'order_progress.dart';
 import 'reorder_button.dart';
 
@@ -230,9 +231,25 @@ class _OrderCardState extends State<_OrderCard> {
                               ),
                               style: theme.textTheme.titleSmall,
                             ),
-                            if (readyAroundText(context, order.readyAround)
-                                case final text?)
-                              Text(text, style: theme.textTheme.bodySmall),
+                            if (orderStep(order.customerStatus) != null)
+                              if (arrivalText(
+                                        context,
+                                        fromMinutes: order.arrival?.fromMinutes,
+                                        toMinutes: order.arrival?.toMinutes,
+                                        earliest: order.arrival?.earliest,
+                                        latest: order.arrival?.latest,
+                                        late: order.arrival?.isLate,
+                                      ) ??
+                                      readyAroundText(
+                                        context,
+                                        order.readyAround,
+                                      )
+                                  case final text?)
+                                Text(
+                                  text,
+                                  key: Key('order-time-${order.id}'),
+                                  style: theme.textTheme.bodySmall,
+                                ),
                             if (forTime != null)
                               Text(
                                 LaterStrings.of(s.locale.languageCode)

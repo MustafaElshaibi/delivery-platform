@@ -398,6 +398,16 @@ const orderAcceptance = z
   .strict()
   .refine((v) => v.reminderMinutes < v.timeoutMinutes, 'the reminder must come before the timeout');
 
+const orderArrival = z
+  .object({
+    enabled: z.boolean(),
+    minutesPerKm: int(1, 30),
+    handoverMinutes: int(0, 60),
+    // Whole fives, as the range starts on one; ten leaves room above the estimate.
+    rangeMinutes: int(10, 60).refine((m) => m % 5 === 0, 'must be a multiple of 5'),
+  })
+  .strict();
+
 const orderScheduled = z
   .object({
     enabled: z.boolean(),
@@ -788,6 +798,46 @@ export const POLICIES = {
     ],
     defaultValue: { timeoutMinutes: 8, reminderMinutes: 3 },
     appliesTo: 'Orders placed after the change. Existing deadlines are stored on each order.',
+  }),
+  'order.arrival': define({
+    key: 'order.arrival',
+    family: 'orders',
+    title: 'Arrival time shown to customers',
+    description:
+      "The range customers see before and after ordering (D-175): the branch's preparation time, the way from the branch by straight line, and the handover. Counted from the store's acceptance. A planning estimate, not a road time; a late order brings no compensation.",
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET', 'REGION', 'CITY'],
+    permission: 'policies.operations.manage',
+    schema: orderArrival,
+    fields: [
+      { name: 'enabled', label: 'Show an arrival time', unit: 'flag', kind: 'bool' },
+      {
+        name: 'minutesPerKm',
+        label: 'Minutes for each km of straight line',
+        unit: 'minutes',
+        kind: 'int',
+        min: 1,
+        max: 30,
+      },
+      {
+        name: 'handoverMinutes',
+        label: 'Pickup at the store and handover at the door',
+        unit: 'minutes',
+        kind: 'int',
+        min: 0,
+        max: 60,
+      },
+      {
+        name: 'rangeMinutes',
+        label: 'Width of the range (a multiple of 5)',
+        unit: 'minutes',
+        kind: 'int',
+        min: 10,
+        max: 60,
+      },
+    ],
+    defaultValue: { enabled: true, minutesPerKm: 4, handoverMinutes: 8, rangeMinutes: 10 },
+    appliesTo:
+      'Store lists and quotes after the change. Each order keeps the range its customer was shown.',
   }),
   'order.scheduled': define({
     key: 'order.scheduled',

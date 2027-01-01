@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { type OrderArrival, orderArrival } from '../domain/order-arrival.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
@@ -36,7 +37,7 @@ import { type LaterIssue, laterIssues, LATER_OPEN_STATUSES } from '../domain/lat
 import { asciiSearchText, orderNumberText, parseOrderNumber } from '../domain/order-number.js';
 import { deliveryWindowOf, startByOf } from './delivery-window.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
-import { orderNotFound, OrderService } from './order.service.js';
+import { acceptedAtOf, acceptedAtQuery, orderNotFound, OrderService } from './order.service.js';
 import { waitingOrders } from './waiting-orders.js';
 
 /** Why staff cancel an order (D-007). Never `CUSTOMER_REQUEST`: that is the customer's own act. */
@@ -100,6 +101,8 @@ export interface StaffOrderRow {
   createdAt: Date;
   /** The delivery window of an order for a later time; null for an order for now. */
   deliveryWindow: WindowView | null;
+  /** The arrival time the customer was shown (D-175). */
+  arrival: OrderArrival | null;
 }
 
 export interface StaffOrderPage {
@@ -264,8 +267,12 @@ export class StaffOrders {
         windowStart: true,
         windowEnd: true,
         windowTimeZone: true,
+        arrivalFromMinutes: true,
+        arrivalToMinutes: true,
+        history: acceptedAtQuery,
       },
     });
+    const now = new Date();
     const page = rows.slice(0, limit);
     const names = await this.merchants.storeNames([...new Set(page.map((r) => r.storeId))]);
     const delivery = await this.deliveries.statusByOrder(page.map((r) => r.id));
@@ -295,6 +302,7 @@ export class StaffOrders {
           placedAt: r.placedAt,
           createdAt: r.createdAt,
           deliveryWindow: deliveryWindowOf(r),
+          arrival: orderArrival({ ...r, acceptedAt: acceptedAtOf(r) }, now),
         };
       }),
       nextCursor: rows.length > limit ? (page[page.length - 1]?.id ?? null) : null,

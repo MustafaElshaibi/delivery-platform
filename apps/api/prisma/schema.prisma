@@ -1317,6 +1317,9 @@ model PriceQuote {
   windowEnd                  DateTime?          @map("window_end") @db.Timestamptz(3)
   windowTimeZone             String?            @map("window_time_zone")
   windowCancellationDeadline DateTime?          @map("window_cancellation_deadline") @db.Timestamptz(3)
+  /// D-175: the arrival time shown, in minutes from acceptance; null for a later time.
+  arrivalFromMinutes         Int?               @map("arrival_from_minutes")
+  arrivalToMinutes           Int?               @map("arrival_to_minutes")
   expiresAt                  DateTime           @map("expires_at") @db.Timestamptz(3)
   createdAt                  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   order                      Order?
@@ -1453,6 +1456,9 @@ model Order {
   windowEnd              DateTime?                    @map("window_end") @db.Timestamptz(3)
   windowTimeZone         String?                      @map("window_time_zone")
   travelAllowanceMinutes Int?                         @map("travel_allowance_minutes")
+  /// D-175: the arrival time the quote showed, in minutes from acceptance. Never recomputed.
+  arrivalFromMinutes     Int?                         @map("arrival_from_minutes")
+  arrivalToMinutes       Int?                         @map("arrival_to_minutes")
   /// D-109: the customer may cancel until then, and preparation may not start before it.
   cancellationDeadline   DateTime?                    @map("cancellation_deadline") @db.Timestamptz(3)
   // Deadlines (D-006): PostgreSQL is the source of truth.
