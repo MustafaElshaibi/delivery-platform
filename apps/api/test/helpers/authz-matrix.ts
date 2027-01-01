@@ -666,6 +666,7 @@ export const ROUTES: Record<string, string[]> = {
     'GET /admin/overview',
     'GET /admin/orders',
     'GET /admin/orders/awaiting-answer',
+    'GET /admin/orders/late',
     'GET /admin/orders/later-attention',
     'GET /admin/orders/:orderId',
   ],

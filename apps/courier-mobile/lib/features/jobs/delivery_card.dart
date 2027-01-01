@@ -143,6 +143,14 @@ class DeliveryCard extends ConsumerWidget {
             localEnd: window.localEnd,
           ),
         ],
+        if (d.arrival case final due?) ...[
+          gap,
+          ExpectedBy(
+            key: const Key('delivery-expected-by'),
+            latest: due.latest,
+            isLate: due.isLate,
+          ),
+        ],
         gap,
         // Where to go now comes first.
         if (step.beforePickup) pickup else dropoff,

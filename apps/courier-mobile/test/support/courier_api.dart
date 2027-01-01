@@ -274,6 +274,9 @@ class CourierApi {
   bool offerGone = false;
   int offerSecondsLeft = 40;
 
+  /// When the customer expects the order (D-175); left out when null, as an older API does.
+  Map<String, Object?>? arrival;
+
   /// Courier pay on the offer and the delivery (D-011); null for deliveries from before payout rules.
   String? payoutMinor = '60000';
 
@@ -341,6 +344,7 @@ class CourierApi {
     'expiresAt': '2026-11-27T10:00:45.000Z',
     'secondsLeft': offerSecondsLeft,
     'deliveryWindow': window,
+    'arrival': ?arrival,
   };
 
   Map<String, Object?> delivery() => {
@@ -375,6 +379,7 @@ class CourierApi {
     'messages': {'chat': chatOn, 'unread': chat.unread},
     'pinRequired': pinRequired,
     'deliveryWindow': window,
+    'arrival': ?arrival,
     'handover': pinRequired
         ? {'state': handoverState, 'attemptsLeft': pinAttemptsLeft}
         : null,

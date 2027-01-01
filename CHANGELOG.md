@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2027-01-01): courier due time and late order alerts (T-ORDER-019, D-175)
+
+- **Courier app:** the offer and the current delivery say when the customer expects the order, and say calmly when that time has passed.
+- **Admin console:** a "Late orders" list on the Orders page (store phone, courier, minutes late), on the overview and in the menu count. It is a list inside the console: no SMS, email or push.
+- Nothing happens to a late order by itself: no compensation, cancellation, reassignment or pay effect.
+- **API:** `GET /admin/orders/late`, optional `arrival` on the courier's offer and current delivery, and the staff work `ORDERS_LATE`.
+- No migration. Release the API before the admin console; the courier app works with an older API.
+
 ### Added (2027-01-01): arrival time as a range (T-ORDER-018, D-175)
 
 - **Customer app:** store cards and the store page say about when an order arrives ("35–45 min") instead of the preparation time alone; checkout says it before ordering; the order, the home card and the order list show two times once the store accepts, and say when it is late.

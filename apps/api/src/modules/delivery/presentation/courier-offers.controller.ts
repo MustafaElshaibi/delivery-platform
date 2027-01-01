@@ -8,7 +8,14 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiHeader,
+  ApiOperation,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { IsDateString } from 'class-validator';
 import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
@@ -18,6 +25,7 @@ import {
   type Principal,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { CourierArrivalDto } from './courier-arrival.dto.js';
 import { CourierWorkService } from '../application/courier-work.service.js';
 import { PointDto } from './point.dto.js';
 
@@ -94,6 +102,12 @@ export class OfferDto {
     description: 'Set for an order for a later time: deliver inside it (T-ORDER-011)',
   })
   deliveryWindow!: DeliveryWindowDto | null;
+  @ApiPropertyOptional({
+    type: CourierArrivalDto,
+    nullable: true,
+    description: 'When the customer expects it (D-175); null or left out without an arrival time',
+  })
+  arrival?: CourierArrivalDto | null;
 }
 
 class EarnedDeliveryDto {

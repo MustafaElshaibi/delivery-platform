@@ -81,3 +81,38 @@ class DeliveryTime extends StatelessWidget {
     );
   }
 }
+
+/// When the customer expects the order (D-175), in the phone's time as the app's other times.
+/// The server decides when it is late; the line only says so, and asks for nothing.
+class ExpectedBy extends StatelessWidget {
+  const ExpectedBy({super.key, required this.latest, required this.isLate});
+
+  final DateTime latest;
+  final bool isLate;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context).job;
+    final time = MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(latest.toLocal()));
+    final theme = Theme.of(context);
+    final color = isLate
+        ? toneColors(context, Tone.waiting).foreground
+        : theme.colorScheme.onSurfaceVariant;
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.schedule_rounded, size: 20, color: color),
+          const SizedBox(width: WasselSpace.s2),
+          Expanded(
+            child: Text(
+              isLate ? strings.lateSince(time) : strings.expectedBy(time),
+              style: theme.textTheme.titleMedium?.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

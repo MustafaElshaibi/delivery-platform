@@ -94,6 +94,11 @@ export const listWaitingOrders = createServerFn({ method: 'GET' }).handler(async
   call((api) => api.GET('/api/v1/admin/orders/awaiting-answer')),
 );
 
+/** Open orders past the arrival time their customer was shown, the most late first (D-175). */
+export const listLateOrders = createServerFn({ method: 'GET' }).handler(async () =>
+  call((api) => api.GET('/api/v1/admin/orders/late')),
+);
+
 /** Open later orders that are going wrong (D-108, D-116). */
 export const listLaterAttention = createServerFn({ method: 'GET' }).handler(async () =>
   call((api) => api.GET('/api/v1/admin/orders/later-attention')),

@@ -43,6 +43,7 @@ import {
 } from '../application/courier-delivery.service.js';
 import { PIN_PATTERN } from '../domain/delivery-pin.js';
 import { DELIVERY_STATUSES, type DeliveryStatus } from '../domain/delivery-state.js';
+import { CourierArrivalDto } from './courier-arrival.dto.js';
 import { RouteService } from '../application/route.service.js';
 import { CourierContactService } from '../application/courier-contact.service.js';
 import {
@@ -189,6 +190,12 @@ export class CurrentDeliveryDto {
     description: 'Set for an order for a later time: deliver inside it (T-ORDER-011)',
   })
   deliveryWindow!: DeliveryWindowDto | null;
+  @ApiPropertyOptional({
+    type: CourierArrivalDto,
+    nullable: true,
+    description: 'When the customer expects it (D-175); null or left out without an arrival time',
+  })
+  arrival?: CourierArrivalDto | null;
   @ApiProperty({ type: DeliveryChatDto, description: 'Messages with the customer' })
   messages!: DeliveryChatDto;
 }

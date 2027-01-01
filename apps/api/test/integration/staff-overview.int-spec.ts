@@ -69,6 +69,7 @@ describe('Staff overview (real API + PostgreSQL)', () => {
     const keys = async (auth: Auth) => (await read(auth)).work.map((w) => w.key);
     expect(await keys(support)).toEqual([
       'ORDERS_UNANSWERED',
+      'ORDERS_LATE',
       'DELIVERIES_NO_COURIER',
       'DELIVERIES_CODE_LOCKED',
       'DELIVERIES_FAILED',
@@ -77,6 +78,7 @@ describe('Staff overview (real API + PostgreSQL)', () => {
     ]);
     expect(await keys(ops)).toEqual([
       'ORDERS_UNANSWERED',
+      'ORDERS_LATE',
       'DELIVERIES_NO_COURIER',
       'DELIVERIES_CODE_LOCKED',
       'DELIVERIES_FAILED',
@@ -88,6 +90,7 @@ describe('Staff overview (real API + PostgreSQL)', () => {
     ]);
     expect(await keys(finance)).toEqual([
       'ORDERS_UNANSWERED',
+      'ORDERS_LATE',
       'REFUND_REQUESTS',
       'CASH_REFUNDS',
       'PAYMENT_CASES',

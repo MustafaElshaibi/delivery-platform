@@ -54,6 +54,11 @@ class JobStrings {
   String get scheduledFor => _t(_J.scheduledFor);
   String get scheduledHint => _t(_J.scheduledHint);
 
+  String expectedBy(String time) =>
+      _t(_J.expectedByTpl).replaceAll('{time}', time);
+  String lateSince(String time) =>
+      _t(_J.lateSinceTpl).replaceAll('{time}', time);
+
   String get cashTitle => _t(_J.cashTitle);
   String get amountDue => _t(_J.amountDue);
   String get cashKept => _t(_J.cashKept);
@@ -288,6 +293,8 @@ enum _J {
   customerNoName,
   scheduledFor,
   scheduledHint,
+  expectedByTpl,
+  lateSinceTpl,
   cashTitle,
   amountDue,
   cashKept,
@@ -444,6 +451,8 @@ const _ar = <_J, String>{
   _J.customerNoName: 'العميل',
   _J.scheduledFor: 'طلب مجدول، وقت التوصيل:',
   _J.scheduledHint: 'لا داعي للوصول قبل الموعد بساعات. بتوقيت مدينة المتجر.',
+  _J.expectedByTpl: 'العميل يتوقعه قبل {time}',
+  _J.lateSinceTpl: 'متأخر: كان متوقعاً قبل {time}',
   _J.cashTitle: 'تحصيل النقد',
   _J.amountDue: 'المبلغ المستحق',
   _J.cashKept: 'المبلغ المحصّل',
@@ -589,6 +598,8 @@ const _en = <_J, String>{
   _J.customerNoName: 'Customer',
   _J.scheduledFor: 'Scheduled order. Deliver:',
   _J.scheduledHint: "Do not arrive hours early. Store city's time.",
+  _J.expectedByTpl: 'Customer expects it by {time}',
+  _J.lateSinceTpl: 'Late: expected by {time}',
   _J.cashTitle: 'Cash collection',
   _J.amountDue: 'Amount due',
   _J.cashKept: 'Cash collected',

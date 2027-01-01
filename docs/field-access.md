@@ -94,7 +94,7 @@ An offer shows distances and the store, not the customer's name, phone or addres
 | `StoreCoverageMapDto` | `location` | As `StoreLocationDto` | Nobody |
 | `MapStoreDto` | `lat` (and `lng`) | Staff with `deliveries.manage` and `couriers.manage` | Nobody |
 | `PublicStoreDto` | `location` | Everyone (L1). The store's phone is not public | — |
-| `StaffWaitingOrderDto`, `StaffLaterOrderDto` | `storePhone` | `orders.read` together with `merchants.manage` or `support.manage`; `null` for others | Nobody |
+| `StaffWaitingOrderDto`, `StaffLaterOrderDto`, `StaffLateOrderDto` | `storePhone` | `orders.read` together with `merchants.manage` or `support.manage`; `null` for others | Nobody |
 
 ## Money
 

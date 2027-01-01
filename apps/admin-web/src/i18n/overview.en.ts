@@ -17,6 +17,7 @@ export const overviewEn = {
   },
   work: {
     ORDERS_UNANSWERED: 'Stores that have not answered',
+    ORDERS_LATE: 'Late orders',
     DELIVERIES_NO_COURIER: 'No courier found',
     DELIVERIES_CODE_LOCKED: 'Handover code locked',
     DELIVERIES_FAILED: 'Not delivered, to resolve',

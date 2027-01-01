@@ -8,7 +8,7 @@ import { MerchantQueries, type WindowView } from '../../merchants/merchants.publ
 import { AdditionRates, type AdditionTermsView } from './addition-rates.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
-import { FulfilmentRegistry } from './fulfilment-port.js';
+import { type ArrivalDue, FulfilmentRegistry } from './fulfilment-port.js';
 import { changeFor } from '../domain/change.js';
 import { tripDistance } from './payout-resolver.js';
 import { straightLineDistance } from '../../../common/geo/distance.js';
@@ -53,6 +53,8 @@ export interface OfferView {
   secondsLeft: number;
   /** Set when the order is for a later time (T-ORDER-011). */
   deliveryWindow: WindowView | null;
+  /** When the customer expects it (D-175). */
+  arrival: ArrivalDue | null;
 }
 
 /** Deliveries the courier completed since a time, with the pay fixed on each (D-011). */
@@ -131,6 +133,7 @@ export class CourierWorkService {
     const paysWith = await this.fulfilment.get().paysWith(this.prisma, d.orderId);
     return {
       deliveryWindow: paysWith.deliveryWindow,
+      arrival: paysWith.arrival,
       offerId: o.id,
       deliveryId: d.id,
       storeName: names.get(d.storeId) ?? '',

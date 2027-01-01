@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 /** Work that waits for a member of staff, in the order the console shows it (T-WEB-018). */
 export const STAFF_WORK = [
   'ORDERS_UNANSWERED',
+  'ORDERS_LATE',
   'DELIVERIES_NO_COURIER',
   'DELIVERIES_CODE_LOCKED',
   'DELIVERIES_FAILED',

@@ -611,6 +611,17 @@ export async function passStartTime(orderId: string): Promise<void> {
   );
 }
 
+/** The clock moves on an accepted order: its arrival time ended this long ago (D-175). */
+export async function makeLate(orderId: string, minutesLate: number): Promise<void> {
+  await asDatabaseOwner(
+    `UPDATE order_status_history h
+        SET created_at = now() - make_interval(mins => o.arrival_to_minutes + $2)
+       FROM orders o
+      WHERE o.id = h.order_id AND h.order_id = $1 AND h.to_status = 'ACCEPTED'`,
+    [orderId, minutesLate],
+  );
+}
+
 /** Work the application's database role may not do (moving an order's immutable times). */
 async function asDatabaseOwner(sql: string, values: unknown[]): Promise<void> {
   const db = new pg.Client({ connectionString: apiTestEnv().MIGRATION_DATABASE_URL });
