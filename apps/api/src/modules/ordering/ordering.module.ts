@@ -12,6 +12,7 @@ import { MerchantsModule } from '../merchants/merchants.module.js';
 import { UnreadNotificationsModule } from '../notifications/notifications.public.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
+import { ReportingModule } from '../reporting/reporting.public.js';
 import { PromotionsCoreModule } from '../promotions/promotions.public.js';
 import { CashBlockService } from './application/cash-block.service.js';
 import { CashOrderLimits } from './application/cash-order-limits.service.js';
@@ -64,6 +65,7 @@ import { OrderingStaffWork } from './application/staff-work.js';
     GeoModule,
     OrderReviewModule,
     UnreadNotificationsModule,
+    ReportingModule,
   ],
   controllers: [
     CartController,

@@ -3,7 +3,8 @@ import type { receiptEn } from './receipt.en';
 export const receiptAr: typeof receiptEn = {
   link: 'الإيصال',
   back: 'العودة إلى لوحة الطلبات',
-  print: 'طباعة أو حفظ كملف PDF',
+  print: 'طباعة',
+  download: 'تنزيل ملف PDF',
   title: 'إيصال',
   number: 'رقم الإيصال',
   ordered: 'وقت الطلب',

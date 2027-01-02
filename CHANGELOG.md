@@ -12,6 +12,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **API:** `GET /admin/orders/late`, optional `arrival` on the courier's offer and current delivery, and the staff work `ORDERS_LATE`.
 - No migration. Release the API before the admin console; the courier app works with an older API.
 
+### Added (2027-01-02): receipts as PDF; orders paid by card say so (T-ORDER-014, T-PAYMENT-010, T-MOBILE-007)
+
+- **Receipt as PDF** in the platform's logo and colours, in Arabic or English: print, save or share it in the customer app, print or download it in the merchant portal. The staff texts of reports (header, footer, signatures) never appear on it.
+- **Fixed, customer app:** an order paid by card said "Total to pay" and "Card payment"; it now says "Total" and "Paid by card".
+- **Fixed, courier app:** an order paid by card showed "Cash to collect 0.00" and asked for cash at the door; it now says "Paid online" and asks for none.
+- **Fixed, courier app:** "Location not sent yet" after a refresh while on duty. The last time is kept and a position is sent at once.
+- **API:** `GET /orders/:orderId/receipt/file` and `GET /merchant/orders/:orderId/receipt/file`; optional `paymentMethod` on the courier's offer and delivery. No migration. Release the API first.
+- **New package:** `printing` 5.16.0 in the customer app, for the phone's print and share screens.
+
 ### Fixed (2027-01-02): Test connection asks Stripe (T-PAYMENT-010)
 
 - **Admin console, Payment providers:** the button never contacted Stripe and always left `UNTESTED`. It now asks Stripe whether it accepts the saved secret key and says what was found: accepted, refused, no usable key, or no answer. A refused test (too many, sign-in needed) is no longer silent.

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/map.dart' show MapPlace;
@@ -170,6 +172,19 @@ class OrderRepository {
   Future<ReceiptDto> receipt(String orderId) async =>
       (await callApi(() => _mobile.api.orders.ordersReceipt(orderId: orderId)))
           .data;
+
+  /// The same receipt as a PDF in the platform's design, in the language it is shown in.
+  Future<Uint8List> receiptPdf(String orderId, String languageCode) async =>
+      Uint8List.fromList(
+        await callApi(
+          () => _mobile.api.orders.ordersReceiptFile(
+            orderId: orderId,
+            language: languageCode == 'en'
+                ? OrdersReceiptFileLanguage.en
+                : OrdersReceiptFileLanguage.ar,
+          ),
+        ),
+      );
 
   /// Whether the handover of [orderId] needs the delivery code (D-025), never the code itself.
   Future<DeliveryPinDto> deliveryPin(String orderId) async => (await callApi(

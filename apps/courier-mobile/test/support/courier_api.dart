@@ -92,6 +92,10 @@ class CourierApi {
   String? paysWithMinor;
   String? changeMinor;
 
+  /// How the order is paid (T-PAYMENT-010); null: an older server that does not say.
+  String? paymentMethod;
+  String cashMinor = '170000';
+
   /// The own-change view (`GET /courier/me/own-change`); null: not used in this market.
   Map<String, Object?>? ownChange;
   final ownChangeSent = <String>[];
@@ -332,7 +336,8 @@ class CourierApi {
     'pickup': {'lat': 12.785, 'lng': 45.03},
     'distanceToStoreM': 450,
     'tripDistanceM': 2300,
-    'cashToCollectMinor': '170000',
+    'cashToCollectMinor': cashMinor,
+    'paymentMethod': ?paymentMethod,
     'customerPaysWithMinor': paysWithMinor,
     'changeNeededMinor': changeMinor,
     'currency': 'YER',
@@ -368,7 +373,8 @@ class CourierApi {
     'items': [
       {'name': 'Zurbian', 'quantity': 2},
     ],
-    'cashToCollectMinor': '170000',
+    'cashToCollectMinor': cashMinor,
+    'paymentMethod': ?paymentMethod,
     'customerPaysWithMinor': paysWithMinor,
     'changeNeededMinor': changeMinor,
     'currency': 'YER',

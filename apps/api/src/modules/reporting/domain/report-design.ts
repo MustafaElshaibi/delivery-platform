@@ -40,7 +40,11 @@ function companyLines(d: DesignSettings, brand: BrandForReports, language: Docum
 export interface DesignInput {
   settings: DesignSettings;
   brand: BrandForReports;
-  report: ReportName;
+  /**
+   * Null for a receipt: the logo, colours and company details of the design, and nothing meant for
+   * reports (their header and footer text, signatures, orientation, when and by whom printed).
+   */
+  report: ReportName | null;
   language: DocumentLanguage;
   logo: DocumentImage | null;
   printed: { at: Date; by: string | null };
@@ -50,9 +54,9 @@ export interface DesignInput {
 export function designFor(input: DesignInput): DocumentDesign {
   const { settings: d, brand, report, language, logo, printed } = input;
   const ar = language === 'ar';
-  const own = d.reports[report];
-  const wide = REPORT_CATALOGUE[report].wide;
-  const chosen = own?.orientation ?? d.orientation;
+  const own = report ? d.reports[report] : undefined;
+  const wide = report !== null && REPORT_CATALOGUE[report].wide;
+  const chosen = report === null ? 'PORTRAIT' : (own?.orientation ?? d.orientation);
   const at = keepOrder(`${printed.at.toISOString().slice(0, 16).replace('T', ' ')} UTC`);
   const by = printed.by ? ` ${LABEL.by[language]} ${printed.by}` : '';
   return {
@@ -60,15 +64,16 @@ export function designFor(input: DesignInput): DocumentDesign {
     logoPosition: d.logoPosition,
     companyName: (ar ? d.companyNameAr : d.companyNameEn) ?? (ar ? brand.nameAr : brand.nameEn),
     companyLines: companyLines(d, brand, language),
-    headerText: (ar ? d.headerTextAr : d.headerTextEn) || null,
-    footerText: (ar ? d.footerTextAr : d.footerTextEn) || null,
+    headerText: (report !== null && (ar ? d.headerTextAr : d.headerTextEn)) || null,
+    footerText: (report !== null && (ar ? d.footerTextAr : d.footerTextEn)) || null,
     accentColor: d.accentColor,
     paper: d.paper,
     orientation: chosen === 'AUTO' ? (wide ? 'LANDSCAPE' : 'PORTRAIT') : chosen,
     textSize: d.textSize,
     pageNumbers: d.pageNumbers,
-    printedLine: d.printedLine ? `${LABEL.printed[language]} ${at}${by}` : null,
-    signatures: own?.signatures === false ? [] : ar ? d.signaturesAr : d.signaturesEn,
+    printedLine: d.printedLine && report !== null ? `${LABEL.printed[language]} ${at}${by}` : null,
+    signatures:
+      report === null || own?.signatures === false ? [] : ar ? d.signaturesAr : d.signaturesEn,
   };
 }
 

@@ -1,3 +1,5 @@
+import 'package:dp_courier/features/work/duty_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,6 +42,42 @@ void main() {
 
     expect(keepAlive.active, isTrue);
   });
+
+  testWidgets('already online when the app opens: the position goes at once', (
+    tester,
+  ) async {
+    final (_, api, _) = await launch(
+      tester,
+      before: (api) => api.availability = 'AVAILABLE',
+    );
+
+    expect(api.locationPosts, 1);
+    expect(find.textContaining(ar.locationShared), findsOneWidget);
+    expect(find.text(ar.locationNotYet), findsNothing);
+  });
+
+  testWidgets(
+    'a refresh keeps the time of the last position and sends a new one',
+    (tester) async {
+      final (_, api, _) = await launch(tester);
+      await tapText(tester, ar.goOnline);
+      expect(api.locationPosts, 1);
+
+      final app = tester.element(find.byType(Scaffold).first);
+      final duty = ProviderScope.containerOf(app).read(dutyProvider.notifier);
+      final seen = <DateTime?>[];
+      final sub = ProviderScope.containerOf(app)
+          .listen(dutyProvider, (_, next) => seen.add(next.value?.lastSentAt));
+      addTearDown(sub.close);
+      await tester.runAsync(duty.reload);
+      await settle(tester);
+
+      expect(api.locationPosts, 2);
+      expect(seen, isNotEmpty);
+      expect(seen, everyElement(isNotNull));
+      expect(find.text(ar.locationNotYet), findsNothing);
+    },
+  );
 
   testWidgets('on duty in the background, positions keep going', (
     tester,
@@ -105,6 +143,28 @@ void main() {
     await pollJobs(tester);
 
     expect(alerts.cleared, 1);
+  });
+
+  testWidgets('a new offer paid online rings without a cash amount', (
+    tester,
+  ) async {
+    final (_, api, _) = await launch(
+      tester,
+      before: (api) => api
+        ..availability = 'AVAILABLE'
+        ..paymentMethod = 'ONLINE'
+        ..cashMinor = '0',
+      jobPoll: const Duration(seconds: 5),
+    );
+    await hide(tester);
+    api.offering = true;
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+
+    expect(
+      alerts.shown.single,
+      contains(j.offerAlertPaid('Aden Demo Kitchen')),
+    );
   });
 
   testWidgets('signing out stops the keep-alive', (tester) async {

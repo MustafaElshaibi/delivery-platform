@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/external_apps.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/async_view.dart';
 import '../shop_providers.dart';
@@ -53,7 +54,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
           textDirection: t.languageCode == 'ar'
               ? TextDirection.rtl
               : TextDirection.ltr,
-          child: _Body(receipt: r, strings: t),
+          child: _Body(orderId: widget.orderId, receipt: r, strings: t),
         ),
       ),
     );
@@ -61,8 +62,13 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.receipt, required this.strings});
+  const _Body({
+    required this.orderId,
+    required this.receipt,
+    required this.strings,
+  });
 
+  final String orderId;
   final ReceiptDto receipt;
   final ReceiptStrings strings;
 
@@ -98,7 +104,9 @@ class _Body extends StatelessWidget {
             const Divider(height: 24),
           ],
           const SizedBox(height: WasselSpace.s2),
-          FilledButton.icon(
+          _PdfButtons(orderId: orderId, receipt: receipt, strings: strings),
+          const SizedBox(height: WasselSpace.s2),
+          TextButton.icon(
             key: const Key('receipt-copy'),
             icon: const Icon(Icons.copy_rounded),
             label: Text(strings.copy),
@@ -114,4 +122,65 @@ class _Body extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The receipt as a PDF in the platform's design, made by the server: to print, save or share.
+class _PdfButtons extends ConsumerStatefulWidget {
+  const _PdfButtons({
+    required this.orderId,
+    required this.receipt,
+    required this.strings,
+  });
+
+  final String orderId;
+  final ReceiptDto receipt;
+  final ReceiptStrings strings;
+
+  @override
+  ConsumerState<_PdfButtons> createState() => _PdfButtonsState();
+}
+
+class _PdfButtonsState extends ConsumerState<_PdfButtons> {
+  bool _busy = false;
+
+  Future<void> _open({required bool share}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final t = widget.strings;
+    final output = ref.read(pdfOutputProvider);
+    final orders = ref.read(orderRepositoryProvider);
+    setState(() => _busy = true);
+    try {
+      final pdf = await orders.receiptPdf(widget.orderId, t.languageCode);
+      final number = widget.receipt.number.replaceAll(
+        RegExp('[^0-9A-Za-z]'),
+        '',
+      );
+      final name = 'wassel-receipt-$number.pdf';
+      await (share ? output.share(pdf, name) : output.print(pdf, name));
+    } on Object {
+      messenger.showSnackBar(SnackBar(content: Text(t.pdfFailed)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FilledButton.icon(
+        key: const Key('receipt-print'),
+        icon: const Icon(Icons.print_rounded),
+        label: Text(widget.strings.printPdf),
+        onPressed: _busy ? null : () => _open(share: false),
+      ),
+      const SizedBox(height: WasselSpace.s2),
+      OutlinedButton.icon(
+        key: const Key('receipt-share'),
+        icon: const Icon(Icons.share_rounded),
+        label: Text(widget.strings.sharePdf),
+        onPressed: _busy ? null : () => _open(share: true),
+      ),
+    ],
+  );
 }

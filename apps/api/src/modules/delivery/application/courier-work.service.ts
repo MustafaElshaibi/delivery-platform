@@ -28,6 +28,7 @@ export interface OfferView {
   /** Straight-line store → drop-off distance, in metres. */
   tripDistanceM: number;
   cashToCollectMinor: string;
+  paymentMethod: 'CASH' | 'ONLINE';
   /** The note the customer said they will pay with, while it still covers the total. */
   customerPaysWithMinor: string | null;
   /** Change to bring for that note; null when not said. */
@@ -144,6 +145,7 @@ export class CourierWorkService {
         { lat: d.dropoffLat, lng: d.dropoffLng },
       ).meters,
       cashToCollectMinor: d.expectedCashMinor.toString(),
+      paymentMethod: paysWith.paymentMethod,
       ...changeFor(
         paysWith.customerPaysWithMinor,
         d.expectedCashMinor,

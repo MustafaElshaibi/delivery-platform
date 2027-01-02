@@ -1,12 +1,13 @@
 # Progress
 
-_Last updated: 2027-01-02, session 85 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
+_Last updated: 2027-01-02, session 87 (session 59 has one note per task, listed below). Last full handover: [`docs/sessions/2026-12-25-session-58.md`](docs/sessions/2026-12-25-session-58.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
-- **86, courier due time and late order alerts** (2027-01-01): couriers see when an order is due; staff see late orders in the admin console (T-ORDER-019, D-175). No migration. Not yet seen on a phone. [Note](docs/sessions/2027-01-01-session-86-late-orders.md)
+- **87, courier due time and late order alerts** (2027-01-01): couriers see when an order is due; staff see late orders in the admin console (T-ORDER-019, D-175). No migration. Not yet seen on a phone. [Note](docs/sessions/2027-01-01-session-87-late-orders.md)
+- **86, paid orders and receipts** (2027-01-02): receipts as PDF for customers and stores; both apps say when an order is paid by card; the courier's location line survives a refresh (T-ORDER-014, T-PAYMENT-010, T-MOBILE-007). No migration, one new package in the customer app. Release the API first. [Note](docs/sessions/2027-01-02-session-86-paid-orders-and-receipts.md)
 - **85, Test connection asks Stripe** (2027-01-02): the button on the Payment providers page really checks the saved key and says what is wrong (T-PAYMENT-010). No migration. Deploy the API before the console. [Note](docs/sessions/2027-01-02-session-85-stripe-test-connection.md)
 - **84, arrival time as a range** (2027-01-01): customers see about when an order arrives, before and after ordering; the order keeps what was shown; late orders are marked, without compensation (T-ORDER-018, D-175). One migration. Any release order. Not yet seen on a phone. [Note](docs/sessions/2027-01-01-session-84-arrival-time.md)
 - **83, livelier apps and better consoles** (2026-12-31): depth and touch in the customer app, a new admin Overview, a sidebar in the merchant portal, notes after every action, tables as cards on a phone (T-DESIGN-008, T-WEB-023, T-MERCHANT-012); the Branding page shows Wassel's real colours, logos and icons (T-BRAND-004). No migration, no new package. Release the consoles and apps before the API. Not yet seen on a phone. [Note](docs/sessions/2026-12-31-session-83-depth-and-consoles.md)

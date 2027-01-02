@@ -3,13 +3,13 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { ReceiptDocument } from '../../components/receipt-document';
-import { Alert, Button, Loading } from '../../components/ui';
+import { Alert, Button, buttonClass, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import type { Locale } from '../../i18n/locale';
 import { useHydrated } from '../../lib/use-hydrated';
 import { getReceipt } from '../../server/orders.functions';
 
-/** The receipt of one delivered order, to print or save as PDF with the browser (T-ORDER-014). */
+/** The receipt of one delivered order, to print or save as a PDF in the platform's design (T-ORDER-014). */
 export const Route = createFileRoute('/_authed/receipts/$orderId')({
   component: ReceiptPage,
 });
@@ -29,6 +29,7 @@ function ReceiptPage() {
     queryKey: ['receipt', orderId],
     queryFn: () => getFn({ data: { orderId } }),
   });
+  const pdf = (inline: boolean) => `/api/receipts/${orderId}?language=${lang}&inline=${inline}`;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-between gap-3 print:hidden">
@@ -45,9 +46,27 @@ function ReceiptPage() {
         >
           {t.common.otherLanguage}
         </Button>
-        <Button size="sm" disabled={!hydrated || !receipt.data?.ok} onClick={() => window.print()}>
-          {t.receipt.print}
-        </Button>
+        {receipt.data?.ok && (
+          <>
+            <a
+              href={pdf(true)}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass({ size: 'sm' })}
+              data-testid="receipt-print"
+            >
+              {t.receipt.print}
+            </a>
+            <a
+              href={pdf(false)}
+              download
+              className={buttonClass({ variant: 'ghost', size: 'sm' })}
+              data-testid="receipt-download"
+            >
+              {t.receipt.download}
+            </a>
+          </>
+        )}
       </div>
       {receipt.isPending && <Loading>{t.common.loading}</Loading>}
       {receipt.isError && <Alert>{t.orders.loadOrderFailed}</Alert>}

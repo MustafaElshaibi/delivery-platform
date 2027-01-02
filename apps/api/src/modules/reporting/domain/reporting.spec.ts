@@ -55,6 +55,32 @@ describe('the design of reports (T-SETTLEMENT-010)', () => {
     expect(design(own).signatures).toEqual(['Accountant']);
   });
 
+  it('gives a receipt the brand and company, and nothing that is meant for reports', () => {
+    const input = {
+      settings: settings({
+        addressEn: 'Aden',
+        headerTextEn: 'Confidential',
+        footerTextEn: 'Internal use only',
+        signaturesEn: ['Accountant'],
+        orientation: 'LANDSCAPE',
+      }),
+      brand,
+      language: 'en' as const,
+      logo: null,
+      printed: { ...printed, by: null },
+    };
+    expect(designFor({ ...input, report: 'general-ledger' }).headerText).toBe('Confidential');
+    expect(designFor({ ...input, report: null })).toMatchObject({
+      companyName: 'Wassel',
+      companyLines: ['Aden'],
+      headerText: null,
+      footerText: null,
+      signatures: [],
+      printedLine: null,
+      orientation: 'PORTRAIT',
+    });
+  });
+
   it("applies a report's own title, columns and details, and never touches a figure", () => {
     const content = sampleContent('movements', 'en');
     const own = settings({

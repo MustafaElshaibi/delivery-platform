@@ -176,7 +176,13 @@ describe('Order receipt (real API + PostgreSQL)', () => {
       await post(options.declinedBy.auth, `/courier/offers/${first.id}/decline`).expect(200);
     }
     const offer = await offerTo(d.id);
+    // The courier is told how the order is paid, before and after accepting (T-PAYMENT-010).
+    const { paymentMethod } = await w.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+    const offered = await get(courier.auth, '/courier/offers/current').expect(200);
+    expect(offered.body.data).toMatchObject({ offerId: offer.id, paymentMethod });
     await post(courier.auth, `/courier/offers/${offer.id}/accept`).expect(200);
+    const current = await get(courier.auth, '/courier/deliveries/current').expect(200);
+    expect(current.body.data).toMatchObject({ deliveryId: d.id, paymentMethod });
     await merchant(shop, orderId, 'start-preparing').expect(200);
     await merchant(shop, orderId, 'ready').expect(200);
     for (const step of ['arrived', 'picked-up', 'departed']) {
@@ -188,6 +194,20 @@ describe('Order receipt (real API + PostgreSQL)', () => {
     }).expect(200);
     return collected;
   }
+
+  /** The PDF answer as bytes. */
+  const pdf = async (auth: Auth, path: string) => {
+    const res = await get(auth, path)
+      .buffer(true)
+      .parse((r, done) => {
+        const parts: Buffer[] = [];
+        r.on('data', (part: Buffer) => parts.push(part));
+        r.on('end', () => done(null, Buffer.concat(parts)));
+      })
+      .expect(200)
+      .expect('Content-Type', 'application/pdf');
+    return { bytes: res.body as Buffer, disposition: String(res.headers['content-disposition']) };
+  };
 
   const receiptOf = async (auth: Auth, orderId: string) => {
     const res = await get(auth, `/orders/${orderId}/receipt`).expect(200);
@@ -315,6 +335,8 @@ describe('Order receipt (real API + PostgreSQL)', () => {
       `/merchant/orders/${t.orderId}/receipt`,
     ).expect(409);
     expect(earlyMerchant.body.error.code).toBe('RECEIPT_NOT_AVAILABLE');
+    const earlyFile = await get(t.c.auth, `/orders/${t.orderId}/receipt/file`).expect(409);
+    expect(earlyFile.body.error.code).toBe('RECEIPT_NOT_AVAILABLE');
 
     const collected = await deliver(priced, t.orderId, platform);
     const r = await receiptOf(t.c.auth, t.orderId);
@@ -360,6 +382,21 @@ describe('Order receipt (real API + PostgreSQL)', () => {
     );
     expect(forStore.body.data).toEqual(r);
 
+    // The same receipt as a PDF, for both, in either language.
+    const name = `wassel-receipt-${t.view.orderNumber}.pdf`;
+    for (const [auth, path] of [
+      [t.c.auth, `/orders/${t.orderId}/receipt/file`],
+      [priced.shop.owner, `/merchant/orders/${t.orderId}/receipt/file`],
+    ] as const) {
+      const saved = await pdf(auth, path);
+      expect(saved.bytes.toString('latin1', 0, 4)).toBe('%PDF');
+      expect(saved.disposition).toBe(`attachment; filename="${name}"`);
+      const shown = await pdf(auth, `${path}?language=en&inline=true`);
+      expect(shown.bytes.toString('latin1', 0, 4)).toBe('%PDF');
+      expect(shown.disposition).toBe(`inline; filename="${name}"`);
+      await get(auth, `${path}?language=fr`).expect(400);
+    }
+
     // Renaming the product, the store and the merchant changes nothing already sold.
     await w.prisma.product.update({
       where: { id: product.id },
@@ -380,11 +417,14 @@ describe('Order receipt (real API + PostgreSQL)', () => {
     // Ownership: another customer, another merchant, staff of another branch.
     const stranger = await w.world.customer();
     await get(stranger.auth, `/orders/${t.orderId}/receipt`).expect(404);
+    await get(stranger.auth, `/orders/${t.orderId}/receipt/file`).expect(404);
     const other = await w.order.pricedShop(w.ops);
     await get(other.shop.owner, `/merchant/orders/${t.orderId}/receipt`).expect(404);
+    await get(other.shop.owner, `/merchant/orders/${t.orderId}/receipt/file`).expect(404);
     const branch = await couriers.addBranch(w.ops, priced.shop.merchantId, priced.geo.cityId);
     const clerk = await couriers.member(w.ops, priced.shop.merchantId, 'STAFF', [branch]);
     await get(clerk, `/merchant/orders/${t.orderId}/receipt`).expect(404);
+    await get(clerk, `/merchant/orders/${t.orderId}/receipt/file`).expect(404);
     const here = await couriers.member(w.ops, priced.shop.merchantId, 'STAFF', [
       priced.shop.storeId,
     ]);

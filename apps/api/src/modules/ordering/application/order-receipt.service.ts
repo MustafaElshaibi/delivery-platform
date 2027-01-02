@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type StreamableFile } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
@@ -12,9 +12,11 @@ import {
 import { PaymentsService, RefundsService } from '../../payments/payments.public.js';
 import { PromotionPricing } from '../../promotions/promotions.public.js';
 import type { Principal } from '../../identity/identity.public.js';
+import { type DocumentLanguage, ReportDocuments } from '../../reporting/reporting.public.js';
 import { revisionLines } from '../domain/order-revision.js';
 import { orderNumberText } from '../domain/order-number.js';
 import { localDateTime } from '../domain/receipt.js';
+import { receiptDocument } from '../domain/receipt-document.js';
 import { deliveryWindowOf } from './delivery-window.js';
 import { orderNotFound } from './order.service.js';
 
@@ -84,7 +86,20 @@ export class OrderReceiptService {
     private readonly refunds: RefundsService,
     private readonly promotions: PromotionPricing,
     private readonly policies: PolicyResolver,
+    private readonly documents: ReportDocuments,
   ) {}
+
+  /** A receipt as a PDF in the platform's design: the same for the customer and the store. */
+  file(
+    receipt: ReceiptView,
+    options: { language: DocumentLanguage; inline: boolean },
+  ): Promise<StreamableFile> {
+    return this.documents.receipt({
+      ...options,
+      content: receiptDocument(receipt, options.language),
+      number: receipt.number.replace(/\D/g, ''),
+    });
+  }
 
   /** The customer's own order; any other is 404. */
   async forCustomer(orderId: string, customerId: string): Promise<ReceiptView> {

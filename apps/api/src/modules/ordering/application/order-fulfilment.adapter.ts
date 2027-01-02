@@ -117,6 +117,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
         name: i.variantName ? `${i.productName} · ${i.variantName}` : i.productName,
         quantity: i.quantity,
       })),
+      paymentMethod: o.paymentMethod,
       customerPaysWithMinor: o.customerPaysWithMinor,
       originalPayableMinor: o.payableMinor,
       deliveryWindow: deliveryWindowOf(o),
@@ -128,6 +129,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
     const o = await db.order.findUniqueOrThrow({
       where: { id: orderId },
       select: {
+        paymentMethod: true,
         customerPaysWithMinor: true,
         payableMinor: true,
         windowStart: true,
@@ -140,6 +142,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       },
     });
     return {
+      paymentMethod: o.paymentMethod,
       customerPaysWithMinor: o.customerPaysWithMinor,
       originalPayableMinor: o.payableMinor,
       deliveryWindow: deliveryWindowOf(o),

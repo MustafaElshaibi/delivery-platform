@@ -148,6 +148,11 @@ export class CurrentDeliveryDto {
   @ApiProperty({ type: CustomerContactDto }) customer!: CustomerContactDto;
   @ApiProperty({ type: [HandoverItemDto] }) items!: HandoverItemDto[];
   @ApiProperty() cashToCollectMinor!: string;
+  @ApiPropertyOptional({
+    enum: ['CASH', 'ONLINE'],
+    description: 'ONLINE: already paid, nothing to collect. Absent from an older API',
+  })
+  paymentMethod?: string;
   @ApiProperty({
     type: String,
     nullable: true,

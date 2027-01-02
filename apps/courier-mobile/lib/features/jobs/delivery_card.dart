@@ -9,6 +9,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/ui.dart';
 import '../support/support_pages.dart';
 import 'action_sheets.dart';
+import 'cash_block.dart';
 import 'change_line.dart';
 import 'customer_chat.dart';
 import 'delivery_steps.dart';
@@ -163,13 +164,15 @@ class DeliveryCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              MoneyBlock(
-                label: s.cashToCollect,
+              CashBlock(
+                paidOnline: isPaidOnline(
+                  d.paymentMethod?.toJson(),
+                  d.cashToCollectMinor,
+                ),
+                cashToCollectMinor: d.cashToCollectMinor,
                 amount: money(d.cashToCollectMinor),
                 amountKey: const Key('delivery-cash'),
-                icon: Icons.payments_outlined,
-                tone: cashTone(d.cashToCollectMinor),
-                notes: [
+                cashNotes: [
                   if (employer != null)
                     Text(
                       nominations.handCashTo(employer),

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:dp_customer/app.dart';
 import 'package:dp_customer/core/external_apps.dart';
+import 'package:dp_customer/core/l10n/app_strings.dart';
 import 'package:dp_customer/core/routing/gate.dart';
 import 'package:dp_customer/core/routing/router.dart';
 import 'package:dp_customer/features/payment/payment_strings.dart';
@@ -26,6 +27,7 @@ void main() {
   late bool offered;
   late String orderStatus;
   late Map<String, Object?> payment;
+  String? orderPayment;
   late List<ResponseBody Function()> startRefusals;
   late List<ResponseBody Function()> onlineQuoteRefusals;
 
@@ -50,6 +52,7 @@ void main() {
     opens = true;
     offered = cards;
     orderStatus = 'AWAITING_PAYMENT';
+    orderPayment = null;
     startRefusals = [];
     onlineQuoteRefusals = [];
     payment = {
@@ -97,6 +100,12 @@ void main() {
           ...ShopApi.order(orderId),
           'paymentMethod': 'ONLINE',
           'status': orderStatus,
+          if (orderPayment case final status?)
+            'payment': {
+              'method': 'ONLINE',
+              'status': status,
+              'expectedMinor': '260000',
+            },
           'customerStatus': orderStatus == 'AWAITING_PAYMENT'
               ? 'COMPLETING_PAYMENT'
               : 'WAITING_FOR_STORE',
@@ -374,6 +383,28 @@ void main() {
       if (notice != null) expect(find.text(notice), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
+  });
+
+  testWidgets('the order page says paid once the money is confirmed', (
+    tester,
+  ) async {
+    final s = AppStrings.forLocale(const Locale('en'));
+    await start(tester, toOrder: true);
+    await tester.scrollUntilVisible(
+      find.text(t.paidOnline),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text(s.total), findsOneWidget);
+    expect(find.byKey(const Key('order-paid')), findsNothing);
+
+    orderStatus = 'PLACED';
+    orderPayment = 'CAPTURED';
+    await comeBack(tester);
+    await show(tester, 'order-paid');
+    expect(find.text(t.paidByCard), findsOneWidget);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.text(s.total), findsNothing);
   });
 
   testWidgets('a refusal to start is said and the order is read again', (

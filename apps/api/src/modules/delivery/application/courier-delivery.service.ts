@@ -90,6 +90,7 @@ export interface CurrentDeliveryView {
   };
   items: { name: string; quantity: number }[];
   cashToCollectMinor: string;
+  paymentMethod: 'CASH' | 'ONLINE';
   /** The note the customer said they will pay with, while it still covers the total. */
   customerPaysWithMinor: string | null;
   /** Change to bring for that note; null when not said. */
@@ -192,6 +193,7 @@ export class CourierDeliveryService {
       },
       items: details.items,
       cashToCollectMinor: d.expectedCashMinor.toString(),
+      paymentMethod: details.paymentMethod,
       ...changeFor(
         details.customerPaysWithMinor,
         d.expectedCashMinor,
