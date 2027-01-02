@@ -73447,11 +73447,27 @@
         "type": "object",
         "properties": {
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "UNTESTED",
+              "HEALTHY",
+              "FAILING"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "CREDENTIALS_MISSING",
+              "CREDENTIALS_REFUSED",
+              "UNAVAILABLE"
+            ],
+            "description": "Why. UNAVAILABLE says nothing about the saved credentials."
           }
         },
         "required": [
-          "status"
+          "status",
+          "result"
         ]
       },
       "RefundRequestDto": {

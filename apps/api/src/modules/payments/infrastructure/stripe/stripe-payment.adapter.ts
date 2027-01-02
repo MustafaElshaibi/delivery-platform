@@ -8,6 +8,7 @@ import {
   paymentIdempotencyKey,
   providerOperationKey,
   type PaymentAttemptLookup,
+  type PaymentConnectionCheck,
   type PaymentEvidenceMetadata,
   type PaymentMutation,
   type PaymentProvider,
@@ -79,6 +80,19 @@ export class StripePaymentAdapter implements PaymentProvider {
   /** Can this process register the adapter at all (production needs the explicit flag)? */
   static registrationAllowed(nodeEnv: string, productionEnabled: boolean): boolean {
     return stripeUsageRefusal({ configMode: 'SANDBOX', nodeEnv, productionEnabled }) === null;
+  }
+
+  /** The secret key only: the signing secret is proven by the first event Stripe sends. */
+  async checkConnection(): Promise<PaymentConnectionCheck> {
+    if ((await this.credentials.secretKey()) === null) return 'CREDENTIALS_MISSING';
+    const gateway = await this.gateway();
+    try {
+      this.assertTestMode(await gateway.retrieveBalance());
+      return 'OK';
+    } catch (error) {
+      if (!(error instanceof StripeGatewayError)) throw error;
+      return error.kind === 'authentication' ? 'CREDENTIALS_REFUSED' : 'UNAVAILABLE';
+    }
   }
 
   async initiate(input: PaymentMutation): Promise<PaymentProviderOutcome> {

@@ -37,6 +37,13 @@ import { PaymentRegistryService } from '../application/payment-registry.service.
 
 const MODES = ['SANDBOX', 'PRODUCTION'] as const;
 const STATUSES = ['NOT_CONFIGURED', 'PENDING', 'HEALTHY', 'FAILING'] as const;
+const HEALTH = ['UNTESTED', 'HEALTHY', 'FAILING'] as const;
+const CONNECTION_RESULTS = [
+  'OK',
+  'CREDENTIALS_MISSING',
+  'CREDENTIALS_REFUSED',
+  'UNAVAILABLE',
+] as const;
 class PaymentCapabilitiesDto {
   @ApiProperty() initiate!: boolean;
   @ApiProperty() authorize!: boolean;
@@ -126,7 +133,12 @@ class PaymentRoutesDto {
   providerIds!: string[];
 }
 class PaymentTestResultDto {
-  @ApiProperty() status!: string;
+  @ApiProperty({ enum: HEALTH }) status!: string;
+  @ApiProperty({
+    enum: CONNECTION_RESULTS,
+    description: 'Why. UNAVAILABLE says nothing about the saved credentials.',
+  })
+  result!: string;
 }
 const actor = (p: Principal, c: RequestContext) => ({ userId: p.userId, requestId: c.requestId });
 
