@@ -11,6 +11,7 @@ import {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 type Op =
+  | 'balance'
   | 'create'
   | 'retrieve'
   | 'expire'
@@ -52,6 +53,11 @@ export class StripeGatewayStub implements StripeGateway {
   /** The next call of `op` throws; `afterEffect` = the work happened but the response was lost. */
   failNext(op: Op, kind: StripeErrorKind, afterEffect = false): void {
     this.failures.push({ op, kind, afterEffect });
+  }
+
+  async retrieveBalance(): Promise<{ livemode: boolean }> {
+    this.enter('balance', '');
+    return { livemode: this.livemode };
   }
 
   async createCheckoutSession(p: StripeCreateSessionParams): Promise<StripeSessionView> {

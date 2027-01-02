@@ -106,6 +106,17 @@ describe('createStripeGateway (SDK wrapper, stubbed HTTP)', () => {
     expect([null, 409, 429, 500].map(refusal)).toEqual([false, false, false, false]);
   });
 
+  it('reads the balance with the key and keeps only the mode', async () => {
+    const { calls, client } = fakeHttp(() => ({
+      status: 200,
+      json: { object: 'balance', livemode: false, available: [{ amount: 5, currency: 'usd' }] },
+    }));
+    const gw = createStripeGateway('sk_test_wrapper_key_value', { httpClient: client });
+    expect(await gw.retrieveBalance()).toEqual({ livemode: false });
+    expect(calls.map((c) => [c.method, c.path])).toEqual([['GET', '/v1/balance']]);
+    expect(calls[0]!.headers['Authorization']).toBe('Bearer sk_test_wrapper_key_value');
+  });
+
   it('normalises errors without leaking the SDK message or key', async () => {
     const { client } = fakeHttp(() => ({
       status: 400,

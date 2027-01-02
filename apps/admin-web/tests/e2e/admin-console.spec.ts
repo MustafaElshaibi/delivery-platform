@@ -2104,12 +2104,34 @@ test('a super admin configures a sandbox payment method', async ({ page }) => {
   await provider.getByRole('button', { name: 'Enable' }).click();
   await expect(provider).toContainText('Enabled');
   await provider.getByRole('button', { name: 'Test connection' }).click();
-  await expect(provider).toContainText('HEALTHY');
+  await expect(provider.getByText('The provider accepts the saved key.')).toBeVisible();
+  await expect(provider).toContainText('Health: Working');
+  // New credentials: the old result no longer speaks for them.
+  await provider.getByLabel('Replace secret').fill(`${paymentSecret}-new`);
+  await provider.getByRole('button', { name: 'Save' }).click();
+  await expect(provider).toContainText('Health: Not tested');
+  await expect(provider.getByText('The provider accepts the saved key.')).toHaveCount(0);
   await choose(page, 'route-country', 'YE');
   await choose(page, 'route-currency', 'YER');
+  // Nothing selected would remove the route, so it cannot be saved that way.
+  const saveRoute = page.getByRole('button', { name: 'Save route' });
+  await expect(saveRoute).toBeDisabled();
+  await expect(page.getByText('Click a provider in this list to select it.')).toBeVisible();
   await page.getByLabel('Ordered providers').selectOption({ label: 'fake-sandbox (SANDBOX)' });
-  await page.getByRole('button', { name: 'Save route' }).click();
-  await expect(page.getByText(/Card · YE · YER\s*: 0\. fake-sandbox/)).toBeVisible();
+  await saveRoute.click();
+  const route = page
+    .getByRole('listitem')
+    .filter({ hasText: /Card · YE · YER\s*: 0\. fake-sandbox/ });
+  await expect(route).toBeVisible();
+  // Removing a route is its own action and is asked first.
+  await route.getByRole('button', { name: 'Remove', exact: true }).click();
+  await route.getByRole('button', { name: 'Keep' }).click();
+  await expect(route).toBeVisible();
+  await route.getByRole('button', { name: 'Remove', exact: true }).click();
+  await route.getByRole('button', { name: 'Yes, remove' }).click();
+  await expect(route).toHaveCount(0);
+  await saveRoute.click();
+  await expect(route).toBeVisible();
   await page
     .context()
     .addCookies([

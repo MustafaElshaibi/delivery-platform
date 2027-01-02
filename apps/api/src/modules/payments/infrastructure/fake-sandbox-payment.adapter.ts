@@ -5,6 +5,7 @@ import {
   paymentIdempotencyKey,
   providerOperationKey,
   type PaymentAttemptLookup,
+  type PaymentConnectionCheck,
   type PaymentMutation,
   type PaymentProvider,
   type PaymentProviderCapabilities,
@@ -363,6 +364,12 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
 
   async reconcile(input: PaymentStatusRequest): Promise<PaymentProviderOutcome> {
     return this.status(input);
+  }
+
+  /** In this process: there is nothing to reach and no key to refuse. */
+  async checkConnection(): Promise<PaymentConnectionCheck> {
+    this.assertNonProduction();
+    return 'OK';
   }
 
   async authorize(_input: PaymentMutation): Promise<PaymentProviderOutcome> {

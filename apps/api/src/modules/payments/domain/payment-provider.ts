@@ -166,12 +166,21 @@ export type PaymentAttemptLookup =
   /** The search could not give a definitive answer (eventual consistency, truncation). */
   | { readonly kind: 'INCONCLUSIVE' };
 
+/**
+ * What a connection test found. `UNAVAILABLE` says nothing about the saved credentials: the
+ * provider did not answer, or answered with something other than a refusal of the key.
+ */
+export type PaymentConnectionCheck =
+  'OK' | 'CREDENTIALS_MISSING' | 'CREDENTIALS_REFUSED' | 'UNAVAILABLE';
+
 export interface PaymentProvider {
   readonly key: string;
   readonly developmentOnly: boolean;
   /** True for an adapter that must never be configured or used in PRODUCTION mode (Stripe, S2). */
   readonly testModeOnly?: boolean;
   readonly capabilities: PaymentProviderCapabilities;
+  /** Asks the provider whether it accepts the saved credentials. Reads only; never moves money. */
+  checkConnection(): Promise<PaymentConnectionCheck>;
   initiate(input: PaymentMutation): Promise<PaymentProviderOutcome>;
   authorize(input: PaymentMutation): Promise<PaymentProviderOutcome>;
   capture(input: PaymentMutation): Promise<PaymentProviderOutcome>;

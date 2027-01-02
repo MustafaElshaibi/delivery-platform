@@ -17,6 +17,7 @@ const adapter = (key: string, developmentOnly = false): PaymentProvider => ({
     settlementInfo: false,
     reportsFee: false,
   },
+  checkConnection: async () => 'OK',
   initiate: async () => ({ kind: 'UNSUPPORTED' }),
   authorize: async () => ({ kind: 'UNSUPPORTED' }),
   capture: async () => ({ kind: 'UNSUPPORTED' }),
