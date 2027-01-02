@@ -12,6 +12,7 @@ export {
   type NewDeliveryInput,
 } from './application/delivery.service.js';
 export {
+  type ArrivalDue,
   FulfilmentRegistry,
   type HandoverDetails,
   type OrderFulfilmentPort,

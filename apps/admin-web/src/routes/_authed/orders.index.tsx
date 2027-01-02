@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useKeptState } from '../../components/kept-state';
+import { LateOrders } from '../../components/late-orders';
 import { LaterAttention } from '../../components/later-attention';
 import {
   Alert,
@@ -81,6 +82,7 @@ function OrdersPage() {
     <div className="space-y-6">
       <h1 className="ws-title-lg">{t.orders.title}</h1>
       <WaitingOrders />
+      <LateOrders />
       <LaterAttention />
       <Card>
         <p className="mb-4 ws-body-sm text-text-muted">{t.orders.intro}</p>

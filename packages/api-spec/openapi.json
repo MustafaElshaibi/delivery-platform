@@ -39570,6 +39570,107 @@
         ]
       }
     },
+    "/api/v1/admin/orders/late": {
+      "get": {
+        "operationId": "AdminOrders_late",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffLateOrdersDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open orders past the arrival time their customer was shown, the most late first (at most 100, D-175). Store phone only with merchants.manage or support.manage",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/orders/later-attention": {
       "get": {
         "operationId": "AdminOrders_laterAttention",
@@ -81453,6 +81554,114 @@
           "truncated"
         ]
       },
+      "StaffLateOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "48213907"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "storePhone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when the store has none, or when the caller may not see it"
+          },
+          "courierName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null while no courier has it"
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "PENDING",
+              "SEARCHING",
+              "ASSIGNED",
+              "AT_STORE",
+              "PICKED_UP",
+              "EN_ROUTE",
+              "DELIVERED",
+              "FAILED",
+              "RETURNED",
+              "CANCELLED",
+              null
+            ]
+          },
+          "latest": {
+            "format": "date-time",
+            "type": "string",
+            "description": "The end of the arrival time the customer was shown"
+          },
+          "minutesLate": {
+            "type": "integer",
+            "description": "Whole minutes past it, by the database clock"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "status",
+          "storeId",
+          "storeName",
+          "storePhone",
+          "courierName",
+          "deliveryStatus",
+          "latest",
+          "minutesLate"
+        ]
+      },
+      "StaffLateOrdersDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Most late first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffLateOrderDto"
+            }
+          },
+          "storePhoneVisible": {
+            "type": "boolean",
+            "description": "Whether the caller may see store phones"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More orders are late than are listed"
+          }
+        },
+        "required": [
+          "items",
+          "storePhoneVisible",
+          "truncated"
+        ]
+      },
       "StaffLaterOrderDto": {
         "type": "object",
         "properties": {
@@ -83475,6 +83684,28 @@
           "returnTripMinor"
         ]
       },
+      "CourierArrivalDto": {
+        "type": "object",
+        "properties": {
+          "earliest": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "latest": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "isLate": {
+            "type": "boolean",
+            "description": "The latest time has passed and the order is still under way"
+          }
+        },
+        "required": [
+          "earliest",
+          "latest",
+          "isLate"
+        ]
+      },
       "OfferDto": {
         "type": "object",
         "properties": {
@@ -83572,6 +83803,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/DeliveryWindowDto"
+              }
+            ]
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "When the customer expects it (D-175); null or left out without an arrival time",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourierArrivalDto"
               }
             ]
           }
@@ -83961,6 +84202,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/DeliveryWindowDto"
+              }
+            ]
+          },
+          "arrival": {
+            "nullable": true,
+            "description": "When the customer expects it (D-175); null or left out without an arrival time",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourierArrivalDto"
               }
             ]
           },
@@ -92849,6 +93100,7 @@
             "type": "string",
             "enum": [
               "ORDERS_UNANSWERED",
+              "ORDERS_LATE",
               "DELIVERIES_NO_COURIER",
               "DELIVERIES_CODE_LOCKED",
               "DELIVERIES_FAILED",

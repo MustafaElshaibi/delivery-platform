@@ -21,6 +21,7 @@ import { sortWork, type StaffWork, WORK, waitingAt } from '../../src/lib/staff-w
 const work: StaffWork[] = [
   { key: 'DELIVERIES_NO_COURIER', count: 3 },
   { key: 'ORDERS_UNANSWERED', count: 2, urgent: 1 },
+  { key: 'ORDERS_LATE', count: 4 },
   { key: 'REFUND_REQUESTS', count: 4 },
   { key: 'CASH_REFUNDS', count: 1 },
   { key: 'STATEMENTS', count: 0 },
@@ -50,7 +51,7 @@ describe('waiting work (T-WEB-018)', () => {
   it('groups what waits by area, late work first, and names what is clear', () => {
     const { waiting, clear } = sortWork(work);
     expect(waiting.map((g) => [g.area, g.items.map((i) => i.key)])).toEqual([
-      ['orders', ['ORDERS_UNANSWERED', 'DELIVERIES_NO_COURIER']],
+      ['orders', ['ORDERS_UNANSWERED', 'DELIVERIES_NO_COURIER', 'ORDERS_LATE']],
       ['money', ['REFUND_REQUESTS', 'CASH_REFUNDS']],
       ['system', ['FAILED_JOBS']],
     ]);
@@ -66,7 +67,7 @@ describe('waiting work (T-WEB-018)', () => {
   it('counts a page with the pages below it, and only those', () => {
     expect(waitingAt(work, '/finance')).toBe(5);
     expect(waitingAt(work, '/finance/refunds')).toBe(5);
-    expect(waitingAt(work, '/orders')).toBe(2);
+    expect(waitingAt(work, '/orders')).toBe(6);
     expect(waitingAt(work, '/')).toBe(0);
     expect(waitingAt([{ key: 'COURIER_APPLICATIONS', count: 1 }], '/courier')).toBe(0);
   });
@@ -162,8 +163,8 @@ describe('the menu', () => {
 
   it('puts the count beside the link, so the link keeps the name of its page', async () => {
     const html = await render(createElement(SideNav, { profile: allPermissions, work }));
-    expect(html).toMatch(/href="\/orders"[^>]*><svg.*?<\/svg>Orders<\/a><span[^>]*><span[^>]*>2</);
-    expect(html).toContain('2 waiting');
+    expect(html).toMatch(/href="\/orders"[^>]*><svg.*?<\/svg>Orders<\/a><span[^>]*><span[^>]*>6</);
+    expect(html).toContain('6 waiting');
   });
 
   it('shows only what the role may open, and no empty group', async () => {

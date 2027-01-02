@@ -18,6 +18,7 @@ export const overviewAr: typeof overviewEn = {
   },
   work: {
     ORDERS_UNANSWERED: 'متاجر لم تردّ على الطلب',
+    ORDERS_LATE: 'طلبات متأخرة',
     DELIVERIES_NO_COURIER: 'لم يُعثر على مندوب',
     DELIVERIES_CODE_LOCKED: 'رمز تسليم مقفل',
     DELIVERIES_FAILED: 'لم تُسلَّم وتحتاج إلى معالجة',

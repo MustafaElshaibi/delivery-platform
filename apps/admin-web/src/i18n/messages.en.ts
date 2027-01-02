@@ -1296,6 +1296,17 @@ export const en = {
       between: (range: string) => `Expected by the customer ${range}`,
       late: (time: string) => `Late: the customer expected it by ${time}`,
     },
+    lateList: {
+      title: 'Late orders',
+      intro:
+        'Open orders past the arrival time the customer was shown, the most late first. Nothing happens to them by itself.',
+      minutes: 'Minutes late',
+      courier: 'Courier',
+      noCourier: 'No courier yet',
+      phone: 'Store phone',
+      noPhone: 'No phone saved',
+      truncated: 'Only the most late orders are listed.',
+    },
     waiting: {
       title: 'Waiting for the store',
       intro:

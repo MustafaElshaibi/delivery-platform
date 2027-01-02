@@ -152,6 +152,36 @@ export class StaffWaitingOrdersDto {
   @ApiProperty({ description: 'More orders wait than are listed' }) truncated!: boolean;
 }
 
+class StaffLateOrderDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '48213907' }) orderNumber!: string;
+  @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null when the store has none, or when the caller may not see it',
+  })
+  storePhone!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Null while no courier has it' })
+  courierName!: string | null;
+  @ApiProperty({ type: String, nullable: true, enum: DELIVERY_STATUSES })
+  deliveryStatus!: string | null;
+  @ApiProperty({ description: 'The end of the arrival time the customer was shown' })
+  latest!: Date;
+  @ApiProperty({ type: 'integer', description: 'Whole minutes past it, by the database clock' })
+  minutesLate!: number;
+}
+
+export class StaffLateOrdersDto {
+  @ApiProperty({ type: [StaffLateOrderDto], description: 'Most late first' })
+  items!: StaffLateOrderDto[];
+  @ApiProperty({ description: 'Whether the caller may see store phones' })
+  storePhoneVisible!: boolean;
+  @ApiProperty({ description: 'More orders are late than are listed' }) truncated!: boolean;
+}
+
 class StaffLaterOrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() orderNumber!: string;
@@ -308,6 +338,18 @@ export class AdminOrdersController {
   @ApiEnvelopedResponse(StaffWaitingOrdersDto)
   waiting(@CurrentPrincipal() p: Principal) {
     return this.staff.waiting(seesStorePhone(p));
+  }
+
+  @Get('late')
+  @RequirePermissions(Permission.ORDERS_READ)
+  @ApiOperation({
+    summary:
+      'Open orders past the arrival time their customer was shown, the most late first (at most ' +
+      '100, D-175). Store phone only with merchants.manage or support.manage',
+  })
+  @ApiEnvelopedResponse(StaffLateOrdersDto)
+  late(@CurrentPrincipal() p: Principal) {
+    return this.staff.late(seesStorePhone(p));
   }
 
   @Get('later-attention')

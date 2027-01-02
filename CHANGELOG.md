@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2027-01-01): courier due time and late order alerts (T-ORDER-019, D-175)
+
+- **Courier app:** the offer and the current delivery say when the customer expects the order, and say calmly when that time has passed.
+- **Admin console:** a "Late orders" list on the Orders page (store phone, courier, minutes late), on the overview and in the menu count. It is a list inside the console: no SMS, email or push.
+- Nothing happens to a late order by itself: no compensation, cancellation, reassignment or pay effect.
+- **API:** `GET /admin/orders/late`, optional `arrival` on the courier's offer and current delivery, and the staff work `ORDERS_LATE`.
+- No migration. Release the API before the admin console; the courier app works with an older API.
+
 ### Added (2027-01-02): receipts as PDF; orders paid by card say so (T-ORDER-014, T-PAYMENT-010, T-MOBILE-007)
 
 - **Receipt as PDF** in the platform's logo and colours, in Arabic or English: print, save or share it in the customer app, print or download it in the merchant portal. The staff texts of reports (header, footer, signatures) never appear on it.

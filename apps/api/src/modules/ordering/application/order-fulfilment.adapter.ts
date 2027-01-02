@@ -2,6 +2,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
 import {
+  type ArrivalDue,
   FulfilmentRegistry,
   type HandoverDetails,
   type OrderFulfilmentPort,
@@ -11,8 +12,23 @@ import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { AccountQueries } from '../../identity/identity.public.js';
 import { CashPostingsService, OnlinePostingsService } from '../../payments/payments.public.js';
 import { isEstablishedCustomer } from '../domain/customer-standing.js';
-import { isTerminal } from '../domain/order-state.js';
+import { orderArrival } from '../domain/order-arrival.js';
+import { isTerminal, type OrderStatus } from '../domain/order-state.js';
 import { OrderLifecycle } from './order-lifecycle.js';
+import { acceptedAtOf, acceptedAtQuery } from './order.service.js';
+
+/** The order's arrival time as times; null before acceptance and for orders without one. */
+function arrivalDue(o: {
+  status: OrderStatus;
+  history: { createdAt: Date }[];
+  arrivalFromMinutes: number | null;
+  arrivalToMinutes: number | null;
+}): ArrivalDue | null {
+  const a = orderArrival({ ...o, acceptedAt: acceptedAtOf(o) }, new Date());
+  return a?.earliest && a.latest
+    ? { earliest: a.earliest, latest: a.latest, isLate: a.isLate }
+    : null;
+}
 
 /**
  * Ordering's side of the delivery port: delivery completes or fails orders inside its own
@@ -87,7 +103,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
   async handover(db: TransactionClient, orderId: string): Promise<HandoverDetails> {
     const o = await db.order.findUniqueOrThrow({
       where: { id: orderId },
-      include: { items: { orderBy: { position: 'asc' } } },
+      include: { items: { orderBy: { position: 'asc' } }, history: acceptedAtQuery },
     });
     return {
       orderStatus: o.status,
@@ -105,6 +121,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       customerPaysWithMinor: o.customerPaysWithMinor,
       originalPayableMinor: o.payableMinor,
       deliveryWindow: deliveryWindowOf(o),
+      arrival: arrivalDue(o),
     };
   }
 
@@ -118,6 +135,10 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
         windowStart: true,
         windowEnd: true,
         windowTimeZone: true,
+        status: true,
+        arrivalFromMinutes: true,
+        arrivalToMinutes: true,
+        history: acceptedAtQuery,
       },
     });
     return {
@@ -125,6 +146,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       customerPaysWithMinor: o.customerPaysWithMinor,
       originalPayableMinor: o.payableMinor,
       deliveryWindow: deliveryWindowOf(o),
+      arrival: arrivalDue(o),
     };
   }
 

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
 import {
   api,
+  makeLate,
   merchantAction,
   orderRefOf,
   placeOrder,
@@ -12,7 +13,10 @@ import {
 import { ADMIN_PASSWORD } from './env';
 import { operationsSignIn, staffAccount } from './staff';
 
-/** Operations sees the orders a store has not answered, and can call it (T-ORDER-016). */
+/**
+ * Operations sees the orders a store has not answered, and can call it (T-ORDER-016), and then
+ * the orders that are past their arrival time (D-175).
+ */
 
 /** A super administrator's API session for seeding: enrols MFA on this file's own account. */
 async function seedingToken(): Promise<string> {
@@ -84,5 +88,30 @@ test('unanswered orders are listed, the overdue first, with the store phone', as
     await expect(first).toHaveCount(0, { timeout: 20_000 });
     await expect(list.getByTestId(`waiting-order-${recent}`)).toBeVisible();
     await merchantAction(branch, recent, 'accept', 'PLACED');
+  });
+
+  await test.step('a late order is listed, counted, and fits a phone', async () => {
+    // Days late, so it leads the list whatever other journeys left behind.
+    await makeLate(overdue, 3 * 24 * 60);
+    const late = page.getByTestId('late-orders');
+    const row = late.getByTestId(`late-order-${overdue}`);
+    await expect(row).toContainText(await orderRefOf(overdue), { timeout: 20_000 });
+    await expect(row).toContainText(branch.storeName);
+    await expect(row).toContainText(/43[2-9]\d/);
+    await expect(row.getByRole('link', { name: '+967770123456' })).toBeVisible();
+    await expect(late.getByTestId(`late-order-${recent}`)).toHaveCount(0);
+
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(late.locator('table')).toHaveAttribute('data-cards', '');
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.goto('/');
+    await page.getByTestId('work-ORDERS_LATE').click();
+    await expect(row).toBeVisible();
+    await row.getByRole('link', { name: await orderRefOf(overdue) }).click();
+    await expect(page).toHaveURL(new RegExp(`/orders/${overdue}$`));
   });
 });

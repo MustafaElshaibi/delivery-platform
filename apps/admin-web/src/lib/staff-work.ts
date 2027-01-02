@@ -23,6 +23,7 @@ interface WorkPlace {
 /** Where each kind of waiting work is done. */
 export const WORK: Record<WorkKey, WorkPlace> = {
   ORDERS_UNANSWERED: { area: 'orders', icon: 'store', to: '/orders' },
+  ORDERS_LATE: { area: 'orders', icon: 'clock', to: '/orders' },
   DELIVERIES_NO_COURIER: { area: 'orders', icon: 'bike', to: '/deliveries' },
   DELIVERIES_CODE_LOCKED: { area: 'orders', icon: 'clock', to: '/deliveries' },
   DELIVERIES_FAILED: { area: 'orders', icon: 'alert', to: '/deliveries' },

@@ -309,6 +309,20 @@ export class DeliveryService {
     return new Map(rows.map((r) => [r.orderId, r.status]));
   }
 
+  /** Each order's latest delivery: its status and courier, if it has one. */
+  async courierByOrder(
+    orderIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, { status: DeliveryStatus; courierId: string | null }>> {
+    if (orderIds.length === 0) return new Map();
+    const rows = await db.delivery.findMany({
+      where: { orderId: { in: [...new Set(orderIds)] } },
+      orderBy: { createdAt: 'asc' },
+      select: { orderId: true, status: true, courierId: true },
+    });
+    return new Map(rows.map((r) => [r.orderId, r]));
+  }
+
   /**
    * The failed-delivery incident of each order, if any (the branch board shows whether it still
    * has to confirm that the goods came back). The latest incident of an order wins.

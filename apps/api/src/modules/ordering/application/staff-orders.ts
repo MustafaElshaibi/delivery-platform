@@ -13,6 +13,7 @@ import { IdempotencyService } from '../../../platform/idempotency/idempotency.se
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
 import {
+  AccountQueries,
   normalizePhone,
   type Principal,
   type RequestContext,
@@ -38,6 +39,7 @@ import { asciiSearchText, orderNumberText, parseOrderNumber } from '../domain/or
 import { deliveryWindowOf, startByOf } from './delivery-window.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { acceptedAtOf, acceptedAtQuery, orderNotFound, OrderService } from './order.service.js';
+import { lateOrders } from './late-orders.js';
 import { waitingOrders } from './waiting-orders.js';
 
 /** Why staff cancel an order (D-007). Never `CUSTOMER_REQUEST`: that is the customer's own act. */
@@ -123,6 +125,26 @@ export interface StaffWaitingOrder {
   deliveryWindow: WindowView | null;
 }
 
+export interface StaffLateOrder {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  storeId: string;
+  storeName: string;
+  storePhone: string | null;
+  courierName: string | null;
+  deliveryStatus: string | null;
+  latest: Date;
+  minutesLate: number;
+}
+
+export interface StaffLateOrders {
+  items: StaffLateOrder[];
+  storePhoneVisible: boolean;
+  /** More orders are late than the list shows. */
+  truncated: boolean;
+}
+
 export interface StaffLaterOrder {
   id: string;
   orderNumber: string;
@@ -164,6 +186,7 @@ export interface StaffOrderFilter {
 
 const PAGE = 50;
 const WAITING_MAX = 100;
+const LATE_MAX = 100;
 const LATER_MAX = 1000;
 const LATER_WATCHED = LATER_OPEN_STATUSES.filter((s) => s !== 'AWAITING_PAYMENT');
 const REF = /^[0-9a-f-]{4,36}$/;
@@ -201,6 +224,7 @@ export class StaffOrders {
     private readonly audit: AuditLogService,
     private readonly markets: MarketQueries,
     private readonly laterOrders: LaterOrders,
+    private readonly accounts: AccountQueries,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -332,6 +356,41 @@ export class StaffOrders {
       })),
       storePhoneVisible: seesStorePhone,
       truncated: rows.length > WAITING_MAX,
+    };
+  }
+
+  /**
+   * Open orders past the arrival time their customer was shown, the most late first (D-175).
+   * Staff decide what to do: nothing happens by itself. No customer data.
+   */
+  async late(seesStorePhone: boolean): Promise<StaffLateOrders> {
+    const rows = await lateOrders(this.prisma, LATE_MAX + 1);
+    const page = rows.slice(0, LATE_MAX);
+    const [stores, delivery] = await Promise.all([
+      this.merchants.storeContacts([...new Set(page.map((r) => r.storeId))]),
+      this.deliveries.courierByOrder(page.map((r) => r.id)),
+    ]);
+    const couriers = await this.accounts.people(
+      [...delivery.values()].flatMap((d) => d.courierId ?? []),
+    );
+    return {
+      items: page.map((r) => {
+        const d = delivery.get(r.id);
+        return {
+          id: r.id,
+          orderNumber: orderNumberText(r.orderNumber),
+          status: r.status,
+          storeId: r.storeId,
+          storeName: stores.get(r.storeId)?.name ?? '',
+          storePhone: seesStorePhone ? (stores.get(r.storeId)?.phone ?? null) : null,
+          courierName: (d?.courierId && couriers.get(d.courierId)?.displayName) || null,
+          deliveryStatus: d?.status ?? null,
+          latest: r.latest,
+          minutesLate: r.minutesLate,
+        };
+      }),
+      storePhoneVisible: seesStorePhone,
+      truncated: rows.length > LATE_MAX,
     };
   }
 

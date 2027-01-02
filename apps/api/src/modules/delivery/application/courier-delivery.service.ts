@@ -24,7 +24,7 @@ import { type CourierHandoverView, DeliveryPinService } from './delivery-pin.ser
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { CourierContactService } from './courier-contact.service.js';
 import { DispatchService } from './dispatch.service.js';
-import { FulfilmentRegistry } from './fulfilment-port.js';
+import { type ArrivalDue, FulfilmentRegistry } from './fulfilment-port.js';
 import { OrderParties } from '../../ordering/ordering.public.js';
 
 export type CourierAction =
@@ -109,6 +109,8 @@ export interface CurrentDeliveryView {
   handover: CourierHandoverView | null;
   /** Set when the order is for a later time (T-ORDER-011). */
   deliveryWindow: WindowView | null;
+  /** When the customer expects it (D-175). */
+  arrival: ArrivalDue | null;
   /** Messages with the customer (D-172). */
   messages: { chat: boolean; unread: number };
 }
@@ -204,6 +206,7 @@ export class CourierDeliveryService {
       employerName,
       pinRequired: d.pinRequired,
       deliveryWindow: details.deliveryWindow,
+      arrival: details.arrival,
       messages: await this.contact.forCourier(d),
       handover:
         d.pinRequired && d.assignmentId ? await this.pins.courierView(d.id, d.assignmentId) : null,

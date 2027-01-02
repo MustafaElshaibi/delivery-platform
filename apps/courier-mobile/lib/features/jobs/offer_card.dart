@@ -138,6 +138,14 @@ class _OfferCardState extends ConsumerState<OfferCard> {
                   ),
                   const SizedBox(height: WasselSpace.s4),
                 ],
+                if (offer.arrival case final due?) ...[
+                  ExpectedBy(
+                    key: const Key('offer-expected-by'),
+                    latest: due.latest,
+                    isLate: due.isLate,
+                  ),
+                  const SizedBox(height: WasselSpace.s4),
+                ],
                 if (employer != null)
                   Text(
                     nominations.paidBy(employer),
