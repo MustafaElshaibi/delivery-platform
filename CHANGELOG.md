@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2027-01-02): Test connection asks Stripe (T-PAYMENT-010)
+
+- **Admin console, Payment providers:** the button never contacted Stripe and always left `UNTESTED`. It now asks Stripe whether it accepts the saved secret key and says what was found: accepted, refused, no usable key, or no answer. A refused test (too many, sign-in needed) is no longer silent.
+- Replacing a provider's credentials clears the result of the last test.
+- A route can no longer be saved with no provider selected, which removed it silently. Removing a route is its own button, with a question first.
+- The page no longer shows a webhook and a reconciliation status, which nothing ever updated.
+- **API:** `POST /admin/payment-providers/:id/test-connection` also returns `result`. No migration. Deploy the API before the console.
+
 ### Added (2027-01-01): arrival time as a range (T-ORDER-018, D-175)
 
 - **Customer app:** store cards and the store page say about when an order arrives ("35–45 min") instead of the preparation time alone; checkout says it before ordering; the order, the home card and the order list show two times once the store accepts, and say when it is late.

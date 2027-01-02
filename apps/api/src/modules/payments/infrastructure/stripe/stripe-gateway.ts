@@ -94,6 +94,8 @@ export function isDefinitiveRefusal(error: unknown): error is StripeGatewayError
 }
 
 export interface StripeGateway {
+  /** The lightest read that needs a valid key. Only the mode is kept, never the amounts. */
+  retrieveBalance(): Promise<{ livemode: boolean }>;
   createCheckoutSession(params: StripeCreateSessionParams): Promise<StripeSessionView>;
   retrieveCheckoutSession(id: string): Promise<StripeSessionView>;
   expireCheckoutSession(id: string, idempotencyKey: string): Promise<StripeSessionView>;
@@ -221,6 +223,8 @@ export function createStripeGateway(
     }
   };
   return {
+    retrieveBalance: () =>
+      guard(async () => ({ livemode: (await stripe.balance.retrieve()).livemode })),
     createCheckoutSession: (p) =>
       guard(async () =>
         sessionView(

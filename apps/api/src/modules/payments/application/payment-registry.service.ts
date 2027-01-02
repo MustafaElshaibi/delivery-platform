@@ -10,7 +10,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import type { PaymentProvider } from '../domain/payment-provider.js';
+import type { PaymentConnectionCheck, PaymentProvider } from '../domain/payment-provider.js';
 import { isStripeTestSecretKey } from '../domain/stripe-rules.js';
 import { orderedPaymentProviders, type PaymentCapability } from '../domain/provider-routing.js';
 import { PAYMENT_PROVIDER, type ConfiguredPaymentProvider } from './payment-provider.token.js';
@@ -21,6 +21,13 @@ type Scope = {
   country: string | null;
   marketId: string | null;
   currency: string | null;
+};
+/** The stored health after a test. A provider that did not answer leaves the credentials untested. */
+const CONNECTION_HEALTH: Record<PaymentConnectionCheck, 'HEALTHY' | 'FAILING' | 'UNTESTED'> = {
+  OK: 'HEALTHY',
+  CREDENTIALS_MISSING: 'FAILING',
+  CREDENTIALS_REFUSED: 'FAILING',
+  UNAVAILABLE: 'UNTESTED',
 };
 const fail = (code: string) => new DomainError('INVALID_INPUT', code, code);
 
@@ -229,6 +236,8 @@ export class PaymentRegistryService {
         data: {
           enabled: input.enabled,
           encryptedCredentials: sealed,
+          // The last test was of the credentials that are replaced here.
+          ...(sealed === undefined ? {} : { healthStatus: 'UNTESTED', lastTestAt: null }),
           webhookStatus: input.webhookStatus,
           reconciliationStatus: input.reconciliationStatus,
         },
@@ -369,12 +378,14 @@ export class PaymentRegistryService {
         throw new DomainError('RATE_LIMITED', 'PAYMENT_TEST_LIMIT', 'Too many tests.');
       await this.record(tx, actor, 'payments.test_connection', id, {});
     });
-    // Only an in-process fake is available today. No payment mutation is made by a connection test.
-    const healthy = adapter.key === 'fake-sandbox';
-    await this.prisma.paymentProviderConfig.update({
-      where: { id },
-      data: { healthStatus: healthy ? 'HEALTHY' : 'UNTESTED', lastTestAt: new Date() },
+    // Outside the transaction: the provider may take seconds to answer.
+    const result = await adapter.checkConnection();
+    const status = CONNECTION_HEALTH[result];
+    // Only for the credentials that were tested: replaced meanwhile, they are untested again.
+    await this.prisma.paymentProviderConfig.updateMany({
+      where: { id, encryptedCredentials: p.encryptedCredentials },
+      data: { healthStatus: status, lastTestAt: new Date() },
     });
-    return { status: healthy ? 'HEALTHY' : 'UNTESTED' };
+    return { status, result };
   }
 }

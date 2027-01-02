@@ -69,6 +69,36 @@ describe('StripePaymentAdapter', () => {
     });
   });
 
+  describe('checkConnection', () => {
+    it('asks Stripe with the saved key and reads only', async () => {
+      const { adapter, stub, keys } = build();
+      expect(await adapter.checkConnection()).toBe('OK');
+      expect(keys).toEqual([KEY]);
+      expect(stub.calls).toEqual([{ op: 'balance', arg: '' }]);
+    });
+
+    it('tells a refused key from a Stripe that does not answer', async () => {
+      const { adapter, stub } = build();
+      stub.failNext('balance', 'authentication');
+      expect(await adapter.checkConnection()).toBe('CREDENTIALS_REFUSED');
+      for (const kind of ['connection', 'server', 'rate_limit', 'unknown'] as const) {
+        stub.failNext('balance', kind);
+        expect(await adapter.checkConnection()).toBe('UNAVAILABLE');
+      }
+    });
+
+    it('calls nothing without a key, with a live key, or for a live account', async () => {
+      const none = build(undefined, { key: null });
+      expect(await none.adapter.checkConnection()).toBe('CREDENTIALS_MISSING');
+      const live = build(undefined, { key: 'sk_live_unit_secret_key_value' });
+      await expect(live.adapter.checkConnection()).rejects.toThrow('STRIPE_TEST_KEY_REQUIRED');
+      expect([...none.stub.calls, ...live.stub.calls]).toEqual([]);
+      const account = build();
+      account.stub.livemode = true;
+      await expect(account.adapter.checkConnection()).rejects.toThrow('STRIPE_LIVEMODE_MISMATCH');
+    });
+  });
+
   describe('initiate', () => {
     it('creates a hosted session with the attempt key, amount, expiry and metadata', async () => {
       const { adapter, stub } = build();

@@ -2,12 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, TextField } from '../../components/ui';
+import { Alert, Badge, Button, Card, Notice, TextField } from '../../components/ui';
 import { MarketSelect, useMarketSubjects } from '../../components/finance';
 import { CountryField, ListField } from '../../components/choices';
 import { StripeKeys } from '../../components/stripe-keys';
 import { useDescribeError, useLocale } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
+import { connectionResultText, healthText } from '../../lib/payment-connection';
 import { hasPermission } from '../../lib/permissions';
 import {
   createPaymentProvider,
@@ -40,9 +41,18 @@ function PaymentProvidersPage() {
   const routeFn = useServerFn(setPaymentRoutes);
   const testFn = useServerFn(testPaymentProvider);
   const overview = useQuery({ queryKey: ['payment-providers'], queryFn: () => overviewFn() });
+  // One result at a time, under the provider it belongs to. A refused test says why too.
+  const test = useMutation({
+    mutationFn: (id: string) => testFn({ data: { id } }),
+    onSuccess: () => overview.refetch(),
+    // The result is written below, and may be bad news: no general "done".
+    meta: { quiet: true },
+  });
   const mutation = useMutation({
     mutationFn: (fn: () => Promise<Awaited<ReturnType<typeof updatePaymentProvider>>>) => fn(),
     onSuccess: (r) => {
+      // The keys may have been replaced: an older result no longer speaks for them.
+      if (r.ok) test.reset();
       if (r.ok && r.value) client.setQueryData(['payment-providers'], r);
     },
   });
@@ -53,6 +63,8 @@ function PaymentProvidersPage() {
   const [marketId, setMarketId] = useState('');
   const [currency, setCurrency] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
+  /** The route asked to be removed, by its place in the list; it needs a second press. */
+  const [removing, setRemoving] = useState<number | null>(null);
   const [secret, setSecret] = useState('');
   const subjects = useMarketSubjects().data;
   const markets = subjects?.ok ? subjects.value : [];
@@ -109,16 +121,27 @@ function PaymentProvidersPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={mutation.isPending}
-                      onClick={() => testFn({ data: { id: p.id } }).then(() => overview.refetch())}
+                      disabled={mutation.isPending || test.isPending}
+                      onClick={() => test.mutate(p.id)}
                     >
-                      {label('Test connection', 'اختبار الاتصال')}
+                      {test.isPending && test.variables === p.id
+                        ? label('Testing…', 'جارٍ الاختبار…')
+                        : label('Test connection', 'اختبار الاتصال')}
                     </Button>
                   </div>
+                  {test.data &&
+                    test.variables === p.id &&
+                    (test.data.ok && test.data.value.result === 'OK' ? (
+                      <Notice>{connectionResultText('OK', label)}</Notice>
+                    ) : (
+                      <Alert>
+                        {test.data.ok
+                          ? connectionResultText(test.data.value.result, label)
+                          : describe(test.data.error)}
+                      </Alert>
+                    ))}
                   <p className="ws-body-sm">
-                    {label('Health', 'الحالة')}: {p.healthStatus} · {label('Webhook', 'الإشعار')}:{' '}
-                    {p.webhookStatus} · {label('Reconciliation', 'المطابقة')}:{' '}
-                    {p.reconciliationStatus}
+                    {label('Health', 'الحالة')}: {healthText(p.healthStatus, label)}
                   </p>
                   {p.providerKey === 'stripe' ? (
                     <StripeKeys
@@ -200,16 +223,64 @@ function PaymentProvidersPage() {
           <Card title={label('Method routes', 'مسارات طرق الدفع')}>
             <ul>
               {data.routes.map((r, i) => (
-                <li key={i}>
-                  {[
-                    methodName(r.method),
-                    r.country,
-                    r.marketId && (markets.find((m) => m.id === r.marketId)?.label ?? r.marketId),
-                    r.currency,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  : {r.priority}. {data.providers.find((p) => p.id === r.providerId)?.providerKey}
+                <li key={i} className="flex flex-wrap items-center gap-2 py-1">
+                  <span>
+                    {[
+                      methodName(r.method),
+                      r.country,
+                      r.marketId && (markets.find((m) => m.id === r.marketId)?.label ?? r.marketId),
+                      r.currency,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    : {r.priority}. {data.providers.find((p) => p.id === r.providerId)?.providerKey}
+                  </span>
+                  {/* Removing is for the whole route, so it stands on its first provider. */}
+                  {r.priority === 0 &&
+                    (removing === i ? (
+                      <>
+                        <span>
+                          {label(
+                            'Remove this route? Online payment may stop there.',
+                            'هل تريد إزالة هذا المسار؟ قد يتوقف الدفع الإلكتروني هناك.',
+                          )}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          disabled={mutation.isPending}
+                          onClick={() => {
+                            setRemoving(null);
+                            const {
+                              method: of,
+                              country: at,
+                              marketId: market,
+                              currency: money,
+                            } = r;
+                            mutation.mutate(() =>
+                              routeFn({
+                                data: {
+                                  method: of,
+                                  country: at,
+                                  marketId: market,
+                                  currency: money,
+                                  providerIds: [],
+                                },
+                              }),
+                            );
+                          }}
+                        >
+                          {label('Yes, remove', 'نعم، إزالة')}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setRemoving(null)}>
+                          {label('Keep', 'إبقاء')}
+                        </Button>
+                      </>
+                    ) : (
+                      <Button size="sm" variant="quiet" onClick={() => setRemoving(i)}>
+                        {label('Remove', 'إزالة')}
+                      </Button>
+                    ))}
                 </li>
               ))}
             </ul>
@@ -275,8 +346,22 @@ function PaymentProvidersPage() {
                     </option>
                   ))}
                 </select>
+                {/* Saving a route with no provider would remove it (the API's rule). */}
+                {selected.length === 0 && (
+                  <span id="route-needs-provider" className="ws-body-sm">
+                    {label(
+                      'Click a provider in this list to select it.',
+                      'اضغط على مزود في هذه القائمة لاختياره.',
+                    )}
+                  </span>
+                )}
               </label>
-              <Button type="submit" className="justify-self-start" disabled={mutation.isPending}>
+              <Button
+                type="submit"
+                className="justify-self-start"
+                aria-describedby={selected.length === 0 ? 'route-needs-provider' : undefined}
+                disabled={mutation.isPending || selected.length === 0}
+              >
                 {label('Save route', 'حفظ المسار')}
               </Button>
             </form>
