@@ -82,6 +82,15 @@ export class ReportFileQuery extends ReportLanguageQuery {
   inline?: boolean;
 }
 
+/** A receipt is always a PDF. */
+export class ReceiptFileQuery extends ReportLanguageQuery {
+  @ApiPropertyOptional({ description: 'Open in the browser, to print, instead of saving' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => value === true || value === 'true')
+  @IsBoolean()
+  inline?: boolean;
+}
+
 export const REPORT_FILE_OK = {
   description: 'The report as an Excel, Word or PDF file',
   schema: { type: 'string', format: 'binary' },

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/location/duty_keep_alive.dart';
 import '../../core/providers.dart';
 import '../work/duty_controller.dart';
+import 'cash_block.dart';
 import 'job_repository.dart';
 import 'offer_alerts.dart';
 
@@ -139,7 +140,13 @@ class JobController extends AsyncNotifier<JobState> {
       await _alerts.showOffer(
         offerId: offer.offerId,
         title: s.offerAlertTitle,
-        body: s.offerAlertBody(offer.storeName, cash),
+        body:
+            isPaidOnline(
+              offer.paymentMethod?.toJson(),
+              offer.cashToCollectMinor,
+            )
+            ? s.offerAlertPaid(offer.storeName)
+            : s.offerAlertBody(offer.storeName, cash),
       );
     } on Object {
       // The offer card still shows it; an alert that fails must not break the flow.

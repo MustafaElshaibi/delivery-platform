@@ -56,6 +56,28 @@ void main() {
       expect(find.textContaining('blue door'), findsNothing);
     });
 
+    for (final (method, paid) in [
+      ('ONLINE', true),
+      ('CASH', false),
+      (null, false),
+    ]) {
+      testWidgets('an offer with no cash, paid by ${method ?? 'not said'}', (
+        tester,
+      ) async {
+        final api = await online(tester);
+        api.paymentMethod = method;
+        api.cashMinor = '0';
+        api.offering = true;
+        await pollJobs(tester);
+
+        expect(find.text(j.paidOnline), paid ? findsOneWidget : findsNothing);
+        expect(
+          find.text(j.cashToCollect),
+          paid ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
     testWidgets('offline: no offer is asked for', (tester) async {
       final (_, api, _) = await launch(tester);
       expect(api.jobLog, ['GET delivery']);
@@ -132,6 +154,37 @@ void main() {
   });
 
   group('delivery flow', () {
+    testWidgets(
+      'an order paid online: nothing to collect, no cash to type or to dispute',
+      (tester) async {
+        final api = await online(
+          tester,
+          before: (api) {
+            api.deliveryStatus = 'EN_ROUTE';
+            api.orderStatus = 'PICKED_UP';
+            api.paymentMethod = 'ONLINE';
+            api.cashMinor = '0';
+          },
+        );
+        expect(find.text(j.paidOnline), findsOneWidget);
+        expect(find.text(j.nothingToCollect), findsOneWidget);
+        expect(find.text(j.cashToCollect), findsNothing);
+        expect(find.text('0.00 YER'), findsNothing);
+
+        await tapKey(tester, 'delivery-next');
+        expect(find.text(j.cashTitle), findsNothing);
+        expect(find.byKey(const Key('cash-kept')), findsNothing);
+        expect(find.byKey(const Key('report-dispute')), findsNothing);
+
+        await tapKey(tester, 'confirm-delivered');
+        expect(api.bodies['delivered'], {
+          'expectedStatus': 'EN_ROUTE',
+          'collectedMinor': '0',
+        });
+        expect(find.text(j.deliveryDone), findsOneWidget);
+      },
+    );
+
     testWidgets(
       'arrive, wait for the store, pick up, depart, deliver with the exact cash',
       (tester) async {

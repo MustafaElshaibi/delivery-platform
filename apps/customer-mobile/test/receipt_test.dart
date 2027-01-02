@@ -1,15 +1,29 @@
+import 'package:dio/dio.dart' show ResponseBody;
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dp_customer/core/external_apps.dart';
 import 'package:dp_customer/core/routing/gate.dart';
 import 'package:dp_customer/core/routing/router.dart';
 import 'package:dp_customer/features/orders/receipt_strings.dart';
 
 import 'support/harness.dart';
 import 'support/shop_api.dart';
+
+class _PdfLog implements PdfOutput {
+  final log = <String>[];
+
+  @override
+  Future<void> print(Uint8List pdf, String fileName) async =>
+      log.add('print $fileName $pdf');
+
+  @override
+  Future<void> share(Uint8List pdf, String fileName) async =>
+      log.add('share $fileName $pdf');
+}
 
 /// T-ORDER-014: who sells and delivers on the order screen, and the receipt of a delivered order.
 void main() {
@@ -63,6 +77,9 @@ void main() {
     'support': {'phone': '+967770000000', 'email': null},
   };
 
+  late FakeBackend shop;
+  late _PdfLog pdfs;
+
   Future<void> open(
     WidgetTester tester, {
     required String status,
@@ -83,11 +100,14 @@ void main() {
       }),
     );
     backend.overrides['$path/receipt'] = (_) => reply(200, ok(receipt));
+    shop = backend;
+    pdfs = _PdfLog();
     await launch(
       tester,
       backend: backend,
       store: signedInStore(),
       locale: locale,
+      overrides: [pdfOutputProvider.overrideWithValue(pdfs)],
     );
     final app = tester.element(find.byType(Scaffold).first);
     ProviderScope.containerOf(app)
@@ -171,6 +191,61 @@ void main() {
       );
     });
   }
+
+  testWidgets('the receipt is printed or shared as the PDF of the server', (
+    tester,
+  ) async {
+    await open(tester, status: 'COMPLETED', locale: const Locale('en'));
+    shop.overrides['$path/receipt/file'] = (_) => ResponseBody.fromBytes(
+      [37, 80, 68, 70],
+      200,
+      headers: {
+        'content-type': ['application/pdf'],
+      },
+    );
+    await show(tester, find.byKey(const Key('open-receipt')));
+    await tapKey(tester, 'open-receipt');
+
+    await show(tester, find.byKey(const Key('receipt-print')));
+    await tapKey(tester, 'receipt-print');
+    await tapKey(tester, 'receipt-language');
+    await show(tester, find.byKey(const Key('receipt-share')));
+    await tapKey(tester, 'receipt-share');
+
+    expect(pdfs.log, [
+      'print wassel-receipt-6789AB.pdf [37, 80, 68, 70]',
+      'share wassel-receipt-6789AB.pdf [37, 80, 68, 70]',
+    ]);
+    // In the language the receipt is shown in, not the app's.
+    expect(
+      sent(
+        shop,
+        '$path/receipt/file',
+      ).map((r) => r.queryParameters['language']),
+      ['en', 'ar'],
+    );
+  });
+
+  testWidgets('a PDF that cannot be made is said, and can be tried again', (
+    tester,
+  ) async {
+    await open(tester, status: 'COMPLETED', locale: const Locale('en'));
+    shop.overrides['$path/receipt/file'] = (_) =>
+        reply(500, {'success': false});
+    await show(tester, find.byKey(const Key('open-receipt')));
+    await tapKey(tester, 'open-receipt');
+    await show(tester, find.byKey(const Key('receipt-print')));
+    await tapKey(tester, 'receipt-print');
+
+    expect(pdfs.log, isEmpty);
+    expect(find.text(ReceiptStrings.en.pdfFailed), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('receipt-print')))
+          .onPressed,
+      isNotNull,
+    );
+  });
 
   for (final locale in const [Locale('ar'), Locale('en')]) {
     for (final dark in [false, true]) {

@@ -9,6 +9,7 @@ export { ReportPage } from './application/report-page.js';
 export {
   REPORT_FILE_OK,
   REPORT_FILE_TYPES,
+  ReceiptFileQuery,
   ReportFileQuery,
   ReportLanguageQuery,
   ReportPreviewDto,

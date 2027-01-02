@@ -8,7 +8,14 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiHeader,
+  ApiOperation,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { IsDateString } from 'class-validator';
 import { DeliveryWindowDto } from '../../merchants/merchants.public.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
@@ -55,6 +62,11 @@ export class OfferDto {
   @ApiProperty({ description: 'Straight-line store → drop-off estimate' }) tripDistanceM!: number;
   @ApiProperty({ description: 'Cash to collect from the customer (minor units)' })
   cashToCollectMinor!: string;
+  @ApiPropertyOptional({
+    enum: ['CASH', 'ONLINE'],
+    description: 'ONLINE: already paid, nothing to collect. Absent from an older API',
+  })
+  paymentMethod?: string;
   @ApiProperty({
     type: String,
     nullable: true,

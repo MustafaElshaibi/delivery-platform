@@ -24,6 +24,7 @@ dependencies:
   dp_mobile_core:
     path: ../../packages/mobile-core
   flutter_map: 8.4.0
+  printing: 5.16.0
   latlong2: 0.10.1
 
 dev_dependencies:

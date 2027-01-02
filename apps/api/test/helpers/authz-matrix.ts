@@ -196,6 +196,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /orders/:orderId/status-history
     GET /orders/:orderId/timeline
     GET /orders/:orderId/receipt
+    GET /orders/:orderId/receipt/file
     GET /orders/:orderId/tracking
     GET /orders/:orderId/courier
     GET /orders/:orderId/messages
@@ -275,6 +276,7 @@ export const ROUTES: Record<string, string[]> = {
     PUT /merchant/stores/:storeId/later-orders
     GET /merchant/orders/:orderId
     GET /merchant/orders/:orderId/receipt
+    GET /merchant/orders/:orderId/receipt/file
     POST /merchant/orders/:orderId/accept
     POST /merchant/orders/:orderId/unavailable-items
     POST /merchant/orders/:orderId/reject

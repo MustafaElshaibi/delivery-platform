@@ -24,6 +24,7 @@ import { Route as AuthedStoresStoreIdRouteImport } from './routes/_authed/stores
 import { Route as AuthedSupportIndexRouteImport } from './routes/_authed/support.index'
 import { Route as AuthedSupportTicketIdRouteImport } from './routes/_authed/support.$ticketId'
 import { Route as AuthedTeamMerchantIdRouteImport } from './routes/_authed/team.$merchantId'
+import { Route as ApiReceiptsOrderIdRouteImport } from './routes/api.receipts.$orderId'
 import { Route as AuthedSettlementsMerchantIdIndexRouteImport } from './routes/_authed/settlements.$merchantId.index'
 import { Route as AuthedSettlementsMerchantIdStatementIdRouteImport } from './routes/_authed/settlements.$merchantId.$statementId'
 import { Route as AuthedStoresStoreIdIndexRouteImport } from './routes/_authed/stores.$storeId.index'
@@ -112,6 +113,11 @@ const AuthedTeamMerchantIdRoute = AuthedTeamMerchantIdRouteImport.update({
   path: '/team/$merchantId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const ApiReceiptsOrderIdRoute = ApiReceiptsOrderIdRouteImport.update({
+  id: '/api/receipts/$orderId',
+  path: '/api/receipts/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthedSettlementsMerchantIdIndexRoute =
   AuthedSettlementsMerchantIdIndexRouteImport.update({
     id: '/settlements/$merchantId/',
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId': typeof AuthedStoresStoreIdRouteWithChildren
   '/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/team/$merchantId': typeof AuthedTeamMerchantIdRoute
+  '/api/receipts/$orderId': typeof ApiReceiptsOrderIdRoute
   '/support/': typeof AuthedSupportIndexRoute
   '/settlements/$merchantId/$statementId': typeof AuthedSettlementsMerchantIdStatementIdRoute
   '/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
@@ -219,6 +226,7 @@ export interface FileRoutesByTo {
   '/receipts/$orderId': typeof AuthedReceiptsOrderIdRoute
   '/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/team/$merchantId': typeof AuthedTeamMerchantIdRoute
+  '/api/receipts/$orderId': typeof ApiReceiptsOrderIdRoute
   '/support': typeof AuthedSupportIndexRoute
   '/settlements/$merchantId/$statementId': typeof AuthedSettlementsMerchantIdStatementIdRoute
   '/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
@@ -248,6 +256,7 @@ export interface FileRoutesById {
   '/_authed/stores/$storeId': typeof AuthedStoresStoreIdRouteWithChildren
   '/_authed/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/_authed/team/$merchantId': typeof AuthedTeamMerchantIdRoute
+  '/api/receipts/$orderId': typeof ApiReceiptsOrderIdRoute
   '/_authed/support/': typeof AuthedSupportIndexRoute
   '/_authed/settlements/$merchantId/$statementId': typeof AuthedSettlementsMerchantIdStatementIdRoute
   '/_authed/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
@@ -277,6 +286,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId'
     | '/support/$ticketId'
     | '/team/$merchantId'
+    | '/api/receipts/$orderId'
     | '/support/'
     | '/settlements/$merchantId/$statementId'
     | '/stores/$storeId/catalog'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/receipts/$orderId'
     | '/support/$ticketId'
     | '/team/$merchantId'
+    | '/api/receipts/$orderId'
     | '/support'
     | '/settlements/$merchantId/$statementId'
     | '/stores/$storeId/catalog'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/_authed/stores/$storeId'
     | '/_authed/support/$ticketId'
     | '/_authed/team/$merchantId'
+    | '/api/receipts/$orderId'
     | '/_authed/support/'
     | '/_authed/settlements/$merchantId/$statementId'
     | '/_authed/stores/$storeId/catalog'
@@ -352,6 +364,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   MfaSetupRoute: typeof MfaSetupRoute
   MfaVerifyRoute: typeof MfaVerifyRoute
+  ApiReceiptsOrderIdRoute: typeof ApiReceiptsOrderIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -460,6 +473,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/team/$merchantId'
       preLoaderRoute: typeof AuthedTeamMerchantIdRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/api/receipts/$orderId': {
+      id: '/api/receipts/$orderId'
+      path: '/api/receipts/$orderId'
+      fullPath: '/api/receipts/$orderId'
+      preLoaderRoute: typeof ApiReceiptsOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authed/settlements/$merchantId/': {
       id: '/_authed/settlements/$merchantId/'
@@ -607,6 +627,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   MfaSetupRoute: MfaSetupRoute,
   MfaVerifyRoute: MfaVerifyRoute,
+  ApiReceiptsOrderIdRoute: ApiReceiptsOrderIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

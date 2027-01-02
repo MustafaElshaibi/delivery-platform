@@ -20,6 +20,7 @@ class PaymentStrings {
     required this.startRefused,
     required this.cannotOpen,
     required this.paidOnline,
+    required this.paidByCard,
   }) : _payBefore = payBeforeTpl;
 
   final String howToPay;
@@ -39,6 +40,9 @@ class PaymentStrings {
   final String startRefused;
   final String cannotOpen;
   final String paidOnline;
+
+  /// The provider has confirmed the money.
+  final String paidByCard;
 
   String payBefore(String time) => _payBefore.replaceFirst('{time}', time);
 
@@ -79,6 +83,7 @@ class PaymentStrings {
     startRefused: 'تعذّر بدء الدفع. حاول مرة أخرى.',
     cannotOpen: 'تعذّر فتح صفحة الدفع. حاول مرة أخرى.',
     paidOnline: 'الدفع بالبطاقة',
+    paidByCard: 'تم الدفع بالبطاقة',
   );
 
   static const en = PaymentStrings._(
@@ -99,5 +104,6 @@ class PaymentStrings {
     startRefused: 'The payment could not be started. Try again.',
     cannotOpen: 'The payment page could not be opened. Try again.',
     paidOnline: 'Card payment',
+    paidByCard: 'Paid by card',
   );
 }

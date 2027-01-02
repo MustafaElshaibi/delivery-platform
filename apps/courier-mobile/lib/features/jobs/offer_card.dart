@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../shared/widgets/ui.dart';
+import 'cash_block.dart';
 import 'change_line.dart';
 import 'delivery_time.dart';
 import 'job_controller.dart';
@@ -166,13 +166,15 @@ class _OfferCardState extends ConsumerState<OfferCard> {
                   subtitle: s.straightLine,
                 ),
                 const SizedBox(height: WasselSpace.s4),
-                MoneyBlock(
-                  label: s.cashToCollect,
+                CashBlock(
+                  paidOnline: isPaidOnline(
+                    offer.paymentMethod?.toJson(),
+                    offer.cashToCollectMinor,
+                  ),
+                  cashToCollectMinor: offer.cashToCollectMinor,
                   amount: money(offer.cashToCollectMinor),
                   amountKey: const Key('offer-cash'),
-                  icon: Icons.payments_outlined,
-                  tone: cashTone(offer.cashToCollectMinor),
-                  notes: [
+                  cashNotes: [
                     if (employer != null)
                       Text(
                         nominations.handCashTo(employer),
